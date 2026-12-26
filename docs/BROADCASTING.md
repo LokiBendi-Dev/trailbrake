@@ -1,6 +1,6 @@
 # Broadcasting: showing a race to others
 
-Status: the owner decided the open questions on 2026-12-26, see section 7. Steps 1 and 2 are in `main`, and sections 8 and 9 say what they showed. **Steps 3 and 4, the place on the server and its review, are built, and the owner looks at them next.** Section 10 says what they showed, and section 11 how to go on. Nothing of the second part is agreed.
+Status: the owner decided the open questions on 2026-12-26, see section 7. **Steps 1 to 4 are done, and the owner has approved them:** sections 8 to 10 say what they showed, and section 11 how to go on. Nothing of the second part is agreed.
 
 ## Overview
 
@@ -319,7 +319,7 @@ Each broadcaster gets 34 kB/s and sends 0.22 kB/s. While all were on the track, 
 
 ## 11. How to go on
 
-- **The owner looks at steps 3 and 4 next.** The game and the server have to be released together, since the packets have changed. Each release and each change to a server needs the owner's go-ahead.
+- **Steps 3 and 4 wait for a release.** The game and the server have to be released together, since the packets have changed. Each release and each change to a server needs the owner's go-ahead.
 - **The second part,** steps 5 to 10, waits until the owner has agreed to it, best after a real evening with the first one.
 - **Viewers see no mirror,** since the graphics are in its place.
 - **Still owed:** filming the window with OBS, by the owner, and the times of the graphics card on a quiet Mac, both from section 8.
