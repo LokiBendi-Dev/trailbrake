@@ -109,7 +109,7 @@ Signing isn't worth it for the alpha. Microsoft's cheap service (about $10 a mon
 By the owner on 2026-12-23:
 
 - **The Windows build has no proofs.** Linux keeps them.
-- **The page is restricted, with a password that is part of the link:** one link for everybody, and it can be withdrawn. It can become public once the car's feel is accepted (M1c).
+- **The page is restricted, with a password that is part of the link:** one link for everybody, and it can be withdrawn. It could become public once the car's feel was accepted (M1c). Since 2026-12-26 it is public, without a password, but not listed in itch.io's search.
 - **There is a Linux download too.**
 - **Steps 1 and 2 began at once.** The first upload waits until the owner has accepted M1b and driven the game on Windows. M1b was accepted the same day, and the film of a lap on Office One took the place of the drive.
 - **Each release on itch.io needs the owner's go-ahead.** An agent then does it.

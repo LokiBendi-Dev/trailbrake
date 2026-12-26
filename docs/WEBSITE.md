@@ -10,7 +10,7 @@ One page shows the game, explains its name, and leads to the download. Three sma
 2. **It is as honest as the game's own texts.** One car, one track, an early test version. What is missing is on the page too.
 3. **It is plain files.** No framework, no cookies, no counting of visitors, nothing loaded from others.
 4. **It knows as little as possible.** It runs on a server that the owner rents, which keeps no list of visits. It names the owner and a forwarding address, and no street.
-5. **It opens together with the page on itch.io.** Today that one asks for a password, so a public website would lead people to a locked door.
+5. **It leads to an open door.** The page on itch.io has been public since 2026-12-26, though not listed in itch.io's search.
 
 ## 1. To see and to change it
 
@@ -115,8 +115,8 @@ The domain's public entry shows the owner as "Redacted for privacy".
 | 2. Draft | All pages, the build, the checks, and the scripts for the server | Agent | Built. **The owner likes it**, or says what to change |
 | 3. Server | `first-time` and the first deployment, looked at through SSH, with all ports still closed | Agent, **with the owner's go-ahead** | `tools/website/check --there` passes |
 | 4. Domain and mail | A and AAAA records for `trailbrake.gg` and `www`, and forwarding for `hello@trailbrake.gg` | **Owner**, at the registrar; the agent says what to enter | A mail to it arrives |
-| 5. Download | Start the released version on a real Windows PC. Teach `tools/publish` that the page may be open. New text and pictures for itch.io. | Agent; a tester for Windows | It starts and drives there |
-| 6. Opening | Open ports 80 and 443, get the certificate, open the page on itch.io, put the link into the README, GitHub and itch.io | Agent, **each with the owner's go-ahead** | Somebody who has never seen it gets from `trailbrake.gg` into the game |
+| 5. Download | Start the released version on a real Windows PC. `tools/publish` knows since 2026-12-26 that the page is open. New text and pictures for itch.io. | Agent; a tester for Windows | It starts and drives there |
+| 6. Opening | Open ports 80 and 443, get the certificate, decide whether itch.io lists the page in its search, put the link into the README, GitHub and itch.io | Agent, **each with the owner's go-ahead** | Somebody who has never seen it gets from `trailbrake.gg` into the game |
 | 7. Telling people | Drafts for Discord, a forum for sim racers and one for programmers | Agent writes, **owner** posts | |
 | 8. Films | As in section 3 | Agent | They run smoothly, checked image by image |
 
@@ -143,7 +143,7 @@ The A and AAAA records come last in step 4, since they make the server's address
 | Question | Answer of 2026-12-26 |
 |---|---|
 | Is "Trailbrake" the final name? | Yes |
-| May everybody download the game from itch.io once the site opens? | Yes, suggested with: once it has started on a real Windows PC |
+| May everybody download the game from itch.io once the site opens? | Yes, suggested with: once it has started on a real Windows PC. The owner had the page opened the same day, before the site. |
 | Where does the site run? | On a server that the owner rents |
 | Who is named as the person behind it? | Suggested: the name and a forwarding address, as in section 5. **Open** |
 | Is Discord open to everybody? | Probably. The page needs an invitation that doesn't expire. **Open** |
