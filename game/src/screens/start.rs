@@ -2,8 +2,9 @@
 
 use super::sample::Sample;
 use super::{controls, laps, plain, setups, side, Screen, Step};
+use crate::cars::COMMON;
 use crate::game::Game;
-use menu::{Answer, Id, Item, Page};
+use menu::{Answer, Id, Item, Kind, Page};
 use settings::Sheet;
 
 const DRIVE: Id = 1;
@@ -14,12 +15,58 @@ const SETUP: Id = 5;
 const LAPS: Id = 6;
 const RACE: Id = 7;
 const MULTIPLAYER: Id = 8;
+const CAR: Id = 9;
+
+pub struct Start {
+    /// The player has chosen it while another car was on its way, and gets there once that has come.
+    put_off: Option<Answer>,
+}
+
+impl Start {
+    pub(super) fn new() -> Start {
+        Start { put_off: None }
+    }
+
+    /// The car is above it.
+    pub(super) const FOCUS: Id = DRIVE;
+
+    pub(super) fn pass(&mut self, game: &mut Game) -> Step {
+        if game.is_changing_car() {
+            return Step::Stay;
+        }
+        self.put_off.take().map_or(Step::Stay, |put_off| answer(&put_off, game))
+    }
+
+    pub(super) fn answer(&mut self, wanted: &Answer, game: &mut Game) -> Step {
+        self.put_off = None;
+        let goes_by_car = !matches!(wanted, Answer::Chosen(SETTINGS | QUIT | SAMPLE));
+        if game.is_changing_car() && goes_by_car && matches!(wanted, Answer::Chosen(_) | Answer::Go) {
+            self.put_off = Some(wanted.clone());
+            return Step::Stay;
+        }
+        answer(wanted, game)
+    }
+}
+
+fn car(game: &Game) -> Item {
+    let (cars, at) = (&game.options.garage, game.chosen_car());
+    let options = (0..cars.count()).map(|number| String::from(cars.name(number))).collect();
+    Item::new(CAR, "Car", Kind::Choice { options, at }).with_help(cars.about(at))
+}
 
 pub(super) fn page(game: &Game) -> Page {
-    let mut items = vec![Item::button(DRIVE, "Drive")];
+    let mut items = vec![car(game), Item::button(DRIVE, "Drive")];
     if game.options.track.is_some() {
-        items.push(Item::button(RACE, "Race").with_help("Against up to 11 opponents."));
-        items.push(Item::button(MULTIPLAYER, "Multiplayer").with_help("With others, on a server that anybody can run."));
+        let is_common = game.chosen_car() == COMMON;
+        let race = if is_common {
+            "Against up to 11 opponents."
+        } else {
+            "Against up to 11 opponents, who all drive the roadster for now."
+        };
+        let why_not = if is_common { None } else { Some(String::from("Only the roadster drives there for now.")) };
+        let multiplayer = Item::button(MULTIPLAYER, "Multiplayer").with_help("With others, on a server that anybody can run.");
+        items.push(Item::button(RACE, "Race").with_help(race));
+        items.push(Item { why_not, ..multiplayer });
     }
     if game.options.has_sample_page {
         items.push(Item::button(SAMPLE, "Another drive"));
@@ -39,8 +86,12 @@ pub(super) fn page(game: &Game) -> Page {
     }
 }
 
-pub(super) fn answer(answer: &Answer, game: &mut Game) -> Step {
+fn answer(answer: &Answer, game: &mut Game) -> Step {
     match answer {
+        Answer::Picked(CAR, at) => {
+            game.choose_car(*at);
+            Step::Stay
+        }
         Answer::Chosen(DRIVE) => Step::Drive(None),
         Answer::Chosen(RACE) => Step::Open(Screen::Race),
         Answer::Chosen(MULTIPLAYER) => Step::Open(Screen::Multiplayer),

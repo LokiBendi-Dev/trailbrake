@@ -315,7 +315,7 @@ fn new_set(car: &Car, new_tyres: NewTyres) -> [Tread; 4] {
 }
 
 pub(super) fn steering_of(car: &Car) -> Steering {
-    Steering { lock: car.chassis.steering_lock, arm: car.chassis.steering_arm }
+    Steering { lock: car.chassis.steering_lock, arm: car.chassis.steering_arm * car.chassis.steering_feel }
 }
 
 /// In m/s, whichever way it goes.

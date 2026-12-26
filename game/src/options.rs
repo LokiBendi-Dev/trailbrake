@@ -1,12 +1,13 @@
 //! The command line.
 
+use crate::cars::{Cars, COMMON};
 use crate::script::Script;
 use session::NewTyres;
+use settings::{Setting, Values};
 use tb_types::{Aids, Graphics, Quality};
 
 /// The track to drive on if no option says otherwise, as a file in the content folder's `tracks`. `None` is the plane.
 const DEFAULT_TRACK: Option<&str> = Some("falkenbruch.track");
-const DEFAULT_CAR: &str = "roadster.car";
 /// How many cars a race has room for besides the player's.
 const MOST_OPPONENTS: u64 = 11;
 const MOST_LAPS: u64 = 20;
@@ -17,7 +18,7 @@ pub const USAGE: &str = "\
 usage: game [OPTION]...
   --track FILE     the track to drive on
   --plane          drive on an endless plane instead of a track
-  --car FILE       the car to drive; F5 reads it again
+  --car FILE       the car to drive, whatever the settings say; F5 reads it again
   --compare FILE   another car, or the same one with other values; F5 changes to it and back, or on to the next one if
                    this is given more than once
   --race N         race against 1 to 11 opponents, whatever the settings say
@@ -96,13 +97,12 @@ pub struct Options {
     pub player: Option<String>,
     /// Of images without a window, in pixels.
     pub size: Option<(u32, u32)>,
-    pub car: String,
     /// The content's folder for the images of the world.
     pub images: String,
     /// The content's folder for cars.
     pub cars: String,
-    /// The files that F5 goes on to, in turn.
-    pub compare: Vec<String>,
+    /// All that this run knows.
+    pub garage: Cars,
     /// `None` is the plane.
     pub track: Option<String>,
     pub shaders: String,
@@ -146,6 +146,7 @@ pub enum Parsed {
 pub fn parse(args: &[String]) -> Result<Parsed, String> {
     let mut content = String::from("content");
     let mut car = None;
+    let mut compared = Vec::new();
     let mut track = None;
     let mut wants_plane = false;
     let (mut opponents, mut laps, mut strength) = (None, 3, 70);
@@ -158,10 +159,9 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         code: None,
         player: None,
         size: None,
-        car: String::new(),
         images: String::new(),
         cars: String::new(),
-        compare: Vec::new(),
+        garage: Cars::new("", None, Vec::new()),
         track: None,
         shaders: String::from("bazel-bin/backend/shaders"),
         name: String::from("Trailbrake"),
@@ -268,7 +268,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
                 wants_plane = false;
             }
             "--car" => car = Some(value),
-            "--compare" => options.compare.push(value),
+            "--compare" => compared.push(value),
             "--content" => content = value,
             "--shaders" => options.shaders = value,
             "--name" => options.name = value,
@@ -307,7 +307,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
     }
     options.images = format!("{content}/images");
     options.cars = format!("{content}/cars");
-    options.car = car.unwrap_or(format!("{}/{DEFAULT_CAR}", options.cars));
+    options.garage = Cars::new(&options.cars, car, compared);
     if !wants_plane {
         options.track = track.or(DEFAULT_TRACK.map(|file| format!("{content}/tracks/{file}")));
     }
@@ -348,6 +348,17 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         return Err(String::from("--measure and --looks need a track"));
     }
     Ok(Parsed::Play(options))
+}
+
+impl Options {
+    /// The number of the car to begin with.
+    pub fn first_car(&self, values: &Values) -> usize {
+        if let Some(given) = self.garage.given() {
+            return given;
+        }
+        // Nobody drives another one there so far.
+        if self.watch || self.join.is_some() { COMMON } else { values.choice(Setting::Car) }
+    }
 }
 
 /// Where programs keep the user's data. The standard says to ignore a path that isn't absolute.

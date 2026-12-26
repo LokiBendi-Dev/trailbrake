@@ -85,7 +85,7 @@ impl Setups {
     pub fn new(car: &str, text: &str, store: &Store) -> Result<Setups, String> {
         let garage = parse_garage(text).map_err(|error| format!("{error}"))?;
         let mut setups = Setups {
-            folder: format!("setups/{}", files::plain(car)),
+            folder: folder_of(car),
             text: String::from(text),
             presets: garage.presets(),
             garage,
@@ -149,6 +149,20 @@ impl Setups {
         }
         self.on = self.garage.fit(&self.on_saved);
         self.stop = None;
+        Ok(self.dressed())
+    }
+
+    /// The player has chosen another car, whose name and text these are, and which has its own setups. It is Standard until
+    /// `pass` brings the one that it had last. The rest is as before if the text is no car.
+    pub fn choose_car(&mut self, car: &str, text: &str, store: &Store) -> Result<Dressed, String> {
+        if self.folder == folder_of(car) {
+            return self.change_car(text);
+        }
+        let next = Setups::new(car, text, store)?;
+        // What couldn't be saved before gets a last chance.
+        self.save(store);
+        let notice = std::mem::take(&mut self.notice);
+        *self = Setups { notice, ..next };
         Ok(self.dressed())
     }
 
@@ -263,4 +277,9 @@ impl Setups {
     fn is_reading(&self) -> bool {
         self.files.is_reading()
     }
+}
+
+/// Of a car's file by its name, for its setups.
+fn folder_of(car: &str) -> String {
+    format!("setups/{}", files::plain(car))
 }

@@ -2,8 +2,9 @@
 
 Each release has a section here, the newest first, written for the people who test the game. `tools/publish` posts the top one to the Discord channel for releases, and stops if it is still the one of the last release.
 
-## Best times begin again
+## A second car, and best times begin again
 
+- **A GT3 car.** Choose it at the top of the start screen. It has slicks, a V8 and a wing that presses it down harder the faster it goes. Laps, the ghost and setups are kept for each car. You can race it against the computer's roadsters. On a server there is only the roadster so far. Its body is a stand-in for now.
 - **Your best times begin again,** since the car drives a little differently: ABS and traction control now follow it better when it brakes hard. Your old laps stay in the list, and the best of them is your ghost until there is a new one.
 - Drives and races recorded with an older version can't be played any more. Everybody needs the new version, servers too.
 

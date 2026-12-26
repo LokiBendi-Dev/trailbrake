@@ -295,6 +295,14 @@ fn refuses_tyres_that_cannot_be() {
 }
 
 #[test]
+fn a_car_may_have_power_steering() {
+    assert!(read_car(VALID).unwrap().chassis.steering_feel == 1.0);
+    let with = |feel: &str| read_car(&format!("{VALID}\n[power_steering]\nfeel = {feel}\n"));
+    assert!(with("0.4").unwrap().chassis.steering_feel == 0.4);
+    assert!(with("1.5").is_err() && with("light").is_err());
+}
+
+#[test]
 fn reports_each_missing_field() {
     let mut line = 0;
     let mut fields = 0;

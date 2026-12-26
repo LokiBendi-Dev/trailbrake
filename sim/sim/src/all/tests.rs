@@ -160,6 +160,7 @@ fn chassis() -> ChassisParams {
         ackermann: 0.0,
         steering_trail: 0.02,
         steering_arm: 0.13,
+        steering_feel: 1.0,
         drag: 0.0,
         side_drag: 0.0,
         drag_height: 0.46,

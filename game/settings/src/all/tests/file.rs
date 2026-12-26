@@ -1,5 +1,5 @@
 use super::super::file::{read, write, Found};
-use super::super::{Setting, Values};
+use super::super::{Setting, Values, CARS};
 use input::{Control, Controls};
 
 fn read_text(text: &str) -> Found {
@@ -155,7 +155,7 @@ fn no_file_makes_it_panic() {
 /// A name in the file never gets another meaning, and neither do the defaults change by chance.
 #[test]
 fn the_names_and_defaults_are_these() {
-    let standard = "[driving]\nabs = on\ntraction_control = on\nautomatic_shifting = on\nnew_tyres = warm\n\n\
+    let standard = "[driving]\ncar = roadster\nabs = on\ntraction_control = on\nautomatic_shifting = on\nnew_tyres = warm\n\n\
         [display]\nfullscreen = on\nquality = automatic\nscale = automatic\nspeed_unit = km/h\ncamera = cockpit\nghost = on\nframe_rate = on\nwheel_force = on\nradar = on\nmirror = on\n\n\
         [sound]\nvolume = 100\nengine = 100\ntyres = 100\n\n\
         [controls]\nrumble = 100\nmouse_speed = 100\n\n\
@@ -178,6 +178,8 @@ fn the_names_and_defaults_are_these() {
     let found = read_text("[race]\nopponents = 11\nlaps = 20\nstrength = 0\ngrid = front\n");
     let race = [Setting::Opponents, Setting::RaceLaps, Setting::Strength, Setting::GridPlace];
     assert!(found.complaint.is_none() && race.map(|setting| found.values.number(setting)) == [11.0, 20.0, 0.0, 2.0]);
+    let found = read_text("[driving]\ncar = gt3\n");
+    assert!(found.complaint.is_none() && CARS[found.values.choice(Setting::Car)].name == "GT3");
     let found = read_text("[driving]\nnew_tyres = cold\n");
     assert!(found.complaint.is_none() && found.values.choice(Setting::NewTyres) == 1);
 }

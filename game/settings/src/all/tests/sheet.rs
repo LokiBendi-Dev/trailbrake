@@ -95,7 +95,8 @@ fn every_setting_is_on_a_page_and_can_be_changed_there() {
         assert!(change(&Answer::Second(item.id), &mut settings) && settings.present() == before.present());
     }
     assert!(!change(&Answer::Back, &mut settings) && !change(&Answer::Chosen(1), &mut settings));
-    assert!(seen == Setting::ALL.len());
+    // The start screen has the car's.
+    assert!(seen == Setting::ALL.len() - 1);
     for answer in [Answer::Back, Answer::Go] {
         assert!(!sheet.answer(&answer, &mut settings, false));
     }

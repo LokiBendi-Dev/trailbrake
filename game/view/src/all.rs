@@ -8,6 +8,7 @@ mod body;
 mod cabin;
 mod camera;
 mod car;
+mod coupe;
 mod feel;
 mod follow;
 mod ground;

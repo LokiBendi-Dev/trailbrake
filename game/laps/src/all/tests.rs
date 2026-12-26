@@ -528,6 +528,8 @@ fn a_car_is_the_same_whatever_its_comments_say() {
     assert!(number_of_car("[body]\nmass = 5 # kg\n") == number_of_car("[body]\r\n\r\nmass = 5"));
     assert!(number_of_car("[body]\nmass = 5") != number_of_car("[body]\nmass = 6"));
     assert!(number_of_car("[body]\nmass = 5") == number_of_car("[body]\nmass = 5\n[steady]\nfront_axle.spring = 7"));
+    // Power steering is only for the hands.
+    assert!(number_of_car("[body]\nmass = 5") == number_of_car("[body]\nmass = 5\n[power_steering]\nfeel = 0.4"));
 }
 
 #[test]

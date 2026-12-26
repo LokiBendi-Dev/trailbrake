@@ -53,6 +53,12 @@ roof = 1.22
 roof_position = -0.25
 roof_width = 1.15
 
+[power_steering]
+# The share of the rack's force that the driver feels. Cars of this class have power steering, and without it the force is
+# 2.45 times the roadster's, measured by `simlab`, so that a rim with a motor swings by itself. Hand: 1 / 2.45 = 0.4 makes
+# it as heavy as the roadster's.
+feel = 0.4
+
 [front_axle]
 # Hand: the front wheels carry (1194 * 1.297 / 2.70 + 84) * 9.81 = 6451 N, which is 3225 N each and 48% of the car, as
 # with an engine behind the front axle and the gearbox at the rear. The wheelbase is 1.403 + 1.297 = 2.70 (source: the

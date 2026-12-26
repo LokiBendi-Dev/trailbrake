@@ -23,6 +23,7 @@ start handling simlab/check/handling.py $simlab "$car"
 start lab $lab all "$car"
 start lab-live $lab all "$car@live"
 start laps bazel-bin/simlab/lap/lap content/tracks/falkenbruch.track car "$car" check
+start wheel bazel-bin/simlab/wheel/wheel_lab check "$car"
 start kerbs bazel-bin/simlab/kerbs/kerbs check "$car"
 
 failed=0

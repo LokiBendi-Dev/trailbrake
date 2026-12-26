@@ -39,9 +39,11 @@ const FAULT_MS: u64 = 5;
 /// How long `--join` waits for the player's name. It was asked for before the track was loaded.
 const SERVERS_MS: u64 = 500;
 
-/// Gives the statistics, or says what went wrong. `began` is when the program did.
+/// Gives the statistics, or says what went wrong. `number` is the car's, as in `Cars`, and `began` is when the program
+/// did.
 pub fn play(
     options: &Options,
+    number: usize,
     car: NewCar,
     track: Option<Making<Built>>,
     store: Store,
@@ -63,7 +65,7 @@ pub fn play(
         Err(Error::File) => return Err(format!("the shaders in {} are missing or damaged", options.shaders)),
         Err(error) => return Err(format!("can't open the window: {error:?}")),
     };
-    match driven(&mut backend, options, car, track, store, opened, began) {
+    match driven(&mut backend, options, number, car, track, store, opened, began) {
         Ok(report) => match backend.close() {
             Ok(()) => Ok(report),
             Err(error) => Err(format!("{report}\nthe backend didn't end well: {error:?}")),
@@ -76,6 +78,7 @@ pub fn play(
 fn driven(
     backend: &mut Backend,
     options: &Options,
+    of_run: usize,
     car: NewCar,
     track: Option<Making<Built>>,
     store: Store,
@@ -85,7 +88,7 @@ fn driven(
     backend.set_graphics(opened.settings.present().graphics()).map_err(graphics)?;
     let NewCar { car, number, file, text, info, shapes } = car;
     // It asks which setup the last game had, and that answer comes while the track is loading.
-    let mut setups = Setups::new(stem(&options.car), &text, &store)?;
+    let mut setups = Setups::new(options.garage.stem(of_run), &text, &store)?;
     let mut servers = Servers::new(&store);
     // Until somebody uses it. A pointer that stays is no reason not to drive.
     let _ = backend.set_mouse(MouseMode::Hidden);
@@ -136,7 +139,7 @@ fn driven(
     let mut script = options.script.map(|script| Driver::new(script, track_for_script));
     let mut pages = Pages::new(painter.letters(), &devices);
     let own = laps::Car {
-        name: String::from(stem(&options.car)),
+        name: String::from(options.garage.stem(of_run)),
         number,
         info: info.clone(),
         setup: setups.dressed().setup,
@@ -145,7 +148,7 @@ fn driven(
     if options.join.is_some() {
         servers.wait(&store, Duration::from_millis(SERVERS_MS));
     }
-    let mut game = Game::new(options, session, label, painter, info, laps, writer, store, opened, setups, servers, wheel);
+    let mut game = Game::new(options, of_run, session, label, painter, info, laps, writer, store, opened, setups, servers, wheel);
     if let Some(is_fullscreen) = is_fullscreen {
         game.notice_fullscreen(is_fullscreen);
     }

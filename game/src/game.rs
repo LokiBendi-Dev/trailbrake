@@ -3,6 +3,7 @@
 
 use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
+use crate::cars::COMMON;
 use crate::captions::{Facts, Sectors};
 use crate::files::{self, stem, Making, NewCar};
 use crate::notice::{Notice, LONG, SHORT};
@@ -46,16 +47,25 @@ use wire::Phase as OnlinePhase;
 const LAST_SAVE_MS: u64 = 1000;
 /// The same for laps, which are larger.
 const LAST_LAPS_MS: u64 = 5000;
+/// How long a drive waits for the setup of a car that has just been chosen.
+const RECALL_MS: u64 = 500;
 /// How many cameras there are.
 const CAMERAS: usize = 4;
 
 /// Another car on its way: first its file is read beside the game, and then the session has to take it.
 enum Reload {
     Idle,
-    /// `file` is the number of the car's file, as in `Game::file`.
-    Reading { making: Making<Result<NewCar, String>>, file: usize },
+    Reading { making: Making<Result<NewCar, String>>, which: Which },
     /// With what the picture shows once the readings are of this car.
-    Waiting { info: CarInfo, look: Look, file: usize },
+    Waiting { info: CarInfo, look: Look, which: Which },
+}
+
+#[derive(Clone, Copy)]
+struct Which {
+    /// Of the car, as in `Cars`.
+    number: usize,
+    /// The player has chosen it on the start screen, and it isn't only tried by F5. So it has setups of its own.
+    is_chosen: bool,
 }
 
 /// The session that takes the place of the present one.
@@ -70,8 +80,14 @@ enum Next {
 
 pub struct Game<'a> {
     pub options: &'a Options,
-    /// The session's car is from this one of the files: 0 is `--car`, and then come those of `--compare`.
-    file: usize,
+    /// The number of the session's car, as in `Cars`.
+    car: usize,
+    /// The one that the player has chosen last. F5 may have gone on to another one of `--compare`.
+    base: usize,
+    /// Chosen on the start screen, and not on its way yet.
+    wanted: Option<usize>,
+    /// Until then, a drive waits for the car's setup.
+    recalls_until: Instant,
     pub session: Session,
     next: Option<Next>,
     /// Whether the session is a race, and how it was in the last reading.
@@ -171,6 +187,7 @@ pub struct Game<'a> {
 impl<'a> Game<'a> {
     pub fn new(
         options: &'a Options,
+        car: usize,
         session: Session,
         label: Label,
         painter: Painter,
@@ -191,7 +208,10 @@ impl<'a> Game<'a> {
         models.remember(painter.body());
         let mut game = Game {
             options,
-            file: 0,
+            car,
+            base: car,
+            wanted: None,
+            recalls_until: Instant::now(),
             session,
             next: None,
             is_race: false,
@@ -451,8 +471,7 @@ impl<'a> Game<'a> {
     /// Asks a server for a place, in the next frame. False if there is no asking, which a notice explains.
     pub fn join(&mut self, wish: Wish) -> bool {
         // The others see the standard car, and the server drives it.
-        let has_other_car = car_file(self.options, self.file) != racing::opponents_car(&self.options.cars);
-        let invitation = if has_other_car {
+        let invitation = if !self.has_common_car() {
             Err(String::from("only the roadster drives there"))
         } else {
             online::invitation(&wish, self.options, self.painter.track(), &self.setups.dressed().setup)
@@ -498,8 +517,7 @@ impl<'a> Game<'a> {
     /// The same for a race of the computer's drivers alone.
     pub fn prepare_show(&mut self) -> bool {
         // The one in the picture has the player's meshes, but all drive the standard car.
-        let has_other_car = car_file(self.options, self.file) != racing::opponents_car(&self.options.cars);
-        let contest = if has_other_car {
+        let contest = if !self.has_common_car() {
             Err(String::from("the computer's drivers have only the roadster"))
         } else {
             let (options, new_tyres) = (race_options(self.settings.present()), new_tyres(self.settings.present()));
@@ -617,7 +635,7 @@ impl<'a> Game<'a> {
         let path = racing::opponents_car(&self.options.cars);
         let mut look = None;
         let mut heard = None;
-        if !self.painter.has_rivals() && car_file(self.options, self.file) != path {
+        if !self.painter.has_rivals() && !self.has_common_car() {
             // They look like the player's car if this fails.
             match files::read_car(&path, &self.models) {
                 Ok(NewCar { info, shapes, .. }) => match self.painter.prepare(backend, &info, shapes, None) {
@@ -638,8 +656,42 @@ impl<'a> Game<'a> {
 
     /// The names of the track and the car, and of its setup if it has one.
     pub fn title(&self) -> String {
-        let title = title(self.options, self.file);
+        let track = self.options.track.as_ref().map_or("Endless plane", |path| stem(path));
+        let title = format!("{track}, {}", self.options.garage.stem(self.car));
         if self.setups.has_changes() { format!("{title}, {}", self.setups.name()) } else { title }
+    }
+
+    /// Of the session's car, as in `Cars`.
+    pub fn car(&self) -> usize {
+        self.car
+    }
+
+    /// Whether it is the one that the computer's drivers and the servers have.
+    pub fn has_common_car(&self) -> bool {
+        self.car == COMMON
+    }
+
+    /// The car that the player has chosen, also while it is still on its way.
+    pub fn chosen_car(&self) -> usize {
+        match (&self.reload, self.wanted) {
+            (_, Some(wanted)) => wanted,
+            (Reload::Reading { which, .. } | Reload::Waiting { which, .. }, None) => which.number,
+            (Reload::Idle, None) => self.car,
+        }
+    }
+
+    /// Another car, on the start screen. The player may choose again before it is there.
+    pub fn choose_car(&mut self, number: usize) {
+        self.wanted = Some(number);
+        if self.options.garage.is_shipped(number) {
+            self.settings.choose(Setting::Car, number as f64);
+        }
+    }
+
+    /// Whether another car or its setup is still on its way, so that a drive would begin with the wrong one.
+    pub fn is_changing_car(&self) -> bool {
+        let is_on_its_way = self.wanted.is_some() || !matches!(self.reload, Reload::Idle);
+        is_on_its_way || (self.setups.is_recalling() && Instant::now() < self.recalls_until)
     }
 
     pub fn open_setups(&mut self) {
@@ -896,9 +948,8 @@ impl<'a> Game<'a> {
             }
             Command::ReloadCar => {
                 if let Reload::Idle = self.reload {
-                    let file = (self.file + 1) % (1 + self.options.compare.len());
-                    let making = files::start_reading(car_file(self.options, file), &self.models);
-                    self.reload = Reload::Reading { making, file };
+                    let number = self.options.garage.after(self.car, self.base);
+                    self.start_reload(Which { number, is_chosen: false });
                 }
             }
             // `switch_aids` has done these, since they have to be in this frame's input.
@@ -908,9 +959,37 @@ impl<'a> Game<'a> {
         }
     }
 
+    fn start_reload(&mut self, which: Which) {
+        let making = files::start_reading(self.options.garage.path(which.number), &self.models);
+        self.reload = Reload::Reading { making, which };
+    }
+
+    /// Reads the car that the player has chosen, in place of one that is still being read. The session gets only one after
+    /// the other, so that the picture and the laps know which car it has.
+    fn follow_choice(&mut self) {
+        let Some(number) = self.wanted else { return };
+        let is_read = match &self.reload {
+            Reload::Waiting { .. } => return,
+            Reload::Reading { which, .. } => which.number == number && which.is_chosen,
+            Reload::Idle => false,
+        };
+        // A race that has just been left still has the old car, until the next frame.
+        if self.is_race || self.is_show || self.is_online {
+            return;
+        }
+        self.wanted = None;
+        if !is_read {
+            self.reload = Reload::Idle;
+            if number != self.car || number != self.base {
+                self.start_reload(Which { number, is_chosen: true });
+            }
+        }
+    }
+
     /// Gives the car to the graphics card once its file is read, and then to the session. If one of them doesn't take it,
     /// the old car drives on.
     pub fn go_on_with_reload(&mut self, backend: &mut Backend) -> Result<(), String> {
+        self.follow_choice();
         let is_read = match &self.reload {
             // Without waiting, a file would take a fast drive some of its seconds, and never the same.
             Reload::Reading { making, .. } => making.is_done() || self.options.is_fast,
@@ -919,24 +998,31 @@ impl<'a> Game<'a> {
         if !is_read {
             return Ok(());
         }
-        let Reload::Reading { making, file: number } = std::mem::replace(&mut self.reload, Reload::Idle) else {
+        let Reload::Reading { making, which } = std::mem::replace(&mut self.reload, Reload::Idle) else {
             return Ok(());
         };
-        let path = car_file(self.options, number);
+        let options = self.options;
+        let path = options.garage.path(which.number);
         let message = match making.take() {
             // First what may fail without a trace. Then it gets the setup that the car had, which changes nothing that the
             // picture shows.
             Ok(Ok(NewCar { text, number: of_car, info, shapes, .. })) => {
                 match self.painter.prepare(backend, &info, shapes, self.options.failing_upload) {
                     Ok(look) => {
-                        let message = match self.setups.change_car(&text).and_then(|dressed| Worn::of(&dressed)) {
+                        let dressed = if which.is_chosen {
+                            self.setups.choose_car(stem(path), &text, &self.store)
+                        } else {
+                            self.setups.change_car(&text)
+                        };
+                        let message = match dressed.and_then(|dressed| Worn::of(&dressed)) {
                             Ok(Worn { car, file, info }) => {
                                 // The session may take it at once, but the laps hear of that only in this thread.
                                 if self.session.change_car(car, file) {
                                     let (name, setup) = (String::from(stem(path)), self.setups.dressed().setup);
                                     let expected = laps::Car { name, number: of_car, info: info.clone(), setup };
                                     self.laps.expect_car(Arc::new(expected));
-                                    self.reload = Reload::Waiting { info, look, file: number };
+                                    self.reload = Reload::Waiting { info, look, which };
+                                    self.recalls_until = Instant::now() + Duration::from_millis(RECALL_MS);
                                     return Ok(());
                                 }
                                 String::from("the car isn't valid")
@@ -953,6 +1039,9 @@ impl<'a> Game<'a> {
             Ok(Err(message)) | Err(message) => message,
         };
         complain(&format!("the old car stays: {message}"));
+        if which.is_chosen && self.wanted.is_none() && self.options.garage.is_shipped(self.car) {
+            self.settings.choose(Setting::Car, self.car as f64);
+        }
         self.notice.show(self.painter.hud(), short(&message, path), LONG);
         Ok(())
     }
@@ -1105,8 +1194,11 @@ impl<'a> Game<'a> {
     fn notice_jumps(&mut self, backend: &mut Backend, reading: &Reading) -> Result<(), String> {
         if reading.reloads != self.reloads {
             self.reloads = reading.reloads;
-            if let Reload::Waiting { info, look, file } = std::mem::replace(&mut self.reload, Reload::Idle) {
-                self.file = file;
+            if let Reload::Waiting { info, look, which } = std::mem::replace(&mut self.reload, Reload::Idle) {
+                self.car = which.number;
+                if which.is_chosen {
+                    self.base = which.number;
+                }
                 self.painter.change_car(backend, look)?;
                 self.models.remember(self.painter.body());
                 say(&format!("The car's body is {}", self.painter.body().name()));
@@ -1116,12 +1208,15 @@ impl<'a> Game<'a> {
                 }
                 self.rumble.change_car(&info);
                 self.info = info;
-                let text = if self.options.compare.is_empty() {
-                    String::from("The car's file was read again")
+                let text = if self.options.garage.has_compared() || which.is_chosen {
+                    format!("This is {}", self.options.garage.stem(which.number))
                 } else {
-                    format!("This is {}", stem(car_file(self.options, file)))
+                    String::from("The car's file was read again")
                 };
+                say(&text);
                 match self.painter.body().problem.clone() {
+                    // Whoever has chosen the car sees it, and knows which one it is.
+                    problem if which.is_chosen && !problem.as_ref().is_some_and(|problem| problem.is_damaged) => {}
                     Some(problem) => {
                         self.notice.show(self.painter.hud(), format!("{text}. {}", problem.text), LONG);
                     }
@@ -1398,24 +1493,6 @@ fn volumes(values: &Values) -> Volumes {
 
 fn on_or_off(is_on: bool) -> &'static str {
     if is_on { "on" } else { "off" }
-}
-
-/// The names of the track's and the car's file.
-fn title(options: &Options, file: usize) -> String {
-    let track = match &options.track {
-        Some(path) => stem(path),
-        None => "Endless plane",
-    };
-    format!("{track}, {}", stem(car_file(options, file)))
-}
-
-/// The path of a file by its number, as in `Game::file`.
-fn car_file(options: &Options, number: usize) -> &str {
-    if number == 0 {
-        &options.car
-    } else {
-        &options.compare[number - 1]
-    }
 }
 
 /// A message without the folders of the file that it begins with.

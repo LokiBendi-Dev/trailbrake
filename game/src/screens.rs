@@ -34,7 +34,7 @@ use ::settings::Sheet;
 use tb_types::{Aids, CarInfo, Command, Event, Phase, Quad, Texture};
 
 pub enum Screen {
-    Start,
+    Start(start::Start),
     Pause(pause::Pause),
     /// Whom to drive with.
     Multiplayer,
@@ -104,6 +104,7 @@ impl Screen {
     /// Once per frame, for what takes time.
     fn pass(&mut self, game: &mut Game, frame_time: f64) -> Step {
         match self {
+            Screen::Start(start) => start.pass(game),
             Screen::Sample(sample) => sample.pass(game, frame_time),
             Screen::Player(player) => {
                 if let Some(name) = player.put_off().map(String::from) {
@@ -123,7 +124,7 @@ impl Screen {
 
     fn page(&self, game: &Game) -> Page {
         match self {
-            Screen::Start => start::page(game),
+            Screen::Start(_) => start::page(game),
             Screen::Pause(pause) => pause.page(game),
             Screen::Multiplayer => multiplayer::page(game),
             Screen::Connecting => online::connecting(game),
@@ -146,7 +147,7 @@ impl Screen {
 
     fn answer(&mut self, answer: &Answer, game: &mut Game) -> Step {
         match self {
-            Screen::Start => start::answer(answer, game),
+            Screen::Start(start) => start.answer(answer, game),
             Screen::Pause(_) => pause::answer(answer, game),
             Screen::Multiplayer => multiplayer::answer(answer, game),
             Screen::Connecting => online::answer_connecting(answer, game),
@@ -284,7 +285,8 @@ impl Pages {
 
     pub fn open_start_screen(&mut self) {
         self.stack.clear();
-        self.open(Screen::Start);
+        self.open(Screen::Start(start::Start::new()));
+        self.menu.open(Some(start::Start::FOCUS));
     }
 
     /// Above the start screen. `is_asking` if the game is on the way to a server already.
@@ -311,7 +313,7 @@ impl Pages {
 
     /// Whether no drive has begun, though other pages may be open above the start screen.
     pub fn has_start_screen(&self) -> bool {
-        self.stack.first().is_some_and(|open| matches!(open.screen, Screen::Start))
+        self.stack.first().is_some_and(|open| matches!(open.screen, Screen::Start(_)))
     }
 
     /// Whether the steering wheel's page is open, and not only below another one.
@@ -600,7 +602,7 @@ mod tests {
     #[test]
     fn the_race_goes_on_behind_its_results_unless_the_player_pauses() {
         let mut pages = pages();
-        pages.open(Screen::Start);
+        pages.open(Screen::Start(start::Start::new()));
         assert!(pages.holds_the_car());
         pages.stack.clear();
         assert!(!pages.holds_the_car());

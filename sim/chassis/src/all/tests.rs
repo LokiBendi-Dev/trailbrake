@@ -70,6 +70,7 @@ fn sports_car() -> ChassisParams {
         ackermann: 0.0,
         steering_trail: 0.02,
         steering_arm: 0.13,
+        steering_feel: 1.0,
         drag: 0.38,
         side_drag: 1.8,
         drag_height: 0.5,
@@ -716,7 +717,7 @@ fn validity_catches_bad_numbers() {
     let good = sports_car();
     assert!(good.is_valid());
     let mut cases = 0;
-    for case in 0..18 {
+    for case in 0..19 {
         let mut bad = good.clone();
         match case {
             0 => bad.sprung_mass = f64::NAN,
@@ -737,10 +738,11 @@ fn validity_catches_bad_numbers() {
             14 => bad.ackermann = 9.0,
             15 => bad.side_drag = -1.0,
             16 => bad.drag_height = -0.5,
+            17 => bad.steering_feel = 1.5,
             _ => bad.drag_height = f64::INFINITY,
         }
         assert!(!bad.is_valid(), "case {case}");
         cases += 1;
     }
-    assert!(cases == 18);
+    assert!(cases == 19);
 }

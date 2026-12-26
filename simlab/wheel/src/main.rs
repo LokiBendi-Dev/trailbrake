@@ -1,9 +1,9 @@
 //! The car, driven through a steering wheel that pushes back and doesn't exist. Nobody who works on this has a real one,
 //! so these are the checks that stand in for it. How it feels, no program can tell.
 //!
-//!     wheel check       hands off at all speeds, standing, a wheel with the sign turned round, the setup's test of the
-//!                       motor, and laps
-//!     wheel time        how long the wheel's own part of a tick takes
+//!     wheel check [CAR]  hands off at all speeds, standing, a wheel with the sign turned round, the setup's test of the
+//!                        motor, and laps; with another car than the roadster, only what depends on the car, without laps
+//!     wheel time         how long the wheel's own part of a tick takes
 //!
 //! It exits with 1 if a limit isn't met. The limits are in docs/M3-WHEELS.md, section 4.
 
@@ -22,7 +22,8 @@ use wheel::Steering;
 fn main() -> ExitCode {
     let word = std::env::args().nth(1).unwrap_or_default();
     let read = |path: &str| std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{path}: {error}"));
-    let car_text = read(garage::CAR_FILE);
+    let other = std::env::args().nth(2);
+    let car_text = read(other.as_deref().unwrap_or(garage::CAR_FILE));
     let car = garage::load("", &car_text).unwrap();
     match word.as_str() {
         "check" => {
@@ -30,8 +31,11 @@ fn main() -> ExitCode {
             free::hands_off(&car, &mut report);
             free::standing(&car, &mut report);
             free::turned_round(&car, &mut report);
-            trial::trials(&mut report);
-            laps::laps(&car, &car_text, &mut report);
+            if other.is_none() {
+                trial::trials(&mut report);
+                // Along the practised line, which is the roadster's.
+                laps::laps(&car, &car_text, &mut report);
+            }
             if report.finish() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
         }
         "time" => {
@@ -39,14 +43,14 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         _ => {
-            eprintln!("usage: wheel check|time");
+            eprintln!("usage: wheel check [CAR]|time");
             ExitCode::from(2)
         }
     }
 }
 
 pub fn steering_of(car: &Car) -> Steering {
-    Steering { lock: car.chassis.steering_lock, arm: car.chassis.steering_arm }
+    Steering { lock: car.chassis.steering_lock, arm: car.chassis.steering_arm * car.chassis.steering_feel }
 }
 
 fn time(car: &Car) {

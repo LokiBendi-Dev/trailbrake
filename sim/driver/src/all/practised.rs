@@ -24,7 +24,7 @@ impl Origin {
     pub fn of(track: &str, car: &str) -> Origin {
         Origin {
             track: digest(track, &[("track", "name"), ("track", "start"), ("stands", ""), ("trees", "")]),
-            car: digest(car, &[("setup", ""), ("steady", ""), ("lively", "")]),
+            car: digest(car, &[("setup", ""), ("steady", ""), ("lively", ""), ("power_steering", "")]),
         }
     }
 }
