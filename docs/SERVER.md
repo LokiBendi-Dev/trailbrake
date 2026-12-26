@@ -36,6 +36,7 @@ To see whether it can be reached, run this from another network:
 - A 64-bit processor. `trailbrake-server --check` says whether yours drives right and is quick enough: a full server may take half of one core.
 - Under 100 MB of memory.
 - Up to 50 kB/s up for each player if twelve race close together, so 5 Mbit/s in all, and 1 Mbit/s down. Connections at home are often slower up than down.
+- About 34 kB/s up more for each broadcaster, see below.
 - Players notice a long way more than anything else. Up to 100 ms there and back is good.
 
 ## How a race comes about
@@ -45,6 +46,16 @@ Everybody drives freely at first. The race begins after `practice_minutes`, or a
 **With too few players, the computer can fill the grid.** Write `opponents = yes` in `server.txt`, and its drivers take the places that nobody has, up to `most_players`. Then one player is enough for a race. `strength`, from 0 to 100, says how quick they are, as in a race alone. They start behind the players, have no part in practice, and leave the road as soon as the results are shown. The race waits only for people. Who joins while it is on still gets in, and one of the computer's drivers gives up its place.
 
 Who loses the connection keeps their place for a while, and gets it back when the game reaches the server again.
+
+## Show the race to others
+
+Somebody can broadcast the race, for a stream or for friends. They join with "Join as broadcaster" on the page "Multiplayer", with the same version of the game, and see all cars from any camera, with graphics for viewers. They never have a car and take no player's place, and OBS or another program films their window.
+
+- **`most_casters`** in `server.txt` says how many may do so at once: 0 to 4, and usually 2. Everybody's table shows how many there are.
+- **Set a `caster_code` for a league.** Without one, anybody who knows the address can take these places. It has 8 to 32 letters, digits and signs, but no `#`. Give it only to those who broadcast.
+- **The code isn't encrypted on the way,** like everything else here. It keeps strangers out, but not somebody who listens in on the line. So don't use a password that you use elsewhere.
+- After five wrong codes from one network, the server listens to no further ones from there for ten seconds.
+- Broadcasters see what every player's game gets anyway, and nothing more. While nobody drives, the server rests, even if they are there.
 
 ## Options
 
@@ -77,5 +88,6 @@ If many inputs came "too late", the server or a connection is overloaded. A few 
 |---|---|
 | "The server doesn't answer" in the game | Is the server running? Do the address and the port match? Is the port open, for UDP and not for TCP? |
 | "The server has another version of the game" | Everybody needs the same download, the server too. |
+| "The server wants another code from whoever broadcasts" | The code has to be written just like `caster_code` in `server.txt`, small and capital letters too. The server reads that file only when it starts. |
 | The port is in use | Another server runs already. End it, or choose another port. |
 | "this computer drives in another way than the game" | Please report that, with the name of your processor. Nobody can play on such a server. |

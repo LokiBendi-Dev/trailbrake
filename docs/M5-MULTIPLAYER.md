@@ -80,7 +80,7 @@ UDP, with at most 1200 bytes in a packet, since larger ones get lost on some con
 | Rate with 12 cars, estimated | About 8 kB/s | About 33 kB/s, and up to 55 with the exact state each time |
 
 - **The compact state** has position (2 mm), velocity (4 mm/s), orientation, turn rate, wheel travel, wheel spin, tyre slip, wear and temperature, engine speed, gear and shift, and the last input. The memory of the driving aids is left out, which cost less than 1 cm at 150 ms.
-- **The board** has what changes rarely: names, setups, lap times, phase, results. It has a version number, the latest one counts, and it is repeated until the player confirms it. A large one goes in several packets.
+- **The board** has what changes rarely: names, setups, lap and sector times, phase, results. For the lap that somebody is on it says when that began, so it needn't change while the time runs. It has a version number, the latest one counts, and it is repeated until the player confirms it. A large one goes in several packets.
 - **The server sends the exact state without being asked** if an input came too late, after putting back, or if another car is within 50 m, since tow and contact then depend on both.
 - **A full server sends 3 to 5 Mbit/s.** Every rented server manages that, and many home connections.
 
@@ -109,7 +109,7 @@ UDP, with at most 1200 bytes in a packet, since larger ones get lost on some con
 |---|---|
 | 1. Hello | The game sends its version. The packet is filled up to 1200 bytes, and shorter ones are ignored, so the server never sends more than it got. |
 | 2. Proof of address | The server answers with a number made from the address, the time and a secret key, valid for 10 s, and keeps nothing. So made-up addresses can't fill it, and it can't be used to flood others. |
-| 3. Join | The game sends that number, the name and the setup's eight values |
+| 3. Join | The game sends that number, the name, and the setup's eight values, or in their place the code of whoever broadcasts |
 | 4. Accepted | It gets a place and a random 64-bit connection number, which is in every packet from then on |
 
 - **Versions:** the first bytes of a hello never change their layout. If the versions differ, the player sees both: "This server has version X, and your game has Y."
@@ -158,6 +158,15 @@ An Away place counts as taken. If a player comes back while the old connection s
 - **All these times count in ticks,** except those of a silent connection, which go by the clock.
 
 **Within a tick** the order is: leave, join, setup, put back, each by the number of the place. Then come the inputs, the step, and the change of phase.
+
+### Broadcasters
+
+They see the race and never drive. In the code they are casters, and [BROADCASTING.md](BROADCASTING.md) has their rules. The server keeps them in a list of their own, so nothing of the above changes with them, and the drivers' cars are the same to the last bit.
+
+- **They send** 16 times a second which version of the board they have, and get the same news as a player at the same rate, in turns 24 to 30 of the 32 ms. While the server rests, that is one packet a second.
+- **They are forgotten** after 5 s without a packet, or when they leave.
+- **Everything else that comes from them** is ignored and counted as strange.
+- **Wrong codes:** five from one household in 10 s, and then none from there is looked at until the 10 s are over.
 
 ### The computer's drivers
 
@@ -214,6 +223,8 @@ trailbrake-server --probe ADDRESS    asks a running server for its version and n
 | `port` | 47800, on IPv4 and IPv6. If it is taken, the server says so and ends. |
 | `most_players` | 12 |
 | `most_per_address` | 4, so that a household can play together |
+| `most_casters` | 2, from 0 to 4. They count apart from the players. |
+| `caster_code` | None. With one, only who knows it can broadcast. |
 | `practice_minutes` | 10, and 0 is practice without end |
 | `race_laps` | 5 |
 | `contact` | yes. With no, cars pass through each other and give no tow. |
@@ -225,7 +236,7 @@ trailbrake-server --probe ADDRESS    asks a running server for its version and n
 - **The log** goes to the standard output: who joined and left, laps, results, the longest tick, and counts of dropped packets.
 - **It comes with each release** as a download of its own on itch.io.
 
-**In the game,** the start screen has "Multiplayer", with fields for an address and a name, and the last eight servers. `--join ADDRESS` and `--player NAME` do the same from outside. `--name` is the window's title.
+**In the game,** the start screen has "Multiplayer", with fields for an address and a name, and the last eight servers. `--join ADDRESS` and `--player NAME` do the same from outside, and `--broadcast` with `--code CODE` joins as a broadcaster. `--name` is the window's title.
 
 ### The owner's server
 
