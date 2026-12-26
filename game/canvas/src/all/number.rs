@@ -3,7 +3,7 @@
 /// `value` with up to three `places` after the point, rounded to the nearest. It never gives "-0", and only a dash for
 /// a value that isn't finite. One beyond `greatest`, which has to be below a million, is
 /// shown as that, so the text never gets longer than its place.
-pub(super) fn fixed(value: f64, places: u32, greatest: f64) -> String {
+pub fn fixed(value: f64, places: u32, greatest: f64) -> String {
     let mut text = String::new();
     if !value.is_finite() {
         text.push('-');
@@ -27,7 +27,7 @@ pub(super) fn fixed(value: f64, places: u32, greatest: f64) -> String {
 }
 
 /// In place of a time that there isn't yet.
-pub(super) const NO_TIME: &str = "-:--.---";
+pub const NO_TIME: &str = "-:--.---";
 /// 99 hours, 59 minutes and so on, in ticks.
 const LONGEST: u64 = 359_999_999;
 
@@ -59,7 +59,7 @@ pub fn short(ticks: u64) -> String {
 }
 
 /// How much longer `ticks` is than `reference`, with its sign: +0.123, or -1:02.345 from a minute on.
-pub(super) fn difference(ticks: u64, reference: u64) -> String {
+pub fn difference(ticks: u64, reference: u64) -> String {
     let mut text = String::new();
     text.push(if ticks < reference { '-' } else { '+' });
     let size = ticks.abs_diff(reference);

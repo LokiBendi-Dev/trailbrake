@@ -258,7 +258,7 @@ impl<T: RaceTape> Engine for Racer<T> {
         for (number, runner) in self.contest.field().runners().iter().enumerate() {
             if number != self.player {
                 let snapshot = *runner.snapshot();
-                others.push(Seen { number, is_there: runner.is_on_road(), snapshot, solid: 1.0, laps: None });
+                others.push(Seen { number, is_there: runner.is_on_road(), snapshot, solid: 1.0, laps: None, details: None });
             }
         }
     }

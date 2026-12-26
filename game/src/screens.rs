@@ -6,6 +6,7 @@
 
 mod controls;
 mod end_race;
+mod graphics;
 mod laps;
 mod multiplayer;
 mod online;
@@ -40,6 +41,8 @@ pub enum Screen {
     /// On the way to a server, or after the connection has ended.
     Connecting,
     Settings(Sheet),
+    /// What viewers of a race see.
+    Graphics,
     /// The steering wheel's.
     Wheel,
     /// Of the car. `Game::setups` has what is chosen there.
@@ -125,6 +128,7 @@ impl Screen {
             Screen::Multiplayer => multiplayer::page(game),
             Screen::Connecting => online::connecting(game),
             Screen::Settings(sheet) => settings::page(sheet, game),
+            Screen::Graphics => graphics::page(game),
             Screen::Wheel => game.wheel.desk.page(),
             Screen::Setups { is_driving } => setups::page(*is_driving, game),
             Screen::Stopped => stopped::page(game),
@@ -147,6 +151,7 @@ impl Screen {
             Screen::Multiplayer => multiplayer::answer(answer, game),
             Screen::Connecting => online::answer_connecting(answer, game),
             Screen::Settings(sheet) => settings::answer(sheet, answer, game),
+            Screen::Graphics => graphics::answer(answer, game),
             Screen::Wheel => wheel::answer(answer, game),
             Screen::Setups { .. } => setups::answer(answer, game),
             Screen::Stopped => stopped::answer(answer),

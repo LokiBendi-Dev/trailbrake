@@ -137,7 +137,7 @@ impl Stage {
             rim: None,
             livery: None,
             has_display,
-            watch: self.shot.map(|shot| Watch { shot: Some(shot), is_missing: false, corner: Vec::new(), is_for_viewers: false }),
+            watch: self.shot.map(|shot| Watch { shot: Some(shot), is_missing: false, told: None }),
         };
         let painted = self.painter.paint(&seen, seconds, 60.0, self.size);
         let picture = &painted.picture;

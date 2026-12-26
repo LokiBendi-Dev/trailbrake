@@ -3,11 +3,12 @@
 
 use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
+use crate::captions::{Facts, Sectors};
 use crate::files::{self, stem, Making, NewCar};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
-use crate::painter::{graphics, livery, Look, Painted, Painter, Seen, Watch};
+use crate::painter::{graphics, livery, Look, Painted, Painter, Seen, Told, Watch};
 use crate::racing::{self, GridPlace, Prepared, RaceOptions, Ring};
 use crate::recording::{self, Label, Writer};
 use crate::rumble::Rumble;
@@ -20,7 +21,7 @@ use crate::wheel::Wheel;
 use crate::worn::Worn;
 use crate::{complain, say};
 use audio::Volumes;
-use hud::{Force, Race, Rival, Sector};
+use hud::{Force, Lights, Race, Rival, Sector};
 use input::{Control, Devices};
 use laps::{Film, Laps, Opening};
 use menu::{Answer, Device};
@@ -82,6 +83,9 @@ pub struct Game<'a> {
     pub watching: Watching,
     /// What the last look gave. `None` unless the player watches.
     sight: Option<Sight>,
+    /// All cars at the last look, and how quick each has been.
+    moment: Option<Moment>,
+    sectors: Sectors,
     fixed_cameras: Vec<Fixed>,
     /// What the keyboard calls the keys for watching.
     letters: Vec<(u32, String)>,
@@ -195,6 +199,8 @@ impl<'a> Game<'a> {
             is_show: false,
             watching: Watching::new(),
             sight: None,
+            moment: None,
+            sectors: Sectors::default(),
             fixed_cameras: Vec::new(),
             letters: Vec::new(),
             is_online: false,
@@ -307,10 +313,12 @@ impl<'a> Game<'a> {
     pub fn watch(&mut self, reading: &Reading, frame_time: f64) -> Reading {
         let followed = self.online.as_ref().and_then(|now| now.followed);
         self.sight = None;
+        self.moment = None;
         if !self.is_show && followed.is_none() {
             self.watching.forget_cars();
             return *reading;
         }
+        self.sectors.look(&self.others);
         let mut cars: Vec<Seat> = self.others.iter().map(seat).collect();
         // On a server, the session has already put one in the player's place.
         if let Some(number) = followed.filter(|number| !cars.iter().any(|car| car.number == *number)) {
@@ -325,20 +333,41 @@ impl<'a> Game<'a> {
         self.others.clone_from(&sight.others);
         let shown = Reading { previous: sight.previous, latest: sight.latest, laps: sight.laps, has_rolled_over: false, ..*reading };
         self.sight = Some(sight);
+        self.moment = Some(moment);
         shown
     }
 
-    fn watch_of_picture(&self) -> Option<Watch> {
+    /// `lights` are those of the race.
+    fn watch_of_picture(&self, race: Option<&RaceNow>, lights: Lights, length: f64) -> Option<Watch> {
         let sight = self.sight.as_ref()?;
         let name = self.players.iter().find(|(number, _)| *number == sight.number);
         let name = name.map_or(racing::name_of(sight.number, session::NOBODY), |(_, name)| name.clone());
         let letter = |key: u32| self.letters.iter().find(|(known, _)| *known == key).map_or(String::new(), |(_, name)| name.clone());
-        Some(Watch {
-            shot: sight.shot,
-            is_missing: sight.is_missing,
-            corner: self.watching.corner(&name, matches!(self.device, Device::Gamepad(_)), letter),
-            is_for_viewers: self.watching.extent() != Extent::All,
-        })
+        let story = race.zip(self.moment.as_ref()).map(|(race, moment)| {
+            Facts {
+                race,
+                gaps: self.standings.gaps(),
+                lights,
+                online: self.online.as_deref(),
+                moment,
+                names: &self.players,
+                track: &self.label.track_name,
+                length,
+                followed: sight.number,
+                rival: sight.rival,
+                latest: if sight.is_missing { None } else { Some(sight.latest) },
+                info: &self.info,
+                sectors: &self.sectors,
+            }
+            .story()
+        });
+        let is_pad = matches!(self.device, Device::Gamepad(_));
+        let told = story.map(|story| Told {
+            story,
+            choice: self.watching.graphics,
+            corner: if self.watching.extent() == Extent::All { Some(self.watching.corner(&name, is_pad, letter)) } else { None },
+        });
+        Some(Watch { shot: sight.shot, is_missing: sight.is_missing, told })
     }
 
     pub fn is_racing(&self) -> bool {
@@ -504,6 +533,7 @@ impl<'a> Game<'a> {
         self.is_race = matches!(next, Next::Race(_));
         self.is_show = matches!(next, Next::Show(_));
         self.watching.forget_cars();
+        self.sectors.forget();
         self.sight = None;
         self.is_online = matches!(next, Next::Online(_));
         self.online = None;
@@ -1156,17 +1186,18 @@ impl<'a> Game<'a> {
         }
         let has_ghost = self.settings.present().is_on(Setting::Ghost);
         let length = self.painter.track().as_ref().map_or(0.0, |track| track.info().length);
-        let watch = self.watch_of_picture();
         let standings = &mut self.standings;
         // Who watches sees the race of the car in the picture.
         let followed = self.sight.as_ref().map(|sight| sight.number);
         let angle = self.sight.as_ref().map_or(self.settings.present().choice(Setting::Camera), |sight| sight.angle);
         self.painter.set_angle(angle);
-        let has_display = has_display && !(watch.is_some() && self.watching.extent() == Extent::Nothing);
         let race_view = reading.race.map(|mut race| {
             race.player = followed.unwrap_or(race.player);
             standings.look(&race, &reading.latest, &self.others, length)
         });
+        let lights = race_view.as_ref().map_or(Lights::None, |view| view.lights);
+        let watch = self.watch_of_picture(reading.race.as_ref(), lights, length);
+        let has_display = has_display && !(watch.is_some() && self.watching.extent() == Extent::Nothing);
         let seen = match shown {
             Some(Shown { reading, aids, is_automatic, .. }) if self.has_guest => Seen {
                 reading,
@@ -1268,7 +1299,7 @@ impl<'a> Game<'a> {
 }
 
 fn seat(car: &OtherCar) -> Seat {
-    let OtherCar { number, previous, latest, solid, laps } = *car;
+    let OtherCar { number, previous, latest, solid, laps, .. } = *car;
     Seat { number, previous, latest, solid, laps }
 }
 

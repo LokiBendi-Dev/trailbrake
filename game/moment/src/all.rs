@@ -3,13 +3,15 @@
 //! Cameras go only by a `Moment` and never by where it comes from: a race on this computer, or one on a server. Nothing here
 //! reads a clock.
 
+mod gaps;
 #[cfg(test)]
 mod tests;
 mod watched;
 
 use math::{clamp, Vec3, FORWARD};
-use tb_types::{LapTimes, Snapshot};
+use tb_types::{LapTimes, Snapshot, SurfaceKind};
 
+pub use gaps::Gaps;
 pub use watched::Watched;
 
 /// One car that is on the road.
@@ -50,6 +52,13 @@ impl Car {
         } else {
             self.latest.body.position
         }
+    }
+
+    /// It stands on the ground, and none of its wheels is over the track, as in the rules for laps.
+    pub fn is_off(&self) -> bool {
+        let wheels = &self.latest.wheels;
+        wheels.iter().any(|wheel| wheel.is_touching())
+            && wheels.iter().all(|wheel| !matches!(wheel.surface, SurfaceKind::Asphalt | SurfaceKind::Kerb))
     }
 
     fn heading(&self) -> Vec3 {

@@ -117,8 +117,14 @@ impl Engine for Show {
     fn see_others(&self, others: &mut Vec<Seen>) {
         others.clear();
         for (number, (runner, timer)) in self.contest.field().runners().iter().zip(&self.timers).enumerate() {
-            let laps = Some(timer.times());
-            others.push(Seen { number, is_there: runner.is_on_road(), snapshot: *runner.snapshot(), solid: 1.0, laps });
+            others.push(Seen {
+                number,
+                is_there: runner.is_on_road(),
+                snapshot: *runner.snapshot(),
+                solid: 1.0,
+                laps: Some(timer.times()),
+                details: Some(timer.details()),
+            });
         }
     }
 

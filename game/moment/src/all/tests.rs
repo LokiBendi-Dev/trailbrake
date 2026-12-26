@@ -170,3 +170,15 @@ fn one_that_comes_the_other_way_is_no_rival() {
     // In a hairpin, those who are in a fight look like that for a moment.
     assert!(now.rival(1, Some(3)) == Some(3));
 }
+
+#[test]
+fn a_car_is_off_with_no_wheel_on_the_track() {
+    let mut one = car(0, 0.0);
+    assert!(!one.is_off());
+    for wheel in &mut one.latest.wheels {
+        wheel.surface = SurfaceKind::Grass;
+    }
+    assert!(one.is_off());
+    one.latest.wheels[2].surface = SurfaceKind::Kerb;
+    assert!(!one.is_off());
+}

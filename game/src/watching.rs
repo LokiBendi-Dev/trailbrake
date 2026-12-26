@@ -4,6 +4,7 @@
 //! the sound then get the car that is watched in place of the session's.
 
 use crate::cameras::Fixed;
+use caption::{Choice, GRAPHICS};
 use math::{clamp, vec3, Vec3, UP, ZERO};
 use moment::{Car, Moment, Watched};
 use session::OtherCar;
@@ -71,6 +72,7 @@ const KEY_B: u32 = 5;
 const KEY_D: u32 = 7;
 const KEY_E: u32 = 8;
 const KEY_F: u32 = 9;
+const KEY_G: u32 = 10;
 const KEY_H: u32 = 11;
 const KEY_I: u32 = 12;
 const KEY_N: u32 = 17;
@@ -79,6 +81,8 @@ const KEY_Q: u32 = 20;
 const KEY_S: u32 = 22;
 const KEY_V: u32 = 25;
 const KEY_W: u32 = 26;
+/// F1 to F8, one for each graphic.
+const GRAPHIC_KEYS: std::ops::RangeInclusive<u32> = 58..=65;
 /// 1 to 9 and 0.
 const DIGITS: std::ops::RangeInclusive<u32> = 30..=39;
 const RIGHT_ARROW: u32 = 79;
@@ -105,8 +109,8 @@ const LETTERS: [(u32, &str); 6] = [
 ];
 
 /// All that the corner names.
-pub const KEYS: [u32; 13] =
-    [KEY_B, KEY_V, KEY_H, KEY_F, KEY_O, KEY_N, KEY_I, KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E];
+pub const KEYS: [u32; 14] =
+    [KEY_B, KEY_V, KEY_H, KEY_F, KEY_O, KEY_N, KEY_G, KEY_I, KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E];
 
 /// What of the display is in the picture.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -131,6 +135,8 @@ pub struct Watching {
     watched: Watched,
     camera: Camera,
     extent: Extent,
+    /// Those that viewers see.
+    pub graphics: Choice,
     wishes: Vec<Wish>,
     free: Free,
     /// Of the helicopter, in rad.
@@ -150,6 +156,8 @@ pub struct Sight {
     /// Without it, the camera is on the car, at `angle`.
     pub shot: Option<Shot>,
     pub angle: usize,
+    /// The number of the car that this one fights with.
+    pub rival: Option<usize>,
     /// The car isn't on the road, and the picture shows where it was.
     pub is_missing: bool,
     /// All cars but this one.
@@ -171,6 +179,7 @@ impl Watching {
             watched: Watched::new(),
             camera: Camera::Beside,
             extent: Extent::All,
+            graphics: Choice::ALL,
             wishes: Vec::new(),
             free: Free::new(),
             bearing: 0.0,
@@ -239,8 +248,10 @@ impl Watching {
             KEY_O => self.go_through(&CAMERAS[6..10], 1),
             KEY_N => self.turn_to(Camera::Free),
             KEY_I => self.next_extent(),
+            KEY_G => self.graphics.switch_gaps(),
             LEFT_ARROW => self.wishes.push(Wish::NextCar { is_ahead: true }),
             RIGHT_ARROW => self.next_car(),
+            _ if GRAPHIC_KEYS.contains(&scancode) => self.graphics.switch(GRAPHICS[(scancode - GRAPHIC_KEYS.start()) as usize]),
             _ if DIGITS.contains(&scancode) => self.wishes.push(Wish::Place((scancode - DIGITS.start()) as usize)),
             _ => return self.is_free() && WAYS.iter().any(|(one, other)| [*one, *other].contains(&scancode)),
         }
@@ -294,6 +305,7 @@ impl Watching {
             previous: Snapshot { epoch: self.epoch, ..from },
             latest: Snapshot { epoch: self.epoch, ..car.latest },
             laps: car.laps,
+            rival: self.watched.rival(),
             is_missing: self.watched.is_missing(),
             others,
         })
@@ -333,10 +345,11 @@ impl Watching {
         let alone = if self.camera.shows_two() && self.watched.rival().is_none() { ", but nobody is near" } else { "" };
         let mut lines = vec![format!("{name}: {}{alone}", self.camera.name())];
         if is_pad {
-            lines.push(String::from("D-pad: car and camera. Left stick pressed: free camera. Right stick pressed: display"));
+            lines.push(String::from("D-pad: car and camera. Left stick pressed: free camera. Right stick pressed: display. Graphics: in the pause"));
         } else {
             let cameras: Vec<String> = LETTERS.iter().map(|(key, what)| format!("{} {what}", letter(*key))).collect();
-            lines.push(format!("Arrows or 1 to 0: car. {}. {} display", cameras.join(", "), letter(KEY_I)));
+            let (gaps, extent) = (letter(KEY_G), letter(KEY_I));
+            lines.push(format!("Arrows or 1 to 0: car. {}. F1 to F8 graphics, {gaps} gaps, {extent} display", cameras.join(", ")));
         }
         if self.is_free() {
             lines.push(if is_pad {
@@ -352,7 +365,7 @@ impl Watching {
 
 fn other_car(car: &Car) -> OtherCar {
     let Car { number, previous, latest, solid, laps } = *car;
-    OtherCar { number, previous, latest, solid, laps }
+    OtherCar { number, previous, latest, solid, laps, details: None }
 }
 
 /// The free camera's speed in m/s, and that with Shift.
@@ -633,6 +646,17 @@ mod tests {
             press(&mut watching, KEY_I);
             assert!(watching.extent() == expected && corner(&watching).is_empty() == (expected != Extent::All));
         }
+    }
+
+    #[test]
+    fn each_graphic_has_a_key() {
+        let mut watching = Watching::new();
+        for (graphic, key) in GRAPHICS.into_iter().zip(58..) {
+            assert!(press(&mut watching, key) && !watching.graphics.has(graphic));
+            assert!(press(&mut watching, key) && watching.graphics == Choice::ALL);
+        }
+        assert!(press(&mut watching, KEY_G) && watching.graphics.gap_to == caption::GapTo::Ahead);
+        assert!(GRAPHIC_KEYS.count() == GRAPHICS.len() && !press(&mut watching, 66));
     }
 
     #[test]

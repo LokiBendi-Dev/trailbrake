@@ -1,6 +1,6 @@
 //! The pause.
 
-use super::{controls, end_race, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
+use super::{controls, end_race, graphics, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
 use super::player::Player;
 use crate::game::Game;
 use menu::{Answer, Id, Item, Page};
@@ -17,6 +17,7 @@ const SETUP: Id = 7;
 const LAPS: Id = 8;
 const WATCH: Id = 9;
 const FORCE: Id = 10;
+const GRAPHICS: Id = 11;
 
 pub struct Pause {
     /// The focus or the gamepad was lost, and nobody asked for a pause.
@@ -65,6 +66,7 @@ impl Pause {
         let items = vec![
             Item::button(CONTINUE, "Continue"),
             Item::button(AGAIN, "Start again").with_help("Another race, from the grid."),
+            graphics::entry(GRAPHICS),
             Item::button(SETTINGS, "Settings"),
             Item::button(START_SCREEN, "Start screen").with_help("Ends this race."),
             Item::button(QUIT, "Quit"),
@@ -126,6 +128,7 @@ pub(super) fn answer(answer: &Answer, game: &mut Game) -> Step {
             game.open_setups();
             Step::Open(Screen::Setups { is_driving: true })
         }
+        Answer::Chosen(GRAPHICS) => Step::Open(Screen::Graphics),
         Answer::Chosen(LAPS) => Step::Open(Screen::Laps),
         Answer::Chosen(WATCH) => match game.laps.this_drive() {
             Some(film) => Step::Open(Screen::Player(Box::new(Player::new("This drive", film, game.painter.body())))),

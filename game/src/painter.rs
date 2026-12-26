@@ -1,6 +1,7 @@
 //! All that turns a reading into a frame, and what the GPU has for it.
 
-use hud::{Force, Hud, Race, RaceView, Style, Table};
+use caption::{Captions, Choice, Graphic, Story};
+use hud::{Corner, Force, Hud, Race, RaceView, Style, Table};
 use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
@@ -63,6 +64,8 @@ pub struct Painter {
     pub style: Style,
     /// The player wants to see the radar.
     pub has_radar: bool,
+    /// For viewers of a race.
+    captions: Captions,
 }
 
 /// What one frame shows.
@@ -93,6 +96,7 @@ impl Painter {
             posts: Vec::new(),
             style: Style { is_mph: false, has_frame_rate: true, throttle: String::new() },
             has_radar: true,
+            captions: Captions::new(letters),
         };
         painter.own.set_up(&painter.scenery, &painter.outline);
         Ok(painter)
@@ -113,6 +117,7 @@ impl Painter {
         self.posts = track.posts();
         self.track = Some(track);
         self.scenery = scenery;
+        self.captions.set_map(&outline);
         self.outline = outline;
         self.own.set_up(&self.scenery, &self.outline);
     }
@@ -259,13 +264,7 @@ impl Painter {
         look.hud.set_laps(seen.laps, Some(seen.reading.details.laps));
         look.hud.set_race(seen.race);
         look.hud.set_race_view(seen.race_view.clone());
-        // From beside the track, one sees by oneself who is beside whom, and viewers don't drive.
-        let has_no_radar = |watch: &Watch| watch.shot.is_some() || watch.is_for_viewers;
-        let around = if seen.watch.as_ref().is_some_and(has_no_radar) { &[] } else { seen.others };
-        let has_radar = self.has_radar || around.len() < seen.others.len();
-        look.hud.set_radar(if has_radar { Some(nearby::radar(latest, around)) } else { None });
-        look.hud.set_corner(seen.watch.as_ref().map_or(Vec::new(), |watch| watch.corner.clone()));
-        look.hud.set_for_viewers(seen.watch.as_ref().is_some_and(|watch| watch.is_for_viewers));
+        look.hud.set_radar(if self.has_radar { Some(nearby::radar(latest, seen.others)) } else { None });
         look.hud.set_aids(seen.aids, latest);
         look.hud.set_automatic(seen.is_automatic);
         look.hud.set_force(seen.force);
@@ -273,7 +272,17 @@ impl Painter {
         look.hud.set_table(seen.table.clone());
         let eye = look.viewer.eye().unwrap_or(ZERO);
         look.hud.set_tags(online::tags(seen.names, seen.others, *share, &picture.camera, eye, size));
-        let quads = if seen.has_display { look.hud.quads(latest, *phase, frames_per_second, size) } else { Vec::new() };
+        let quads = match seen.watch.as_ref().and_then(|watch| watch.told.as_ref()) {
+            Some(told) => {
+                // Also while nobody sees them, since they go by what has just happened.
+                self.captions.look(told.story.clone(), camera_time);
+                if seen.has_display { told_quads(&self.captions, &look.hud, told, frames_per_second, size) } else { Vec::new() }
+            }
+            None => {
+                self.captions.forget();
+                if seen.has_display { look.hud.quads(latest, *phase, frames_per_second, size) } else { Vec::new() }
+            }
+        };
         Painted { picture, quads }
     }
 }
@@ -310,9 +319,26 @@ pub struct Watch {
     /// The camera, unless it is on the car.
     pub shot: Option<Shot>,
     pub is_missing: bool,
-    /// For the one at the keys alone.
-    pub corner: Vec<String>,
-    pub is_for_viewers: bool,
+    /// In place of the driver's display. `None` without a race.
+    pub told: Option<Told>,
+}
+
+/// What viewers read.
+pub struct Told {
+    pub story: Story,
+    pub choice: Choice,
+    /// For the one at the keys alone, with the notices. `None` if the picture is for others.
+    pub corner: Option<Vec<String>>,
+}
+
+fn told_quads(captions: &Captions, hud: &Hud, told: &Told, frames_per_second: f64, size: (u32, u32)) -> Vec<Quad> {
+    // Below all else, since they belong to the world.
+    let mut quads = if told.choice.has(Graphic::Tags) { hud.names(size) } else { Vec::new() };
+    let corner = told.corner.as_ref().map(|texts| hud.corner(texts, frames_per_second, captions.sides(size), size));
+    let Corner { quads: others, top, bottom } = corner.unwrap_or(Corner { quads: Vec::new(), top: 0.0, bottom: 0.0 });
+    quads.extend(captions.quads(&told.choice, size, top, bottom));
+    quads.extend(others);
+    quads
 }
 
 impl Look {

@@ -279,7 +279,7 @@ pub fn set_up(stage: &mut Stage, view: &View) -> Result<Snapshot, String> {
     let mut others = Vec::with_capacity(view.others.len());
     for (number, by) in view.others.iter().enumerate() {
         let latest = stand(stage, point + facing * by.distance + left * by.offset)?;
-        others.push(OtherCar { number, previous: latest, latest, solid: 1.0, laps: None });
+        others.push(OtherCar { number, previous: latest, latest, solid: 1.0, laps: None, details: None });
     }
     stage.others = others;
     stand(stage, point)

@@ -117,7 +117,8 @@ pub fn table(now: &OnlineNow, race: &Option<RaceNow>) -> Option<Table> {
     Some(Table { title: board.name.clone(), note: note(board, now.tick), rows })
 }
 
-fn note(board: &Board, tick: u64) -> String {
+/// What goes on or comes next.
+pub fn note(board: &Board, tick: u64) -> String {
     let count = |number: u32, what: &str| format!("{number} {what}{}", if number == 1 { "" } else { "s" });
     match (board.phase, seconds_left(board, tick)) {
         (Phase::Race, _) => count(board.laps, "lap"),

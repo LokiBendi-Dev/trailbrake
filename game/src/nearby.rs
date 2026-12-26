@@ -124,7 +124,7 @@ mod tests {
     }
 
     fn other(snapshot: Snapshot) -> OtherCar {
-        OtherCar { number: 3, previous: snapshot, latest: snapshot, solid: 1.0, laps: None }
+        OtherCar { number: 3, previous: snapshot, latest: snapshot, solid: 1.0, laps: None, details: None }
     }
 
     /// Of one car so far ahead and to the left of the player's, both along x.

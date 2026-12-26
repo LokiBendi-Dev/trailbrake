@@ -1,6 +1,6 @@
 # Broadcasting: showing a race to others
 
-Status: the owner decided the open questions on 2026-12-26, see section 7. Steps 1 to 3 come first, and then the owner looks again. Step 1 is built, and what it showed stands in section 8. The rest isn't.
+Status: the owner decided the open questions on 2026-12-26, see section 7. Steps 1 to 3 come first, and then the owner looks again. Steps 1 and 2 are built, and what they showed stands in sections 8 and 9. The rest isn't.
 
 ## Overview
 
@@ -199,7 +199,7 @@ Loudness, dulling and the change of pitch as a car passes go by the camera, and 
 |---|---|---|
 | `game/moment`, new | `Moment`, gaps between any two cars (moved from `game/src`), what happened | `types`, `sim/math` |
 | `game/timeline`, new | Paths of all cars, delay, replays, the film's file | `sim/trace`, `game/moment` |
-| `game/caption`, new | Graphics for viewers | `game/canvas`, `game/moment` |
+| `game/caption`, new | Graphics for viewers, from a `Story` that `game/src/captions.rs` tells | `game/canvas`, `types`, `sim/math` |
 | `game/director`, new | From moments to a car and a camera. No clock and no random numbers, so that the same race gives the same cuts. | `game/moment` |
 | `game/feed`, new | Requests and answers as bytes, and the desk's page | `game/moment` |
 | `game/view` | Cameras that don't hang on one car, details by size in the picture | as now |
@@ -273,3 +273,14 @@ Built on 2026-12-26 on a Mac.
 - **The time for the graphics card isn't settled.** The Mac was busy whenever it was measured, and "pack", the twelve close cars of today, took 7.9 to 10.0 ms in place of 7.1. The new cameras took from 8% less than "pack" to 16% more in the same runs. So some may lie a little over the limit. `--measure` has them by name, and a quiet Mac has to tell.
 - **Seen on the way:** on the long straight, the camera beside the track is so far away that the haze makes the cars pale.
 - **Still to do:** filming the window with OBS, by the owner. `ci.sh` and the proofs, for `game/moment`, `game/session`, `game/view`, `game/hud` and `sim/track`.
+
+## 9. What step 2 showed
+
+Built on 2026-12-26 on a Mac.
+
+- **All graphics are there but REPLAY,** and take the place of the driver's display for whoever watches. `F1` to `F8` switch each one, `G` changes the gaps between "to the leader" and "to the car ahead", and `I` hides first what only the one at the keys needs and then everything. The page "Graphics" in the pause has the same switches, for a gamepad and for keyboards whose F keys do something else. The choice lasts until the game ends.
+- **Tests:** in seven sizes of windows, no graphic covers another one, with twelve cars and the longest names, before, during and after a race. The gaps are within 2 ms of the times between cars that drive at a known distance. Numbers and names as a hostile server might send them do no harm.
+- **Held still to be read:** gaps change twice a second, and "off" stays for 1.5 s. A fight begins below 1.5 s between two neighbours in the order and ends above 2.5 s.
+- **Results:** at the end of a race on this computer, the page with the results opens as before and covers the picture. The results for viewers appear on a server, where nothing opens.
+- **On a server,** lap times come from the server, and sector times and the running lap time are missing until step 3.
+- **Still to do:** `ci.sh` and the proofs, for `game/caption`, `game/canvas`, `game/moment`, `game/session` and `game/hud`.

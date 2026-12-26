@@ -4,6 +4,7 @@
 
 mod bodywork;
 mod cameras;
+mod captions;
 mod files;
 mod game;
 mod loading;

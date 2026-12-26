@@ -16,7 +16,6 @@ mod laps;
 mod map;
 mod messages;
 mod notice;
-mod number;
 mod race;
 mod race_view;
 mod radar;
@@ -27,15 +26,14 @@ mod tags;
 mod tests;
 mod tyre;
 
-use canvas::{cleaned, Canvas, Sheet};
+use canvas::{cleaned, Canvas, Map, Sheet};
 use lamps::Lamps;
 use laps::Finished;
-use map::Map;
 use math::Vec3;
 use revs::Revs;
 use tb_types::{Aids, CarInfo, Lap, LapTimes, Phase, Quad, Snapshot, Texture};
 
-pub use number::{clock, short};
+pub use canvas::{clock, short};
 pub use race::{Race, Rival, Sector};
 pub use race_view::{Dot, Lights, RaceView, LAMPS};
 pub use radar::{Nearby, Radar};
@@ -74,8 +72,6 @@ pub struct Hud {
     tags: Vec<Tag>,
     table: Option<Table>,
     force: Option<Force>,
-    corner: Vec<String>,
-    is_for_viewers: bool,
 }
 
 /// What a steering wheel's motor does.
@@ -85,6 +81,14 @@ pub struct Force {
     pub share: f64,
     /// The car wants more than that.
     pub is_at_limit: bool,
+}
+
+/// See `Hud::corner`.
+pub struct Corner {
+    pub quads: Vec<Quad>,
+    /// How much of the window it takes in the middle, from the top and from the bottom, in pixels.
+    pub top: f64,
+    pub bottom: f64,
 }
 
 /// The height of the window that the design is made for.
@@ -112,8 +116,6 @@ impl Hud {
             tags: Vec::new(),
             table: None,
             force: None,
-            corner: Vec::new(),
-            is_for_viewers: false,
         }
     }
 
@@ -193,17 +195,6 @@ impl Hud {
         self.table = table;
     }
 
-    /// What only the one at the keys has to know while others watch, until the next call. Each text is a line of its own,
-    /// or two.
-    pub fn set_corner(&mut self, texts: Vec<String>) {
-        self.corner = texts;
-    }
-
-    /// Whether the picture is for others, who have nothing from the notices. It isn't in a new display.
-    pub fn set_for_viewers(&mut self, is_for_viewers: bool) {
-        self.is_for_viewers = is_for_viewers;
-    }
-
     /// Points of the track's centreline in the world, in the order of driving. The first is on the start line, and the
     /// last is joined to it. Some hundred are enough. Without any, there is no map.
     pub fn set_map(&mut self, outline: Vec<Vec3>) {
@@ -227,7 +218,7 @@ impl Hud {
         if let Some(table) = &self.table {
             table::draw(&mut canvas, table, scale);
         }
-        if self.style.has_frame_rate && !self.is_for_viewers {
+        if self.style.has_frame_rate {
             gauges::frame_rate(&mut canvas, frames_per_second, scale);
         }
         if let Some(view) = &self.race_view {
@@ -238,7 +229,7 @@ impl Hud {
         }
         if let Some(map) = &self.map {
             let others = self.race_view.as_ref().map_or(&[][..], |view| &view.dots);
-            map.draw(&mut canvas, snapshot.body.position, others, scale);
+            map::draw(map, &mut canvas, snapshot.body.position, others, scale);
         }
         if phase == Phase::Running {
             let above = match &self.race_view {
@@ -247,14 +238,38 @@ impl Hud {
                 _ => 0.0,
             };
             let at_the_sides = self.table.as_ref().map_or(0.0, table::bottom);
-            let top = if self.is_for_viewers { 0.0 } else { self.draw_notice(&mut canvas, above, at_the_sides, scale) };
+            let top = self.draw_notice(&mut canvas, above, at_the_sides, scale);
             if snapshot.is_stalled {
                 let radar = self.radar.as_ref().map_or(0.0, |radar| scale * radar::bottom(radar, math::divide_or(width, scale, 0.0)));
                 messages::stalled(&mut canvas, scale, top.max(radar), &self.style.throttle);
             }
         }
-        corner::draw(&mut canvas, &self.corner, scale);
         canvas.into_quads()
+    }
+
+    /// The names above other cars alone, for whoever watches a race and has no other display of a driver's.
+    pub fn names(&self, size: (u32, u32)) -> Vec<Quad> {
+        let (width, height) = (size.0 as f64, size.1 as f64);
+        let mut canvas = Canvas::new(&self.sheet, self.letters, width, height);
+        tags::draw(&mut canvas, &self.tags, (height / DESIGN_HEIGHT).min(width / gauges::WIDTH));
+        canvas.into_quads()
+    }
+
+    /// What only the one at the keys has to know while others watch: the notice, and at the bottom these texts, each a line
+    /// of its own or two. `at_the_sides` is how far down the left and the right are taken, in pixels.
+    pub fn corner(&self, texts: &[String], frames_per_second: f64, at_the_sides: f64, size: (u32, u32)) -> Corner {
+        let (width, height) = (size.0 as f64, size.1 as f64);
+        let mut canvas = Canvas::new(&self.sheet, self.letters, width, height);
+        let scale = (height / DESIGN_HEIGHT).min(width / gauges::WIDTH);
+        let mut texts = texts.to_vec();
+        if let (Some(first), true) = (texts.first_mut(), self.style.has_frame_rate) {
+            first.push_str(&format!("  ({} fps)", canvas::fixed(frames_per_second, 0, 9999.0)));
+        }
+        let lowest = self.draw_notice(&mut canvas, 0.0, math::divide_or(at_the_sides, scale, 0.0), scale);
+        // Else it is below what is at the sides, where nothing else is in the middle.
+        let top = if notice::is_at_top(math::divide_or(width, scale, 0.0)) { lowest } else { 0.0 };
+        let bottom = corner::draw(&mut canvas, &texts, scale);
+        Corner { quads: canvas.into_quads(), top, bottom }
     }
 
     /// The notice alone, and how far down from the top it reaches in pixels, which is 0 if there is none.

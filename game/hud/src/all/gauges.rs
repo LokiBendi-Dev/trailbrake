@@ -1,7 +1,7 @@
 //! What is on the screen while driving. Numbers here are units of the design: see `Grid`.
 
 use super::lamps;
-use super::number::fixed;
+use canvas::fixed;
 use super::tyre::{self, Grip, Warmth};
 use super::{Force, Hud};
 use canvas::{faded, Align, Area, Canvas, Colour, Grid, DIAL_INNER};

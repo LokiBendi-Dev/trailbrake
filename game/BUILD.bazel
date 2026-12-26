@@ -4,6 +4,7 @@ _DEPS = [
     "//backend/tb_backend",
     "//game/audio",
     "//game/canvas",
+    "//game/caption",
     "//game/hud",
     "//game/input",
     "//game/laps",
