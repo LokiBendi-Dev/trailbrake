@@ -150,9 +150,25 @@ static SDL_JoystickID attach(SDL_JoystickType type, int axes, const char *name) 
     return id;
 }
 
+// Until the eyes have looked at it once. As they start, they ask the system for a high priority, and on a Linux desktop
+// that takes over 20 ms, by D-Bus. The device counts as absent until then.
+static void await_look(uint32_t device) {
+    TbWheelAxes all[TB_MAX_WHEELS];
+    for (int i = 0; i < 1000; i++) {
+        CHECK(tb_wheel_swap(0.0f, all) == TB_OK);
+        for (size_t j = 0; j < TB_MAX_WHEELS; j++) {
+            if (all[j].device == device) return;
+        }
+        wait_ms(1);
+    }
+    fprintf(stderr, "nobody looked at device %u\n", device);
+    CHECK(false);
+}
+
 static uint32_t attach_wheel(void) {
     const SDL_JoystickID id = attach(SDL_JOYSTICK_TYPE_WHEEL, 3, "Stand-in wheel");
     CHECK(await(TB_EVENT_WHEEL_ADDED).device == id);
+    await_look(id);
     return id;
 }
 
