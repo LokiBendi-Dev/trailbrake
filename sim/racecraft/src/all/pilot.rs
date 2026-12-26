@@ -316,7 +316,7 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
             }
         }
         if least < WIDTH + 0.2 + rival.future.wide {
-            look.most = look.most.min(follow(gap, its_speed, speed));
+            look.most = look.most.min(follow(gap, its_speed, speed, rival.future.is_guess));
         }
     }
     look

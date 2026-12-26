@@ -372,8 +372,35 @@ A car that is 3% quicker gets past in 48 of 50 runs without a contact, where 45 
 - **Alone, an opponent was 0.07 s later than full throttle after 60 m,** since it only began to press the pedal when the lights went out, and lifted before the first shift. Now it holds the throttle down up to 20 m/s, unless a car is in its way.
 - **A field of strength 100 gets away on time.** Below that each driver comes later, by up to 0.2 s at strength 0.
 - **`races starts` times it:** 4.625 s for 60 m at full throttle and at strength 100, and 4.825 s at strength 0.
-- **It is no defence.** The owner's own lines and speeds, from six recorded races, were driven again in 72 starts. By the first bend they won 0.1 places instead of 0.3, and by the end of the third bend 1.4 instead of 1.6, with an uncertainty of 0.25. So defending is still to be done.
+- **It is no defence.** The owner's own lines and speeds, from six recorded races, were driven again in 72 starts. By the first bend they won 0.1 places instead of 0.3, and by the end of the third bend 1.4 instead of 1.6, with an uncertainty of 0.25. The next section is about that.
 - **Limits:** all hold in the 50 races from seed 101, where 14 of 728 pairs hit each other in a bend. Over all runs that were made it is 2.5%, and it was about 2.1% before. Two small runs were above the 4% that are allowed, with 3 of 33 and 1 of 14. So few pairs say little, so since 2026-12-26 only a run of 50 races or more judges this limit, and the others print the number. The quick check of `ci.sh` therefore doesn't notice if it gets worse: run `tools/check_races` without `--few` after a change to the opponents. The table above is from before this change.
+
+**Defending, changed on 2026-12-26.** The cause wasn't a missing move. The cars stand 8 m apart on the grid, but each wanted 0.9 m and 0.3 s of room to the next one, which is 17 m from middle to middle at 40 m/s. So the field braked and lifted for each other on the way to the first bend, down to 27 to 31 m/s, while whoever came from behind drove past at 40.
+
+- **An opponent follows another opponent at 0.15 s now,** and takes the missing metres back more gently, with 0.7 of a m/s for each m instead of 1.5. It may, since they tell each other where they will be. Behind a person, and behind a car that slides, all is as before.
+- **`races starts 120` measures it,** with an attacker that has a line of its own and goes for the open side. It starts behind up to 11 opponents of strength 100:
+
+| Places lost by | Before | Now |
+|---|---|---|
+| 240 m, before the first bend | 0.55 ± 0.07 | 0.08 ± 0.05 |
+| 494 m, after it | 0.93 ± 0.11 | 0.22 ± 0.06 |
+| 660 m, before the second one | 1.37 ± 0.13 | 0.54 ± 0.07 |
+| 942 m, after the third one | 2.00 ± 0.13 | 0.97 ± 0.08 |
+
+- **Checked with other starts too,** since the numbers were found on some of those above. In 120 starts from seed 300, a similar attacker won 0.70 ± 0.16 places less than before, and the owner's own six lines won 0.75 ± 0.15 less.
+- **The attacker touches somebody more often.** It hit a car ahead 26 times above 2 m/s, and 24 times before. It touched one level with it or behind 13 times, and 5 times before, at up to 7.0 m/s. Those were looked at one by one: each time it was on its way across the road, towards a car beside it or just behind. It is beside others for longer now.
+- **What didn't help enough,** as the difference in places by 942 m over 48 starts, for the scripted attacker and for the owner's lines. Half a place was the least that was worth it:
+
+| Tried | Scripted | Owner's lines |
+|---|---|---|
+| Tuck in behind if less than half alongside at the braking point | -0.17 ± 0.16 | +0.08 ± 0.14 |
+| One early move to the open side, also into the first bend | -0.19 ± 0.27 | -0.12 ± 0.19 |
+| Both | -0.35 ± 0.25 | -0.08 ± 0.19 |
+
+- Added to the shorter distance, they gained nothing either. With 0.1 s instead of 0.15 s, one of 20 races had a contact of 5.65 m/s between two opponents, above the limit.
+- **A hard stop in front of a row of opponents** is as safe as before: in 384 stops, the one who stops was hit above 2 m/s 4 times, and 6 times before.
+- **Limits:** the whole of `tools/check_races` passes. In the 50 races from seed 101 there are 0.20 contacts a race after the first bend, the hardest at 4.57 m/s, and 15 of 1175 pairs hit each other in a bend. In 50 more from seed 401, on which nothing was chosen, it is 0.14, 3.54 m/s and 11 of 1184.
+- `tools/check_races` now fails if the attacker wins more than 1.5 places on average over 100 starts.
 
 **Limits for step 6.** `tools/check_races` drives 50 races of 12 cars over 5 laps, with fixed seeds, mixed grids and live tyres. That is about half an hour of computing, so races run side by side. `ci.sh` drives four. In each race, one car is a stranger: it has another line and brakes earlier, and the others know as little about it as about the player.
 

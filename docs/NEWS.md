@@ -10,6 +10,7 @@ Each release has a section here, the newest first, written for the people who te
 - **Watch a race.** On the page for races, "Watch a race" lets up to twelve of the computer's drivers race without you. Choose any car, and look on from beside the track, from a helicopter, from fixed cameras, from on board, at two cars that fight, or fly a camera yourself. The keys stand at the bottom of the picture, and `I` hides them. The same cameras are there when you watch on a server.
 - **Graphics as on television** when you watch: the order with all gaps, names, fights, sector times, the followed car's pedals and tyres, and a map. `F1` to `F8` or the page "Graphics" in the pause switch each one off, for your stream or if you have your own.
 - **The computer's drivers get away faster.** The strongest keep up with you off the line, and the weaker ones react a little later. Races that you recorded with an older version can't be played any more.
+- **They are harder to pass at the start.** They stay close together on the way to the first bends, where they used to brake for each other and let you drive past.
 - Whoever joins during a race still gets in and watches, as before.
 - All need the new version, the server too.
 - **Clouds in the sky,** which paint and glass mirror. The road no longer looks like a patchwork of tiles, and forests stand on the horizon.

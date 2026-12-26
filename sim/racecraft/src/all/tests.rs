@@ -37,27 +37,32 @@ fn drive(contest: &mut Contest) {
     contest.step(&[own]);
 }
 
-/// Two opponents and a person, from the grid to the end. The quicker ones get past, all finish, and afterwards the
-/// person's car is driven on.
+/// Two opponents and a person, from the grid to the end. All finish without a contact, the quicker opponent gets past the
+/// other one, and afterwards the person's car is driven on. Now and then the quicker one is held up for the whole lap: in
+/// one of 32 races, also when all kept a longer distance. So it may fail once.
 #[test]
 fn a_whole_race() {
     let circuit = oval();
-    let mut contest = Contest::new(&circuit, &start(&[0.9, 0.8], 1)).unwrap();
-    assert!(contest.people() == [0]);
-    let mut contacts = 0;
-    while contest.field().phase() != Phase::Over {
-        drive(&mut contest);
-        contacts += contest.field().together().touches().len();
-        assert!(contest.field().time() < 120_000);
+    let mut held_up = 0;
+    for seed in 5..11 {
+        let mut contest = Contest::new(&circuit, &Start { seed, ..start(&[0.9, 0.8], 1) }).unwrap();
+        assert!(contest.people() == [0]);
+        while contest.field().phase() != Phase::Over {
+            drive(&mut contest);
+            assert!(contest.field().together().touches().is_empty() && contest.field().time() < 120_000);
+        }
+        let is_home =
+            |contest: &Contest, seat: usize| matches!(contest.field().runners()[seat].fate(), Fate::Finished(_));
+        // The last one still comes home, then it ends with the results.
+        while contest.field().phase() != Phase::Ended {
+            drive(&mut contest);
+        }
+        assert!(contest.field().are_results_open() && (0..3).all(|seat| is_home(&contest, seat)));
+        let order = contest.field().order();
+        let place = |seat: usize| order.iter().position(|&other| other == seat);
+        held_up += usize::from(place(1) > place(2));
     }
-    assert!(contacts == 0);
-    let is_home = |contest: &Contest, seat: usize| matches!(contest.field().runners()[seat].fate(), Fate::Finished(_));
-    assert!(is_home(&contest, 0) && is_home(&contest, 1) && contest.field().order() == [1, 0, 2]);
-    // The last one still comes home, then it ends with the results.
-    while contest.field().phase() != Phase::Ended {
-        drive(&mut contest);
-    }
-    assert!(contest.field().are_results_open() && is_home(&contest, 2));
+    assert!(held_up <= 1, "{held_up}");
 }
 
 /// An opponent drives home slowly. The person stops on the way, so that the race goes on.
@@ -612,12 +617,67 @@ fn shares_vary_a_little() {
     assert!(found[0] != found[1]);
 }
 
-/// How quickly one may go behind another car.
+/// How quickly one may go behind another car. Behind somebody who says nothing it is less.
 #[test]
 fn following() {
-    assert!(follow(4.0, 0.0, 0.0) == 0.0 && follow(4.0, 20.0, 20.0) < 14.0);
-    let (near, far) = (follow(20.0, 20.0, 20.0), follow(60.0, 20.0, 20.0));
-    assert!(near > 20.0 && far > near && follow(20.0, 20.0, 40.0) < near);
+    for is_guess in [true, false] {
+        let follow = |gap: f64, speed: f64, own: f64| follow(gap, speed, own, is_guess);
+        assert!(follow(4.0, 0.0, 0.0) == 0.0 && follow(4.0, 20.0, 20.0) < 18.0);
+        let (near, far) = (follow(20.0, 20.0, 20.0), follow(60.0, 20.0, 20.0));
+        assert!(near > 20.0 && far > near && follow(20.0, 20.0, 40.0) < near);
+    }
+    // As on the way to the first bend: 9 m behind an opponent it hardly slows down, but behind a person it brakes.
+    assert!(follow(9.0, 38.0, 38.0, false) > 36.0 && follow(9.0, 38.0, 38.0, true) < 30.0);
+}
+
+/// Opponents close behind each other don't brake where the road is free, so the last one isn't left behind.
+#[test]
+fn a_field_stays_together() {
+    let circuit = oval();
+    let mut contest = Contest::new(&circuit, &start(&[0.95; 7], 1)).unwrap();
+    let caps = circuit.caps(0.9).swap_remove(1);
+    let (mut brakes, mut ticks) = (0, 0);
+    while contest.field().time() < 9_000 {
+        contest.step(&[]);
+        for seat in 1..8 {
+            let runner = &contest.field().runners()[seat];
+            let (speed, place) = (runner.snapshot().body.velocity.length(), runner.place().unwrap());
+            // Not before the first bend that needs brakes, on any lane.
+            if contest.field().time() > 0 && caps[circuit.station(place.distance + 30.0)] > speed + 3.0 {
+                ticks += 1;
+                brakes += (contest.orders()[seat].input.brake > 0.1) as u32;
+            }
+        }
+    }
+    assert!(ticks > 30_000 && brakes < ticks / 50, "{brakes} of {ticks}");
+}
+
+/// A person in front of four opponents brakes as hard as possible, at twelve places. The opponents never hit each other
+/// hard. The person still steers and may swerve into the one alongside, which can't always get away: that may happen once.
+#[test]
+fn a_row_of_cars_brakes() {
+    let circuit = oval();
+    let mut hits = 0;
+    for turn in 0..12 {
+        let ahead = Start { grid: vec![0, 1, 2, 3, 4], ..start(&[0.95, 0.94, 0.96, 0.95], 3) };
+        let mut contest = Contest::new(&circuit, &ahead).unwrap();
+        contest.pilots[0].as_mut().unwrap().share = 0.7;
+        let from = 20_000 + 2_300 * turn;
+        let mut is_hit = false;
+        for tick in 0..from + 6_000 {
+            let mut own = contest.order_of(0);
+            if tick >= from {
+                own.input = ControlInput { throttle: 0.0, brake: 1.0, ..own.input };
+            }
+            contest.step(&[own]);
+            for touch in contest.field().together().touches().iter().filter(|touch| touch.speed >= 2.0) {
+                assert!(touch.cars.contains(&0), "{touch:?} in tick {tick}, braking from {from}");
+                is_hit = true;
+            }
+        }
+        hits += usize::from(is_hit);
+    }
+    assert!(hits <= 1, "{hits}");
 }
 
 #[test]
