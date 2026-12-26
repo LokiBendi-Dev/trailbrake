@@ -1,8 +1,8 @@
 //! ABS.
 //!
 //! From how a wheel's speed changes and what its brake does, the control unit knows what else turns the wheel: the road,
-//! and at the driven wheels also the engine. A brake of just that torque holds the wheel's slip where it is, and a little less or
-//! more brings it to the target. A wheel that stands far from it is let go altogether.
+//! and at the driven wheels also the engine. A brake of just that torque holds the wheel's slip where it is, and a
+//! little less or more brings it to the target. A wheel that stands far from it is let go altogether.
 
 use super::reference::GroundSpeed;
 use super::{LOOSE_SLIP, target, turning_share, AidsParams, AidsState, Build, Sensors};

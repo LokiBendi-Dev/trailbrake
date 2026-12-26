@@ -313,7 +313,7 @@ impl<'a> Whole<'a> {
         let push = if force < 0.0 {
             0.0
         } else if self.is_front_driven {
-            // The front wheels pull it the way that they point.
+            // The front wheels pull it the way that they point, which is into the bend.
             force + front_side * sin
         } else {
             force + front_side * sin + self.mass * sideways * NOSE_IN
@@ -326,7 +326,7 @@ impl<'a> Whole<'a> {
         let back = 2.0 * self.front.shifted * sideways * self.front.tyre.grip_left * sin;
         let held = locking + back * 0.5 * self.front.track / self.wheelbase;
         let (pull, push) = if self.is_front_driven { (push, 0.0) } else { (0.0, push) };
-        let front = self.front.used(front_load, sideways, braked * self.brake_bias, pull, (front_side + held) / cos);
+        let front = self.front.used(front_load, sideways, braked * self.brake_bias, pull, (front_side + held - pull * sin).max(0.0) / cos);
         let braked = braked * (1.0 - self.brake_bias);
         front.max(self.rear.used(rear_load, sideways, braked, push, (rear_side - held).max(0.0)))
     }

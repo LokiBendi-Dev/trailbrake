@@ -79,9 +79,8 @@ fn the_limits_of_a_car_that_is_driven_in_front() {
     let car = Whole { is_front_driven: true, ..plain(&tyre, 0.5) };
     // The front axle pulls 1000 a with 4905 - 200 a.
     assert_near(car.push(30.0), 4.0875, 0.001);
-    // It holds 500 a to the side and pushes against its own drag, 500 a sin(0.16), but not against a nose that points
-    // into the bend. So a is 4905 / sqrt((500 / cos(0.16))^2 + 79.66^2).
-    assert_near(car.turn(30.0), 9.568, 0.001);
+    // Each front wheel pushes the way that the turn needs, with 500 a in all, since what it pulls makes up for its drag.
+    assert_near(car.turn(30.0), 9.81, 0.001);
     assert_near(car.brake(30.0), 8.175, 0.001);
     // Rolling, the differential holds the outer wheel back with 100 N. With the outer wheel loaded by half as much more, a
     // push of 1000 N is 500 N to its side, times the lever. More than 100 N and 0.1 N for each N of push it can't lock.

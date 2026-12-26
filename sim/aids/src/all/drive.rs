@@ -1,7 +1,7 @@
 //! Traction control: how far the throttle may open before the driven wheels spin.
 
 use super::reference::{slip_of, GroundSpeed};
-use super::{firmness, target, turning_share, AidsParams, AidsState, Build, Sensors};
+use super::{firmness, is_right_outer, target, turning_share, AidsParams, AidsState, Build, Sensors};
 use math::clamp;
 use tb_types::Aids;
 
@@ -34,7 +34,7 @@ pub(super) fn advance(
     let left = way * slip_of(sensors.wheel_spin[2 * axle] * build.radius[axle], ground.wheels[2 * axle]);
     let right = way * slip_of(sensors.wheel_spin[2 * axle + 1] * build.radius[axle], ground.wheels[2 * axle + 1]);
     let slip = if build.is_front_driven {
-        let (outer, inner) = if sensors.yaw_rate > 0.0 { (right, left) } else { (left, right) };
+        let (outer, inner) = if is_right_outer(state) { (right, left) } else { (left, right) };
         let share = 1.0 - (1.0 - INNER) * firmness(build, state);
         outer.max(share * inner)
     } else {

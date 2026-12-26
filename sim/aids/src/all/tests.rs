@@ -425,16 +425,17 @@ fn traction_control_takes_back_more_when_the_tail_comes_out() {
 }
 
 /// Steered wheels with an engine in a turn that goes on for 3 s, in which the car's rear wheels follow it. The inner rear
-/// one is in the air and still turns as fast as before.
+/// one is in the air and still turns as fast as before. In reverse it's the same.
 #[test]
 fn a_long_turn_doesnt_look_like_wheels_that_spin() {
     let build = Build { ahead: [1.1, -1.4], aside: [0.6, 0.9], radius: [0.27, 0.34], is_front_driven: true, ..BUILD };
-    let speed = 11.0;
-    for way in [1.0, -1.0] {
+    for (speed, way) in [(11.0, 1.0), (11.0, -1.0), (-11.0, 1.0), (-11.0, -1.0)] {
+        let gear = if speed < 0.0 { -1 } else { 2 };
         for (inner_rear, inner_front) in [(1.0, 1.0), (1.3, 1.0), (0.5, 1.0), (1.3, 1.15)] {
-            let (yaw_rate, steering) = (0.8 * way, 0.8 * way);
+            let steering = 0.8 * way;
+            let yaw_rate = 0.8 * way * math::sign(speed);
             let angle = steering * build.steering_lock;
-            let mut sensors = Sensors { yaw_rate, steering, throttle: 1.0, ..rolling(0.0) };
+            let mut sensors = Sensors { yaw_rate, steering, gear, throttle: 1.0, ..rolling(0.0) };
             for wheel in 0..4 {
                 let axle = wheel / 2;
                 let side = if wheel % 2 == 0 { build.aside[axle] } else { -build.aside[axle] };

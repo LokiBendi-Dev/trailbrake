@@ -187,6 +187,12 @@ fn firmness(build: &Build, state: &AidsState) -> f64 {
     (turning_share(build, state) / LIFTS).min(1.0)
 }
 
+/// Whether the right wheels are the outer ones. What pushes the car aside says so in reverse too, where it turns the other
+/// way.
+fn is_right_outer(state: &AidsState) -> bool {
+    state.push_left > 0.0
+}
+
 /// From the slip for a straight line to the one for the hardest turn, along a circle.
 fn target(slips: &Slips, share: f64) -> f64 {
     slips.slip_turning + (slips.slip - slips.slip_turning) * (1.0 - share * share).max(0.0).sqrt()

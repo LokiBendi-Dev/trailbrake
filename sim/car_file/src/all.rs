@@ -1,8 +1,8 @@
 //! The car's data file, in the format of `tb_text`.
 //!
 //! Its sections and their names are the fields of `Car` and of its parts. `[setup]` and the sections after it say what a
-//! player may change, and a car may lack them. It may lack `[power_steering]` too, and then has none. Without `drive` in `[powertrain]`, the engine
-//! turns the rear wheels.
+//! player may change, and a car may lack them. It may lack `[power_steering]` too, and then has none. Without
+//! `drive` in `[powertrain]`, the engine turns the rear wheels.
 
 use aids::{AidsParams, Slips};
 use chassis::{AxleParams, ChassisParams};

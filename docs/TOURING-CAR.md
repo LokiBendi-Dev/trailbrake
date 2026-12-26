@@ -1,6 +1,6 @@
 # A touring car
 
-Status: a plan, reviewed by four other models on 2026-12-27. Nothing is built yet. Section 9 has what was decided overnight, for the owner to confirm.
+Status: a plan, reviewed by four other models on 2026-12-27. Step 1 is built, and no car uses it yet. Section 9 has what was decided overnight, for the owner to confirm.
 
 ## Overview
 
@@ -49,7 +49,7 @@ Tyres, chassis, contact, tow, the engine's sound, laps, setups, changing the car
 | `sim/car_file/src/all.rs` | No key for it | `drive = front` in `[powertrain]`. Without it, the rear. So no existing file changes, and neither does its number. |
 | `sim/aids/src/all/drive.rs`, `reference.rs`, `brakes.rs` | Traction control watches the rear wheels, the car's speed comes from the front ones, and the engine's torque goes off the rear axle | The other axle in each, and section 5 |
 | `sim/sim/src/all/compose.rs` | `road_spin`, which guards the shifts down, has the rear radius. The aids get the torque of the rear wheels. | The driven axle's |
-| `sim/sim/src/all/info.rs` | `STEADY`, the share of the grip that a steady turn gets, fits a car driven at the rear | Try whether it still fits: 12.2 m/s² by this rule, and 13.2 in the steady turn. The GT3 car has 12.9 and 13.6. |
+| `sim/sim/src/all/info.rs` | `STEADY`, the share of the grip that a steady turn gets, fits a car driven at the rear | It stays for now, since it errs to the safe side: 12.2 m/s² by this rule, and 13.2 in the steady turn. The GT3 car has 12.9 and 13.6. Step 2 looks at it again with the final car. |
 | `sim/driver/src/all/limits.rs`, `control.rs` | The computer's driver spends the rear tyres' grip on the throttle, takes the differential's lever and the gears from the rear axle, and shifts by it | The front ones. The trial left out what the locking does under power, which has to come back for the front. |
 | `types/src/all/car.rs`, `game/laps/src/all/head.rs` | `CarInfo` has no driven axle | One more field, which a kept lap may lack |
 | `game/input/src/all/shifter.rs`, `rumble.rs` | Shifts by the rear wheel's radius. Traction control shakes for the rear wheels. | From `CarInfo` |
@@ -133,7 +133,7 @@ At 250 km/h the air presses with 4.3 kN, a third of the weight. For the GT3 car 
 | When | Rear-wheel drive, as today | Front-wheel drive |
 |---|---|---|
 | Off the brakes | The mean of the front wheels | The mean of the rear wheels, and in a turn the outer one, since the inner one is often in the air and keeps the speed that it had |
-| On the brakes only | The fastest wheel, and front ones that ABS has let go | The same |
+| On the brakes only | The fastest wheel, and front ones that ABS has let go | The fastest wheel, and rear ones that ABS has let go |
 | Both pedals | The faster front wheel | The faster rear wheel, and rear ones that ABS has let go |
 | All wheels stand | It opens the rear brakes for a moment | The same |
 | No wheel can be trusted | It counts on with the push that it measures | The same |
