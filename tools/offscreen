@@ -2,21 +2,54 @@
 # Runs a program that opens windows on an invisible desktop of its own, so that it never appears on
 # the owner's screens or takes their focus. It uses the real GPU.
 #
-#   tools/offscreen COMMAND [ARG]...
+#   tools/offscreen [--beside] COMMAND [ARG]...
 #
-# It starts a headless sway, waits for the machine's one GPU lock, runs COMMAND in the current folder
-# and returns its exit code. swaymsg works in COMMAND, for example to resize, hide or close a window.
+# It starts a headless sway, waits for its turn, runs COMMAND in the current folder and returns its
+# exit code. swaymsg works in COMMAND, for example to resize, hide or close a window.
+# COMMAND has the graphics card for itself then, which is what measuring needs. With --beside, up to
+# three others that say so may run at the same time, from whichever worktree.
 # Real gamepads are out of its reach.
 # Sound still goes to the real device, so tests of it should set SDL_AUDIO_DRIVER=dummy.
 set -euo pipefail
+most=4
+is_beside=0
+if [ "${1:-}" = --beside ]; then
+    is_beside=1
+    shift
+fi
 [ $# -gt 0 ] || { sed -n '2,/^set/{/^set/d;s/^# \{0,1\}//;p}' "$0" >&2; exit 2; }
 
-exec 9> /tmp/trailbrake-gpu.lock
-flock 9
+# Who is at the door has the first lock and waits for the second, so that nobody overtakes one who wants to be
+# alone. The second one is shared by all that run beside each other.
+exec 8> /tmp/trailbrake-gpu-door.lock 9> /tmp/trailbrake-gpu.lock
+flock 8
+if [ $is_beside = 0 ]; then
+    flock 9
+else
+    flock --shared 9
+    place=
+    while [ -z "$place" ]; do
+        for i in $(seq $most); do
+            exec 7> "/tmp/trailbrake-gpu-place-$i.lock"
+            if flock --nonblock 7; then
+                place=$i
+                break
+            fi
+        done
+        [ -n "$place" ] || sleep 0.1
+    done
+fi
 
-# With the lock held, a folder that is still there is what a killed run left.
-rm -rf "${XDG_RUNTIME_DIR:?}"/trailbrake-??????
+# A folder whose lock is free is what a killed run left. One is made and locked only at the door, so none is halfway.
+for old in "${XDG_RUNTIME_DIR:?}"/trailbrake-??????; do
+    [ -d "$old" ] || continue
+    if flock --nonblock "$old" true; then rm -rf "$old"; fi
+done
 folder=$(mktemp -d "${XDG_RUNTIME_DIR:?}/trailbrake-XXXXXX")
+exec 6< "$folder"
+flock 6
+exec 8>&-
+
 compositor=
 finish() {
     [ -z "$compositor" ] || { kill "$compositor" 2> /dev/null; wait "$compositor" 2> /dev/null; } || true
@@ -24,7 +57,6 @@ finish() {
 }
 trap finish EXIT
 trap 'exit 130' INT TERM HUP
-
 cat > "$folder/config" <<'CONFIG'
 xwayland disable
 output HEADLESS-1 mode 1920x1080@60Hz
@@ -40,7 +72,7 @@ CONFIG
 cp "$(command -v sway)" "$folder/sway"
 env -u DISPLAY -u WAYLAND_DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u SWAYSOCK \
     WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 \
-    setpriv --pdeathsig TERM "$folder/sway" --unsupported-gpu --config "$folder/config" > "$folder/log" 2>&1 9>&- &
+    setpriv --pdeathsig TERM "$folder/sway" --unsupported-gpu --config "$folder/config" > "$folder/log" 2>&1 6<&- 7>&- 9>&- &
 compositor=$!
 
 for _ in $(seq 100); do
@@ -61,5 +93,5 @@ export SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x1209/0xffff
 
 status=0
 env -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY="$display" SWAYSOCK="$socket" \
-    SDL_VIDEO_DRIVER=wayland "$@" 9>&- || status=$?
+    SDL_VIDEO_DRIVER=wayland "$@" 6<&- 7>&- 9>&- || status=$?
 exit "$status"

@@ -89,6 +89,30 @@ A tyre that warms and wears changes the car during a test. So `simlab`, its prog
 4. Keep a crate near 1,000 lines without its tests.
 5. Run `tools/rbuild test //PACKAGE:test` often, and `./ci.sh` before you report.
 
+## Running the checks
+
+[AGENTS.md](../AGENTS.md) says when to run which, and what a new check has to be worth.
+
+On 2026-12-26, on the owner's PC with nothing else to do and with the proofs in the cache, `ci.sh` took 3 minutes, `game/check.sh` just under 6, and the lap in real time 3 and a half more. One part takes from 5 s to 80 s.
+
+**The game,** `game/check.sh`:
+
+| To run | Command |
+|---|---|
+| Only what a change touches, without the proofs | `game/check.sh settings pad` |
+| Only what didn't pass last time | `game/check.sh --failed` |
+| Everything, before a merge | `game/check.sh` |
+| Everything and a whole lap in real time, before a release | `game/check.sh --release` |
+| The names | `game/check.sh --list` |
+
+- **A part is a file** in `game/check/parts`. Its first line says what it is about. It makes all the files that it needs, since it runs alone, or beside any other. What the parts share is in `game/check/common.sh`.
+- **Up to four parts run side by side,** each on an invisible screen of its own. A part that measures time has a second line that begins with `# Alone:` and gives the reason, and nothing else runs on an invisible screen then, also none of another worktree.
+- **`fail` or `late`:** a part says `fail` for what is wrong however busy the PC is, and `late` for what a busy PC can cause too, such as a dropped tick, a gap in the sound, or a key that came too late. If a part was only late, and ran beside others or while the PC was busy, that is "not measured": it runs again by itself, up to three times. Before the later ones it waits for a quiet PC, for two minutes at most in a whole check. A part that doesn't measure time and says the same twice isn't tried again. None of this counts as passed. If it can't be measured, the whole check fails and says so. A part that is late on a quiet PC has failed.
+- **`--fast` for scripts:** the game then waits for no screen and no clock. Each image is a sixtieth of a second for the car, however long it took, so the same script gives the same recording to the last byte. It works only with `--script`, and says nothing about sound or an even pace. Use it for a check that isn't about time.
+- **What a part said** is in `target/check/NAME.txt`, and `target/check/history.txt` has how long each run took and how busy the PC was.
+
+**Everything else,** `ci.sh`: its steps run side by side, as far as they allow it. `ci.sh --list` names them, `ci.sh STEP...` runs only these with what they need, and `target/ci/STEP.txt` has what each one said. A new step gets a line in the list at the top, with its threads and memory, and a place in `step`. `all` in place of the threads is for a step that measures time.
+
 ## Windows
 
 The game for Windows is the same source, compiled by stock Rust and Clang without proofs. [WINDOWS.md](WINDOWS.md) has the details, and `ci.sh` builds and compares it. `tools/windows/setup` gets the toolchain once per machine.

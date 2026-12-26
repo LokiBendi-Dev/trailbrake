@@ -1,0 +1,95 @@
+//! Where the car's thread has its time from, in microseconds since the session began.
+
+use std::sync::{Arc, Condvar, Mutex};
+use std::thread;
+use std::time::{Duration, Instant};
+
+#[derive(Clone)]
+pub(super) enum Pace {
+    /// As everybody's.
+    Real(Instant),
+    /// For tests: only as far as the main thread says, and as fast as the ticks are done.
+    Steps(Arc<Steps>),
+}
+
+pub(super) struct Steps {
+    held: Mutex<Held>,
+    bell: Condvar,
+}
+
+struct Held {
+    now: u64,
+    /// So far the main thread lets it come.
+    until: u64,
+    /// The car's thread has done all that is due by then, and sleeps.
+    is_done: bool,
+    /// It mustn't sleep any more.
+    is_over: bool,
+}
+
+impl Pace {
+    #[unconfined]
+    pub(super) fn real() -> Pace {
+        Pace::Real(Instant::now())
+    }
+
+    pub(super) fn steps() -> Pace {
+        let held = Held { now: 0, until: 0, is_done: false, is_over: false };
+        Pace::Steps(Arc::new(Steps { held: Mutex::new(held), bell: Condvar::new() }))
+    }
+
+    #[unconfined]
+    pub(super) fn now(&self) -> u64 {
+        match self {
+            Pace::Real(start) => start.elapsed().as_micros() as u64,
+            Pace::Steps(steps) => steps.held.lock().unwrap().now,
+        }
+    }
+
+    /// For the car's thread, which found that it is `now`.
+    #[unconfined]
+    pub(super) fn sleep(&self, now: u64, until: u64) {
+        match self {
+            Pace::Real(_) => {
+                if until > now {
+                    thread::sleep(Duration::from_micros(until - now));
+                }
+            }
+            Pace::Steps(steps) => steps.sleep(until),
+        }
+    }
+
+    /// For the main thread: so much time passes, with all that is due in it. Real time passes by itself.
+    pub(super) fn pass(&self, time: u64) {
+        let Pace::Steps(steps) = self else { return };
+        let mut held = steps.held.lock().unwrap();
+        held.until += time;
+        held.is_done = false;
+        steps.bell.notify_all();
+        while !held.is_done && !held.is_over {
+            held = steps.bell.wait(held).unwrap();
+        }
+    }
+
+    /// Wakes the car's thread, so that it hears that it should stop.
+    pub(super) fn end(&self) {
+        let Pace::Steps(steps) = self else { return };
+        steps.held.lock().unwrap().is_over = true;
+        steps.bell.notify_all();
+    }
+}
+
+impl Steps {
+    fn sleep(&self, until: u64) {
+        let mut held = self.held.lock().unwrap();
+        while until > held.until && !held.is_over {
+            held.now = held.until;
+            held.is_done = true;
+            self.bell.notify_all();
+            held = self.bell.wait(held).unwrap();
+        }
+        if !held.is_over {
+            held.now = held.now.max(until);
+        }
+    }
+}

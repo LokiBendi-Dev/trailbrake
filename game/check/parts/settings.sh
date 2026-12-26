@@ -1,0 +1,46 @@
+# Settings, by the gamepad, the keys and the mouse, that outlast the game
+
+player=$out/players/settings
+# Down past "Race", "Multiplayer", "Laps" and "Car setup" to "Settings", ABS off, two tabs on, the volume two steps down,
+# back, and out at once.
+{ taps 3300:button:12 3350:button:12 3400:button:12 3450:button:12 3500:button:12 3600:button:0 3800:button:0 \
+      4000:button:10 4100:button:10 4300:button:13 4400:button:13 4600:button:1
+  echo "4700 quit 0 0"; } > "$out/by-pad.hands"
+handed by-pad --data "$player"
+finish by-pad 0
+is_set "abs = off" "by the gamepad"
+is_set "volume = 90" "by the gamepad"
+# With the keys: cold tyres, the quality, the scale and the unit of speed, and the fourth control, the throttle, on the
+# space bar. Then it drives by that, and 1 switches ABS on, since it was off.
+{ taps 3300:key:81 3350:key:81 3400:key:81 3450:key:81 3500:key:81 3600:key:40 3650:key:81 3700:key:81 3750:key:81 \
+      3800:key:79 3850:key:78 \
+      3900:key:81 3950:key:79 4000:key:81 4050:key:79 4100:key:81 4150:key:79 4200:key:78 4250:key:78 4300:key:81 4350:key:81 \
+      4400:key:81 4450:key:81 4500:key:81 4600:key:40 4800:key:44 5000:key:19 6500:key:30
+  printf '%s\n' "5200 key 44 1" "7000 quit 0 0"; } > "$out/by-keys.hands"
+handed by-keys --data "$player" --recordings "$out/recordings"
+finish by-keys 1700
+replays by-keys 0
+expect "$(state "$(recording_of by-keys)" 1500 y) > -39" "the new key for the throttle doesn't drive"
+[ "$(switches by-keys ABS)" = "on " ] || late "ABS went $(switches by-keys ABS)"
+grep -qx "quality: low, at a scale of 50%" "$out/by-keys" || late "the picture hasn't the quality of the settings"
+before="20 0" after=$(tyre "$(recording_of by-keys)" 1)
+holds "a > 19.9 && a < 20.5" "a first drive after cold tyres were set"
+for line in "new_tyres = cold" "quality = low" "scale = 50" "speed_unit = mph" "throttle = 44, 82" "abs = on" "volume = 90"; do
+    is_set "$line" "by the keys"
+done
+# The mouse: "Settings", the switch of traction control, the tab of the sound, and the middle of the bar for the engine.
+# A picture of each page by --picture shows where these are.
+mouse=()
+for spot in 3500:125:317 4000:665:195 4500:460:115 5000:542:195; do
+    IFS=: read -r at x y <<< "$spot"
+    mouse+=("$at point $x $y" "$((at + 20)) point $((x + 10)) $y" "$((at + 40)) click 1 1" "$((at + 60)) click 1 0")
+done
+printf '%s\n' "${mouse[@]}" "5500 quit 0 0" > "$out/by-mouse.hands"
+handed by-mouse --data "$player"
+finish by-mouse 0
+is_set "traction_control = off" "by the mouse"
+engine=$(sed -n 's/^engine = //p' "$player/settings.txt")
+[ "${engine:-0}" -ge 40 ] && [ "${engine:-0}" -le 60 ] || late "the engine is at $engine% after a click in the middle"
+# There is a pointer once the mouse moves, and none for who doesn't use it.
+grep -q "the pointer is shown" "$out/by-mouse.err" || late "the pointer can't be seen on a page"
+! grep -q "the pointer is shown" "$out/by-keys.err" || fail "there is a pointer without a mouse"

@@ -53,6 +53,8 @@ For tests:
   --script NAME    drive by a script instead of the devices: drive, restless, lifecycle, aids, tyres, models, lap or
                    ghost, of which the last two need a track. This is recorded only with --recordings, and reads and
                    saves settings only with --data
+  --fast           don't wait for the screen or the clock: each frame is a sixtieth of a second of the drive, and is over as
+                   soon as it is calculated and drawn. Only with --script, and without sound
   --frame-rate N   draw no more frames than this each second
   --stall MS       hold up one frame each second for so long
   --picture FILE   write the last frame as a PPM image
@@ -115,6 +117,8 @@ pub struct Options {
     pub recordings: Option<String>,
     pub frames: Option<u64>,
     pub script: Option<Script>,
+    /// The drive's time goes by the frames and not by the clock. Never without a script and `mute`.
+    pub is_fast: bool,
     /// In seconds, and 0 without a limit.
     pub least_frame_time: f64,
     pub stall_ms: u64,
@@ -164,6 +168,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         recordings: None,
         frames: None,
         script: None,
+        is_fast: false,
         least_frame_time: 0.0,
         stall_ms: 0,
         picture: None,
@@ -194,6 +199,10 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             }
             "--sample-page" => {
                 options.has_sample_page = true;
+                continue;
+            }
+            "--fast" => {
+                options.is_fast = true;
                 continue;
             }
             "--window" => {
@@ -312,6 +321,13 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
     }
     if options.track.is_none() && options.script.is_some_and(|script| script.follows_track()) {
         return Err(String::from("this script needs a track"));
+    }
+    if options.is_fast {
+        if options.script.is_none() || options.race.is_some() || options.join.is_some() {
+            return Err(String::from("--fast is only for a --script, and not for races"));
+        }
+        // Nobody can hear it at such a speed.
+        options.mute = true;
     }
     if let (None, Task::Measure | Task::Looks(_)) = (&options.track, &options.task) {
         return Err(String::from("--measure and --looks need a track"));

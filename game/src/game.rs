@@ -876,7 +876,11 @@ impl<'a> Game<'a> {
     /// Gives the car to the graphics card once its file is read, and then to the session. If one of them doesn't take it,
     /// the old car drives on.
     pub fn go_on_with_reload(&mut self, backend: &mut Backend) -> Result<(), String> {
-        let is_read = if let Reload::Reading { making, .. } = &self.reload { making.is_done() } else { false };
+        let is_read = match &self.reload {
+            // Without waiting, a file would take a fast drive some of its seconds, and never the same.
+            Reload::Reading { making, .. } => making.is_done() || self.options.is_fast,
+            _ => false,
+        };
         if !is_read {
             return Ok(());
         }

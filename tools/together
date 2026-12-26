@@ -1,0 +1,127 @@
+#!/usr/bin/python3 -I
+"""Runs steps side by side, as far as they allow it and this computer has room, and fails if one of them does.
+
+    tools/together FOLDER COMMAND... < LIST
+
+COMMAND gets the name of a step as its last word and does it. Each line of LIST is a step:
+
+    NAME THREADS MB [AFTER...]
+
+It uses about so many threads and so much memory, and needs what the steps in AFTER have made. `all` for THREADS is a step
+that measures speed or time, which runs with nothing beside it. Steps start in the
+list's order as soon as they can, and none before an earlier one that only waits for room, so the long ones come first.
+
+What a step says goes to FOLDER/NAME.txt. Its last line is shown once it is done, and all of it if it fails. A failure stops
+nothing but the steps after it, so that one run shows all that is wrong.
+"""
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+# Threads may be shared a little, since a step rarely uses all of its own. Memory may not: builds have a queue and a limit of
+# their own, and the owner's programs need the rest.
+THREADS = os.cpu_count()
+MB = 12000
+
+
+class Step:
+    def __init__(self, line):
+        self.name, threads, memory, *self.after = line.split()
+        self.is_alone = threads == "all"
+        self.threads = THREADS if self.is_alone else min(int(threads), THREADS)
+        self.memory = int(memory)
+        self.process = None
+
+    def start(self, folder, command):
+        self.path = folder / f"{self.name}.txt"
+        self.began = time.monotonic()
+        with open(self.path, "w") as out:
+            self.process = subprocess.Popen([*command, self.name], stdin=subprocess.DEVNULL, stdout=out,
+                                            stderr=subprocess.STDOUT, start_new_session=True)
+
+    def is_over(self):
+        """Also counts the seconds of work of all its programs, which hardly change when the computer is busy."""
+        ended, status, used = os.wait4(self.process.pid, os.WNOHANG)
+        if not ended:
+            return False
+        self.process.returncode = os.waitstatus_to_exitcode(status)
+        self.work = used.ru_utime + used.ru_stime
+        return True
+
+    def stop(self):
+        if self.process and self.process.poll() is None:
+            os.killpg(self.process.pid, signal.SIGTERM)
+            self.process.wait()
+
+
+def fits(step, running):
+    if step.is_alone or any(other.is_alone for other in running):
+        return not running
+    return (sum(other.threads for other in running) + step.threads <= THREADS
+            and sum(other.memory for other in running) + step.memory <= MB)
+
+
+def go(steps, folder, command):
+    waiting, running, passed, bad = list(steps), [], set(), []
+    try:
+        while waiting or running:
+            for step in list(waiting):
+                if any(name in bad for name in step.after):
+                    waiting.remove(step)
+                    bad.append(step.name)
+                    print(f"  skipped {step.name:12} it needs {', '.join(name for name in step.after if name in bad)}", flush=True)
+                elif passed.issuperset(step.after):
+                    # Else small ones would slip in before a large one for as long as there are any.
+                    if not fits(step, running):
+                        break
+                    waiting.remove(step)
+                    step.start(folder, command)
+                    running.append(step)
+            for step in list(running):
+                if not step.is_over():
+                    continue
+                running.remove(step)
+                took = time.monotonic() - step.began
+                lines = step.path.read_text(errors="replace").splitlines()
+                if step.process.returncode == 0:
+                    passed.add(step.name)
+                    print(f"  ok      {step.name:12} {took:4.0f} s, {step.work:4.0f} s of work  {lines[-1].strip() if lines else ''}", flush=True)
+                else:
+                    bad.append(step.name)
+                    print(*(f"          {line}" for line in lines), sep="\n")
+                    print(f"  FAILED  {step.name:12} {took:4.0f} s, {step.work:4.0f} s of work  it ended with {step.process.returncode}", flush=True)
+            time.sleep(0.05)
+    finally:
+        for step in running:
+            step.stop()
+    return bad
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    folder, command = Path(sys.argv[1]), sys.argv[2:]
+    folder.mkdir(parents=True, exist_ok=True)
+    steps = [Step(line) for line in sys.stdin if line.strip() and not line.startswith("#")]
+    names = [step.name for step in steps]
+    before = set()
+    for step in steps:
+        if step.name in before or not before.issuperset(step.after):
+            sys.exit(f"together: {step.name} is there twice, or comes before what it needs")
+        before.add(step.name)
+        # Else a step that measures would wait for ever, and one that is too large too.
+        if step.memory > MB:
+            sys.exit(f"together: {step.name} needs more than {MB} MB")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
+    began = time.monotonic()
+    bad = go(steps, folder, command)
+    print(f"{len(names)} steps in {time.monotonic() - began:.0f} s. {folder}/NAME.txt has what each one said.")
+    if bad:
+        sys.exit(f"FAILED: {', '.join(bad)}")
+
+
+if __name__ == "__main__":
+    main()

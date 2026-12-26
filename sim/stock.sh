@@ -2,6 +2,7 @@
 # Compiles the simulation and the server with stock Rust, without Cargo or Rattle, and runs all tests.
 # Run it from anywhere.
 #   stock.sh        tests of every crate, then the simulator
+#   stock.sh test   the same without the simulator, which measures speed and wants to run alone
 #   stock.sh build  only the programs, at sim/target/{simlab,lap,races,wheel_lab,net,udp,physics,kerbs,probe,step_bench,replay_tool,trace_tool,trailbrake_server,crowd}
 # STOCK_OUT is another folder for the output, and STOCK_FLAGS are flags in place of the default ones.
 set -euo pipefail
@@ -48,4 +49,4 @@ done
 tr '\n' '\0' <"$jobs" | xargs -0 -n 1 -P 4 bash -c
 [ "${1:-}" = build ] || sim/stock_test.sh "$out/server_tests" "${flags[@]}" "${below[@]}" --test --crate-name server_tests server/src/main.rs
 # It measures speed, so it runs alone.
-[ "${1:-}" = build ] || "$out/simlab"
+[ -n "${1:-}" ] || "$out/simlab"

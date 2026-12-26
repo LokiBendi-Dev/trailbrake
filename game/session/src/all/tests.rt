@@ -1303,6 +1303,35 @@ fn a_session_ends_at_once_or_when_it_is_dropped() {
 
 #[test]
 #[unconfined]
+fn in_steps_time_passes_only_when_told_to_and_always_alike() {
+    let drive = || {
+        let session = Session::start_in_steps(car(), None, NewTyres::Warm, Plane::FLAT, (), (), false).unwrap();
+        thread::sleep(Duration::from_millis(5));
+        assert!(session.read().latest.tick == 0);
+        session.drive(&pressed(1, 0), false);
+        // Half a minute at once, and none of its ticks is given up.
+        session.pass(30_000_500);
+        let driven = session.read();
+        assert!(driven.latest.tick == 30_000 && driven.previous.tick == 29_999 && driven.latest.gear == 2);
+        assert!((driven.share - 0.44).abs() < 1e-9);
+        session.drive(&pressed(1, 0), true);
+        session.pass(50_000);
+        let held = session.read();
+        assert!(held.phase == Phase::Paused && held.latest == driven.latest);
+        session.reset();
+        session.drive(&pressed(1, 0), false);
+        session.pass(20_000);
+        let last = session.read();
+        assert!(last.latest.epoch == 1 && last.latest.tick > 10);
+        let timing = session.stop(&mut Vec::new());
+        assert!(timing.steps == 30_000 + last.latest.tick && timing.dropped == 0);
+        (driven, last)
+    };
+    assert!(drive() == drive());
+}
+
+#[test]
+#[unconfined]
 fn a_race_runs_on_the_real_thread_and_ends_at_once() {
     let session = Session::start_race(racing::contest(&[0.8], 1), (), (), true).unwrap();
     session.go_on_after(6);
