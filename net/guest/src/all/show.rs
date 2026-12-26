@@ -78,14 +78,14 @@ impl Shown {
     }
 
     /// Another scene takes the place of the one so far. What it has elsewhere is still shown where it was at first.
-    pub(super) fn jump_to(&mut self, scene: &Scene, own: usize, own_epoch: u32, cars: &[Car], track: &Track) {
+    pub(super) fn jump_to(&mut self, scene: &Scene, own: Option<usize>, own_epoch: u32, cars: &[Car], track: &Track) {
         for (place, seen) in self.seen.iter_mut().enumerate() {
             if !scene.is_there(place) {
                 seen.epoch = None;
                 continue;
             }
             let state = &scene.states[place];
-            let epoch = if place == own { own_epoch } else { scene.epochs[place] as u32 };
+            let epoch = if Some(place) == own { own_epoch } else { scene.epochs[place] as u32 };
             let offset = seen.snapshot.body.position - state.chassis.position;
             if seen.epoch != Some(epoch) || !(offset.length() < FAR) {
                 seen.epoch = Some(epoch);

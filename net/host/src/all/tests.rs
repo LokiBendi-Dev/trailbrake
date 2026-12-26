@@ -2,6 +2,7 @@
 //! the tables in `docs/M5-MULTIPLAYER.md` has a test here.
 
 mod car;
+mod casters;
 mod connection;
 mod hostile;
 mod limits;
@@ -12,7 +13,7 @@ mod wishes;
 use std::sync::OnceLock;
 
 use tb_types::Snapshot;
-use wire::{Stage, Values};
+use wire::{Role, Stage, Values};
 
 use super::*;
 use net::*;
@@ -57,5 +58,7 @@ fn settings() -> Settings {
         race_laps: 1,
         has_contact: true,
         opponents: None,
+        most_casters: 2,
+        caster_code: None,
     }
 }

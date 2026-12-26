@@ -1,14 +1,16 @@
 //! Scripted players for a real server, over real UDP.
 //!
-//!     crowd ADDRESS PLAYERS SECONDS [ready] [flood N] [light]
+//!     crowd ADDRESS PLAYERS SECONDS [ready] [flood N] [light] [casters N] [code CODE]
 //!
 //! Each player has a thread and a socket of its own, as in the game, and the AI driver at a pace of its own. `ready`
 //! presses "Ready", so that races begin. `flood` sends N bad packets a second besides: damaged ones, ones that are well
 //! formed and wrong, and rubbish. `light` leaves out the work for the other cars in all but two players, to spare the
-//! computer. Run it at the top of the repository, against a server of the same build.
+//! computer. `casters` broadcast besides, with this code if the server wants one. Run it at the top of the repository, against a server of the same build.
 //!
-//! It exits with 1 unless everybody was online to the end, drove, and was where the server had them.
+//! It exits with 1 unless everybody was online to the end, drove, and was where the server had them, and each caster saw
+//! all of them.
 
+mod caster;
 mod flood;
 mod player;
 
@@ -20,7 +22,7 @@ use driver::{Course, Limits, Origin, PractisedLine, Station};
 use player::{Report, World};
 use track::Centre;
 
-const USAGE: &str = "usage: crowd ADDRESS PLAYERS SECONDS [ready] [flood N] [light]";
+const USAGE: &str = "usage: crowd ADDRESS PLAYERS SECONDS [ready] [flood N] [light] [casters N] [code CODE]";
 
 struct Wishes {
     address: String,
@@ -29,6 +31,8 @@ struct Wishes {
     is_ready: bool,
     flood: u64,
     is_light: bool,
+    casters: usize,
+    code: String,
 }
 
 fn main() -> ExitCode {
@@ -55,6 +59,8 @@ fn wishes(words: &[String]) -> Option<Wishes> {
         is_ready: false,
         flood: 0,
         is_light: false,
+        casters: 0,
+        code: String::new(),
     };
     let mut i = 3;
     while i < words.len() {
@@ -64,6 +70,14 @@ fn wishes(words: &[String]) -> Option<Wishes> {
             "flood" => {
                 i += 1;
                 wishes.flood = words.get(i)?.parse().ok()?;
+            }
+            "casters" => {
+                i += 1;
+                wishes.casters = words.get(i)?.parse().ok()?;
+            }
+            "code" => {
+                i += 1;
+                wishes.code = words.get(i)?.clone();
             }
             _ => return None,
         }
@@ -105,6 +119,13 @@ fn run(wishes: &Wishes) -> Result<bool, String> {
         // Not all at once, as with people.
         std::thread::sleep(Duration::from_millis(50));
     }
+    let casters: Vec<_> = (0..wishes.casters)
+        .map(|number| {
+            let (world, place) = (Arc::clone(&world), place.clone());
+            let (time, code, cars) = (wishes.time, wishes.code.clone(), wishes.players);
+            std::thread::spawn(move || caster::cast(&world, &place, number, time, code, cars))
+        })
+        .collect();
     let flood = (wishes.flood > 0).then(|| {
         let (place, rate, time) = (place.clone(), wishes.flood, wishes.time);
         std::thread::spawn(move || flood::flood(&place, rate, time))
@@ -113,6 +134,14 @@ fn run(wishes: &Wishes) -> Result<bool, String> {
     println!("{}", Report::HEAD);
     for thread in threads {
         let report = thread.join().map_err(|_| String::from("a player ended in a panic"))??;
+        println!("{report}");
+        is_good &= report.is_good();
+    }
+    if !casters.is_empty() {
+        println!("{}", caster::Report::HEAD);
+    }
+    for thread in casters {
+        let report = thread.join().map_err(|_| String::from("a caster ended in a panic"))??;
         println!("{report}");
         is_good &= report.is_good();
     }

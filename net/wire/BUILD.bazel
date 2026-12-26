@@ -11,6 +11,7 @@ rattle_library(
         "//sim/fields",
         "//sim/math",
         "//sim/sim",
+        "//sim/timing",
         "//types:tb_types",
         "@rattle//library/std",
     ],

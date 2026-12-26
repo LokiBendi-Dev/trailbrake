@@ -11,6 +11,8 @@ pub struct Table {
     pub note: String,
     /// The first `MOST_ROWS`, from the top down.
     pub rows: Vec<Row>,
+    /// Below them, unless it is empty.
+    pub foot: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -35,7 +37,11 @@ const VALUES: f64 = 86.0;
 
 /// Where its panel ends.
 pub(super) fn bottom(table: &Table) -> f64 {
-    TOP + TITLE + ROW * table.rows.len().min(MOST_ROWS) as f64 + 10.0
+    TOP + TITLE + rows(table) + if table.foot.is_empty() { 0.0 } else { ROW } + 10.0
+}
+
+fn rows(table: &Table) -> f64 {
+    ROW * table.rows.len().min(MOST_ROWS) as f64
 }
 
 pub(super) fn draw(canvas: &mut Canvas<'_>, table: &Table, scale: f64) {
@@ -63,4 +69,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, table: &Table, scale: f64) {
         let capital = canvas.fitting(&value, scale * TEXT, scale * VALUES);
         canvas.text(right, baseline, Align::Right, capital, &value, colour);
     }
+    let foot = cleaned(&table.foot).unwrap_or_default();
+    let capital = canvas.fitting(&foot, scale * LABEL, right - left);
+    canvas.text(left, grid.down(TITLE + rows(table) + 17.0), Align::Left, capital, &foot, QUIET);
 }

@@ -26,6 +26,8 @@ usage: game [OPTION]...
   --strength N     of the opponents, from 0 to 100: 70 if left out
   --join ADDRESS   drive with others on this server at once: a name or an address, with a colon and the port if that isn't
                    47800
+  --broadcast      with --join: show the cars of the others to viewers, without one of your own
+  --code CODE      with --broadcast, if the server wants a code for that
   --player NAME    what the others call you there, in place of the name from the page Multiplayer
   --window         open in a window, whatever the settings say; F11 changes it at any time
   --no-abs         start with ABS off; 1 or the D-pad's left switches it at any time
@@ -87,6 +89,9 @@ pub struct Options {
     pub watch: bool,
     /// `None` begins alone.
     pub join: Option<String>,
+    /// There, to show the others to viewers and not to drive.
+    pub broadcast: bool,
+    pub code: Option<String>,
     /// The player's name for others. `None` is the one that they wrote on the page for that.
     pub player: Option<String>,
     /// Of images without a window, in pixels.
@@ -149,6 +154,8 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         race: None,
         watch: false,
         join: None,
+        broadcast: false,
+        code: None,
         player: None,
         size: None,
         car: String::new(),
@@ -233,6 +240,10 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
                 options.new_tyres = NewTyres::Cold;
                 continue;
             }
+            "--broadcast" => {
+                options.broadcast = true;
+                continue;
+            }
             "--mute" => {
                 options.mute = true;
                 continue;
@@ -243,7 +254,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             }
             "--track" | "--car" | "--compare" | "--content" | "--shaders" | "--name" | "--data" | "--recordings"
             | "--frames" | "--script" | "--frame-rate" | "--stall" | "--picture" | "--size" | "--looks" | "--quality"
-            | "--scale" | "--fail-upload" | "--join" | "--player" | "--race" | "--watch" | "--laps" | "--strength" => {}
+            | "--scale" | "--fail-upload" | "--join" | "--code" | "--player" | "--race" | "--watch" | "--laps" | "--strength" => {}
             _ => return Err(format!("there is no option {name}")),
         }
         if at >= args.len() {
@@ -278,6 +289,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             "--frame-rate" => options.least_frame_time = 1.0 / number(name, &value)?.max(1) as f64,
             "--fail-upload" => options.failing_upload = Some(number(name, &value)?),
             "--join" => options.join = Some(value),
+            "--code" => options.code = Some(value),
             "--player" => options.player = Some(value),
             "--race" | "--watch" => {
                 options.watch = name == "--watch";
@@ -309,6 +321,9 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
     }
     if options.track.is_none() && options.join.is_some() {
         return Err(String::from("--join needs a track"));
+    }
+    if options.join.is_none() && options.broadcast || !options.broadcast && options.code.is_some() {
+        return Err(String::from("--broadcast goes with --join, and --code with --broadcast"));
     }
     // Tests mustn't change the player's settings, and their recordings would push the driver's out.
     if options.script.is_none() {

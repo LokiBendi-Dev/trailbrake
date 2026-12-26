@@ -24,6 +24,8 @@ pub struct Servers {
     /// As the player writes them, and so perhaps not finished.
     pub name: String,
     pub address: String,
+    /// For whoever broadcasts. It isn't saved.
+    pub code: String,
     /// The last one first.
     last: Vec<String>,
     /// What a later version of the game may have put there.
@@ -37,7 +39,8 @@ impl Servers {
     /// Asks for the file. Until it is there, nothing is known.
     pub fn new(store: &Store) -> Servers {
         let work = if store.has_folder() { Some(Work::Reading(store.read(&FILE, NAME))) } else { None };
-        Servers { name: String::new(), address: String::new(), last: Vec::new(), unknown: Vec::new(), work, is_changed: false }
+        let (name, address, code) = (String::new(), String::new(), String::new());
+        Servers { name, address, code, last: Vec::new(), unknown: Vec::new(), work, is_changed: false }
     }
 
     /// For whoever needs them at once. It takes at most `most`.
@@ -187,6 +190,8 @@ mod tests {
         servers.name = String::from("Anna B.");
         servers.remember("[::1]:5000");
         servers.remember("example.org");
+        servers.code = String::from("the league 2026");
+        assert!(!servers.text().contains("league"));
         let mut again = empty();
         again.read(&servers.text());
         assert!(again.name == "Anna B." && again.last() == servers.last() && again.address == "example.org");

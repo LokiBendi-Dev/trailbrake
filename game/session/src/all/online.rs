@@ -3,6 +3,9 @@
 //!
 //! It knows neither a socket nor a clock. `run` in `all.rt` has both, and hands over what arrives.
 //!
+//! Whoever broadcasts has no car, and all that drive are others to them. Who of these is in the picture is for `game` to
+//! say, as with a race of the computer's drivers.
+//!
 //! There is no pause: in place of one the car rolls with nobody at the wheel. Nothing is recorded, and there are no notes
 //! of laps, since only a drive alone counts there.
 
@@ -11,7 +14,7 @@ use std::sync::Arc;
 use guest::{Guest, Request, Stage, To, Why, World};
 use race::{Fate, Finish, MOST_CARS};
 use sim::Observer;
-use tb_types::{LapTime, RawInput, Snapshot};
+use tb_types::{ControlInput, LapTime, RawInput, Snapshot};
 use timing::Details;
 use wheel::Steering;
 use wheel_seat::Feel;
@@ -23,7 +26,7 @@ use super::engine::{Engine, News, Orders, Packets, IDLE};
 use super::hands::Hands;
 use super::notes::Note;
 use super::others::Seen;
-use super::racer::{RaceNow, Standing};
+use super::racer::{RaceNow, Standing, NOBODY};
 use super::runner::{speed_of, steering_of};
 use super::tape::Jump;
 use super::Timing;
@@ -58,8 +61,10 @@ pub enum End {
 #[derive(Clone, Debug, PartialEq)]
 pub struct OnlineNow {
     pub connection: Connection,
-    /// The player's, which is also the number of their car.
-    pub place: usize,
+    /// The player's, which is also the number of their car. `None` for whoever broadcasts, and before there is one.
+    pub place: Option<usize>,
+    /// Whether they broadcast.
+    pub is_caster: bool,
     /// `None` until the server has sent it.
     pub board: Option<Arc<Board>>,
     /// The server's present tick, which `Board::ends` goes by.
@@ -73,7 +78,7 @@ pub struct OnlineNow {
 impl OnlineNow {
     /// The player's line on the board.
     pub fn own(&self) -> Option<&Entry> {
-        self.board.as_ref().and_then(|board| board.player(self.place))
+        self.board.as_ref().and_then(|board| board.player(self.place?))
     }
 
     pub fn phase(&self) -> Phase {
@@ -89,6 +94,8 @@ const LOOK: u64 = 1000;
 const REFRESH: u64 = 100;
 /// While the own car is put somewhere, the game has none for a moment. The picture then stays as it was for so many ticks.
 const GAP: u64 = 300;
+/// While the server rests, a caster has a new look so often, in microseconds.
+const LOOK_AT_REST: u64 = 100_000;
 
 pub(super) struct Online {
     /// `None` while the name is looked up.
@@ -112,6 +119,9 @@ pub(super) struct Online {
     board: Option<Arc<Board>>,
     told: Option<Arc<OnlineNow>>,
     is_told: bool,
+    /// When a caster at rest gets the next look.
+    look_at: u64,
+    is_caster: bool,
     /// Stays empty.
     no_notes: Vec<Note>,
     steps: u64,
@@ -139,6 +149,8 @@ impl Online {
             board: None,
             told: None,
             is_told: false,
+            look_at: 0,
+            is_caster: matches!(request.role, wire::Role::Caster(_)),
             no_notes: Vec::new(),
             steps: 0,
             invitation: Some((request, world)),
@@ -159,16 +171,19 @@ impl Online {
             last_jump: if self.epoch == 0 { Jump::Start } else { Jump::Recovery },
             reloads: 0,
             has_rolled_over: self.guest.as_ref().is_some_and(|guest| {
-                guest.has_car() && guest.state(guest.place()).is_some_and(sim::has_rolled_over)
+                guest.has_car() && guest.place().and_then(|place| guest.state(place)).is_some_and(sim::has_rolled_over)
             }),
             race: self.race(),
-            has_no_pause: self.seen.0.is_some(),
+            has_no_pause: self.is_caster || self.seen.0.is_some(),
         }
     }
 
     /// The car in the middle of the picture.
     fn picture(&self) -> &Snapshot {
         let Some(guest) = &self.guest else { return &self.standing };
+        if self.is_caster {
+            return &self.standing;
+        }
         if self.missing < GAP {
             return guest.own();
         }
@@ -178,11 +193,11 @@ impl Online {
 
     /// Whom to look at. It stays with one car as long as that is there.
     fn look(&mut self) {
-        let Some(guest) = &self.guest else { return };
+        let Some(guest) = self.guest.as_ref().filter(|_| !self.is_caster) else { return };
         self.missing = if guest.has_car() { 0 } else { self.missing + 1 };
         let place = if self.missing < GAP {
             self.followed = None;
-            Some(guest.place())
+            guest.place()
         } else {
             if !guest.others().any(|other| Some(other.place) == self.followed) {
                 self.followed = guest.others().next().map(|other| other.place);
@@ -207,6 +222,8 @@ impl Online {
         let (Some(guest), Some(board)) = (&self.guest, &self.board) else { return None };
         let has_begun = guest.tick() >= board.go_at;
         let phase = match board.phase {
+            // The viewers' graphics are there in practice too.
+            Phase::Empty | Phase::Practice if self.is_caster => race::Phase::Ready,
             Phase::Empty | Phase::Practice => return None,
             Phase::Countdown => race::Phase::Ready,
             Phase::Race if !has_begun => race::Phase::Lights,
@@ -222,12 +239,15 @@ impl Online {
             wire::Fate::Out => Fate::Out,
         };
         let mut order = [None; MOST_CARS];
-        for (row, (place, metres)) in order.iter_mut().zip(places(board, guest.standings())) {
+        let is_race = !matches!(board.phase, Phase::Empty | Phase::Practice);
+        let cars = if is_race { places(board, guest.standings()) } else { Vec::new() };
+        for (row, (place, metres)) in order.iter_mut().zip(cars) {
             let fate = board.player(place).map_or(Fate::Empty, fate);
             *row = Some(Standing { number: place, fate, metres });
         }
         let time = guest.tick().saturating_sub(board.go_at);
-        Some(RaceNow { phase, time, laps: board.laps, player: guest.place(), are_results_open: false, order })
+        let player = guest.place().unwrap_or(NOBODY);
+        Some(RaceNow { phase, time, laps: board.laps, player, are_results_open: false, order })
     }
 
     fn connection(&self) -> Connection {
@@ -247,7 +267,7 @@ impl Online {
     fn tell(&mut self) {
         let connection = self.connection();
         let tick = self.guest.as_ref().map_or(0, |guest| guest.tick());
-        let place = self.guest.as_ref().map_or(0, |guest| guest.place());
+        let place = self.guest.as_ref().and_then(|guest| guest.place());
         let board = self.guest.as_ref().and_then(|guest| guest.board());
         let has_same_board = board == self.board.as_deref();
         if let Some(told) = &self.told {
@@ -259,14 +279,14 @@ impl Online {
         if !has_same_board {
             self.board = board.map(|board| Arc::new(board.clone()));
         }
-        let last = self.board.as_ref().and_then(|board| board.player(place)).and_then(|entry| entry.last);
+        let last = self.board.as_ref().and_then(|board| board.player(place?)).and_then(|entry| entry.last);
         if last != self.last_lap {
             self.laps += last.is_some() as u64;
             self.last_lap = last;
         }
         let standings = self.guest.as_ref().map_or(Vec::new(), |guest| guest.standings().to_vec());
         let board = self.board.clone();
-        self.told = Some(Arc::new(OnlineNow { connection, place, board, tick, followed: self.followed, standings }));
+        self.told = Some(Arc::new(OnlineNow { connection, place, is_caster: self.is_caster, board, tick, followed: self.followed, standings }));
         self.is_told = false;
     }
 }
@@ -298,12 +318,14 @@ impl Engine for Online {
         if orders.wants_reset {
             guest.restart();
         }
-        let wants_other = orders.wants_recovery && !guest.has_car();
+        let wants_other = orders.wants_recovery && !guest.has_car() && !self.is_caster;
         if orders.wants_recovery {
             guest.put_back();
         }
         let is_due = guest.pass(now) > 0;
-        self.steering = steering_of(guest.car(guest.place()));
+        if let Some(place) = guest.place() {
+            self.steering = steering_of(guest.car(place));
+        }
         if guest.take_jump() {
             self.hands.begin(&orders.raw);
         }
@@ -314,7 +336,7 @@ impl Engine for Online {
             } else {
                 orders.raw
             };
-            let input = self.hands.control(&raw, guest.own());
+            let input = if self.is_caster { ControlInput::NONE } else { self.hands.control(&raw, guest.own()) };
             guest.drive(&input);
             self.steps += 1;
         }
@@ -326,11 +348,16 @@ impl Engine for Online {
             }
         }
         let at = now.saturating_sub(guest.behind());
+        // No tick runs then, but the cars that have left have to go.
+        let has_look = guest.is_at_rest() && now >= self.look_at;
+        if has_look {
+            self.look_at = now + LOOK_AT_REST;
+        }
         if wants_other {
             self.follow_next();
         }
         self.tell();
-        if !is_due {
+        if !is_due && !has_look {
             return None;
         }
         self.look();

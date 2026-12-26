@@ -71,7 +71,7 @@ fn damaged_packets_do_no_harm() {
         let length = random.below(100) as usize;
         let mut bytes: Vec<u8> = (0..length).map(|_| random.next() as u8).collect();
         if let Some(first) = bytes.first_mut() {
-            *first %= 10;
+            *first %= 11;
         }
         read += look(&bytes) as u32;
     }

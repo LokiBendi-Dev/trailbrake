@@ -165,7 +165,8 @@ fn crowd(count: usize) -> Table {
         is_own: i == 1,
         is_quiet: i == 2,
     };
-    Table { title: String::from("A server with a name"), note: String::from("12:34"), rows: (0..count).map(row).collect() }
+    let (title, note, foot) = (String::from("A server with a name"), String::from("12:34"), String::from("4 broadcast"));
+    Table { title, note, rows: (0..count).map(row).collect(), foot }
 }
 
 /// Shows all there is at once, but for the names above cars, which may be anywhere.

@@ -13,7 +13,7 @@
 //! that of the last one of them.
 //!
 //! Without anybody who is present or away, a race and its results end at once. Without anybody at all, each phase
-//! becomes Empty. These times count in ticks, and those of a silent connection by the clock.
+//! becomes Empty, for those who broadcast don't count. These times count in ticks, and those of a silent connection by the clock.
 
 use race::Order;
 use racecraft::field_of;
@@ -30,13 +30,14 @@ const RESULTS: u64 = 30_000;
 const MOST_FOR_A_LAP: u64 = 300_000;
 const MINUTE: u64 = 60_000;
 /// In microseconds: without a packet for so long, a connection counts as gone, and a place in a race is given up.
-const SILENCE: u64 = 5_000_000;
+pub(super) const SILENCE: u64 = 5_000_000;
 const PATIENCE: u64 = 60_000_000;
 
 impl Host {
     pub(super) fn enter(&mut self, phase: Phase) {
         self.phase = phase;
         self.since = self.tick;
+        self.signs_at = self.now;
         self.notes.push(Note::Phase(phase));
         if matches!(phase, Phase::Practice | Phase::Empty) {
             for player in &mut self.players {
@@ -193,7 +194,7 @@ impl Host {
             player.wish = Wish::None;
             player.forget_laps(&self.world);
             player.snapshot = *running.field().runners()[place].snapshot();
-            player.time();
+            player.time(self.tick);
         }
         let name = |player: &Option<Player>| {
             player.as_ref().filter(|player| player.is_racing).map_or(String::new(), |player| player.name.clone())
@@ -266,7 +267,7 @@ impl Host {
                 player.epoch = player.epoch.wrapping_add(1);
                 player.wants_exact = true;
             }
-            if let Some(lap) = player.time().filter(|_| !player.is_computer) {
+            if let Some(lap) = player.time(self.tick).filter(|_| !player.is_computer) {
                 self.notes.push(Note::Lap { name: player.name.clone(), ticks: lap.ticks, is_valid: lap.is_valid });
             }
         }
@@ -299,6 +300,7 @@ impl Host {
 
     /// Who hasn't been heard of. In a race the place is kept for a while.
     pub(super) fn look_for_silent(&mut self) {
+        self.dismiss_silent();
         let is_race = matches!(self.phase, Phase::Race);
         for place in 0..self.players.len() {
             let Some(player) = &mut self.players[place] else { continue };

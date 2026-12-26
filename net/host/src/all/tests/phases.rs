@@ -201,7 +201,7 @@ fn who_is_away_comes_back_into_the_race() {
     net.run(10 * SECOND);
     let progress = |net: &Net| {
         let running = net.host.running.as_ref().unwrap();
-        running.field().runners()[net.guest(1).place()].progress().metres()
+        running.field().runners()[net.place(1)].progress().metres()
     };
     net.seats[1].is_cut = true;
     net.run(5100);
@@ -234,7 +234,7 @@ fn who_stays_away_is_out() {
     // Somebody new gets the free place and isn't taken for who was there.
     net.join("Clara", CALM);
     net.run(SECOND);
-    assert!(net.guest(2).place() == 1 && net.stage(2) == Some(Stage::Watching));
+    assert!(net.place(2) == 1 && net.stage(2) == Some(Stage::Watching));
     assert!(net.guest(0).standings().len() == 1 && fate(&net, 2) == Some(Fate::None) && !net.guest(2).has_car());
 }
 
@@ -402,7 +402,7 @@ fn a_late_player_gets_the_place_of_the_last_computer() {
         let last = *net.host.running.as_ref().unwrap().field().order().last().unwrap();
         net.join("Berta", CALM);
         net.run(300);
-        let place = net.guest(1).place();
+        let place = net.place(1);
         assert!(net.is_online(1) && net.stage(1) == Some(Stage::Watching) && !net.guest(1).has_car());
         assert!(wait > 100 || place == last);
         assert!(computers(&net).len() == 10 && !computers(&net).contains(&place) && net.host.player_count() == 2);
@@ -427,7 +427,7 @@ fn a_race_without_people_ends() {
     assert!(net.host.phase() == Phase::Empty && net.host.player_count() == 0 && computers(&net).is_empty());
     net.join("Berta", CALM);
     net.run(300);
-    assert!(net.host.phase() == Phase::Practice && net.drives(1) && net.guest(1).place() == 0);
+    assert!(net.host.phase() == Phase::Practice && net.drives(1) && net.place(1) == 0);
 }
 
 /// A player away counts as one, and comes back into the same race.

@@ -7,7 +7,7 @@ use crate::cameras::Fixed;
 use caption::{Choice, GRAPHICS};
 use math::{clamp, vec3, Vec3, UP, ZERO};
 use moment::{Car, Moment, Watched};
-use session::OtherCar;
+use session::{OtherCar, NOBODY};
 use std::f64::consts::PI;
 use tb_types::{Event, LapTimes, Snapshot};
 use scenery::{post_for, Post};
@@ -149,6 +149,7 @@ pub struct Watching {
 
 /// What there is to show.
 pub struct Sight {
+    /// `NOBODY` while no car is there.
     pub number: usize,
     pub previous: Snapshot,
     pub latest: Snapshot,
@@ -290,10 +291,7 @@ impl Watching {
         }
         self.bearing = (self.bearing + TURNING * seconds) % (2.0 * PI);
         let car = *self.watched.car()?;
-        if self.seen != Some((car.number, car.latest.epoch)) {
-            self.seen = Some((car.number, car.latest.epoch));
-            self.epoch += 1;
-        }
+        self.see(car.number, &car.latest);
         let others: Vec<OtherCar> = moment.cars.iter().filter(|other| other.number != car.number).map(other_car).collect();
         // It doesn't drive from where it was to where it was put.
         let from = if car.previous.epoch == car.latest.epoch { car.previous } else { car.latest };
@@ -309,6 +307,33 @@ impl Watching {
             is_missing: self.watched.is_missing(),
             others,
         })
+    }
+
+    fn see(&mut self, number: usize, latest: &Snapshot) {
+        if self.seen != Some((number, latest.epoch)) {
+            self.seen = Some((number, latest.epoch));
+            self.epoch += 1;
+        }
+    }
+
+    /// While nobody is on the road: the place where `standing` stands, which itself isn't in the picture.
+    pub fn wait(&mut self, standing: &Snapshot, places: &Places, seconds: f64) -> Sight {
+        self.see(NOBODY, standing);
+        self.wishes.clear();
+        self.bearing = (self.bearing + TURNING * seconds) % (2.0 * PI);
+        let standing = Snapshot { epoch: self.epoch, ..*standing };
+        let car = Car { number: NOBODY, previous: standing, latest: standing, solid: 0.0, laps: None };
+        Sight {
+            number: NOBODY,
+            previous: standing,
+            latest: standing,
+            laps: None,
+            shot: self.shot(&car, 1.0, None, places, seconds),
+            angle: if let Camera::Aboard(angle) = self.camera { angle } else { 0 },
+            rival: None,
+            is_missing: true,
+            others: Vec::new(),
+        }
     }
 
     fn shot(&mut self, car: &Car, share: f64, rival: Option<usize>, places: &Places, seconds: f64) -> Option<Shot> {
@@ -629,6 +654,29 @@ mod tests {
         assert!(second.latest.epoch != first.latest.epoch && second.previous.epoch == second.latest.epoch);
         for sight in [first, second] {
             assert!(sight.others.len() == 2 && sight.others.iter().all(|other| other.number != sight.number));
+        }
+    }
+
+    /// Nobody is on a server but who broadcasts.
+    #[test]
+    fn without_a_car_the_picture_waits_and_every_camera_works() {
+        let empty = Moment { cars: Vec::new(), order: Vec::new(), share: 1.0 };
+        let standing = three().cars[0].latest;
+        for camera in CAMERAS {
+            let mut watching = Watching::new();
+            watching.turn_to(camera);
+            watching.next_car();
+            assert!(watching.look(&empty, &NOWHERE, FRAME).is_none());
+            let first = watching.wait(&standing, &NOWHERE, FRAME);
+            let again = watching.wait(&standing, &NOWHERE, FRAME);
+            assert!(again.number == NOBODY && again.is_missing && again.others.is_empty());
+            assert!(first.latest.epoch == again.latest.epoch && again.latest.body.position == standing.body.position);
+            assert!(again.shot.is_none() == matches!(camera, Camera::Aboard(_)));
+            // Somebody comes, and goes again. No camera swings over.
+            let there = watching.look(&three(), &NOWHERE, FRAME).unwrap();
+            watching.forget_cars();
+            let after = watching.wait(&standing, &NOWHERE, FRAME);
+            assert!(there.number == 2 && there.latest.epoch != again.latest.epoch && after.latest.epoch != there.latest.epoch);
         }
     }
 

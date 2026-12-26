@@ -71,7 +71,10 @@ pub(super) fn readable(page: &Page) -> Page {
                 }
             }
             Kind::Fact(value) => tidy(value),
-            Kind::Field { text, empty, .. } => {
+            Kind::Field { text, empty, is_hidden, .. } => {
+                if *is_hidden {
+                    *text = "*".repeat(text.chars().count());
+                }
                 tidy(text);
                 tidy(empty);
             }

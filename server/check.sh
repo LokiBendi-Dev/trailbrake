@@ -1,6 +1,6 @@
 #!/bin/bash
-# Runs a server with scripted players and with somebody who sends it rubbish, and beside it one whose grid the computer's
-# drivers fill, all on this computer.
+# Runs a server with scripted players, with four who broadcast, and with somebody who sends it rubbish, and beside it one
+# whose grid the computer's drivers fill, all on this computer.
 #
 #   server/check.sh SERVER CROWD FOLDER [SECONDS]
 #
@@ -22,7 +22,7 @@ for port in ports:
     port.bind(("::", 0))
 print(*(port.getsockname()[1] for port in ports))')
 read -r port mixed_port <<< "$port"
-settings='[server]\nport = %s\nmost_per_address = 12\nrace_laps = 1\npractice_minutes = 5\nopponents = %s\n'
+settings='[server]\nport = %s\nmost_per_address = 12\nrace_laps = 1\npractice_minutes = 5\nopponents = %s\nmost_casters = 4\ncaster_code = the league 2026\n'
 printf "$settings" "$port" no > "$folder/settings"
 printf "$settings" "$mixed_port" yes > "$folder/mixed-settings"
 
@@ -36,11 +36,12 @@ sleep 0.5
 "$server" --probe "localhost:$port" > "$folder/probe.txt" 2>&1 || fail "--probe"
 "$crowd" "localhost:$mixed_port" 2 "$seconds" ready > "$folder/mixed-crowd.txt" 2>&1 &
 few=$!
-"$crowd" "localhost:$port" 12 "$seconds" ready light flood 1000 > "$folder/crowd.txt" 2>&1 || fail "the scripted players"
+"$crowd" "localhost:$port" 12 "$seconds" ready light flood 1000 casters 4 code "the league 2026" > "$folder/crowd.txt" 2>&1 || fail "the scripted players"
 wait $few || fail "the scripted players among the computer's drivers"
 kill -0 $first 2> /dev/null && kill -0 $second 2> /dev/null || fail "a server has ended"
 ! grep -q panicked "$folder/server.txt" "$folder/mixed-server.txt" || fail "a server had a fault"
 grep -q "the race begins" "$folder/server.txt" && grep -q "the race begins" "$folder/mixed-server.txt" || fail "there was no race"
 kill $first $second
 wait $first $second 2> /dev/null || true
-echo "server/check.sh: twelve players and a flood of rubbish, $(grep -c online "$folder/crowd.txt") of 12 still there"
+! grep -q "the league" "$folder"/*server.txt || fail "the code is in the log"
+echo "server/check.sh: twelve players, four who broadcast and a flood of rubbish, $(grep -c online "$folder/crowd.txt") of 16 still there"

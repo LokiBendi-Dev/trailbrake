@@ -14,6 +14,13 @@ most_players = 12
 # How many of them may come from one address, so that a household can play together.
 most_per_address = 4
 
+# How many may broadcast the race besides, from 0 to 4. They see all cars, but never drive, and take no places of players.
+most_casters = 2
+
+# The code that these need, 8 to 32 letters, digits and signs without a "#". Without one, anybody may take their places.
+# To set one, take the "#" in front of the next line away and write your own.
+# caster_code = write your own here
+
 # How long practice lasts before a race, in minutes. A race needs two players, and begins earlier if all press "Ready".
 # With 0, practice never ends.
 practice_minutes = 10

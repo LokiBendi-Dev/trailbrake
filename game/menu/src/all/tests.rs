@@ -479,7 +479,7 @@ const FIELD: u32 = 9;
 const BACKSPACE: u32 = 42;
 
 fn with_field(text: &str) -> Page {
-    let field = Kind::Field { text: String::from(text), most: 5, empty: String::from("example.org") };
+    let field = Kind::Field { text: String::from(text), most: 5, empty: String::from("example.org"), is_hidden: false };
     page(vec![Item { second: Some(String::from("Clear")), ..item(FIELD, field) }, item(1, Kind::Button)])
 }
 
@@ -494,6 +494,21 @@ fn write(player: &mut Player, answers: Vec<Answer>) {
 
 fn written_in(player: &Player) -> &str {
     if let Kind::Field { text, .. } = &player.page.items[0].kind { text } else { "no field" }
+}
+
+/// The window may be in a stream.
+#[test]
+fn nobody_can_read_a_hidden_field() {
+    let page = |text: &str, is_hidden: bool| {
+        let mut page = with_field(text);
+        if let Kind::Field { is_hidden: hides, .. } = &mut page.items[0].kind {
+            *hides = is_hidden;
+        }
+        page
+    };
+    let drawn = |page: Page| Player::on(page).drawn();
+    assert!(drawn(page("abcd", true)) == drawn(page("****", false)) && drawn(page("abcd", true)) == drawn(page("wxyz", true)));
+    assert!(drawn(page("abcd", false)) != drawn(page("****", false)) && drawn(page("", true)) == drawn(page("", false)));
 }
 
 #[test]

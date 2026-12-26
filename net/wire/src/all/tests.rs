@@ -6,6 +6,7 @@ mod limits;
 use math::vec3;
 use sim::{Car, State};
 use tb_types::{Aids, ControlInput, Lap, LapTime};
+use timing::Splits;
 
 use super::*;
 
@@ -82,6 +83,21 @@ fn state(random: &mut Random) -> State {
     state
 }
 
+fn splits(random: &mut Random) -> Splits {
+    let ticks: [u64; 8] = std::array::from_fn(|_| random.next() >> 6 >> random.below(58));
+    Splits::of(&ticks[..random.below(9) as usize])
+}
+
+fn drive(random: &mut Random) -> Drive {
+    let timed = Drive::Timed {
+        since: random.next(),
+        sector: random.next() as u8,
+        is_valid: random.is_heads(),
+        is_whole: random.is_heads(),
+    };
+    [Drive::None, Drive::Out, timed][random.below(3) as usize]
+}
+
 fn entry(place: u8, random: &mut Random) -> Entry {
     let ticks = random.below(1 << 30);
     Entry {
@@ -93,6 +109,11 @@ fn entry(place: u8, random: &mut Random) -> Entry {
         is_ready: random.is_heads(),
         best: if random.is_heads() { Some(random.below(1 << 30)) } else { None },
         last: if random.is_heads() { Some(LapTime { ticks, is_valid: random.is_heads() }) } else { None },
+        drive: drive(random),
+        sectors: splits(random),
+        last_sectors: splits(random),
+        best_sectors: splits(random),
+        timed: random.next() as u32,
         fate: [Fate::None, Fate::Racing, Fate::Finished { ticks, laps: 5 }, Fate::Out][random.below(4) as usize],
     }
 }
@@ -106,20 +127,26 @@ fn board(random: &mut Random, count: usize) -> Board {
         go_at: random.below(1 << 40),
         laps: random.below(100) as u32,
         has_contact: random.is_heads(),
+        casters: random.below(5) as u8,
         players: (0..count).map(|place| entry(place as u8, random)).collect(),
     }
 }
 
 fn to_server(random: &mut Random) -> ToServer {
-    match random.below(6) {
+    match random.below(8) {
         0 => ToServer::Hello { number: random.next(), version: String::from("d288238 of 2026") },
         1 => ToServer::Join {
             number: random.next(),
             proof: random.next(),
             old: random.next(),
             name: String::from("Anna"),
-            setup: values(random),
+            role: if random.is_heads() {
+                Role::Driver(values(random))
+            } else {
+                Role::Caster(String::from(["", "a code", "thirty-two characters, all of it"][random.below(3) as usize]))
+            },
         },
+        3 => ToServer::Watch { connection: random.next(), board: random.next() as u32 },
         2 => ToServer::Leave { connection: random.next() },
         _ => {
             let count = 1 + random.below(3) as usize;
@@ -186,11 +213,19 @@ fn to_player(random: &mut Random) -> ToPlayer {
         1 => ToPlayer::Accepted {
             number: random.next(),
             connection: random.next(),
-            place: random.below(12) as u8,
+            place: if random.is_heads() { Some(random.below(12) as u8) } else { None },
             tick: random.next(),
         },
         2 => {
-            let why = [Refusal::Full, Refusal::TooManyFromHere, Refusal::Name][random.below(3) as usize];
+            let all = [
+                Refusal::Full,
+                Refusal::TooManyFromHere,
+                Refusal::Name,
+                Refusal::CastersFull,
+                Refusal::Code,
+                Refusal::TooManyCodes,
+            ];
+            let why = all[random.below(6) as usize];
             ToPlayer::Refused { number: random.next(), why }
         }
         3 => ToPlayer::Unknown { connection: random.next() },

@@ -256,8 +256,8 @@ fn a_proof_is_for_one_address_and_a_short_time() {
         proof.proof
     };
     let join = |host: &mut Host, now: u64, from: Address, proof: u64| {
-        let setup = [None; 8];
-        let join = wire::ToServer::Join { number: 7, proof, old: 0, name: String::from("Anna"), setup };
+        let role = Role::Driver([None; 8]);
+        let join = wire::ToServer::Join { number: 7, proof, old: 0, name: String::from("Anna"), role };
         host.hear(now, from, &join.write());
         !host.take_packets().is_empty()
     };

@@ -152,7 +152,8 @@ fn driven(
     game.learn_names(backend, &devices, true);
     if let Some(address) = options.join.clone() {
         let name = options.player.clone().unwrap_or(game.servers.player());
-        let is_asking = game.join(Wish { address, name });
+        let casts = options.broadcast.then(|| options.code.clone().unwrap_or_default());
+        let is_asking = game.join(Wish { address, name, casts });
         pages.open_multiplayer(is_asking);
     } else if waits {
         pages.open_start_screen();

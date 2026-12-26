@@ -9,7 +9,7 @@ use super::board::{read_values, write_values, Values};
 use super::car::{CarBytes, CAR_BYTES};
 use super::input::{read_block, write_block, Block, BLOCK};
 use super::text::{read_text, write_text};
-use super::{MOST_BYTES, MOST_NAME, MOST_PLAYERS, MOST_TEXT};
+use super::{MOST_BYTES, MOST_CODE, MOST_NAME, MOST_PLAYERS, MOST_TEXT};
 
 /// Of `Hello` and `Proof`. No other packet begins with its first letter.
 const MAGIC: [u8; 4] = *b"TBnt";
@@ -25,6 +25,10 @@ const UNKNOWN: u8 = 6;
 const NEWS: u8 = 7;
 const EXACT: u8 = 8;
 const BOARD: u8 = 9;
+const WATCH: u8 = 10;
+
+/// In place of a caster's place among the cars.
+const NOWHERE: u8 = 255;
 
 /// Blocks of inputs in a packet: the newest and those before it, in case that a packet gets lost.
 pub const BLOCKS: usize = 3;
@@ -44,12 +48,28 @@ pub enum ToServer {
         /// The connection that was lost, or 0.
         old: u64,
         name: String,
-        setup: Values,
+        role: Role,
     },
     Play(Play),
+    /// From a caster in place of `Play`, and longer than what answers it to a stranger.
+    Watch {
+        connection: u64,
+        /// The version of the board that has arrived.
+        board: u32,
+    },
     Leave {
         connection: u64,
     },
+}
+
+/// What somebody wants to do on a server.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Role {
+    /// With this setup.
+    Driver(Values),
+    /// Shows the race to viewers. They never have a car, and none of the drivers' places. This is the code that the
+    /// server's owner has given them, or nothing.
+    Caster(String),
 }
 
 /// Sent all the time while connected.
@@ -109,6 +129,12 @@ pub enum Refusal {
     TooManyFromHere,
     /// Nothing of the name can be shown.
     Name,
+    /// All places of casters are taken, or there are none.
+    CastersFull,
+    /// Not the one that casters need here.
+    Code,
+    /// So many wrong codes have come from this address that even the right one has to wait.
+    TooManyCodes,
 }
 
 /// What a server sends.
@@ -119,7 +145,8 @@ pub enum ToPlayer {
         number: u64,
         /// It is in every packet from now on, and nobody can guess it.
         connection: u64,
-        place: u8,
+        /// Below `MOST_PLAYERS`. A caster has none.
+        place: Option<u8>,
         tick: u64,
     },
     Refused { number: u64, why: Refusal },
@@ -199,17 +226,31 @@ impl ToServer {
                 bytes.resize(MOST_BYTES, 0);
                 return bytes;
             }
-            ToServer::Join { number, proof, old, name, setup } => {
+            ToServer::Join { number, proof, old, name, role } => {
                 to.write_u8(JOIN);
                 to.write_u64(*number);
                 to.write_u64(*proof);
                 to.write_u64(*old);
                 write_text(&mut to, name, MOST_NAME);
-                write_values(&mut to, setup);
+                match role {
+                    Role::Driver(setup) => {
+                        to.write_u8(0);
+                        write_values(&mut to, setup);
+                    }
+                    Role::Caster(code) => {
+                        to.write_u8(1);
+                        write_text(&mut to, code, MOST_CODE);
+                    }
+                }
             }
             ToServer::Play(play) => {
                 to.write_u8(PLAY);
                 write_play(&mut to, play);
+            }
+            ToServer::Watch { connection, board } => {
+                to.write_u8(WATCH);
+                to.write_u64(*connection);
+                to.write_u32(*board);
             }
             ToServer::Leave { connection } => {
                 to.write_u8(LEAVE);
@@ -237,8 +278,13 @@ impl ToServer {
                 proof: from.read_u64()?,
                 old: from.read_u64()?,
                 name: read_text(&mut from, MOST_NAME)?,
-                setup: read_values(&mut from)?,
+                role: match from.read_u8()? {
+                    0 => Role::Driver(read_values(&mut from)?),
+                    1 => Role::Caster(read_text(&mut from, MOST_CODE)?),
+                    _ => return None,
+                },
             },
+            WATCH => ToServer::Watch { connection: from.read_u64()?, board: from.read_u32()? },
             PLAY => ToServer::Play(read_play(&mut from)?),
             LEAVE => ToServer::Leave { connection: from.read_u64()? },
             _ => return None,
@@ -267,7 +313,7 @@ impl ToPlayer {
                 to.write_u8(ACCEPTED);
                 to.write_u64(*number);
                 to.write_u64(*connection);
-                to.write_u8(*place);
+                to.write_u8(place.unwrap_or(NOWHERE));
                 to.write_u64(*tick);
             }
             ToPlayer::Refused { number, why } => {
@@ -277,6 +323,9 @@ impl ToPlayer {
                     Refusal::Full => 0,
                     Refusal::TooManyFromHere => 1,
                     Refusal::Name => 2,
+                    Refusal::CastersFull => 3,
+                    Refusal::Code => 4,
+                    Refusal::TooManyCodes => 5,
                 });
             }
             ToPlayer::Unknown { connection } => {
@@ -334,7 +383,11 @@ impl ToPlayer {
             ACCEPTED => ToPlayer::Accepted {
                 number: from.read_u64()?,
                 connection: from.read_u64()?,
-                place: read_place(&mut from)?,
+                place: match from.read_u8()? {
+                    NOWHERE => None,
+                    place if (place as usize) < MOST_PLAYERS => Some(place),
+                    _ => return None,
+                },
                 tick: from.read_u64()?,
             },
             REFUSED => ToPlayer::Refused {
@@ -343,6 +396,9 @@ impl ToPlayer {
                     0 => Refusal::Full,
                     1 => Refusal::TooManyFromHere,
                     2 => Refusal::Name,
+                    3 => Refusal::CastersFull,
+                    4 => Refusal::Code,
+                    5 => Refusal::TooManyCodes,
                     _ => return None,
                 },
             },

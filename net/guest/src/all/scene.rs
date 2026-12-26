@@ -85,28 +85,31 @@ impl Scene {
     }
 
     /// All others as the news have them. The own car isn't there yet.
-    pub(super) fn set(&mut self, news: &News, cars: &[Car], own: usize, has_contact: bool) {
+    pub(super) fn set(&mut self, news: &News, cars: &[Car], own: Option<usize>, has_contact: bool) {
         self.tick = news.tick;
         self.presences.fill(Presence::Absent);
         self.has_known_own = news.own.is_none();
-        self.apart[own] = news.own.is_some_and(|own| own.is_apart);
+        let is_own_apart = news.own.is_some_and(|own| own.is_apart);
+        if let Some(own) = own {
+            self.apart[own] = is_own_apart;
+        }
         for other in &news.others {
             let place = other.place as usize;
-            if place == own || place >= MOST_PLAYERS {
+            if Some(place) == own || place >= MOST_PLAYERS {
                 continue;
             }
             (self.states[place], self.inputs[place]) = car_of(&other.car, &cars[place], news.tick);
             self.epochs[place] = other.epoch;
             self.apart[place] = other.is_apart;
         }
-        for other in news.others.iter().filter(|other| (other.place as usize) < MOST_PLAYERS && other.place as usize != own) {
+        for other in news.others.iter().filter(|other| (other.place as usize) < MOST_PLAYERS && Some(other.place as usize) != own) {
             if !self.states[other.place as usize].is_in_range() {
                 continue;
             }
             let is_apart = other.is_apart || !has_contact;
             self.presences[other.place as usize] = if is_apart { Presence::Apart } else { Presence::Full };
         }
-        self.own_presence = if self.apart[own] || !has_contact { Presence::Apart } else { Presence::Full };
+        self.own_presence = if is_own_apart || !has_contact { Presence::Apart } else { Presence::Full };
     }
 
     pub(super) fn set_own(&mut self, place: usize, state: &State) {
@@ -116,10 +119,9 @@ impl Scene {
     }
 
     /// One tick, with the own input of it.
-    pub(super) fn step(&mut self, cars: &[Car], track: &Track, own: usize, input: &ControlInput, go_at: u64) {
-        self.inputs[own] = *input;
-        if self.tick < go_at {
-            self.inputs[own] = held(&mut self.states[own], input);
+    pub(super) fn step(&mut self, cars: &[Car], track: &Track, own: Option<usize>, input: &ControlInput, go_at: u64) {
+        if let Some(own) = own {
+            self.inputs[own] = if self.tick < go_at { held(&mut self.states[own], input) } else { *input };
         }
         self.together.step_with(cars, track, &mut self.states, &self.inputs, &self.presences);
         self.tick += 1;
