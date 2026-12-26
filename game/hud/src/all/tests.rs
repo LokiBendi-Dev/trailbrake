@@ -937,8 +937,8 @@ fn a_map_needs_an_extent() {
     for i in 0..5000 {
         wild.push(vec3((i * 7919 % 1000) as f64, (i * 104_729 % 1000) as f64, 0.0));
     }
-    let line = Map::of(&wild).unwrap().line;
-    assert!(line.len() <= 300 && line.len() > 290);
+    let map = Map::of(&wild).unwrap();
+    assert!(map.line.len() <= 300 && map.line.len() > 290);
 }
 
 #[test]

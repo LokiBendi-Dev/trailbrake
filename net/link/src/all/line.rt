@@ -84,6 +84,7 @@ impl Lookup {
     }
 
     /// `None` as long as it looks. The line is given once.
+    #[unconfined]
     pub fn take(&self) -> Option<Result<Line, String>> {
         match self.found.lock() {
             Ok(mut found) => found.take(),

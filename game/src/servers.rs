@@ -7,7 +7,7 @@ use store::{Answer, Kind, Outcome, Problem, Store, Ticket};
 use tb_text::{Unknown, Writer};
 use wire::{clean_name, MOST_NAME};
 
-const FILE: Kind = Kind { ending: ".txt", most_bytes: 16 << 10 };
+const FILE: Kind = Kind { ending: ".txt", most_bytes: 16_384 };
 const NAME: &str = "servers";
 /// Without a name of one's own.
 const DRIVER: &str = "Driver";

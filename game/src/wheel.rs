@@ -14,7 +14,7 @@ use wheel::Outcome;
 use wheel_limit::Phase as Limit;
 use wheel_seat::{Bench, Fitting, Line};
 
-const FILE: Kind = Kind { ending: ".txt", most_bytes: 16 << 10 };
+const FILE: Kind = Kind { ending: ".txt", most_bytes: 16_384 };
 /// What the setup found out.
 const SETUP: &str = "steering-wheel";
 /// For whoever wants to know how the wheel did. Testers send it.

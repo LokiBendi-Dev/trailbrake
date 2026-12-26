@@ -103,8 +103,8 @@ bazel-bin/simlab/kerbs/kerbs check @live > target/kerbs-live.txt || { cat target
 tail -n 1 target/kerbs-live.txt
 
 echo "== A steering wheel"
-tools/rbuild build //simlab/wheel
-bazel-bin/simlab/wheel/wheel check > target/wheel.txt || { cat target/wheel.txt; exit 1; }
+tools/rbuild build //simlab/wheel:wheel_lab
+bazel-bin/simlab/wheel/wheel_lab check > target/wheel.txt || { cat target/wheel.txt; exit 1; }
 tail -n 1 target/wheel.txt
 
 echo "== Setups of the car"

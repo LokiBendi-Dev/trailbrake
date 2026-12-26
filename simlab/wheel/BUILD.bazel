@@ -2,7 +2,7 @@ load("@rattle//bazel:rules.bzl", "rattle_binary")
 
 # Drives the car through a steering wheel that doesn't exist. See src/main.rs.
 rattle_binary(
-    name = "wheel",
+    name = "wheel_lab",
     o3 = True,
     proved = False,
     deps = [

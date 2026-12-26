@@ -17,7 +17,7 @@ use std::hint::black_box;
 use std::process::ExitCode;
 use std::time::Instant;
 use tb_backend::{Backend, Config, Error};
-use tb_types::{Camera, Draw, Light, Mesh, Road, Scene, Segment, SurfaceKind, TrackPoint};
+use tb_types::{Camera, Draw, Light, Mesh, Mirror, Road, Scene, Segment, SurfaceKind, TrackPoint};
 use track::Track;
 
 const WIDTH: u32 = 1600;
@@ -233,7 +233,7 @@ impl Studio {
             draws.push(Draw::new(*mesh, transform, [1.0; 4]));
         }
         let mut rgba = vec![0u8; (WIDTH * HEIGHT * 4) as usize];
-        let scene = Scene { camera: &camera, draws: &draws, lines: &[], quads: &[] };
+        let scene = Scene { camera: &camera, draws: &draws, lines: &[], quads: &[], mirror: &Mirror::NONE, mirror_draws: &[] };
         self.backend.draw_offscreen(WIDTH, HEIGHT, &scene, &mut rgba)?;
         if let Err(error) = std::fs::write(format!("{}/{name}.rgba", self.folder), &rgba) {
             println!("{name}: {error}");

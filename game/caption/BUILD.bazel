@@ -2,6 +2,7 @@ load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
 
 rattle_library(
     name = "caption",
+    const_eval = True,
     deps = [
         "//game/canvas",
         "//sim/math",
