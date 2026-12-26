@@ -282,5 +282,7 @@ Built on 2026-12-26 on a Mac.
 - **Tests:** in seven sizes of windows, no graphic covers another one, with twelve cars and the longest names, before, during and after a race. The gaps are within 2 ms of the times between cars that drive at a known distance. Numbers and names as a hostile server might send them do no harm.
 - **Held still to be read:** gaps change twice a second, and "off" stays for 1.5 s. A fight begins below 1.5 s between two neighbours in the order and ends above 2.5 s.
 - **Results:** at the end of a race on this computer, the page with the results opens as before and covers the picture. The results for viewers appear on a server, where nothing opens.
+- **Text can be read** at 1280 by 720 after compression to 3 Mbit/s with x264, down to the sector times. That was one picture that moved a little, and no real stream.
+- **Seen on the way:** a post of the scenery at the start line stands in front of the cars for the camera beside the track. The file with the cameras can correct that.
 - **On a server,** lap times come from the server, and sector times and the running lap time are missing until step 3.
 - **Still to do:** `ci.sh` and the proofs, for `game/caption`, `game/canvas`, `game/moment`, `game/session` and `game/hud`.
