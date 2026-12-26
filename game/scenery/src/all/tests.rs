@@ -3,6 +3,7 @@ mod images;
 mod posts;
 mod ribs;
 mod tracks;
+mod trees;
 
 use super::*;
 use math::vec3;

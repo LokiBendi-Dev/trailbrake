@@ -815,6 +815,18 @@ static void test_leaves(const char *out_dir) {
     EXPECT_AT(358, 180, shade);
     EXPECT_AT(372, 180, sunny);
     EXPECT_AT(380, 180, sunny);
+    // The less of a pixel it may cover, the more of the wall one sees through it, and never the leaf where the wall is.
+    uint32_t last = 0;
+    for (int i = 0; i <= 4; i++) {
+        draws[0].tint[3] = (float)i / 4;
+        CHECK_CODE(TB_OK, draw(&scene, &image));
+        uint32_t sum = 0;
+        for (uint32_t at = 0; at < 256; at++) sum += level_at(&image, 222 + at % 16, 172 + at / 16);
+        CHECK(i == 0 || sum + 256 * 5 < last);
+        last = sum;
+        if (i == 0) EXPECT_AT(225, 180, sunny);
+        EXPECT_AT(275, 210, sunny);
+    }
     CHECK_CODE(TB_OK, tb_gfx_images_set(TB_IMAGES_SHEET, 0, 0, NULL, 0));
     free(image.rgba);
     CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(grey));

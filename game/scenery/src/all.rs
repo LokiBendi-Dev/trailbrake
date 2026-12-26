@@ -10,6 +10,7 @@ mod ground;
 mod images;
 mod posts;
 mod ribbed;
+mod shapes;
 mod speed;
 #[cfg(test)]
 mod tests;
@@ -20,9 +21,11 @@ use ground::Stations;
 pub use images::{ImageFile, MOST_BYTES, write_images};
 use math::Vec3;
 pub use posts::{Post, post_for};
+pub use shapes::{DISTANCES, TreeShape, read_trees};
 use tb_types::Shape;
 use track::Track;
 use track::parts::Parts;
+pub use trees::{KINDS, Tree};
 
 /// A part of the picture, small enough for `f32` and for leaving it out when nobody sees it.
 #[derive(Clone, Debug)]
@@ -45,7 +48,7 @@ fn board_feet(track: &Track) -> Vec<Vec3> {
     furniture::board_feet(track, &speed::Pace::new(&track.lay.line))
 }
 
-/// Everything that stands still: asphalt with its lines, kerbs, grass, gravel, walls and what is beside the track.
+/// Everything that stands still but trees: asphalt with its lines, kerbs, grass, gravel, walls and what is beside the track.
 pub fn pieces(track: &Track) -> Vec<Piece> {
     let track = &track.parts();
     let mut pieces = Vec::new();
@@ -60,7 +63,18 @@ pub fn pieces(track: &Track) -> Vec<Piece> {
     furniture::start(track, &mut pieces);
     furniture::boards(track, &stations.pace, &mut pieces);
     furniture::stands(track, &mut pieces);
-    trees::forests(track, &mut pieces);
+    pieces
+}
+
+/// Where trees and what grows below them are. Their shapes are from `read_trees`, which has to have `KINDS` of them.
+pub fn trees(track: &Track) -> Vec<Tree> {
+    trees::grown(&track.parts())
+}
+
+/// The same trees in plain shapes, for when there is no file with better ones.
+pub fn plain_trees(track: &Track) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    trees::plain(&track.parts(), &mut pieces);
     pieces
 }
 

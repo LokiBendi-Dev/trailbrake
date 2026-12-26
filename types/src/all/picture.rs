@@ -64,6 +64,11 @@ impl Vertex {
         let share = (clamp(share, 0.0, 1.0) * 255.0 + 0.5) as u32;
         Vertex { surface: self.surface & 0xffff | (other as u32) << 16 | share << 24, ..self }
     }
+
+    /// For `Draw::LEAVES`: at this place of a sheet, from its top left corner to (1, 1). Of `sheet`, the lowest 8 bits count.
+    pub fn on_sheet(self, sheet: u32, place: [f64; 2]) -> Vertex {
+        Vertex { surface: self.surface & 0xffff | (sheet & 0xff) << 16, ..self.placed(place) }
+    }
 }
 
 /// A direction in two numbers, to 0.005 degrees: the octahedron |x| + |y| + |z| = 1 seen from above, with its lower half
@@ -198,7 +203,8 @@ pub struct LineVertex {
 pub struct Draw {
     /// From the mesh's axes to the world's, with the camera at the origin.
     pub transform: [f32; 16],
-    /// Multiplies the vertices' colour. Its alpha says how solid a ghost is, from 0 to 1, and else nothing.
+    /// Multiplies the vertices' colour. Its alpha goes from 0 to 1. It says how solid a ghost is, and of
+    /// `LEAVES`, the share of each pixel that they cover at most, so that a tree can come and go. Else it says nothing.
     pub tint: [f32; 4],
     pub mesh: Mesh,
     /// Any of `MAPS`, `UNSEEN`, and one of `GHOST`, `GLASS` and `LEAVES`.

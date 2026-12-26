@@ -1,0 +1,34 @@
+#!/bin/bash
+# Makes the trees: content/images/sheet.images and content/images/trees.shapes, from assets/trees.
+#
+#   tools/trees/build [OUT_FOLDER]
+#
+# What it fetches and makes on the way stays in target/trees. assets/trees/README.md says whose the scans are.
+# It needs curl, unzip, Python 3 with NumPy, FFmpeg and stock Rust, and takes about half a minute after the first time.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+[ $# -le 1 ] && [[ ${1:-} != -* ]] || { sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+result=${1:-content/images} out=$PWD/target/trees
+scans=$out/scans
+mkdir -p "$scans" "$result"
+
+is_whole() { [ -e "$1" ] && [ "$(shasum -a 256 "$1" | cut -d' ' -f1)" = "$2" ]; }
+# Each line: the file's name here, its SHA-256 and its address.
+while read -r name sha address; do
+    [ -n "$name" ] || continue
+    is_whole "$scans/$name" "$sha" && continue
+    curl -sSfL -A trailbrake-tools -o "$scans/$name.part" "$address"
+    is_whole "$scans/$name.part" "$sha" || { echo "trees: $address isn't the file that assets/trees/scans.txt means" >&2; exit 1; }
+    mv "$scans/$name.part" "$scans/$name"
+done < <(grep -v '^#' assets/trees/scans.txt)
+for set in "$scans"/*.zip; do
+    unzip -qo "$set" '*_Color.jpg' -d "$scans"
+    # Bark has no holes.
+    case $set in */Leaf*) unzip -qo "$set" '*_Opacity.jpg' -d "$scans" ;; esac
+done
+
+python3 assets/trees/trees.py "$scans" "$out/made" "$result/trees.shapes"
+for name in branches trees; do
+    echo "sheet $name $out/made/$name.png $(shasum -a 256 "$out/made/$name.png" | cut -d' ' -f1)"
+done > "$out/list.txt"
+tools/images/pack "$out/list.txt" "$result"

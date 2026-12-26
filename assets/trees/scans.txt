@@ -1,0 +1,12 @@
+# What tools/trees/build fetches: a name, the SHA-256 and the address. README.md says whose the scans are.
+fir_twig.png b6d450d21b2ceddfcc78e2e2cc7c492f0a20df6d89c57281c6cd0ca525d01700 https://dl.polyhaven.org/file/ph-assets/Models/png/2k/fir_tree_01/fir_tree_01_twig_diff_2k.png
+fir_twig_alpha.png 6eecd1cf1e059488be2a41d15bb3c8cb3d844765ed11be8087e6e02acd58b181 https://dl.polyhaven.org/file/ph-assets/Models/png/2k/fir_tree_01/fir_tree_01_twig_alpha_2k.png
+fir_bark.png 508ca0a40d118beec98e8375b4611e8a16123eec94b5d2b4870617cf4d24e6fa https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fir_tree_01/fir_tree_01_bark_diff_1k.png
+pine_twig.png 68b4476c8a4272d51aafdfea3805d24984f3a64c22b4794ceea87317b380eb33 https://dl.polyhaven.org/file/ph-assets/Models/png/2k/pine_tree_01/pine_tree_01_twig_diff_2k.png
+pine_twig_alpha.png 1e5a1fe741f4cb731a3f537589db62a1cbcd380775e44d13f1b88b9e717df56b https://dl.polyhaven.org/file/ph-assets/Models/png/2k/pine_tree_01/pine_tree_01_twig_alpha_2k.png
+fern.png f8f504bce117647f1df386cd7bc99a79c664bb49f82d1dd6412c83a700c48e94 https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_diff_1k.png
+fern_alpha.png ea3c64284c7ebdeedf484d2d816eae92825ec526140c3bb83859ddc7a64001f9 https://dl.polyhaven.org/file/ph-assets/Models/png/1k/fern_02/fern_02_alpha_1k.png
+LeafSet024.zip 5038f0dfb53647b2eed16adb9043f530f82a4fde3321f91ae59df74ba2f7ace1 https://ambientcg.com/get?file=LeafSet024_1K-JPG.zip
+LeafSet016.zip c624926d28eeabc266ee942a1a0dc4aa559b10d575f3a37ecaa71915cde02220 https://ambientcg.com/get?file=LeafSet016_1K-JPG.zip
+Bark012.zip 6e26e4c24fe53cf564909b371afbfc84041d9077f39bf8eb4ae16951df1c4763 https://ambientcg.com/get?file=Bark012_1K-JPG.zip
+Bark004.zip 6161a463afae25f69e058356d8b6e0bd1498b10f2949ea90880e25a031063b44 https://ambientcg.com/get?file=Bark004_1K-JPG.zip

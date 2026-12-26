@@ -6,7 +6,7 @@ layout(location = 0) in vec3 world_normal;
 layout(location = 1) in vec4 colour;
 layout(location = 2) in vec3 place;
 layout(location = 3) flat in uint material;
-layout(location = 4) flat in float solid;
+layout(location = 4) flat in float solid; // of leaves: the share of a pixel that they cover at most
 layout(location = 5) in vec2 on_sheet;
 layout(location = 6) flat in uint sheet; // or the second material
 layout(location = 7) in float over; // how much of that there is
@@ -26,7 +26,8 @@ void main() {
     vec2 pixel_on = fwidth(on_sheet);
     // Seen from behind, a thin surface looks to this side. Which side that is, the triangle itself tells.
     vec3 facing = cross(to_right, to_below);
-    if (dot(facing, normal) * dot(facing, direction) > 0.0) {
+    // The leaves of a tree have the normals of its crown, which look away from the camera at its far side.
+    if (!(KIND == 3 && material == TB_MATERIAL_LEAVES) && dot(facing, normal) * dot(facing, direction) > 0.0) {
         normal = -normal;
     }
 
@@ -44,6 +45,15 @@ void main() {
         own *= seen.rgb / AS_IT_IS;
         // An edge is about a pixel wide, however large the hole is on the screen.
         cover = clamp((seen.a - 0.5) / max(fwidth(seen.a), 1e-3) + 0.5, 0.0, 1.0);
+        if (material == TB_MATERIAL_LEAVES) {
+            // The flat picture of a branch would be a streak from its edge.
+            cover *= smoothstep(0.06, 0.24, abs(dot(facing, direction)) / max(length(facing), 1e-12));
+        }
+        if (solid < 1.0) {
+            // A tree that comes or goes. A fine grain fills the steps from one sample of the pixel to the next.
+            float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+            cover *= clamp(solid * 1.25 + 0.25 * (grain - 1.0), 0.0, 1.0);
+        }
     }
     vec3 light;
     if (material == TB_MATERIAL_SKY) {

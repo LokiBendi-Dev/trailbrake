@@ -2,14 +2,14 @@
 //! and can be closed.
 
 use crate::files::{self, Built, Making, NewTrack};
-use crate::painter::{graphics, upload, upload_images};
+use crate::painter::{graphics, upload, upload_images, upload_woods};
 use input::Devices;
 use math::Vec3;
 use std::time::Instant;
 use tb_backend::Backend;
 use tb_types::{Camera, Event, Mirror, Quad, Scene};
 use track::Track;
-use view::Placed;
+use view::{Placed, Woods};
 
 /// How much of a frame goes into uploads, in seconds. The rest of a 60th is for the frame itself.
 const UPLOAD_TIME: f64 = 0.008;
@@ -26,6 +26,7 @@ const BAR: [f32; 4] = [0.9, 0.42, 0.02, 1.0];
 pub struct Loaded {
     pub track: NewTrack,
     pub scenery: Vec<Placed>,
+    pub woods: Woods,
     /// Points of the centreline, once round.
     pub outline: Vec<Vec3>,
     pub vertices: usize,
@@ -47,11 +48,12 @@ pub fn load(
             return Ok(None);
         }
     }
-    let Built { track, mut pieces, images } = making.take()?;
+    let Built { track, mut pieces, images, woods } = making.take()?;
     upload_images(backend, images)?;
+    let (woods, corners) = upload_woods(backend, woods)?;
     let count = pieces.len();
     let mut scenery = Vec::new();
-    let mut vertices = 0;
+    let mut vertices = corners;
     let mut began = Instant::now();
     // Each piece gives its memory back as soon as the GPU has it.
     while let Some(piece) = pieces.pop() {
@@ -67,7 +69,7 @@ pub fn load(
         }
     }
     let outline = outline_of(&track.track);
-    Ok(Some(Loaded { track, scenery, outline, vertices, longest_frame: frames.longest, last_fullscreen: frames.fullscreen }))
+    Ok(Some(Loaded { track, scenery, woods, outline, vertices, longest_frame: frames.longest, last_fullscreen: frames.fullscreen }))
 }
 
 pub fn outline_of(track: &Track) -> Vec<Vec3> {

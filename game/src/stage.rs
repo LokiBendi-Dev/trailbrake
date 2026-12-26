@@ -2,10 +2,10 @@
 //! same ones.
 
 use crate::bodywork::{Body, CarShapes};
-use crate::files::{Built, Making, NewCar};
+use crate::files::{Built, Making, NewCar, NewWoods};
 use crate::loading;
 use crate::options::Options;
-use crate::painter::{graphics, upload, upload_images, Painter, Seen, Watch};
+use crate::painter::{graphics, upload, upload_images, upload_woods, Painter, Seen, Watch};
 use crate::play::scene_of;
 use crate::sound;
 use hud::Race;
@@ -29,6 +29,7 @@ pub struct Stage {
     /// What `show_track` still has to upload.
     pieces: Vec<Piece>,
     images: Vec<ImageFile>,
+    woods: Option<NewWoods>,
     pub size: (u32, u32),
     /// Another car in the picture.
     pub ghost: Option<Ghost>,
@@ -76,11 +77,11 @@ impl Stage {
         let NewCar { car, info, shapes, .. } = car;
         let body = shapes.body.clone();
         let painter = Painter::new(&mut backend, &info, shapes)?;
-        let Built { track, pieces, images } = making.take()?;
+        let Built { track, pieces, images, woods } = making.take()?;
         let track = track.track;
         let rgba = vec![0u8; width as usize * height as usize * 4];
         let (ghost, others, shot) = (None, Vec::new(), None);
-        Ok(Stage { backend, painter, car, info, body, track, pieces, images, size, ghost, others, shot, usual, rgba })
+        Ok(Stage { backend, painter, car, info, body, track, pieces, images, woods, size, ghost, others, shot, usual, rgba })
     }
 
     pub fn show_track(&mut self) -> Result<(), String> {
@@ -90,8 +91,9 @@ impl Stage {
             let mesh = upload(&mut self.backend, &piece.shape)?;
             scenery.push(Placed { mesh, origin: piece.origin, radius: piece.radius, casts: piece.casts });
         }
+        let (woods, _) = upload_woods(&mut self.backend, self.woods.take())?;
         let outline = loading::outline_of(&self.track);
-        self.painter.show_track(self.track.clone(), scenery, outline);
+        self.painter.show_track(self.track.clone(), scenery, woods, outline);
         Ok(())
     }
 

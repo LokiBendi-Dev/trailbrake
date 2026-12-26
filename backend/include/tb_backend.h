@@ -249,7 +249,8 @@ typedef struct TbLineVertex {
 
 typedef struct TbDraw {
     float transform[16]; // model to camera-relative world
-    float tint[4];       // multiplies the vertex colour; its alpha counts only for a ghost, from 0 to 1
+    float tint[4];       // multiplies the vertex colour; its alpha, from 0 to 1, counts for a ghost, and for leaves:
+                         // they cover at most that share of each pixel
     int32_t mesh;
     uint32_t flags;      // TB_DRAW_*
 } TbDraw;

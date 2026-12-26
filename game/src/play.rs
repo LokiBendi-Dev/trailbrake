@@ -109,7 +109,7 @@ fn driven(
         Some(making) => {
             // The backend tells of each gamepad once, and that is now.
             let loaded = loading::load(backend, &mut devices, making)?;
-            let Some(Loaded { track, scenery, outline, vertices, longest_frame, last_fullscreen }) = loaded else {
+            let Some(Loaded { track, scenery, woods, outline, vertices, longest_frame, last_fullscreen }) = loaded else {
                 return Ok(String::from("closed while loading"));
             };
             is_fullscreen = last_fullscreen;
@@ -117,7 +117,7 @@ fn driven(
             let NewTrack { track, number, file: track_file } = track;
             road = Some(Road { name: track_name.clone(), number, length: track.info().length });
             label.track = track_file;
-            painter.show_track(track.clone(), scenery, outline);
+            painter.show_track(track.clone(), scenery, woods, outline);
             if options.script.is_some() {
                 track_for_script = Some(track.clone());
             }

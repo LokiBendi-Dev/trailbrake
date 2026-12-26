@@ -6,9 +6,10 @@ use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
 use tb_types::{Aids, CarInfo, Finish, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
+use crate::files::NewWoods;
 use scenery::{post_for, ImageFile, Post};
 use track::Track;
-use view::{Angle, Ghost, Other, Picture, Placed, Shot, Viewer, World};
+use view::{Angle, Ghost, Kind, Other, Picture, Placed, Shot, Viewer, Woods, World};
 
 use crate::bodywork::{Body, CarShapes};
 use crate::complain;
@@ -59,6 +60,7 @@ pub struct Painter {
     /// What the scenery shows, for the camera and the shadows.
     track: Option<Track>,
     scenery: Vec<Placed>,
+    woods: Woods,
     outline: Vec<Vec3>,
     /// Cameras beside the track.
     posts: Vec<Post>,
@@ -96,6 +98,7 @@ impl Painter {
             car_meshes,
             track: None,
             scenery: Vec::new(),
+            woods: Woods::default(),
             outline: Vec::new(),
             posts: Vec::new(),
             style: Style { is_mph: false, has_frame_rate: true, throttle: String::new() },
@@ -103,7 +106,7 @@ impl Painter {
             has_mirror: true,
             captions: Captions::new(letters),
         };
-        painter.own.set_up(&painter.scenery, &painter.outline);
+        painter.own.set_up(&painter.scenery, &painter.woods, &painter.outline);
         Ok(painter)
     }
 
@@ -118,13 +121,14 @@ impl Painter {
     }
 
     /// The track's picture, and points of its centreline for the map. Without any, there is a plane and no map.
-    pub fn show_track(&mut self, track: Track, scenery: Vec<Placed>, outline: Vec<Vec3>) {
+    pub fn show_track(&mut self, track: Track, scenery: Vec<Placed>, woods: Woods, outline: Vec<Vec3>) {
         self.posts = scenery::posts(&track);
         self.track = Some(track);
         self.scenery = scenery;
+        self.woods = woods;
         self.captions.set_map(&outline);
         self.outline = outline;
-        self.own.set_up(&self.scenery, &self.outline);
+        self.own.set_up(&self.scenery, &self.woods, &self.outline);
     }
 
     /// Gives another car's meshes to the graphics card. If that fails, it has none of them, and the picture stays as it
@@ -148,7 +152,7 @@ impl Painter {
 
     /// The camera stays the same one. The display forgets its notice.
     pub fn change_car(&mut self, backend: &mut Backend, mut new: Look) -> Result<(), String> {
-        new.set_up(&self.scenery, &self.outline);
+        new.set_up(&self.scenery, &self.woods, &self.outline);
         new.look_as(&self.own);
         let old = std::mem::replace(&mut self.own, new);
         self.discard(backend, old)
@@ -169,7 +173,7 @@ impl Painter {
 
     /// Shows another drive's car from now on. The session's keeps its place.
     pub fn show_guest(&mut self, backend: &mut Backend, mut new: Look) -> Result<(), String> {
-        new.set_up(&self.scenery, &self.outline);
+        new.set_up(&self.scenery, &self.woods, &self.outline);
         new.look_as(self.guest.as_ref().unwrap_or(&self.own));
         match self.guest.replace(new) {
             Some(old) => self.discard(backend, old),
@@ -226,7 +230,7 @@ impl Painter {
     /// The camera of the session's car, as if it hadn't seen anything yet.
     pub fn renew_viewer(&mut self, car: &CarInfo) -> &mut Viewer {
         self.own.viewer = Viewer::new(car, self.own.meshes.clone(), self.world);
-        self.own.set_up(&self.scenery, &self.outline);
+        self.own.set_up(&self.scenery, &self.woods, &self.outline);
         &mut self.own.viewer
     }
 
@@ -358,8 +362,9 @@ impl Look {
     }
 
     /// All that the viewer and the display know apart from the car.
-    fn set_up(&mut self, scenery: &[Placed], outline: &[Vec3]) {
+    fn set_up(&mut self, scenery: &[Placed], woods: &Woods, outline: &[Vec3]) {
         self.viewer.set_scenery(scenery.to_vec());
+        self.viewer.set_woods(woods.clone());
         self.hud.set_map(outline.to_vec());
     }
 
@@ -408,6 +413,28 @@ pub fn upload_images(backend: &mut Backend, images: Vec<ImageFile>) -> Result<()
         }
     }
     Ok(())
+}
+
+/// With the number of their vertices. There are none without `woods`.
+pub fn upload_woods(backend: &mut Backend, woods: Option<NewWoods>) -> Result<(Woods, usize), String> {
+    let mut result = Woods::default();
+    let mut vertices = 0;
+    let Some(NewWoods { shapes, trees }) = woods else { return Ok((result, 0)) };
+    for kind in &shapes {
+        let mut meshes = [None; view::DISTANCES];
+        for (mesh, shape) in meshes.iter_mut().zip(&kind.shapes) {
+            if !shape.indices.is_empty() {
+                *mesh = Some(upload(backend, shape)?);
+                vertices += shape.vertices.len();
+            }
+        }
+        result.kinds.push(Kind { meshes, height: kind.height, reach: kind.reach });
+    }
+    for tree in trees {
+        let scenery::Tree { kind, foot, turn, size, tint } = tree;
+        result.trees.push(view::Tree { kind, foot, turn, size, tint });
+    }
+    Ok((result, vertices))
 }
 
 fn create(backend: &mut Backend, shape: &Shape) -> Result<Mesh, Error> {

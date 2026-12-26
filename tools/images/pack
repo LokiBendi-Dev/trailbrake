@@ -6,7 +6,7 @@
 # Each line of the list is a layer: KIND NAME, and then for each of its files an address or a path, and its SHA-256.
 #   colour NAME COLOUR SHA ROUGHNESS SHA      in the order of TB_LAYER_* in backend/include/tb_material.h
 #   normal NAME DIRECTIONS SHA                in the same order, with green up ("OpenGL")
-#   sheet NAME COLOUR_WITH_ALPHA SHA
+#   sheet NAME COLOUR_WITH_ALPHA SHA          tools/trees/build makes these, with a list of its own
 # In a ZIP file, FILE is what the address has after a #, and the SHA-256 is that of the file itself.
 # What it fetches stays in target/images. It needs curl, unzip, FFmpeg and stock Rust, and takes about half a minute.
 set -euo pipefail
