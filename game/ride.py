@@ -5,7 +5,7 @@
 
 GAME is the program, HANDS the library made from game/hands.c, and FOLDER gets the files of each ride. It opens no window and
 plays no sound: the caller sees to that. It looks at the torque that the rim feels, as game/base.c wrote it down, and at what
-the game says. It takes about two minutes. NAME picks some of them, and
+the game says. It takes about a minute. NAME picks some of them, and
 without "setup" among them they take the setup that an earlier run left in FOLDER.
 """
 import os
@@ -13,10 +13,12 @@ import re
 import shutil
 import subprocess
 import sys
+import time
 
 DOWN, UP, ENTER, ESCAPE, LEFT, PAGE_UP, KEY_W = 81, 82, 40, 41, 80, 75, 26
 PRESSED, REST = -32768, 32767
 BASE = 8.0  # N m, and what the setup is told
+BESIDE = 6  # games at the same time
 
 failures = []
 
@@ -190,10 +192,10 @@ def start(program, shaders, hands, folder, acts, options, more=None):
 
 
 def finish(name, process, folder):
-    try:
-        code = process.wait(timeout=90)
-    except subprocess.TimeoutExpired:
+    code = process.poll()
+    if code is None:
         process.kill()
+        process.wait()
         code = "none, it hung"
     out = open(f"{folder}/out.txt").read()
     check(name, code == 0, f"the game ends well: {code}")
@@ -304,49 +306,70 @@ def look_at(name, trace, out):
         check(name, words in out, f"the player is told: {words}")
 
 
+def ready(folder, name, kept=None):
+    """The ride's folder, with the setup of an earlier one if it needs that."""
+    os.makedirs(f"{folder}/{name}/data", exist_ok=True)
+    if kept:
+        shutil.copy(kept, f"{folder}/{name}/data/")
+    return f"{folder}/{name}"
+
+
+def all_of(wanted, folder, kept, launch):
+    """Each game with what looks at it afterwards. Those that need the setup come after the one that makes it."""
+    first, later = [], []
+    for name in ("setup", "reversed"):
+        # Without a setup from before, one has to be made.
+        if name in wanted or (name == "setup" and not os.path.exists(kept)):
+            more = {"BASE_REVERSED": "1"} if name == "reversed" else None
+            first.append((name, lambda name=name, more=more: launch(ready(folder, name), setup(), [], more), look_at_whole_setup))
+    for name in SETUPS:
+        if name in wanted:
+            needs = kept if name == "again" else None
+            more = {"BASE_OPENS": "2500"} if name == "slow" else None
+            begin = lambda name=name, needs=needs, more=more: launch(ready(folder, name, needs), into_the_drive(SETUPS[name]), [], more)
+            (later if needs else first).append((name, begin, look_at_failed))
+    for name, (acts, options) in RIDES.items():
+        if name in wanted:
+            options = options if name == "race" else ["--go", *options]
+            begin = lambda name=name, acts=acts, options=options: launch(ready(folder, name, kept), acts, options, None)
+            later.append((name, begin, lambda name, trace, folder, out: look_at(name, trace, out)))
+    return first, later
+
+
+def look_at_whole_setup(name, trace, folder, _):
+    if os.path.exists(f"{folder}/data/wheel.txt"):
+        look_at_setup(name, trace, folder)
+    else:
+        check(name, False, "there is a report")
+
+
 def main():
     program, shaders, hands, folder = sys.argv[1:5]
     wanted = sys.argv[5:] or ["setup", "reversed", *SETUPS, *RIDES]
-    print("== a setup from beginning to end, for a motor that turns either way")
-    setups = {}
     kept = f"{folder}/setup/data/steering-wheel.txt"
-    for name in ("setup", "reversed"):
-        if name not in wanted and (name == "reversed" or os.path.exists(kept)):
-            continue
-        setups[name] = start(program, shaders, hands, f"{folder}/{name}", setup(), [],
-                             {"BASE_REVERSED": "1"} if name == "reversed" else None)
-    for name, process in setups.items():
-        trace, _ = finish(name, process, f"{folder}/{name}")
-        if os.path.exists(f"{folder}/{name}/data/wheel.txt"):
-            look_at_setup(name, trace, f"{folder}/{name}")
-        else:
-            check(name, False, "there is a report")
-    if not os.path.exists(kept):
-        sys.exit("ride: there is no setup to drive with")
-    print("== setups that end early, and a drive after each")
-    names = [name for name in SETUPS if name in wanted]
-    for i in range(0, len(names), 3):
-        early = {}
-        for name in names[i:i + 3]:
-            os.makedirs(f"{folder}/{name}/data", exist_ok=True)
-            if name == "again":
-                shutil.copy(kept, f"{folder}/{name}/data/")
-            early[name] = start(program, shaders, hands, f"{folder}/{name}", into_the_drive(SETUPS[name]), [],
-                                {"BASE_OPENS": "2500"} if name == "slow" else None)
-        for name, process in early.items():
+    first, later = all_of(wanted, folder, kept, lambda folder, *rest: start(program, shaders, hands, folder, *rest))
+    makes_setup = any(name == "setup" for name, *_ in first)
+    running = []
+    # A game ends by itself, and the next one takes its place at once.
+    while first or later or running:
+        while len(running) < BESIDE and (first or (later and not makes_setup)):
+            name, begin, look = (first or later).pop(0)
+            running.append((name, begin(), time.monotonic(), look))
+        for run in list(running):
+            name, process, began, look = run
+            if process.poll() is None and time.monotonic() - began < 90:
+                continue
+            running.remove(run)
+            print(f"== {name}, for {time.monotonic() - began:.0f} s")
             trace, out = finish(name, process, f"{folder}/{name}")
-            look_at_failed(name, trace, f"{folder}/{name}", out)
-    names = [name for name in RIDES if name in wanted]
-    print("== rides with that setup")
-    for i in range(0, len(names), 4):
-        rides = {}
-        for name in names[i:i + 4]:
-            acts, options = RIDES[name]
-            os.makedirs(f"{folder}/{name}/data", exist_ok=True)
-            shutil.copy(kept, f"{folder}/{name}/data/")
-            rides[name] = start(program, shaders, hands, f"{folder}/{name}", acts, options if name == "race" else ["--go", *options])
-        for name, process in rides.items():
-            look_at(name, *finish(name, process, f"{folder}/{name}"))
+            look(name, trace, f"{folder}/{name}", out)
+            if name == "setup":
+                makes_setup = False
+                if not os.path.exists(kept):
+                    for _, process, *_ in running:
+                        process.kill()
+                    sys.exit("ride: there is no setup to drive with")
+        time.sleep(0.05)
     if failures:
         sys.exit(f"ride: {len(failures)} failed")
     print("ride: all as it should be")
