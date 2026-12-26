@@ -1,6 +1,6 @@
 //! Getting a place on a server, and getting it back.
 
-use wire::{Refusal, Role, ToPlayer, ToServer};
+use wire::{Refusal, ToPlayer, ToServer};
 
 use super::clock::{Clock, AHEAD, EARLY};
 use super::{Guest, Stage, To, Why};
