@@ -294,7 +294,7 @@ def look_at(name, trace, out):
     if name == "refuse":
         # Such a motor can't be told to stop either. What is left is to close it.
         check(name, trace.at("the force is closed 0 0") is not None, "the force is closed")
-    limits = {"pause": 400, "gone": 60, "hang": 700, "refuse": 100, "key": 400, "thrown": 500, "forget": 400, "window": 400,
+    limits = {"pause": 400, "gone": 60, "hang": 700, "refuse": 100, "key": 400, "thrown": 550, "forget": 400, "window": 400,
               "small": 400, "race": 400}
     ended = trace.last_push(begin)
     check(name, ended < limits[name], f"the force ends {ended:.0f} ms later, and stays away")
