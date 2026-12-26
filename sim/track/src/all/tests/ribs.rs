@@ -202,8 +202,7 @@ fn ribs_are_drawn_in_blocks_with_dark_valleys() {
                     let vertex = &piece.shape.vertices[corner as usize];
                     let mut near = Segment::UNKNOWN;
                     let normal = track.ground(at, &mut near).normal;
-                    let [x, y, z] = vertex.normal;
-                    assert!((vec3(x as f64, y as f64, z as f64) - normal).length() < 0.01);
+                    assert!((vertex.normal() - normal).length() < 0.01);
                     let height = track.under(at, &mut near).rib_height;
                     let distance = place_of(at).distance;
                     let valley = 1.0 - surface::wave(count(distance)).0;

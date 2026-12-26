@@ -191,9 +191,9 @@ pub fn read_model(bytes: &[u8]) -> Result<Model, String> {
 pub fn mirrored(shape: &Shape) -> Shape {
     let mut vertices = shape.vertices.clone();
     for vertex in vertices.iter_mut() {
-        let ([x, y, z], [forward, left, up]) = (vertex.position, vertex.normal);
+        let ([x, y, z], normal) = (vertex.position, vertex.normal());
+        *vertex = vertex.facing(vec3(normal.x, -normal.y, normal.z));
         vertex.position = [x, -y, z];
-        vertex.normal = [forward, -left, up];
     }
     let mut indices = Vec::with_capacity(shape.indices.len());
     for triangle in shape.indices.chunks_exact(3) {

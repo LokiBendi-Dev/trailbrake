@@ -250,6 +250,6 @@ fn a_split_car_is_whole() {
     for index in &old.indices {
         let was = old.vertices[*index as usize];
         let is = if was.colour == split.livery { of_livery.next() } else { of_body.next() }.unwrap();
-        assert!((is.position, is.normal, is.surface) == (was.position, was.normal, was.surface));
+        assert!((is.position, is.packed_normal, is.surface) == (was.position, was.packed_normal, was.surface));
     }
 }

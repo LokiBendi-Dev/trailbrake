@@ -6,7 +6,7 @@
 //!
 //! Colours are linear RGB or RGBA, where 1 is as bright as white paper in the sun, and matrices are column by column.
 
-use math::{blend, clamp, Vec3};
+use math::{blend, clamp, vec3, Vec3, UP};
 
 /// A mesh on the GPU. Only the backend makes handles that stand for a real one. It refuses one whose mesh is gone, so a
 /// stale one does no harm.
@@ -27,12 +27,47 @@ pub const WHITE: Texture = Texture(0);
 pub struct Vertex {
     /// In m, in the mesh's own axes.
     pub position: [f32; 3],
-    /// Of length 1, out of the surface.
-    pub normal: [f32; 3],
     pub colour: [f32; 3],
+    /// Where on its material this is, in m, for what goes along with the surface: along the road and to its left, say. On
+    /// most surfaces nothing does, and it is 0.
+    pub place: [f32; 2],
+    /// Out of the surface, as `packed` gives it. `normal` unpacks it.
+    pub packed_normal: [i16; 2],
     /// Bits 0 to 7 are the `Material`, which is the same at all corners of a triangle. Bits 8 to 15 say how much of the
     /// sky the surface sees: 255 is all of it. The rest is 0. `Finish::vertex` fills it in.
     pub surface: u32,
+}
+
+impl Vertex {
+    /// Out of the surface, of length 1.
+    pub fn normal(&self) -> Vec3 {
+        let [x, y] = self.packed_normal;
+        let (x, y) = ((x as f64 / 32767.0).max(-1.0), (y as f64 / 32767.0).max(-1.0));
+        let z = 1.0 - x.abs() - y.abs();
+        let folded = (-z).max(0.0);
+        let inward = |part: f64| if part >= 0.0 { part - folded } else { part + folded };
+        vec3(inward(x), inward(y), z).normalized_or(UP)
+    }
+
+    pub fn facing(self, normal: Vec3) -> Vertex {
+        Vertex { packed_normal: packed(normal), ..self }
+    }
+}
+
+/// A direction in two numbers, to 0.005 degrees: the octahedron |x| + |y| + |z| = 1 seen from above, with its lower half
+/// folded out into the corners of the square. Its length doesn't count. What has none counts as straight up.
+fn packed(direction: Vec3) -> [i16; 2] {
+    let size = direction.x.abs() + direction.y.abs() + direction.z.abs();
+    if !(size > 0.0 && size.is_finite()) {
+        return [0, 0];
+    }
+    let (mut x, mut y) = (direction.x / size, direction.y / size);
+    if direction.z < 0.0 {
+        let outward = |part: f64, other: f64| if part >= 0.0 { 1.0 - other.abs() } else { other.abs() - 1.0 };
+        (x, y) = (outward(x, y), outward(y, x));
+    }
+    let whole = |part: f64| (part * 32767.0).round() as i16;
+    [whole(x), whole(y)]
 }
 
 /// What a surface is made of. The numbers are those of `backend/include/tb_material.h`, which the shaders have too, and
@@ -103,8 +138,9 @@ impl Finish {
         let open = (clamp(self.open, 0.0, 1.0) * 255.0 + 0.5) as u32;
         Vertex {
             position: [position.x as f32, position.y as f32, position.z as f32],
-            normal: [normal.x as f32, normal.y as f32, normal.z as f32],
             colour: [self.colour[0] as f32, self.colour[1] as f32, self.colour[2] as f32],
+            place: [0.0; 2],
+            packed_normal: packed(normal),
             surface: self.material as u32 | open << 8,
         }
     }

@@ -713,7 +713,7 @@ static void test_arguments(void) {
     CHECK_CODE(TB_ERR_ARGUMENT, tb_gfx_mesh_create(vertices, 3, (uint32_t[]){0, 1, 2, 0}, 4));
     CHECK_CODE(TB_ERR_ARGUMENT, tb_gfx_mesh_create(vertices, 3, NULL, 0));
     CHECK_CODE(TB_ERR_ARGUMENT, tb_gfx_mesh_create(NULL, 0, (uint32_t[]){0, 0, 0}, 3));
-    vertices[1].normal[2] = INFINITY;
+    vertices[1].place[1] = INFINITY;
     CHECK_CODE(TB_ERR_ARGUMENT, tb_gfx_mesh_create(vertices, 3, (uint32_t[]){0, 1, 2}, 3));
     CHECK_CODE(TB_ERR_ARGUMENT, tb_gfx_texture_create(0, 1, NULL));
 
@@ -840,7 +840,7 @@ static void test_allocator(void) {
         live[at].level = level;
         for (uint32_t i = 0; i < count; i++) { // one triangle that fills the view, repeated
             const float corner[3][2] = {{-1, -1}, {3, -1}, {-1, 3}};
-            vertices[i] = (TbVertex){{0, corner[i % 3][0], corner[i % 3][1]}, {-1, 0, 0}, {level, level, level}, TB_MATERIAL_GLOW};
+            vertices[i] = (TbVertex){{0, corner[i % 3][0], corner[i % 3][1]}, {level, level, level}, {0, 0}, {-32767, 0}, TB_MATERIAL_GLOW};
             indices[i] = i;
         }
         live[at].mesh = tb_gfx_mesh_create(vertices, count, indices, count);

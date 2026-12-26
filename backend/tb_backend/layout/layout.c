@@ -27,7 +27,8 @@ static const uint64_t TABLE[] = {
     AT(TbWheelStats, longest_gap_ns), AT(TbWheelStats, longest_send_ns), AT(TbWheelStats, force),
     AT(TbWheelStats, send_every_ms),
 
-    SIZE(TbVertex), AT(TbVertex, position), AT(TbVertex, normal), AT(TbVertex, colour), AT(TbVertex, surface),
+    SIZE(TbVertex), AT(TbVertex, position), AT(TbVertex, colour), AT(TbVertex, place),
+    AT(TbVertex, packed_normal), AT(TbVertex, surface),
 
     SIZE(TbLineVertex), AT(TbLineVertex, position), AT(TbLineVertex, colour),
 

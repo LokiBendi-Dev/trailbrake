@@ -10,7 +10,7 @@ use tb_types::{AllWheelAxes, Camera, Draw, Light, LineVertex, Material, Quad, Qu
 /// Each struct's size, then its fields' offsets, and in the end the flags and the materials, in the order of `layout.c`.
 ///
 /// A constant, since `offset_of!` in a function has no proof.
-pub const LAYOUT: [usize; 123] = [
+pub const LAYOUT: [usize; 124] = [
     size_of::<RawConfig>(),
     offset_of!(RawConfig, width),
     offset_of!(RawConfig, height),
@@ -65,8 +65,9 @@ pub const LAYOUT: [usize; 123] = [
     offset_of!(WheelStats, send_every),
     size_of::<Vertex>(),
     offset_of!(Vertex, position),
-    offset_of!(Vertex, normal),
     offset_of!(Vertex, colour),
+    offset_of!(Vertex, place),
+    offset_of!(Vertex, packed_normal),
     offset_of!(Vertex, surface),
     size_of::<LineVertex>(),
     offset_of!(LineVertex, position),

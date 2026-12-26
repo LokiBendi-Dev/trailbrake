@@ -43,7 +43,7 @@ static const VkVertexInputBindingDescription mesh_bindings[] = {
 };
 static const VkVertexInputAttributeDescription mesh_attributes[] = {
     {0, 0, VEC3, offsetof(TbVertex, position)},
-    {1, 0, VEC3, offsetof(TbVertex, normal)},
+    {1, 0, VK_FORMAT_R16G16_SNORM, offsetof(TbVertex, packed_normal)},
     {2, 0, VEC3, offsetof(TbVertex, colour)},
     {9, 0, VK_FORMAT_R8G8B8A8_UINT, offsetof(TbVertex, surface)}, // its bits from the lowest on
     {3, 1, VEC4, 0}, // the columns of transform

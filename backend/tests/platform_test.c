@@ -1399,9 +1399,11 @@ static void fuzz_mesh(void) {
     bool valid = vertices.valid && indices.valid && vertices.length > 0 && indices.length > 0 && indices.length % 3 == 0;
     TbVertex *vertex = vertices.memory;
     for (size_t i = 0; vertex != NULL && i < vertices.length; i++) {
-        fill_floats(&vertex[i], 9, hostile);
-        vertex[i].surface = hostile_u32(); // any number is fine
-        valid = valid && floats_finite(&vertex[i], 9);
+        fill_floats(&vertex[i], 8, hostile);
+        const uint32_t normal = hostile_u32(); // any number is fine, and here
+        memcpy(vertex[i].packed_normal, &normal, sizeof normal);
+        vertex[i].surface = hostile_u32();
+        valid = valid && floats_finite(&vertex[i], 8);
     }
     uint32_t *index = indices.memory;
     for (size_t i = 0; index != NULL && i < indices.length; i++) {
@@ -1575,7 +1577,7 @@ static void test_fuzz(void) {
     pthread_t threads[2]; // these call everything with garbage at the same time
     start_hammers(threads, COUNT(threads));
     for (size_t i = 0; i < FUZZ_MESHES; i++) fuzz_meshes[i] = fuzz_textures[i] = -1;
-    const TbVertex vertex = { { 0, 0, 0 }, { 0, 0, 1 }, { 1, 1, 1 }, 0 };
+    const TbVertex vertex = { { 0, 0, 0 }, { 1, 1, 1 }, { 0, 0 }, { 0, 0 }, 0 };
     const uint32_t indices[3] = { 0, 0, 0 };
     fuzz_meshes[0] = tb_mesh_create(&vertex, 1, indices, 3);
     CHECK(fuzz_meshes[0] >= 0);

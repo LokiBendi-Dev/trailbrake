@@ -72,3 +72,26 @@ fn wheels_point_and_lean_to_the_left() {
     let both = wheel(0.3, 0.2).direction();
     assert!(are_near(both.rotate(LEFT), Quat::about(UP, 0.3).rotate(vec3(0.0, 0.2f64.cos(), -0.2f64.sin()))));
 }
+
+#[test]
+fn a_normal_survives_its_packing() {
+    let vertex = Finish::new(Material::Plain, [0.5; 3]).vertex(ZERO, UP);
+    // Those along the axes come back to the last bit.
+    for axis in [FORWARD, LEFT, UP] {
+        assert!(vertex.facing(axis).normal() == axis && vertex.facing(-axis).normal() == -axis);
+    }
+    for i in -20..=20 {
+        for j in -20..=20 {
+            for k in -20..=20 {
+                let direction = vec3(i as f64, j as f64 + 0.3, k as f64 * 0.7);
+                let normal = vertex.facing(direction).normal();
+                assert!((normal - direction.normalized_or(UP)).length() < 8e-5);
+                assert!((normal.length() - 1.0).abs() < 1e-12);
+            }
+        }
+    }
+    for wrong in [ZERO, vec3(f64::NAN, 0.0, 1.0), vec3(f64::INFINITY, 0.0, 1.0)] {
+        assert!(vertex.facing(wrong).normal() == UP);
+    }
+    assert!(Vertex { packed_normal: [i16::MIN; 2], ..vertex }.normal().is_finite());
+}

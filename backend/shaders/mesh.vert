@@ -5,7 +5,7 @@ layout(push_constant) uniform Push {
 } push;
 
 layout(location = 0) in vec3 position;
-layout(location = 1) in vec3 normal;
+layout(location = 1) in vec2 packed_normal; // see TbVertex
 layout(location = 2) in vec3 colour;
 layout(location = 3) in mat4 transform; // locations 3 to 6
 layout(location = 7) in vec4 tint;
@@ -19,6 +19,11 @@ layout(location = 2) out vec3 place; // from the camera, in m
 layout(location = 3) flat out uint material;
 layout(location = 4) flat out float solid;
 
+vec3 unpacked(vec2 at) {
+    float z = 1.0 - abs(at.x) - abs(at.y), folded = max(-z, 0.0);
+    return normalize(vec3(at.x + (at.x >= 0.0 ? -folded : folded), at.y + (at.y >= 0.0 ? -folded : folded), z));
+}
+
 void main() {
     vec4 world = transform * vec4(position, 1.0);
     gl_Position = push.view_projection * world;
@@ -26,7 +31,7 @@ void main() {
     // a scale that differs by axis, and it exists for a flat transform too.
     vec3 x = transform[0].xyz, y = transform[1].xyz, z = transform[2].xyz;
     mat3 cofactor = mat3(cross(y, z), cross(z, x), cross(x, y));
-    world_normal = cofactor * normal * (dot(x, cofactor[0]) < 0.0 ? -1.0 : 1.0);
+    world_normal = cofactor * unpacked(packed_normal) * (dot(x, cofactor[0]) < 0.0 ? -1.0 : 1.0);
     out_colour = vec4(colour, float(surface.y) / 255.0) * vec4(tint.rgb, 1.0);
     solid = tint.a;
     place = world.xyz;

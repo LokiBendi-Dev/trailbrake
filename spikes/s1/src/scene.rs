@@ -35,11 +35,15 @@ pub fn cube(backend: &mut Backend) -> Result<Mesh, Error> {
         let axis = (face / 2) as usize;
         let side = if face % 2 == 1 { 1.0 } else { -1.0 };
         for corner in 0..4u32 {
-            let mut vertex = Vertex { position: [0.0; 3], normal: [0.0; 3], colour: [1.0; 3], surface: 0 };
+            let mut vertex = Vertex { position: [0.0; 3], colour: [1.0; 3], place: [0.0; 2], packed_normal: [0; 2], surface: 0 };
             vertex.position[axis] = side;
             vertex.position[(axis + 1) % 3] = if corner % 2 == 1 { 1.0 } else { -1.0 };
             vertex.position[(axis + 2) % 3] = if corner / 2 == 1 { 1.0 } else { -1.0 };
-            vertex.normal[axis] = side;
+            if axis < 2 {
+                vertex.packed_normal[axis] = if side > 0.0 { 32767 } else { -32767 };
+            } else if side < 0.0 {
+                vertex.packed_normal = [32767; 2];
+            }
             vertices.push(vertex);
         }
         for corner in [0, 1, 2, 2, 1, 3] {

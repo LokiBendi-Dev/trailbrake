@@ -1,6 +1,6 @@
 //! What the picture shows of a car: its parts, how each of them moves, and how it is drawn.
 
-use math::{clamp, vec3, Quat, Vec3, FORWARD};
+use math::{clamp, vec3, Quat, Vec3, FORWARD, UP};
 use tb_types::{CarInfo, Draw, Finish, Material, Mesh, Shape, Snapshot, Vertex};
 
 use super::place::{self, Place};
@@ -139,7 +139,8 @@ pub fn generated(car: &CarInfo) -> CarShapes<Shape> {
 pub fn lit(lamps: &Shape) -> Shape {
     const GLOW: Finish = Finish::new(Material::Glow, [1.0, 0.030, 0.018]);
     let wide = |[x, y, z]: [f32; 3]| vec3(x as f64, y as f64, z as f64);
-    let vertices = lamps.vertices.iter().map(|vertex| GLOW.vertex(wide(vertex.position), wide(vertex.normal))).collect();
+    let lit = |vertex: &Vertex| Vertex { packed_normal: vertex.packed_normal, ..GLOW.vertex(wide(vertex.position), UP) };
+    let vertices = lamps.vertices.iter().map(lit).collect();
     Shape { vertices, indices: lamps.indices.clone() }
 }
 

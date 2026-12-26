@@ -195,8 +195,7 @@ fn pieces_are_sound() {
         for vertex in &shape.vertices {
             let [x, y, z] = vertex.position;
             assert!(vec3(x as f64, y as f64, z as f64).length() <= piece.radius);
-            let [x, y, z] = vertex.normal;
-            assert!((vec3(x as f64, y as f64, z as f64).length() - 1.0).abs() < 1e-5);
+            assert!((vertex.normal().length() - 1.0).abs() < 1e-5);
             assert!(vertex.colour.iter().all(|&part| part >= 0.0 && part <= 1.0));
         }
         for &index in &shape.indices {
@@ -210,9 +209,9 @@ fn pieces_are_sound() {
                 vec3(x as f64, y as f64, z as f64)
             };
             let across = (at(1) - at(0)).cross(at(2) - at(0));
-            let [x, y, z] = shape.vertices[corners[0] as usize].normal;
-            let is_turned = across.dot(vec3(x as f64, y as f64, z as f64)) < -1e-3 * across.length();
-            assert!(!is_turned || across.length() < 1e-4 || (z > 0.99 && across.length() < 1.5));
+            let normal = shape.vertices[corners[0] as usize].normal();
+            let is_turned = across.dot(normal) < -1e-3 * across.length();
+            assert!(!is_turned || across.length() < 1e-4 || (normal.z > 0.99 && across.length() < 1.5));
         }
     }
     assert!(pieces.len() < 400 && triangles < 150_000 && vertices < 400_000);
@@ -224,7 +223,7 @@ fn walls_and_stands_look_to_the_track() {
     let track = oval();
     let (mut walls, mut seats) = (0, 0);
     for piece in track.pieces() {
-        assert!(piece.casts || piece.shape.vertices.iter().all(|vertex| vertex.normal[2] > 0.5));
+        assert!(piece.casts || piece.shape.vertices.iter().all(|vertex| vertex.normal().z > 0.5));
         for corners in piece.shape.indices.chunks(3) {
             let mut point = piece.origin;
             for &index in corners {
@@ -232,14 +231,13 @@ fn walls_and_stands_look_to_the_track() {
                 point = point + vec3(x as f64, y as f64, z as f64) * (1.0 / 3.0);
             }
             let vertex = &piece.shape.vertices[corners[0] as usize];
-            let [x, y, z] = vertex.normal;
-            let normal = vec3(x as f64, y as f64, z as f64);
+            let normal = vertex.normal();
             let mut near = Segment::UNKNOWN;
             let Some(place) = track.place(point, &mut near) else { continue };
             let left = track.centre(place.distance).left;
             let inward = if place.offset > 0.0 { -left } else { left };
             let material = vertex.surface & 255;
-            if material == Material::Concrete as u32 && z.abs() < 1e-6 {
+            if material == Material::Concrete as u32 && normal.z.abs() < 1e-4 {
                 if let Some(barrier) = track.barrier(point, &mut near) {
                     // The end of a wall looks along the track, and its back is further away.
                     if barrier.depth.abs() < 0.01 && normal.dot(track.centre(place.distance).forward).abs() < 0.5 {
@@ -249,7 +247,7 @@ fn walls_and_stands_look_to_the_track() {
                 }
             }
             // People lean back a little. Trunks, which are of the same material, stand upright.
-            if material == Material::Plain as u32 && z > 0.05 {
+            if material == Material::Plain as u32 && normal.z > 0.05 {
                 assert!(normal.dot(inward) > 0.0);
                 seats += 1;
             }
