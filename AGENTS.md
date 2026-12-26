@@ -22,6 +22,18 @@ Rattle is not installed system-wide. It lives in `/home/pat/Projects/rattle-tool
 - Rattle's repository root is `/home/pat/Projects/rattle-toolchain/rattle`. Paths in the skills start there, so `rattle/docs/GUIDE.md` means `/home/pat/Projects/rattle-toolchain/rattle/rattle/docs/GUIDE.md`.
 - The compiler is `rattle/build/rattle` below that root. Rebuilding it takes hours, so never start a bootstrap without asking.
 
+## Keep the checks short and worth their time
+
+Fast checks are a priority of the owner. Whoever adds or changes a check keeps them short, and makes sure that each one can find a mistake that matters.
+
+- Before you add a check, say which mistake it would find. If another check finds that already, extend that one or leave it out. Plant the mistake once, to see that the new check notices it.
+- Take the cheapest kind that finds it: a proof or a unit test before a program without a window, and that before a drive in the real game. Drive in real time only to test time itself, such as smooth frames or gaps in the sound.
+- Wait for what should happen, not for a fixed time. Let what is independent run side by side, but run alone what measures time.
+- While you work, run only the checks that your change touches. Run everything once before a merge or a release, and again only what a later change touches.
+- Look into a failure before you repeat the check. Never blame other work on this machine without having measured it.
+- Say how long a new check takes. If it adds more than about 10 seconds to `ci.sh` or `game/check.sh`, make room for it elsewhere or ask the owner.
+- Never make a check faster by letting it find less. If it's unclear whether a check is worth its time, or whether one may be dropped, loosened or left out, ask the owner.
+
 ## Windows and sound
 
 Never open a window or play a sound on the owner's desktop: it takes their focus while they work. Run anything that opens a window or uses the GPU as `tools/offscreen COMMAND`, which gives it an invisible desktop on the real GPU. Set `SDL_AUDIO_DRIVER=dummy` for tests of sound. The exception is a check that the owner has agreed to run by hand.
