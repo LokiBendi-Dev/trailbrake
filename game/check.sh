@@ -770,7 +770,8 @@ fi
 
 track=content/tracks/falkenbruch.track
 echo "== A lap of $track"
-start lap 300 --script lap --recordings "$out/recordings" --frames 11800
+# The lap ends after 200.9 s, and 11,800 frames of the invisible screen can be over before that.
+start lap 300 --script lap --recordings "$out/recordings" --frames 12300
 finish lap 180000
 grep -q "^sound: 0 underruns" "$out/lap" || fail "there were gaps in the sound on the track"
 ! grep -q " 0 pieces with" "$out/lap" || fail "the track has no picture"
