@@ -25,12 +25,12 @@ if [ "${1:-}" != --inside ]; then
     listed=$(sed -n 's/^axiom tb_backend::all::ffi::\([a-z_]*\),.*/\1/p' bazel-bin/game/game.verdict.axioms | sort)
     declared=$(grep -oP '\bfn \Ktb_[a-z_]+' backend/tb_backend/src/all/ffi.rs | sort)
     all=$(grep -c '^axiom ' bazel-bin/game/game.verdict.axioms || true)
-    if [ "$listed" != "$declared" ] || [ "$all" != 22 ] || [ "$(wc -l <<< "$listed")" != 22 ]; then
-        echo "FAILED check.sh: the verdict doesn't assume just the 22 functions of ffi.rs:"
+    if [ "$listed" != "$declared" ] || [ "$all" != 28 ] || [ "$(wc -l <<< "$listed")" != 28 ]; then
+        echo "FAILED check.sh: the verdict doesn't assume just the 28 functions of ffi.rs:"
         diff <(echo "$declared") <(sed -n 's/^axiom \([^,]*\),.*/\1/p' bazel-bin/game/game.verdict.axioms | sort) || true
         exit 1
     fi
-    echo "  the 22 functions of tb_backend's ffi, and nothing else"
+    echo "  the 28 functions of tb_backend's ffi, and nothing else"
     exec env SDL_AUDIO_DRIVER=dummy tools/offscreen game/check.sh --inside "${1:-20}"
 fi
 
