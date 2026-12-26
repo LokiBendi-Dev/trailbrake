@@ -1,6 +1,6 @@
 # A track that looks real
 
-Status: approved by the owner on 2026-12-26, with the decisions in section 7. Steps 1 and 2 are in `main`. Step 3 is built on the branch `track-looks-ground`, and waits for the owner's drive. The proofs of both steps and `ci.sh` passed on the Linux PC on 2026-12-26.
+Status: approved by the owner on 2026-12-26, with the decisions in section 7. Steps 1 and 2 are in `main`. The owner drove step 3 and accepted it on 2026-12-26. It waits on the branch `track-looks-ground` for step 4, so that both reach `main` together. The proofs of steps 1 to 3 and `ci.sh` passed on the Linux PC on 2026-12-26.
 
 ## Overview
 
