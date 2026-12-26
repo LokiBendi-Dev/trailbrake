@@ -3,7 +3,8 @@
 
 Parts run side by side, but for those that measure time, whose second line says "Alone". A part that ends "late" is wrong in
 a way that a busy computer can cause too. That is a failure only if it ran alone while nothing else was going on. Otherwise
-it wasn't measured, and is repeated alone. If that can't be done, the whole check fails.
+it wasn't measured, and is repeated alone. If that can't be done, the whole check fails. A part that doesn't measure time and
+says the same twice isn't tried a third time: a busy computer rarely does just the same again.
 """
 import argparse
 import os
@@ -27,7 +28,7 @@ HISTORY = KEPT / "history.txt"
 
 # So many at the same time. tools/offscreen lets no more in.
 BESIDE = 4
-# So often a part runs alone until it is measured, and so many seconds it waits for quiet before each time but the first.
+# So often a part runs alone until it is measured, and so many seconds a whole check waits for quiet before such repeats.
 MOST_TRIES = 3
 MOST_WAITING = 120
 
@@ -111,7 +112,10 @@ class Check:
     def __init__(self, chosen, environment):
         self.chosen, self.environment = chosen, environment
         self.load = Load()
+        self.waiting = MOST_WAITING
         self.failed, self.unmeasured = [], []
+        # What was late in each run of a part.
+        self.said = {}
         # If this is stopped, all that hasn't passed is still to do.
         known = all_parts()
         self.left = {part.name for part in chosen}
@@ -137,6 +141,7 @@ class Check:
             print(f"  ok      {name:15} {run.took:4.0f} s  {run.part.title}", flush=True)
             return False
         lines = run.log.read_text().splitlines()
+        self.said[name] = self.said.get(name, []) + [[line for line in lines if line.startswith("LATE")]]
         if run.outcome == "late" and not run.was_quiet():
             print(f"  again   {name:15} {run.took:4.0f} s  not measured {how}: {load}")
             print("".join(f"            {line}\n" for line in lines if line.startswith("LATE")), end="", flush=True)
@@ -167,8 +172,8 @@ class Check:
 
     def alone(self, part):
         for number in range(MOST_TRIES):
-            if number > 0 and not self.load.wait_for_quiet(MOST_WAITING):
-                print(f"          the computer is still busy after {MOST_WAITING} s, so {part.name} tries as it is", flush=True)
+            if number > 0:
+                self.wait_for_quiet(part)
             run = self.start(part, False)
             try:
                 while not run.is_over():
@@ -177,7 +182,18 @@ class Check:
                 run.stop()
             if not self.judge(run):
                 return
+            said = self.said[part.name]
+            if not part.is_alone and len(said) > 1 and said[-1] == said[-2]:
+                print(f"          {part.name} said the same twice, so look into that first", flush=True)
+                break
         self.unmeasured.append(part.name)
+
+    def wait_for_quiet(self, part):
+        began = time.monotonic()
+        is_quiet = self.waiting > 0 and self.load.wait_for_quiet(self.waiting)
+        self.waiting -= time.monotonic() - began
+        if not is_quiet:
+            print(f"          the computer is still busy, so {part.name} tries as it is", flush=True)
 
     def run(self):
         # The long ones first, so that none is left at the end by itself.
@@ -213,7 +229,7 @@ def main():
     print(f"{len(check.chosen)} parts in {time.monotonic() - began:.0f} s. target/check/NAME.txt has what each one said.")
     if check.unmeasured:
         print(f"NOT MEASURED: {', '.join(check.unmeasured)}. The computer was too busy each time, so nobody knows whether "
-              "this is right.")
+              "this is right. target/check/NAME-not-measured.txt has what the last one but one said.")
     if check.failed:
         print(f"FAILED: {', '.join(check.failed)}.")
     if check.failed or check.unmeasured:
