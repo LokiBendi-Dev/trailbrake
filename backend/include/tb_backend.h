@@ -215,12 +215,14 @@ int32_t tb_stats(TbStats *out);
 typedef struct TbVertex {
     float position[3];
     float colour[3]; // linear RGB
-    float place[2];  // where on its material this is, in m, for what goes along with the surface
+    float place[2];  // where on its material this is, in m, for what goes along with the surface; see shaders/light.glsl
     // A direction of any length: x and y of the octahedron |x| + |y| + |z| = 1, times 32767. Its lower half is folded out
     // into the corners of the square, so (0, 0) is up and (32767, 32767) down. Any numbers are safe.
     int16_t packed_normal[2];
     // Bits 0 to 7: TB_MATERIAL_*, the same at all corners of a triangle. Bits 8 to 15: how much of the sky the surface
-    // sees, where 255 is all of it. Bits 16 to 23, for TB_DRAW_LEAVES: the layer of TB_IMAGES_SHEET. Any number is safe.
+    // sees, where 255 is all of it. Bits 16 to 23, for TB_DRAW_LEAVES: the layer of TB_IMAGES_SHEET. Else a second material
+    // that lies over the first, the same at all corners of a triangle, and in bits 24 to 31 how much of it there is: rubber,
+    // gravel or dirt, in colours of their own. Any number is safe.
     uint32_t surface;
 } TbVertex;
 

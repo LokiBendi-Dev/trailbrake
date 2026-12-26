@@ -5,10 +5,10 @@ use track::parts::{Frame, SIGNS, side_of};
 use track::parts::KERB_RAMP;
 use super::Piece;
 use track::parts::Parts;
-use super::build::{Builder, chance, noise};
+use super::build::{Builder, Coat, chance, noise};
 use super::CHUNK;
 use super::speed::Pace;
-use math::{UP, Vec3, blend, smooth_step, vec3};
+use math::{UP, Vec3, blend, clamp, smooth_step, vec3};
 use tb_types::{Finish, Material, SurfaceKind};
 
 const ASPHALT: Finish = Finish::new(Material::Asphalt, [0.098, 0.102, 0.110]);
@@ -17,6 +17,7 @@ const RUN_OFF: Finish = Finish::new(Material::Asphalt, [0.150, 0.152, 0.155]);
 const LINE_PAINT: Finish = Finish::new(Material::Line, [0.78, 0.78, 0.76]);
 pub(super) const RED: Finish = Finish::new(Material::Kerb, [0.58, 0.025, 0.02]);
 pub(super) const WHITE: Finish = Finish::new(Material::Kerb, [0.78, 0.78, 0.76]);
+/// The shader has this colour too, for the stones that lie on something else.
 const GRAVEL: Finish = Finish::new(Material::Gravel, [0.46, 0.37, 0.24]);
 const GRASS: Finish = Finish::new(Material::Grass, [0.085, 0.175, 0.030]);
 const MEADOW: Finish = Finish::new(Material::Grass, [0.135, 0.205, 0.045]);
@@ -183,12 +184,13 @@ impl Stations {
     }
 
     /// `offset` is along the surface.
-    fn vertex(&self, track: &Parts, station: usize, offset: f64, finish: Finish, builder: &mut Builder) -> u32 {
+    fn vertex(&self, track: &Parts, station: usize, offset: f64, coat: Coat, builder: &mut Builder) -> u32 {
         let (point, normal) = on_ground(track, &self.frames[station], offset);
-        builder.vertex(point, normal, finish)
+        builder.coated(point, normal, coat)
     }
 
-    /// The asphalt with its white edges and the start line. Its shade changes from place to place, so that speed shows.
+    /// The asphalt with its white edges and the start line. Where most cars drive, and most of all where they brake, there
+    /// is rubber on it. The shader makes long marks of that, and adds seams.
     pub fn road(&self, track: &Parts, from: usize, to: usize, builder: &mut Builder) {
         for i in from..to {
             let mut edges = [[0.0; COLUMNS + 3]; 2];
@@ -204,20 +206,22 @@ impl Stations {
             }
             let middle = 0.5 * (self.distances[i] + self.distances[i + 1]);
             let is_start = middle < START_LINE;
-            let brakes = self.pace.braking(&track.lay.line, middle);
+            let brakes = [i, i + 1].map(|station| self.pace.braking(&track.lay.line, self.distances[station]));
             for column in 0..COLUMNS + 2 {
                 let is_painted = is_start || column == 0 || column == COLUMNS + 1;
-                // Long parts of a lane that were laid together.
-                let part = chance(i as i64, column as i64, 1) - 0.5;
-                let field = chance((middle / 87.0) as i64, column as i64 / 5, 2) - 0.5;
-                let shade = if is_painted { 1.0 + 0.06 * part } else { 1.0 + 0.07 * field };
                 let base = if is_painted { LINE_PAINT } else { ASPHALT };
                 let mut corners = [0; 4];
                 for (corner, (end, edge)) in [(0, column), (1, column), (1, column + 1), (0, column + 1)].into_iter().enumerate() {
                     let offset = edges[end][edge];
-                    let rubber = if is_painted { 0.0 } else { self.rubber(i + end, offset) * (0.22 + 0.20 * brakes) };
-                    let worn = if is_painted { 1.0 } else { 1.0 + 0.16 * self.wear(i + end, offset) };
-                    corners[corner] = self.vertex(track, i + end, offset, base.times(shade * worn * (1.0 - rubber)), builder);
+                    let place = [self.distances[i + end], offset];
+                    let coat = if is_painted {
+                        Coat { place, ..Coat::plain(base) }
+                    } else {
+                        let rubber = self.rubber(i + end, offset) * (0.5 + 0.5 * brakes[end]);
+                        let finish = base.times(1.0 + 0.16 * self.wear(i + end, offset));
+                        Coat { finish, place, over: (Material::Rubber, rubber) }
+                    };
+                    corners[corner] = self.vertex(track, i + end, offset, coat, builder);
                 }
                 builder.quad(corners[0], corners[1], corners[2], corners[3]);
             }
@@ -250,13 +254,13 @@ impl Stations {
                 let finish = if number % 2 == 0 { RED } else { WHITE };
                 for j in 1..PROFILE.len() {
                     let ends = (PROFILE[j - 1] * kerb.width, PROFILE[j] * kerb.width);
-                    self.band(track, i, side, ends, |_, _| finish, builder);
+                    self.band(track, i, side, ends, |_, _| Coat::plain(finish), builder);
                 }
             }
         }
     }
 
-    /// Four corners between two stations. `ends` are from the asphalt's edge, and `finish_at` takes the station and the
+    /// Four corners between two stations. `ends` are from the asphalt's edge, and `coat_at` takes the station and the
     /// same.
     fn band(
         &self,
@@ -264,7 +268,7 @@ impl Stations {
         station: usize,
         side: usize,
         ends: (f64, f64),
-        finish_at: impl Fn(usize, f64) -> Finish,
+        coat_at: impl Fn(usize, f64) -> Coat,
         builder: &mut Builder,
     ) {
         let sign = SIGNS[side];
@@ -280,8 +284,8 @@ impl Stations {
         }
         for corner in 0..4 {
             let i = if corner == 1 || corner == 2 { station + 1 } else { station };
-            let finish = finish_at(i, places[corner] - self.edge(track, i, side));
-            corners[corner] = self.vertex(track, i, sign * places[corner], finish, builder);
+            let coat = coat_at(i, places[corner] - self.edge(track, i, side));
+            corners[corner] = self.vertex(track, i, sign * places[corner], coat, builder);
         }
         let [a, b, c, d] = corners;
         if side == 0 { builder.quad(a, b, c, d) } else { builder.quad(d, c, b, a) }
@@ -301,45 +305,130 @@ impl Stations {
             let furthest = (self.ends[i][side] - self.edge(track, i, side))
                 .max(self.ends[i + 1][side] - self.edge(track, i + 1, side));
             // The points across are the same at both ends, and at the next station as long as the bands are.
-            let mut start = bands[0].end;
-            let mut next = 0;
-            let mut band = 1;
-            while start < furthest {
-                while next < ACROSS.len() && ACROSS[next] < start + 0.05 {
-                    next += 1;
-                }
-                let mut end = if next < ACROSS.len() { ACROSS[next] } else { start + 25.0 };
-                while band < bands.len() && bands[band].end < start + 1e-9 {
-                    band += 1;
-                }
-                let mut kind = SurfaceKind::Grass;
-                if band < bands.len() {
-                    kind = bands[band].kind;
-                    if bands[band].end < end + 0.05 {
-                        end = bands[band].end;
-                    }
-                }
-                let part = chance(i as i64, next as i64, 3 + side as u64) - 0.5;
-                let is_light = (middle / 14.0) as i64 % 2 == 0;
-                let finish_at = |station: usize, from_edge: f64| match kind {
-                    SurfaceKind::Asphalt | SurfaceKind::RunOff => {
-                        RUN_OFF.times(1.0 + 0.12 * self.wear(station, SIGNS[side] * from_edge))
-                    },
-                    SurfaceKind::Gravel => GRAVEL.times(1.0 + 0.20 * self.wear(station, SIGNS[side] * from_edge)),
-                    _ => {
-                        // Mown in stripes, and wild further out, where it has to look like the grid.
-                        let offset = SIGNS[side] * (from_edge + self.edge(track, station, side));
-                        let point = on_ground(track, &self.frames[station], offset).0;
-                        let mown = GRASS.times(if is_light { 1.16 } else { 0.92 } + 0.05 * part);
-                        let bare = self.bare[station][side] - self.edge(track, station, side);
-                        mown.mixed(meadow(track, point), smooth_step(0.55 * bare, bare, from_edge))
+            let edges = edges(&bands);
+            let stops = stops(&bands, &edges, furthest);
+            for j in 1..stops.len() {
+                let (start, end) = (stops[j - 1], stops[j]);
+                let half_way = 0.5 * (start + end);
+                let kind = kind_at(&bands, half_way);
+                let edge = edges.iter().find(|edge| edge.holds(half_way));
+                let coat_at = |station: usize, from_edge: f64| {
+                    let along = self.distances[station];
+                    let offset = SIGNS[side] * (from_edge + self.edge(track, station, side));
+                    let over = match edge {
+                        Some(edge) => {
+                            // More here and less there.
+                            let much = 0.5 + 1.0 * noise(along, side as f64 * 40.0, 7.0, 10);
+                            (edge.material, clamp(edge.share_at(from_edge) * much, 0.0, 1.0))
+                        }
+                        None => (Material::Plain, 0.0),
+                    };
+                    let wear = self.wear(station, SIGNS[side] * from_edge);
+                    match kind {
+                        SurfaceKind::Asphalt | SurfaceKind::RunOff => {
+                            Coat { finish: RUN_OFF.times(1.0 + 0.12 * wear), place: [along, offset], over }
+                        }
+                        SurfaceKind::Gravel => Coat { over, ..Coat::plain(GRAVEL.times(1.0 + 0.20 * wear)) },
+                        _ => {
+                            // Mown, and wild further out, where it has to look like the grid.
+                            let point = on_ground(track, &self.frames[station], offset).0;
+                            let bare = self.bare[station][side] - self.edge(track, station, side);
+                            let wild = smooth_step(0.55 * bare, bare, from_edge);
+                            let finish = GRASS.times(1.04).mixed(meadow(track, point), wild);
+                            Coat { finish, place: [along, 1.0 - wild], over }
+                        }
                     }
                 };
-                self.band(track, i, side, (start, end), finish_at, builder);
-                start = end;
+                self.band(track, i, side, (start, end), coat_at, builder);
             }
         }
     }
+}
+
+/// Where one kind of ground wears into the next: `share` of a material lies over it at `from`, and none at `to`. Both are
+/// from the asphalt's edge, and either one may be the outer one.
+struct Edge {
+    from: f64,
+    to: f64,
+    material: Material,
+    share: f64,
+}
+
+impl Edge {
+    fn holds(&self, from_edge: f64) -> bool {
+        from_edge > self.from.min(self.to) && from_edge < self.from.max(self.to)
+    }
+
+    fn share_at(&self, from_edge: f64) -> f64 {
+        self.share * clamp((self.to - from_edge) / (self.to - self.from), 0.0, 1.0)
+    }
+}
+
+/// What lies on ground of one kind next to another kind, how much, and how far it goes in m.
+fn spilt(on: SurfaceKind, from: SurfaceKind) -> Option<(Material, f64, f64)> {
+    match (on, from) {
+        // Wheels wear the grass away beside the road and behind a kerb.
+        (SurfaceKind::Grass, SurfaceKind::Gravel) => Some((Material::Gravel, 0.75, 1.1)),
+        (SurfaceKind::Grass, SurfaceKind::Grass) => None,
+        (SurfaceKind::Grass, _) => Some((Material::Dirt, 0.85, 0.9)),
+        (SurfaceKind::Gravel, SurfaceKind::Grass) => Some((Material::Dirt, 0.5, 1.0)),
+        (SurfaceKind::Asphalt | SurfaceKind::RunOff, SurfaceKind::Gravel) => Some((Material::Gravel, 0.55, 1.0)),
+        (SurfaceKind::Asphalt | SurfaceKind::RunOff, SurfaceKind::Grass) => Some((Material::Dirt, 0.45, 0.5)),
+        _ => None,
+    }
+}
+
+/// All edges between the bands, in no order. They don't overlap.
+fn edges(bands: &[Band]) -> Vec<Edge> {
+    let mut edges = Vec::new();
+    for i in 0..bands.len() {
+        // The kerb's own edges stay clean, and what is behind the last band is grass.
+        let joint = bands[i].end;
+        let inner = if i == 0 { SurfaceKind::Kerb } else { bands[i].kind };
+        let (outer, outer_end) = if i + 1 < bands.len() { (bands[i + 1].kind, bands[i + 1].end) } else { (SurfaceKind::Grass, f64::INFINITY) };
+        if i > 0 {
+            if let Some((material, share, reach)) = spilt(inner, outer) {
+                let reach = reach.min(0.45 * (joint - bands[i - 1].end));
+                edges.push(Edge { from: joint, to: joint - reach, material, share });
+            }
+        }
+        if let Some((material, share, reach)) = spilt(outer, inner) {
+            let reach = reach.min(0.45 * (outer_end - joint));
+            edges.push(Edge { from: joint, to: joint + reach, material, share });
+        }
+    }
+    edges.retain(|edge| (edge.to - edge.from).abs() > 0.1);
+    edges
+}
+
+/// The points across a verge, up to the first one that isn't before `furthest`.
+fn stops(bands: &[Band], edges: &[Edge], furthest: f64) -> Vec<f64> {
+    let mut fixed: Vec<f64> = bands.iter().map(|band| band.end).collect();
+    for edge in edges {
+        fixed.push(edge.to);
+    }
+    let first = bands[0].end;
+    let mut stops = fixed.clone();
+    let last = ACROSS[ACROSS.len() - 1];
+    let mut next = 0;
+    loop {
+        let stop = if next < ACROSS.len() { ACROSS[next] } else { last + 25.0 * (next + 1 - ACROSS.len()) as f64 };
+        if stop > first && fixed.iter().all(|other| (other - stop).abs() > 0.2) {
+            stops.push(stop);
+        }
+        if stop >= furthest {
+            break;
+        }
+        next += 1;
+    }
+    stops.sort_unstable_by(|a, b| a.total_cmp(b));
+    // Bands without a width.
+    stops.dedup_by(|a, b| *a - *b < 1e-6);
+    stops
+}
+
+fn kind_at(bands: &[Band], from_edge: f64) -> SurfaceKind {
+    bands.iter().find(|band| from_edge < band.end).map_or(SurfaceKind::Grass, |band| band.kind)
 }
 
 /// As far apart as two stations may be, so that the ground between them is nearly flat.

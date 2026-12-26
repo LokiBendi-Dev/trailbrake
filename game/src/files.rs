@@ -126,7 +126,8 @@ fn read_images(folder: &str) -> Vec<ImageFile> {
         complain(&format!("there are no images in {folder}, so surfaces are plain"));
         return images;
     }
-    for name in ["colour", "normal", "sheet"] {
+    // Nothing has a sheet yet: leaves will.
+    for name in ["colour", "normal"] {
         let path = format!("{folder}/{name}.images");
         let read = match std::fs::read(&path) {
             Ok(bytes) => ImageFile::read(bytes).map_err(String::from),

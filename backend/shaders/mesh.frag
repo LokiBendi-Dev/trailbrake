@@ -8,7 +8,8 @@ layout(location = 2) in vec3 place;
 layout(location = 3) flat in uint material;
 layout(location = 4) flat in float solid;
 layout(location = 5) in vec2 on_sheet;
-layout(location = 6) flat in uint sheet;
+layout(location = 6) flat in uint sheet; // or the second material
+layout(location = 7) in float over; // how much of that there is
 layout(location = 0) out vec4 out_colour;
 
 layout(constant_id = 0) const int KIND = 0; // 0 is solid, 1 a ghost, 2 glass, 3 leaves
@@ -22,6 +23,7 @@ void main() {
     vec3 across = dFdx(normal), down = dFdy(normal);
     vec3 to_right = dFdx(place), to_below = dFdy(place);
     float pixel = max(length(to_right), length(to_below));
+    vec2 pixel_on = fwidth(on_sheet);
     // Seen from behind, a thin surface looks to this side. Which side that is, the triangle itself tells.
     vec3 facing = cross(to_right, to_below);
     if (dot(facing, normal) * dot(facing, direction) > 0.0) {
@@ -52,8 +54,34 @@ void main() {
         // An unknown number looks like the last material.
         uint kind = min(material, uint(TB_MATERIAL_COUNT - 1));
         Look look = look_of(kind);
-        if (!woven(kind, place + frame.eye.xyz, to_right, to_below, own, normal, look.rough)) {
-            own *= speckle(kind, place + frame.eye.xyz, pixel);
+        vec3 at = place + frame.eye.xyz, flat_normal = normal;
+        if (!woven(kind, at, to_right, to_below, own, normal, look.rough)) {
+            own *= speckle(kind, at, pixel);
+        }
+        if (KIND == 0) {
+            switch (kind) {
+                case TB_MATERIAL_ASPHALT: lay_road(on_sheet, pixel_on, own); break;
+                case TB_MATERIAL_GRASS: mow(on_sheet, pixel_on, own); break;
+                case TB_MATERIAL_CONCRETE: set_blocks(on_sheet, pixel_on, own); break;
+                default: break;
+            }
+            if (over > 0.0 && sheet == TB_MATERIAL_RUBBER) {
+                lay_rubber(on_sheet, pixel_on, over, own, look.rough);
+            } else if (over > 0.0) {
+                float much = ragged(over, at, pixel);
+                if (much > 0.0) {
+                    uint second = min(sheet, uint(TB_MATERIAL_COUNT - 1));
+                    vec3 colour_there = colour_over(second), normal_there = flat_normal;
+                    Look there = look_of(second);
+                    if (!woven(second, at, to_right, to_below, colour_there, normal_there, there.rough)) {
+                        colour_there *= speckle(second, at, pixel);
+                    }
+                    own = mix(own, colour_there, much);
+                    normal = normalize(mix(normal, normal_there, much));
+                    look.rough = mix(look.rough, there.rough, much);
+                    look.shine = mix(look.shine, there.shine, much);
+                }
+            }
         }
         float open = clamp(colour.a, 0.0, 1.0) * beside_cars(place, normal);
         float sun = sunny(place, normal, dot(normal, frame.sun.xyz));

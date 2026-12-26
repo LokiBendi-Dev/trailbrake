@@ -7,15 +7,16 @@
 #   colour NAME COLOUR SHA ROUGHNESS SHA      in the order of TB_LAYER_* in backend/include/tb_material.h
 #   normal NAME DIRECTIONS SHA                in the same order, with green up ("OpenGL")
 #   sheet NAME COLOUR_WITH_ALPHA SHA
-# What it fetches stays in target/images. It needs curl, FFmpeg and stock Rust, and takes about a minute.
+# In a ZIP file, FILE is what the address has after a #, and the SHA-256 is that of the file itself.
+# What it fetches stays in target/images. It needs curl, unzip, FFmpeg and stock Rust, and takes about a minute.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-[ $# -le 2 ] && [[ ${1:-} != -* ]] || { sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[ $# -le 2 ] && [[ ${1:-} != -* ]] || { sed -n '2,11s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 list=${1:-assets/images/list.txt} result=${2:-content/images}
 # Pixels along a side of each kind.
 side_of() { case $1 in colour | normal) echo 1024 ;; sheet) echo 2048 ;; *) return 1 ;; esac; }
 
-out=$PWD/target/images
+out=$PWD/target/images running=()
 mkdir -p "$out/fetched" "$out/raw" "$out/crates" "$result"
 rustc=$(rustup which --toolchain 1.100.1 rustc 2> /dev/null) || rustc=rustc
 STOCK=(--edition 2024 -C opt-level=3 -L "$out/crates" --out-dir "$out/crates")
@@ -32,7 +33,11 @@ raw_of() { # ADDRESS SHA: prints SIDE:FILE
     case $1 in
         https://*)
             file=$out/fetched/$name
-            [ -e "$file" ] || { curl -sSf -A trailbrake-tools -o "$file.part" "$1" && mv "$file.part" "$file"; }
+            if [ ! -e "$file" ]; then
+                curl -sSfL -A trailbrake-tools -o "$file.part" "${1%%#*}"
+                case $1 in *'#'*) unzip -p "$file.part" "${1#*#}" > "$file.member" && mv "$file.member" "$file.part" ;; esac
+                mv "$file.part" "$file"
+            fi
             ;;
     esac
     [ "$(shasum -a 256 "$file" | cut -d' ' -f1)" = "$2" ] || { echo "pack: $1 isn't the file that the list means" >&2; return 1; }
@@ -40,8 +45,8 @@ raw_of() { # ADDRESS SHA: prints SIDE:FILE
     ffmpeg -v error -y -i "$file" -f rawvideo -pix_fmt rgba "$out/raw/$name"
     echo "$side:$out/raw/$name"
 }
-for kind in colour normal sheet; do
-    layers=()
+pack_kind() {
+    local kind=$1 layers=() is name first sha second other layer
     while read -r is name first sha second other; do
         [ "$is" = "$kind" ] || continue
         layer=$(raw_of "$first" "$sha")
@@ -49,6 +54,16 @@ for kind in colour normal sheet; do
         layers+=("$layer")
         echo "$kind $((${#layers[@]} - 1)): $name"
     done < "$list"
-    [ ${#layers[@]} -gt 0 ] || continue
-    "$out/crates/pack" "$kind" "$(side_of "$kind")" "$result/$kind.images" "${layers[@]}"
+    [ ${#layers[@]} = 0 ] || "$out/crates/pack" "$kind" "$(side_of "$kind")" "$result/$kind.images" "${layers[@]}"
+}
+# Side by side, since each takes one core for a while.
+for kind in colour normal sheet; do
+    (set -e; pack_kind "$kind") > "$out/$kind.log" 2>&1 & running[${#running[@]}]=$!
 done
+failed=0 number=0
+for kind in colour normal sheet; do
+    wait "${running[$number]}" || failed=1
+    number=$((number + 1))
+    cat "$out/$kind.log"
+done
+exit $failed

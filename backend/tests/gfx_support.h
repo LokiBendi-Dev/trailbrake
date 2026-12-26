@@ -34,6 +34,8 @@ void map_place(TbLight *light, uint32_t map, const float middle[3], float half, 
 // A square from -1 to 1 in y and z that faces the camera, in one colour. The fourth part is how much of the sky it sees.
 int32_t square_create(const float colour[4]);
 int32_t plate_create(const float colour[3], uint32_t material); // the same square, which sees all of the sky
+// With `share` of 255 of another material over it.
+int32_t covered_create(const float colour[3], uint32_t material, uint32_t over, uint32_t share);
 int32_t cube_create(void); // -1 to 1, white
 
 #endif

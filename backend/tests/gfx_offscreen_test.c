@@ -426,6 +426,26 @@ static void test_materials(void) {
     }
     DRAW(TB_MATERIAL_GLOW);
     image_expect_light(&image, 32, 32, 0.5f, 0.3f, 0.1f, 1);
+    // Without grain, dirt over grass leaves it as it is, or hides it, and rubber darkens asphalt by up to 55%.
+    CHECK_CODE(TB_OK, tb_gfx_graphics_set(TB_QUALITY_LOW, 100));
+    const struct {
+        uint32_t material, over, share;
+        float expected[3];
+    } covered[] = {
+        {TB_MATERIAL_GRASS, TB_MATERIAL_DIRT, 0, {0.306f, 0.186f, 0.066f}},
+        {TB_MATERIAL_GRASS, TB_MATERIAL_DIRT, 255, {0.097f, 0.074f, 0.049f}},
+        {TB_MATERIAL_PLAIN, TB_MATERIAL_DIRT, 255, {0.097f, 0.074f, 0.049f}},
+        {TB_MATERIAL_ASPHALT, TB_MATERIAL_RUBBER, 0, {0.312f, 0.192f, 0.072f}},
+    };
+    for (size_t i = 0; i < sizeof covered / sizeof *covered; i++) {
+        int32_t plate = covered_create(colour, covered[i].material, covered[i].over, covered[i].share);
+        TbDraw one = draw_at(plate, (float[]){1, 9, 9}, (float[]){4, 0, 0}, WHITE);
+        CHECK_CODE(TB_OK, draw(&(TbScene){&camera, &one, 1, NULL, 0, NULL, 0, NULL, NULL, 0}, &image));
+        const float *expected = covered[i].expected;
+        image_expect_light(&image, 32, 32, expected[0], expected[1], expected[2], 2);
+        CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(plate));
+    }
+    CHECK_CODE(TB_OK, tb_gfx_graphics_set(0, 0));
     DRAW(TB_MATERIAL_SKY);
     image_expect_light(&image, 32, 32, 0.6f, 0.6f, 0.6f, 1);
 

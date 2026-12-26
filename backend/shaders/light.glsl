@@ -142,6 +142,7 @@ Look look_of(uint material) {
         case TB_MATERIAL_GRASS: return Look(0.90, 0.0, 0.25, 0.0);
         case TB_MATERIAL_LEAVES: return Look(0.80, 0.0, 0.35, 0.0);
         case TB_MATERIAL_STEEL: return Look(0.45, 0.0, 1.0, 0.0);
+        case TB_MATERIAL_DIRT: return Look(0.95, 0.0, 0.3, 0.0);
         default: return Look(1.00, 0.0, 0.0, 0.0);
     }
 }
@@ -300,6 +301,7 @@ float speckle(uint material, vec3 at, float pixel) {
         case TB_MATERIAL_ASPHALT:
             return 1.0 + 0.30 * grain(at.xy, 1.0 / 64.0, pixel) + 0.14 * grain(at.xy, 1.0 / 8.0, pixel) + 0.10 * grain(at.xy, 2.0, pixel);
         case TB_MATERIAL_GRAVEL:
+        case TB_MATERIAL_DIRT:
             return 1.0 + 0.75 * grain(at.xy, 1.0 / 32.0, pixel) + 0.25 * grain(at.xy, 1.0 / 4.0, pixel) + 0.12 * grain(at.xy, 2.0, pixel);
         case TB_MATERIAL_GRASS:
             return 1.0 + 0.60 * grain(at.xy, 1.0 / 32.0, pixel) + 0.35 * grain(at.xy, 1.0 / 4.0, pixel) + 0.22 * grain(at.xy, 2.0, pixel);
@@ -318,18 +320,20 @@ const float AS_IT_IS = 0.2;
 struct Weave {
     int layer;  // TB_LAYER_*, or -1
     float size; // how many m an image covers, a power of 2, so that it fits into GRAIN_WORLD
-    float bump; // how much of its slopes counts
+    float show; // how much of its colours counts, so that paint stays clear
+    float bump; // the same of its slopes
 };
 
 Weave weave_of(uint material) { // see look_of
     switch (material) {
-        case TB_MATERIAL_ASPHALT: return Weave(TB_LAYER_ASPHALT, 4.0, 0.8);
-        case TB_MATERIAL_LINE: return Weave(TB_LAYER_ASPHALT, 4.0, 0.5); // the stones below it
-        case TB_MATERIAL_KERB: return Weave(TB_LAYER_CONCRETE, 4.0, 0.3);
-        case TB_MATERIAL_CONCRETE: return Weave(TB_LAYER_CONCRETE, 4.0, 1.0);
-        case TB_MATERIAL_GRAVEL: return Weave(TB_LAYER_GRAVEL, 2.0, 1.0);
-        case TB_MATERIAL_GRASS: return Weave(TB_LAYER_GRASS, 4.0, 1.0);
-        default: return Weave(-1, 1.0, 0.0);
+        case TB_MATERIAL_ASPHALT: return Weave(TB_LAYER_ASPHALT, 2.0, 1.0, 0.8);
+        case TB_MATERIAL_LINE: return Weave(TB_LAYER_ASPHALT, 2.0, 0.4, 0.5); // the stones below it
+        case TB_MATERIAL_KERB: return Weave(TB_LAYER_CONCRETE, 4.0, 0.6, 0.3);
+        case TB_MATERIAL_CONCRETE: return Weave(TB_LAYER_CONCRETE, 4.0, 1.0, 1.0);
+        case TB_MATERIAL_GRAVEL: return Weave(TB_LAYER_GRAVEL, 2.0, 1.0, 1.0);
+        case TB_MATERIAL_GRASS: return Weave(TB_LAYER_GRASS, 2.0, 1.0, 1.0);
+        case TB_MATERIAL_DIRT: return Weave(TB_LAYER_DIRT, 2.0, 1.0, 1.0);
+        default: return Weave(-1, 1.0, 0.0, 0.0);
     }
 }
 
@@ -347,7 +351,7 @@ bool woven(uint material, vec3 at, vec3 to_right, vec3 to_below, inout vec3 colo
     vec4 near = textureGrad(colours, vec3(on, weave.layer), right, below);
     // The same image eight times as large lies over it, or one would see it repeat.
     vec3 wide = textureGrad(colours, vec3(on.yx / 8.0, weave.layer), right.yx / 8.0, below.yx / 8.0).rgb;
-    colour *= near.rgb / AS_IT_IS * mix(vec3(1.0), wide / AS_IT_IS, 0.5);
+    colour *= mix(vec3(1.0), near.rgb / AS_IT_IS * mix(vec3(1.0), wide / AS_IT_IS, 0.5), weave.show);
     rough = near.a;
     if ((int(frame.detail.w) >> TB_IMAGES_NORMAL & 1) != 0 && weave.layer < textureSize(leanings, 0).z) {
         vec2 lean = (textureGrad(leanings, vec3(on, weave.layer), right, below).rg * 255.0 - 128.0) / 127.0 * weave.bump;
@@ -356,6 +360,88 @@ bool woven(uint material, vec3 at, vec3 to_right, vec3 to_below, inout vec3 colo
         normal = normalize(normal);
     }
     return true;
+}
+
+// ---- What goes along with a surface -----------------------------------------------------------
+//
+// `on` is the vertices' `place`, and `pixel` how much of each part of it a pixel covers. All of it is an even surface where
+// `on` is 0, and fades before it is finer than a pixel.
+//   asphalt, line  m along the road, and to the left of its middle
+//   grass          m along the road, and how evenly it is mown
+//   concrete       m along a wall, and how dirty it is
+
+// How much of a pixel a line covers whose middle is `away` from here.
+float stripe(float away, float width, float pixel) {
+    float soft = max(pixel, 1e-4);
+    return clamp((0.5 * (width + soft) - abs(away)) / soft, 0.0, 1.0) * min(width / soft, 1.0);
+}
+
+// From -0.5 to 0.5: long marks along the road, in cells of `size`.
+float marks(vec2 on, vec2 size, float pixel) {
+    float strength = 1.0 - smoothstep(0.4, 1.0, pixel / size.y);
+    if (strength <= 0.0) {
+        return 0.0;
+    }
+    vec2 cell = on / size, corner = floor(cell), t = cell - corner;
+    t = t * t * (3.0 - 2.0 * t);
+    ivec2 i = ivec2(corner);
+    float right = mix(chance(i), chance(i + ivec2(1, 0)), t.x), left = mix(chance(i + ivec2(0, 1)), chance(i + ivec2(1, 1)), t.x);
+    return strength * (mix(right, left, t.y) - 0.5);
+}
+
+// Lanes of 4 m were laid side by side, each with a joint across it now and then.
+const float LANE = 4.0;
+const float JOINT = 96.0;
+
+void lay_road(vec2 on, vec2 pixel, inout vec3 colour) {
+    // Seams are 2 m from the middle, 6 m, and so on.
+    float across = on.y / LANE + 0.5, lane = floor(across);
+    float from_seam = (0.5 - abs(across - lane - 0.5)) * LANE;
+    float shift = 0.7 * (chance(ivec2(int(lane), 3)) - 0.5);
+    float along = on.x / JOINT + shift;
+    float from_joint = (0.5 - abs(along - floor(along) - 0.5)) * JOINT;
+    if (on.x <= 0.0) {
+        return;
+    }
+    float dark = max(stripe(from_seam, 0.035, pixel.y), 0.8 * stripe(from_joint, 0.05, pixel.x));
+    colour *= (1.0 + 0.05 * (chance(ivec2(int(lane), int(floor(along)))) - 0.5)) * (1.0 - 0.38 * dark);
+}
+
+// Rubber that tyres have left, in long marks: darker and smoother than the road.
+void lay_rubber(vec2 on, vec2 pixel, float share, inout vec3 colour, inout float rough) {
+    float mark = 0.75 + 0.9 * marks(on, vec2(26.0, 0.34), pixel.y) + 0.6 * marks(on + 7.0, vec2(11.0, 0.10), pixel.y);
+    float much = clamp(share * mark, 0.0, 1.0);
+    colour *= 1.0 - 0.55 * much;
+    rough = mix(rough, 0.62, 0.7 * much);
+}
+
+void mow(vec2 on, vec2 pixel, inout vec3 colour) {
+    const float WIDE = 14.0;
+    float wave = sin(3.14159265 * on.x / WIDE), soft = max(0.12, 3.0 * pixel.x / WIDE);
+    colour *= 1.0 + 0.12 * on.y * (2.0 * smoothstep(-soft, soft, wave) - 1.0) * (1.0 - smoothstep(0.3, 0.9, pixel.x / WIDE));
+}
+
+// Blocks of 4 m in a row, with dirt that splashes up from the ground.
+void set_blocks(vec2 on, vec2 pixel, inout vec3 colour) {
+    float along = on.x / LANE;
+    float from_joint = (abs(along - floor(along) - 0.5)) * LANE;
+    colour *= 1.0 - 0.55 * stripe(from_joint, 0.03, pixel.x);
+    colour *= mix(vec3(1.0), vec3(0.52, 0.47, 0.40), square(clamp(on.y, 0.0, 1.0)));
+}
+
+// ---- One material over another ----------------------------------------------------------------
+
+// The second material of a vertex brings its colour along. Gravel has the same one in game/scenery.
+vec3 colour_over(uint material) {
+    return material == TB_MATERIAL_GRAVEL ? vec3(0.46, 0.37, 0.24) : vec3(0.150, 0.112, 0.070);
+}
+
+// Where so much of it lies here, ragged instead of evenly thin: 0 is none, 1 is all.
+float ragged(float share, vec3 at, float pixel) {
+    float rough = 0.9 * grain(at.xy, 1.0 / 2.0, pixel) + 0.7 * grain(at.xy, 1.0 / 8.0, pixel) + 0.5 * grain(at.xy, 1.0 / 32.0, pixel);
+    // Never beyond the ends, where the next triangle has none.
+    float room = min(1.0, 4.0 * min(share, 1.0 - share));
+    return smoothstep(0.28, 0.72, share + 0.62 * room * rough);
 }
 
 // ---- The screen ------------------------------------------------------------------------------

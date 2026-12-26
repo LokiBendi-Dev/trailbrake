@@ -10,7 +10,8 @@ layout(location = 2) in vec3 colour;
 layout(location = 3) in mat4 transform; // locations 3 to 6
 layout(location = 7) in vec4 tint;
 layout(location = 8) in vec2 along;
-layout(location = 9) in uvec4 surface; // the material, how much of the sky it sees, 0 to 255, and the sheet
+layout(location = 9) in uvec4 surface; // the material, how much of the sky it sees, 0 to 255, the sheet or
+                                         // second material, and how much of that there is
 
 layout(location = 0) out vec3 world_normal;
 // The ghost's two passes have to agree on each depth to the last bit.
@@ -21,6 +22,7 @@ layout(location = 3) flat out uint material;
 layout(location = 4) flat out float solid;
 layout(location = 5) out vec2 on_sheet;
 layout(location = 6) flat out uint sheet;
+layout(location = 7) out float over;
 
 vec3 unpacked(vec2 at) {
     float z = 1.0 - abs(at.x) - abs(at.y), folded = max(-z, 0.0);
@@ -41,4 +43,5 @@ void main() {
     material = surface.x;
     on_sheet = along;
     sheet = surface.z;
+    over = float(surface.w) / 255.0;
 }
