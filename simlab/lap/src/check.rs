@@ -34,23 +34,69 @@ const MOST_DELAY: f64 = 30.0;
 pub struct Report {
     checks: u32,
     failures: u32,
+    /// What it says, kept until its turn, since some checks run side by side.
+    lines: Vec<String>,
 }
 
 impl Report {
     pub fn new() -> Report {
-        Report { checks: 0, failures: 0 }
+        Report { checks: 0, failures: 0, lines: Vec::new() }
     }
 
     fn holds(&mut self, name: &str, is_met: bool, detail: &str) {
         self.checks += 1;
         self.failures += !is_met as u32;
-        println!("  {}  {name:<34}  {detail}", if is_met { "ok  " } else { "FAIL" });
+        self.lines.push(format!("  {}  {name:<34}  {detail}", if is_met { "ok  " } else { "FAIL" }));
+    }
+
+    fn add(&mut self, other: Report) {
+        self.checks += other.checks;
+        self.failures += other.failures;
+        self.lines.extend(other.lines);
     }
 
     /// The last line. Says whether every check passed.
     pub fn finish(&self) -> bool {
+        for line in &self.lines {
+            println!("{line}");
+        }
         println!("{} checks, {} failed", self.checks, self.failures);
         self.failures == 0 && self.checks > 0
+    }
+}
+
+/// All that needs more drives, side by side, since each takes some seconds. `driven` is without aids and trouble.
+pub fn more<L: Layout + Sync>(
+    report: &mut Report,
+    car: &Car,
+    layout: &L,
+    style: &Style,
+    practised: &Practised,
+    driven: &Drive,
+) {
+    let parts: Vec<Option<Report>> = std::thread::scope(|scope| {
+        let parts: Vec<_> = (0..4 + SHOVES.len() * PLACES.len())
+            .map(|part| {
+                scope.spawn(move || {
+                    let mut report = Report::new();
+                    match part {
+                        0 => determinism(&mut report, car, layout, practised),
+                        1 => timestep(&mut report, car, layout, practised),
+                        2 => aids(&mut report, car, layout, style, practised, driven),
+                        3 => tyres(&mut report, car, layout, practised, driven),
+                        _ => trouble(&mut report, car, layout, practised, part - 4),
+                    }
+                    report
+                })
+            })
+            .collect();
+        parts.into_iter().map(|part| part.join().ok()).collect()
+    });
+    for part in parts {
+        match part {
+            Some(part) => report.add(part),
+            None => report.holds("a check that ends", false, "it panicked"),
+        }
     }
 }
 
@@ -95,14 +141,14 @@ pub fn kerbs(report: &mut Report, driven: &Drive) {
     report.holds("smooth kerbs, too", share <= 0.8, &format!("{:.0}% of the time on kerbs is on ribs, at most 80%", 100.0 * share));
 }
 
-pub fn determinism<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised) {
+fn determinism<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised) {
     let run = || drive(car, layout, &practised.limits, &practised.plan, &Orders::plain(2, &practised.plan)).hash;
     let (one, other) = (run(), run());
     report.holds("the same states in two runs", one == other, &format!("{one:016x} and {other:016x}"));
 }
 
 /// With half the timestep, the flying lap of the same plan takes as long.
-pub fn timestep<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised) {
+fn timestep<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised) {
     let plan = &practised.plan;
     let time = |tick: f64| {
         let driven = drive(car, layout, &practised.limits, plan, &Orders { tick, ..Orders::plain(2, plan) });
@@ -115,7 +161,7 @@ pub fn timestep<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised
 }
 
 /// The aids don't disturb a good driver, and keep one on the track who has keys for pedals. `driven` is without either.
-pub fn aids<L: Layout>(
+fn aids<L: Layout>(
     report: &mut Report,
     car: &Car,
     layout: &L,
@@ -141,7 +187,7 @@ pub fn aids<L: Layout>(
 
 /// Driven as planned for tyres that never change, the car laps as fast on live ones, and a cold start costs a little.
 /// `driven` is on held tyres.
-pub fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised, driven: &Drive) {
+fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised, driven: &Drive) {
     let plan = &practised.plan;
     let (Some(live), Some(cold)) = (garage::fitted(car, "live"), garage::fitted(car, "cold-start")) else {
         return report.holds("live tyres", false, "no such tyres");
@@ -184,30 +230,32 @@ pub fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &
     report.holds("from cold tyres", is_met, &text);
 }
 
-/// Pushes the car off its line, turns it round and throws it off the track, and wants it to go on by itself.
-pub fn troubles<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised) {
+/// What puts the car off its line, by a push in m/s and a turn in rad/s, and after which shares of a lap. The car has to go on
+/// by itself.
+const SHOVES: [(&str, [f64; 3], f64); 3] = [
+    ("a nudge to the side", [0.0, 1.5, 0.0], 0.5),
+    ("a spin", [0.0, 0.0, 0.0], 5.0),
+    ("thrown off the track", [-5.0, 12.0, 0.0], -2.0),
+];
+const PLACES: [f64; 3] = [0.13, 0.46, 0.79];
+
+/// One of each at each place.
+fn trouble<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised, number: usize) {
+    let ((name, [x, y, z], turn), at) = (SHOVES[number / PLACES.len()], PLACES[number % PLACES.len()]);
     let plan = &practised.plan;
-    let share = |share: f64| ((1.0 + share) * plan.time / DT) as u64;
-    for (name, push, turn, wants_clean_end) in [
-        ("a nudge to the side", vec3(0.0, 1.5, 0.0), 0.5, true),
-        ("a spin", vec3(0.0, 0.0, 0.0), 5.0, true),
-        ("thrown off the track", vec3(-5.0, 12.0, 0.0), -2.0, true),
-    ] {
-        for at in [0.13, 0.46, 0.79] {
-            let trouble = [Trouble { tick: share(at), push, turn }];
-            let orders = Orders { troubles: &trouble, ..Orders::plain(4, plan) };
-            let driven = drive(car, layout, &practised.limits, plan, &orders);
-            let mut detail = format!("after {:.0}% of the lap: ", at * 100.0);
-            let mut is_met = driven.fault.is_none() && driven.laps.len() == 4;
-            if let (true, Some(last)) = (is_met, driven.laps.last()) {
-                let slowest = driven.laps.iter().skip(1).map(|lap| lap.ticks).max().unwrap_or(0);
-                let delay = slowest.saturating_sub(last.ticks) as f64 * DT;
-                is_met = delay < MOST_DELAY && (is_clean(last) || !wants_clean_end);
-                detail.push_str(&format!("costs {delay:.2} s, and the last lap is clean: {}", is_clean(last)));
-            } else {
-                detail.push_str(&format!("{:?}, {} laps in {:.0} s", driven.fault, driven.laps.len(), driven.time));
-            }
-            report.holds(name, is_met, &detail);
-        }
+    let tick = ((1.0 + at) * plan.time / DT) as u64;
+    let trouble = [Trouble { tick, push: vec3(x, y, z), turn }];
+    let orders = Orders { troubles: &trouble, ..Orders::plain(4, plan) };
+    let driven = drive(car, layout, &practised.limits, plan, &orders);
+    let mut detail = format!("after {:.0}% of the lap: ", at * 100.0);
+    let mut is_met = driven.fault.is_none() && driven.laps.len() == 4;
+    if let (true, Some(last)) = (is_met, driven.laps.last()) {
+        let slowest = driven.laps.iter().skip(1).map(|lap| lap.ticks).max().unwrap_or(0);
+        let delay = slowest.saturating_sub(last.ticks) as f64 * DT;
+        is_met = delay < MOST_DELAY && is_clean(last);
+        detail.push_str(&format!("costs {delay:.2} s, and the last lap is clean: {}", is_clean(last)));
+    } else {
+        detail.push_str(&format!("{:?}, {} laps in {:.0} s", driven.fault, driven.laps.len(), driven.time));
     }
+    report.holds(name, is_met, &detail);
 }

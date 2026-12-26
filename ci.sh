@@ -10,32 +10,41 @@
 set -euo pipefail
 cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
 
-# NAME THREADS MB [AFTER...], as tools/together wants it. Threads and memory are what each was measured to use, and the
-# long ones come first. What builds with tools/rbuild waits in that queue besides, which has a limit of its own.
+# NAME THREADS MB [AFTER...], as tools/together wants it. Threads and memory are what each was measured to use on average,
+# and the long ones come first. What builds with tools/rbuild waits in that queue besides, which has a limit of its own.
 steps='
 build         8 6000
-stock         4 2000
-windows       4 2000
-files         1  200
-backend       2  500
+stock         7 2000
+windows       3 2000
+files         1  300
+track-tests   1  300
+track         1  300
+model-tests   1  300
 platform      2  500
-setups       10 1000 build
-tests         4 4000 build
-races         4  500 build
-verdict       1 2000 build
-laps          1  300 build
-conditions    1  300 build
-wine          2 1000 build windows
-same          2  500 build stock
-kerbs         1  300 build stock
-wheel         1  300 build stock
+platform-asan 2  500
+platform-tsan 2  500
+wheels        2  500
+setups        9 1000 build
+laps          4  500 build
+conditions    5  300 build
+opponents     4  500 build
+races         2  500 build
+tests         2 4000 build
+input         1  300 build
+wheel         2  300 build stock
+kerbs         3  300 build stock
+server        2 1000 build
+rules         2  300 build
+same-rules    2  300 stock
+wine-rules    2  500 windows
 rig           1  300 build
 handling      1  300 build
-physics       1  300 build
-input         1  300 build
-model         1  300 build
+wine          3 1000 build windows
+same          2  500 build stock
+verdict       1 2000 build
 store         2  300 build
-server        4 1000 build
+physics       1  300 build
+model         1  300 build
 speed       all  300 build
 stock-speed all  300 stock
 '
@@ -55,15 +64,18 @@ step() {
             tools/check_packages.py
             # The library's elementary functions give other bits with each compiler.
             tools/own_functions.py sim simlab types text game/input/src game/session net server
-            # Stock Rust compiles a copy of the clock without its contracts, and the track file is made from its layout.
+            # Stock Rust compiles a copy of the clock without its contracts.
             sim/timing/clock/for_stock.py --check
-            tools/track/track.py --check
-            tools/track/test_track.py
-            # The car's model is made from what Blender wrote, and fits the car file.
-            tools/model/convert.py --check
-            tools/model/test_convert.py
             # That the comparison of pictures in game/check.sh notices small changes.
             tools/looks --test
+            ;;
+        # The track file is made from its layout.
+        track) tools/track/track.py --check ;;
+        track-tests) tools/track/test_track.py ;;
+        # The car's model is made from what Blender wrote, and fits the car file.
+        model-tests)
+            tools/model/convert.py --check
+            tools/model/test_convert.py
             ;;
         build) tools/rbuild ${CI_COLD:+--cold} build //... ;;
         verdict)
@@ -74,36 +86,40 @@ step() {
         input) last input bazel-bin/game/input/lab/lab ;;
         model) last model bazel-bin/game/model/lab/lab content/cars/roadster.model content/cars/roadster.car ;;
         # Window, devices and sound of the backend, and then its steering wheels.
-        platform) last platform backend/tests/platform.sh ;;
-        backend) last wheels backend/tests/wheel.sh ;;
+        platform) last platform backend/tests/platform.sh plain ;;
+        platform-asan) last platform-asan backend/tests/platform.sh address ;;
+        platform-tsan) last platform-tsan backend/tests/platform.sh thread ;;
+        wheels) last wheels backend/tests/wheel.sh ;;
         # Saving files.
         store) game/store/lab/check.sh ;;
         # The vehicle suite, which also measures how long a step takes.
-        speed) last simlab bazel-bin/simlab/simlab all ;;
+        speed)
+            last simlab bazel-bin/simlab/simlab all
+            simlab/check/conditions.sh bazel-bin/simlab/simlab
+            ;;
         # A second model of the car in Python that has to agree.
         handling) simlab/check/handling.py bazel-bin/simlab/simlab | tail -n 1 ;;
-        conditions) simlab/check/conditions.sh bazel-bin/simlab/simlab bazel-bin/game/input/lab/lab ;;
+        conditions) simlab/check/conditions.sh - bazel-bin/game/input/lab/lab ;;
         # Whether best laps still count: the drives that tell. If they changed, it says what to do.
         physics) bazel-bin/simlab/physics/physics check ;;
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
             local track=content/tracks/falkenbruch
+            last lap-kerbs bazel-bin/simlab/lap/lap $track.track kerbs laps 4 check &
             last lap bazel-bin/simlab/lap/lap $track.track check line target/falkenbruch.line
             # The opponents drive this line, so it has to be the one of today's track, car and driver.
             cmp target/falkenbruch.line $track.line || {
                 echo "the practised line has changed: copy target/falkenbruch.line to content/tracks/ and commit it"
                 return 1
             }
-            last lap-kerbs bazel-bin/simlab/lap/lap $track.track kerbs laps 4 check
+            wait $!
             ;;
-        races)
-            # Whether recorded races can still be played. If not, it says what to do.
-            bazel-bin/simlab/race/races rules check
-            last races bazel-bin/simlab/race/races check
-            # How well the opponents race. After a change to them, run it without --few.
-            tools/check_races bazel-bin/simlab/race/races --few
-            ;;
+        # Whether recorded races can still be played. If not, it says what to do.
+        rules) bazel-bin/simlab/race/races rules check ;;
+        races) last races bazel-bin/simlab/race/races check ;;
+        # How well the opponents race. After a change to them, run it without --few.
+        opponents) tools/check_races bazel-bin/simlab/race/races --few ;;
         server) server/check.sh bazel-bin/server/server bazel-bin/server/crowd/crowd target/server ;;
         # Setups of the car.
         setups) last setups tools/check_setups ;;
@@ -114,28 +130,33 @@ step() {
             sim/elementary/accuracy.py measure bazel-bin/sim/elementary/probe/probe sim/target/probe --count 3000
             sim/same_hashes.sh bazel-bin/simlab/simlab sim/target/simlab
             sim/target/physics check
-            sim/target/races rules check
             local tool=sim/replay/tool
             $tool/compare.sh bazel-bin/$tool/tool sim/target/replay_tool
             $tool/compare.sh bazel-bin/$tool/tool sim/target/replay_tool content/tracks/falkenbruch.track
             sim/trace/tool/compare.sh bazel-bin/sim/trace/tool/tool sim/target/trace_tool
             ;;
+        same-rules) sim/target/races rules check ;;
         kerbs)
+            last kerbs-live bazel-bin/simlab/kerbs/kerbs check @live & live=$!
+            sim/target/kerbs check content/cars/roadster.car > target/kerbs-stock.txt & stock=$!
             last kerbs bazel-bin/simlab/kerbs/kerbs check content/cars/roadster.car
-            last kerbs-live bazel-bin/simlab/kerbs/kerbs check @live
-            # With `&&` after it, a difference wouldn't stop this script.
-            sim/target/kerbs check content/cars/roadster.car | diff target/kerbs.txt -
+            wait $live
+            wait $stock
+            diff target/kerbs.txt target/kerbs-stock.txt
             echo "the same drives over kerbs from both compilers"
             ;;
         wheel)
+            sim/target/wheel_lab check > target/wheel-stock.txt &
             last wheel bazel-bin/simlab/wheel/wheel_lab check
-            sim/target/wheel_lab check | diff target/wheel.txt -
+            wait $!
+            diff target/wheel.txt target/wheel-stock.txt
             echo "the same steering wheel from both compilers"
             ;;
         # The game compiles for Windows, and the simulation gives the same bits there. What needs a window is for
         # tools/windows/check --window.
         windows) tools/windows/build ;;
-        wine) tools/windows/check ;;
+        wine) tools/windows/check --no-rules ;;
+        wine-rules) tools/windows/check --rules ;;
         *) echo "ci.sh: there is no step $1" >&2; return 2 ;;
     esac
 }
@@ -147,6 +168,7 @@ case ${1:-} in
     --list) awk 'NF { print $1 }' <<< "$steps"; exit ;;
     --step)
         # For tools/together, in a shell of its own: a failure in the middle of a step has to end it.
+        trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
         step "$2"
         exit
         ;;
@@ -164,6 +186,11 @@ case ${1:-} in
         ;;
 esac
 mkdir -p target
+exec 9> target/ci.lock
+flock -n 9 || { echo "ci.sh: it already runs in this folder" >&2; exit 2; }
 rm -rf target/ci
-tools/together target/ci ./ci.sh --step <<< "$steps"
+# Whoever waits for this waits longer than for other work, so it gets more of the processor. game/check.sh gets the most.
+first=(systemd-run --user --scope --quiet --collect -p CPUWeight=1000 --)
+"${first[@]}" true 2> /dev/null || first=()
+"${first[@]}" tools/together target/ci ./ci.sh --step <<< "$steps"
 [ -n "$only" ] || echo "ci.sh: everything passes"

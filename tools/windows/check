@@ -3,6 +3,7 @@
 #
 #   tools/windows/check            what needs no window: the simulation and recordings give the same bits as on Linux.
 #                                  ci.sh runs this.
+#   tools/windows/check --rules    of that only the races, and --no-rules all but them, which ci.sh runs side by side
 #   tools/windows/check --window   then also the game itself, on the invisible desktop: a drive, its recording, a
 #                                  lap that the game for Linux reads, and what the launcher says when the game fails.
 #                                  This takes about three minutes.
@@ -15,8 +16,8 @@ made=target/windows
 track=content/tracks/falkenbruch.track
 [ -x "$made/Trailbrake/Trailbrake.exe" ] || { echo "check: run tools/windows/build first" >&2; exit 1; }
 case ${1:-} in
-    "" | --window) ;;
-    *) sed -n '2,11s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+    "" | --window | --rules | --no-rules) ;;
+    *) sed -n '2,12s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
 
 fail() {
@@ -28,13 +29,18 @@ tools/rbuild build //simlab //sim/replay/tool //sim/trace/tool //game:game_fast 
 
 # The scripts of the simulation want programs, so each gets one that starts it under Wine.
 for name in simlab physics races replay_tool trace_tool; do
-    printf '#!/bin/bash\nexec "%s" "%s" "$@"\n' "$PWD/$wine" "$PWD/$made/tools/$name.exe" > "$made/work/$name"
-    chmod +x "$made/work/$name"
+    # Another run of this may be using it.
+    printf '#!/bin/bash\nexec "%s" "%s" "$@"\n' "$PWD/$wine" "$PWD/$made/tools/$name.exe" > "$made/work/$name.$$"
+    chmod +x "$made/work/$name.$$"
+    mv "$made/work/$name.$$" "$made/work/$name"
 done
+if [ "${1:-}" != --no-rules ]; then
+    "$made/work/races" rules check
+    [ "${1:-}" != --rules ] || exit 0
+fi
 $wine $made/tools/layout.exe || fail "the structs of the backend's interface"
 sim/same_hashes.sh bazel-bin/simlab/simlab "$made/work/simlab"
 "$made/work/physics" check
-"$made/work/races" rules check
 sim/replay/tool/compare.sh bazel-bin/sim/replay/tool/tool "$made/work/replay_tool"
 sim/replay/tool/compare.sh bazel-bin/sim/replay/tool/tool "$made/work/replay_tool" $track
 sim/trace/tool/compare.sh bazel-bin/sim/trace/tool/tool "$made/work/trace_tool"

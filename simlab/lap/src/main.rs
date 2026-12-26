@@ -131,7 +131,7 @@ fn start(wishes: &Wishes) -> Result<bool, String> {
 }
 
 /// Whether all went well.
-fn go<L: Layout>(wishes: &Wishes, car: &Car, layout: &L, origin: Option<Origin>) -> bool {
+fn go<L: Layout + Sync>(wishes: &Wishes, car: &Car, layout: &L, origin: Option<Origin>) -> bool {
     if wishes.is_survey {
         survey::print(&survey::survey(layout));
     }
@@ -164,11 +164,7 @@ fn go<L: Layout>(wishes: &Wishes, car: &Car, layout: &L, origin: Option<Origin>)
         if wishes.style.uses_kerbs {
             check::kerbs(&mut report, &driven);
         }
-        check::determinism(&mut report, car, layout, &practised);
-        check::timestep(&mut report, car, layout, &practised);
-        check::aids(&mut report, car, layout, &wishes.style, &practised, &driven);
-        check::tyres(&mut report, car, layout, &practised, &driven);
-        check::troubles(&mut report, car, layout, &practised);
+        check::more(&mut report, car, layout, &wishes.style, &practised, &driven);
         is_well &= report.finish();
     }
     is_well

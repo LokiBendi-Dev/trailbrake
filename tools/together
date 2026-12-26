@@ -8,7 +8,8 @@ COMMAND gets the name of a step as its last word and does it. Each line of LIST 
     NAME THREADS MB [AFTER...]
 
 It uses about so many threads and so much memory, and needs what the steps in AFTER have made. `all` for THREADS is a step
-that measures speed or time, which runs with nothing beside it. Steps start in the list's order, so the long ones come first.
+that measures speed or time, which runs with nothing beside it. Steps start in the
+list's order as soon as they can, and none before an earlier one that only waits for room, so the long ones come first.
 
 What a step says goes to FOLDER/NAME.txt. Its last line is shown once it is done, and all of it if it fails. A failure stops
 nothing but the steps after it, so that one run shows all that is wrong.
@@ -41,6 +42,15 @@ class Step:
             self.process = subprocess.Popen([*command, self.name], stdin=subprocess.DEVNULL, stdout=out,
                                             stderr=subprocess.STDOUT, start_new_session=True)
 
+    def is_over(self):
+        """Also counts the seconds of work of all its programs, which hardly change when the computer is busy."""
+        ended, status, used = os.wait4(self.process.pid, os.WNOHANG)
+        if not ended:
+            return False
+        self.process.returncode = os.waitstatus_to_exitcode(status)
+        self.work = used.ru_utime + used.ru_stime
+        return True
+
     def stop(self):
         if self.process and self.process.poll() is None:
             os.killpg(self.process.pid, signal.SIGTERM)
@@ -63,23 +73,26 @@ def go(steps, folder, command):
                     waiting.remove(step)
                     bad.append(step.name)
                     print(f"  skipped {step.name:12} it needs {', '.join(name for name in step.after if name in bad)}", flush=True)
-                elif passed.issuperset(step.after) and fits(step, running):
+                elif passed.issuperset(step.after):
+                    # Else small ones would slip in before a large one for as long as there are any.
+                    if not fits(step, running):
+                        break
                     waiting.remove(step)
                     step.start(folder, command)
                     running.append(step)
             for step in list(running):
-                if step.process.poll() is None:
+                if not step.is_over():
                     continue
                 running.remove(step)
                 took = time.monotonic() - step.began
                 lines = step.path.read_text(errors="replace").splitlines()
                 if step.process.returncode == 0:
                     passed.add(step.name)
-                    print(f"  ok      {step.name:12} {took:4.0f} s  {lines[-1].strip() if lines else ''}", flush=True)
+                    print(f"  ok      {step.name:12} {took:4.0f} s, {step.work:4.0f} s of work  {lines[-1].strip() if lines else ''}", flush=True)
                 else:
                     bad.append(step.name)
                     print(*(f"          {line}" for line in lines), sep="\n")
-                    print(f"  FAILED  {step.name:12} {took:4.0f} s  it ended with {step.process.returncode}", flush=True)
+                    print(f"  FAILED  {step.name:12} {took:4.0f} s, {step.work:4.0f} s of work  it ended with {step.process.returncode}", flush=True)
             time.sleep(0.05)
     finally:
         for step in running:
