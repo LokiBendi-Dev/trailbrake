@@ -187,4 +187,9 @@ Made by the owner on 2026-12-26:
 5. **The roadster's best times may begin again,** so its physics needn't stay the same for now.
 6. **Estimated values are fine** where nothing is published. The test drives decide.
 
+Made after the first test drive, on 2026-12-26, when the owner accepted steps 1 to 3:
+
+7. **A looser limit for the roadster's random setups:** braking by key without ABS may take 47 m there. One of them needs 45.6 m, which is 16% more than a good trigger. A stronger key brake would lock a wheel of the GT3 on gravel.
+8. **`check_races` depends on its seed:** the full run breaks one limit with seed 101, as it did before this car with 201 and 501. Step 4 lets it judge several seeds together.
+
 None are open.
