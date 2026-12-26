@@ -711,6 +711,42 @@ fn a_notice_covers_nothing() {
     }
 }
 
+/// With as many words as there ever are.
+#[test]
+fn the_corner_covers_nothing_and_is_inside() {
+    let texts = ["Somebody with a name: two cars from beside the track, but nobody is near".to_string(),
+        "Arrows or 1 to 0: car. B beside, V two cars, H helicopter, F fixed, O on board, N free. I display".to_string(),
+        "W, A, S, D, Q, E and the mouse: fly. Shift: faster. Mouse wheel: zoom".to_string()];
+    let (mut without, mut with) = (full(), full());
+    without.set_notice(None);
+    with.set_notice(None);
+    with.set_corner(texts.to_vec());
+    for size in [(1280, 720), (1920, 1080), (3440, 1440), (1024, 768), (1000, 1000)] {
+        let count = without.quads(&driving(), Phase::Running, 60.0, size).len();
+        let shown = with.quads(&driving(), Phase::Running, 60.0, size);
+        assert!(shown.len() > count + 100);
+        for new in &shown[count..] {
+            assert!(new.x >= 0.0 && new.y >= 0.0 && new.x + new.w <= size.0 as f32 && new.y + new.h <= size.1 as f32);
+            assert!(shown[..count].iter().all(|old| !meet(new, old)), "{size:?}");
+        }
+    }
+    // Nothing is left of it afterwards.
+    with.set_corner(Vec::new());
+    assert!(with.quads(&driving(), Phase::Running, 60.0, FULL_HD).len() == without.quads(&driving(), Phase::Running, 60.0, FULL_HD).len());
+}
+
+/// They see neither the notice nor how fast the pictures come.
+#[test]
+fn viewers_see_no_notice() {
+    let (mut bare, mut with) = (full(), full());
+    bare.set_notice(None);
+    let count = |hud: &Hud| hud.quads(&driving(), Phase::Running, 60.0, FULL_HD).len();
+    let everything = count(&bare);
+    bare.set_for_viewers(true);
+    with.set_for_viewers(true);
+    assert!(count(&with) == count(&bare) && count(&bare) <= everything);
+}
+
 #[test]
 fn times_are_written_as_drivers_read_them() {
     assert!(clock(0) == "0:00.000");

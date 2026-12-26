@@ -6,7 +6,7 @@ use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
 use tb_types::{Aids, CarInfo, Finish, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
 use track::{post_for, Post, Track};
-use view::{Angle, Ghost, Other, Picture, Placed, Viewer, World};
+use view::{Angle, Ghost, Other, Picture, Placed, Shot, Viewer, World};
 
 use crate::bodywork::{Body, CarShapes};
 use crate::nearby;
@@ -184,6 +184,11 @@ impl Painter {
         self.car_meshes
     }
 
+    /// Cameras beside the track.
+    pub fn posts(&self) -> &[Post] {
+        &self.posts
+    }
+
     /// The next camera on another drive's car, of which the last one is beside the track. That on the session's stays.
     pub fn next_angle_on_guest(&mut self) {
         if let Some(guest) = &mut self.guest {
@@ -244,7 +249,9 @@ impl Painter {
         look.viewer.set_livery(seen.livery);
         // A lap's last tick is already at the beginning of the next one.
         let post = previous.place.filter(|_| look.is_beside).and_then(|place| post_for(&self.posts, place.distance));
-        look.viewer.set_post(post.map(|post| post.eye));
+        let beside = post.map(|post| Shot::Beside { eye: post.eye, other: None });
+        look.viewer.set_shot(seen.watch.as_ref().map_or(beside, |watch| watch.shot));
+        look.viewer.set_absent(seen.watch.as_ref().is_some_and(|watch| watch.is_missing));
         let picture = match &self.track {
             Some(track) => look.viewer.look_on(track, previous, latest, *share, camera_time, size),
             None => look.viewer.look(previous, latest, *share, camera_time, size),
@@ -252,7 +259,13 @@ impl Painter {
         look.hud.set_laps(seen.laps, Some(seen.reading.details.laps));
         look.hud.set_race(seen.race);
         look.hud.set_race_view(seen.race_view.clone());
-        look.hud.set_radar(if self.has_radar { Some(nearby::radar(latest, seen.others)) } else { None });
+        // From beside the track, one sees by oneself who is beside whom, and viewers don't drive.
+        let has_no_radar = |watch: &Watch| watch.shot.is_some() || watch.is_for_viewers;
+        let around = if seen.watch.as_ref().is_some_and(has_no_radar) { &[] } else { seen.others };
+        let has_radar = self.has_radar || around.len() < seen.others.len();
+        look.hud.set_radar(if has_radar { Some(nearby::radar(latest, around)) } else { None });
+        look.hud.set_corner(seen.watch.as_ref().map_or(Vec::new(), |watch| watch.corner.clone()));
+        look.hud.set_for_viewers(seen.watch.as_ref().is_some_and(|watch| watch.is_for_viewers));
         look.hud.set_aids(seen.aids, latest);
         look.hud.set_automatic(seen.is_automatic);
         look.hud.set_force(seen.force);
@@ -288,6 +301,18 @@ pub struct Seen<'a> {
     /// The paint of the car itself, if it is somebody else's.
     pub livery: Option<[f32; 3]>,
     pub has_display: bool,
+    /// `None` unless somebody watches a race.
+    pub watch: Option<Watch>,
+}
+
+/// What is different for whoever watches a race.
+pub struct Watch {
+    /// The camera, unless it is on the car.
+    pub shot: Option<Shot>,
+    pub is_missing: bool,
+    /// For the one at the keys alone.
+    pub corner: Vec<String>,
+    pub is_for_viewers: bool,
 }
 
 impl Look {

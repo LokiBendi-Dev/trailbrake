@@ -170,7 +170,7 @@ mod tests {
     }
 
     fn other(number: usize, x: f64, y: f64) -> OtherCar {
-        OtherCar { number, previous: at(0, x, y), latest: at(0, x, y), solid: 1.0 }
+        OtherCar { number, previous: at(0, x, y), latest: at(0, x, y), solid: 1.0, laps: None }
     }
 
     /// Car 5 leads car 2, the player's, and car 0. They do 50 m/s, 100 m and 50 m apart.

@@ -9,6 +9,7 @@ use super::*;
 mod ghost;
 mod light;
 mod others;
+mod shots;
 mod world;
 
 const PI: f64 = std::f64::consts::PI;

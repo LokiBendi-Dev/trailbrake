@@ -47,6 +47,9 @@ pub struct Standing {
     pub metres: f64,
 }
 
+/// `RaceNow::player` of a race that somebody only watches.
+pub const NOBODY: usize = usize::MAX;
+
 /// How the race is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RaceNow {
@@ -55,7 +58,7 @@ pub struct RaceNow {
     pub time: u64,
     /// How many the race has.
     pub laps: u32,
-    /// The player's number.
+    /// The player's number, or `NOBODY`.
     pub player: usize,
     /// From 3 s after the player finished or was out. A driver has the car then, if it finished.
     pub are_results_open: bool,
@@ -64,7 +67,7 @@ pub struct RaceNow {
 }
 
 impl RaceNow {
-    fn of(contest: &Contest, player: usize) -> RaceNow {
+    pub(super) fn of(contest: &Contest, player: usize) -> RaceNow {
         let field = contest.field();
         let mut order = [None; MOST_CARS];
         for (row, &number) in order.iter_mut().zip(field.order()) {
@@ -254,7 +257,8 @@ impl<T: RaceTape> Engine for Racer<T> {
         others.clear();
         for (number, runner) in self.contest.field().runners().iter().enumerate() {
             if number != self.player {
-                others.push(Seen { number, is_there: runner.is_on_road(), snapshot: *runner.snapshot(), solid: 1.0 });
+                let snapshot = *runner.snapshot();
+                others.push(Seen { number, is_there: runner.is_on_road(), snapshot, solid: 1.0, laps: None });
             }
         }
     }

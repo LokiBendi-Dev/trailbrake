@@ -15,7 +15,7 @@ pub(super) fn within(matrix: &[f32; 16], eye: Vec3, place: Vec3) -> Vec3 {
     vec3(row(0), row(1), row(2))
 }
 
-fn is_in(at: Vec3) -> bool {
+pub(super) fn is_in(at: Vec3) -> bool {
     at.x.abs() < 0.85 && at.y.abs() < 0.85 && at.z > 0.0 && at.z < 1.0
 }
 
@@ -170,7 +170,7 @@ fn the_dark_place_goes_with_the_car() {
 #[test]
 fn shadows_are_round_the_car_that_a_post_films() {
     let mut viewer = on_scenery();
-    viewer.set_post(Some(vec3(160.0, 10.0, 9.0)));
+    viewer.set_shot(Some(Shot::Beside { eye: vec3(160.0, 10.0, 9.0), other: None }));
     let snapshot = moved(&at_rest(), vec3(0.0, 0.0, 7.0));
     let picture = look(&mut viewer, &snapshot, FRAME);
     let eye = eye_of(&picture, &snapshot);

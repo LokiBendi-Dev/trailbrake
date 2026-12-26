@@ -28,6 +28,9 @@ impl Pause {
         if game.is_online() {
             return online::pause(game, self.is_sudden);
         }
+        if game.is_show() {
+            return self.page_of_show(game);
+        }
         if game.is_racing() {
             return self.page_of_race(game);
         }
@@ -54,6 +57,23 @@ impl Pause {
             is_sudden: self.is_sudden,
             back: Some(String::from("Continue")),
             ..side("Paused", items)
+        }
+    }
+
+    /// The hints for whoever watches are in the picture.
+    fn page_of_show(&self, game: &Game) -> Page {
+        let items = vec![
+            Item::button(CONTINUE, "Continue"),
+            Item::button(AGAIN, "Start again").with_help("Another race, from the grid."),
+            Item::button(SETTINGS, "Settings"),
+            Item::button(START_SCREEN, "Start screen").with_help("Ends this race."),
+            Item::button(QUIT, "Quit"),
+        ];
+        Page {
+            subtitle: game.title(),
+            is_sudden: self.is_sudden,
+            back: Some(String::from("Continue")),
+            ..side("Race paused", items)
         }
     }
 
@@ -95,7 +115,7 @@ pub(super) fn answer(answer: &Answer, game: &mut Game) -> Step {
     match answer {
         Answer::Chosen(CONTINUE) => Step::Drive(None),
         Answer::Chosen(AGAIN) if game.is_race_on() => Step::Open(Screen::EndRace(end_race::Next::Race)),
-        Answer::Chosen(AGAIN) if game.is_racing() => race_again(game),
+        Answer::Chosen(AGAIN) if game.is_racing() || game.is_show() => race_again(game),
         Answer::Chosen(AGAIN) => Step::Drive(Some(Command::Reset)),
         Answer::Chosen(FORCE) => {
             game.wheel.unlock(&game.session);

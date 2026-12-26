@@ -9,6 +9,7 @@
 //! stays free but for messages. In a race, the place and the gaps to others replace the lap times, and the starting lights
 //! the gap to the ghost.
 
+mod corner;
 mod gauges;
 mod lamps;
 mod laps;
@@ -73,6 +74,8 @@ pub struct Hud {
     tags: Vec<Tag>,
     table: Option<Table>,
     force: Option<Force>,
+    corner: Vec<String>,
+    is_for_viewers: bool,
 }
 
 /// What a steering wheel's motor does.
@@ -109,6 +112,8 @@ impl Hud {
             tags: Vec::new(),
             table: None,
             force: None,
+            corner: Vec::new(),
+            is_for_viewers: false,
         }
     }
 
@@ -188,6 +193,17 @@ impl Hud {
         self.table = table;
     }
 
+    /// What only the one at the keys has to know while others watch, until the next call. Each text is a line of its own,
+    /// or two.
+    pub fn set_corner(&mut self, texts: Vec<String>) {
+        self.corner = texts;
+    }
+
+    /// Whether the picture is for others, who have nothing from the notices. It isn't in a new display.
+    pub fn set_for_viewers(&mut self, is_for_viewers: bool) {
+        self.is_for_viewers = is_for_viewers;
+    }
+
     /// Points of the track's centreline in the world, in the order of driving. The first is on the start line, and the
     /// last is joined to it. Some hundred are enough. Without any, there is no map.
     pub fn set_map(&mut self, outline: Vec<Vec3>) {
@@ -211,7 +227,7 @@ impl Hud {
         if let Some(table) = &self.table {
             table::draw(&mut canvas, table, scale);
         }
-        if self.style.has_frame_rate {
+        if self.style.has_frame_rate && !self.is_for_viewers {
             gauges::frame_rate(&mut canvas, frames_per_second, scale);
         }
         if let Some(view) = &self.race_view {
@@ -231,12 +247,13 @@ impl Hud {
                 _ => 0.0,
             };
             let at_the_sides = self.table.as_ref().map_or(0.0, table::bottom);
-            let top = self.draw_notice(&mut canvas, above, at_the_sides, scale);
+            let top = if self.is_for_viewers { 0.0 } else { self.draw_notice(&mut canvas, above, at_the_sides, scale) };
             if snapshot.is_stalled {
                 let radar = self.radar.as_ref().map_or(0.0, |radar| scale * radar::bottom(radar, math::divide_or(width, scale, 0.0)));
                 messages::stalled(&mut canvas, scale, top.max(radar), &self.style.throttle);
             }
         }
+        corner::draw(&mut canvas, &self.corner, scale);
         canvas.into_quads()
     }
 

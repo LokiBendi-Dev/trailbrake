@@ -18,7 +18,7 @@ Read in the code at eeb95cc.
 
 | | Now |
 |---|---|
-| Watching a race on a server | Only for who comes during one. They take one of the 12 places and have to drive from the next practice on. `R` goes to the next car. |
+| Watching a race on a server | Only for who comes during one. They take one of the 12 places and have to drive from the next practice on. `T` goes to the next car. |
 | Cameras | Chase, cockpit, bonnet and from above, each fixed to one car. The camera beside the track, with 25 places on the Falkenbruchring that are worked out by lines of sight, works only for a lap that is watched again. |
 | Other cars' data | All there. Each game gets speed, gear, pedals, tyres and place of every car, 31 times a second. |
 | Gaps | `Trail` in `game/src/standings.rs` can give the seconds between any two cars. The display shows two of them. |

@@ -145,6 +145,11 @@ impl Track {
         posts::all(self)
     }
 
+    /// Whether no hill, wall or tree is between a camera at `eye` and a car in the middle of the road.
+    pub fn sees(&self, eye: Vec3, distance: f64) -> bool {
+        posts::sees(self, eye, distance, 0.0)
+    }
+
     /// Everything that stands still: asphalt with its lines, kerbs, grass, gravel, walls and what is beside the track.
     pub fn pieces(&self) -> Vec<Piece> {
         picture::pieces(self)

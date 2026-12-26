@@ -21,6 +21,7 @@ usage: game [OPTION]...
   --compare FILE   another car, or the same one with other values; F5 changes to it and back, or on to the next one if
                    this is given more than once
   --race N         race against 1 to 11 opponents, whatever the settings say
+  --watch N        watch a race of 2 to 12 of the computer's drivers
   --laps N         how many laps a race has, up to 20: 3 if left out
   --strength N     of the opponents, from 0 to 100: 70 if left out
   --join ADDRESS   drive with others on this server at once: a name or an address, with a colon and the port if that isn't
@@ -44,7 +45,7 @@ usage: game [OPTION]...
   --measure        drive a lap without a window, and say how long the graphics card takes for an image
   --size WxH       the images' size for --measure, in pixels: 1920x1080 if left out
 For tests:
-  --go             start driving at once, and not on the start screen. With --race, that is the race
+  --go             start driving at once, and not on the start screen. With --race or --watch, that is the race
   --sample-page    add a page to the start screen that shows another drive
   --frames N       quit after so many frames
   --fault-at-pause the simulation fails just as a pause opens
@@ -80,6 +81,8 @@ pub struct Options {
     pub task: Task,
     /// `None` leaves it to the settings.
     pub race: Option<RaceOptions>,
+    /// The race of `race` is one to watch, with one of the computer's drivers more in place of the player.
+    pub watch: bool,
     /// `None` begins alone.
     pub join: Option<String>,
     /// The player's name for others. `None` is the one that they wrote on the page for that.
@@ -138,6 +141,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
     let mut options = Options {
         task: Task::Play,
         race: None,
+        watch: false,
         join: None,
         player: None,
         size: None,
@@ -227,7 +231,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             }
             "--track" | "--car" | "--compare" | "--content" | "--shaders" | "--name" | "--data" | "--recordings"
             | "--frames" | "--script" | "--frame-rate" | "--stall" | "--picture" | "--size" | "--looks" | "--quality"
-            | "--scale" | "--fail-upload" | "--join" | "--player" | "--race" | "--laps" | "--strength" => {}
+            | "--scale" | "--fail-upload" | "--join" | "--player" | "--race" | "--watch" | "--laps" | "--strength" => {}
             _ => return Err(format!("there is no option {name}")),
         }
         if at >= args.len() {
@@ -263,7 +267,11 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             "--fail-upload" => options.failing_upload = Some(number(name, &value)?),
             "--join" => options.join = Some(value),
             "--player" => options.player = Some(value),
-            "--race" => opponents = Some(within(name, &value, 1, MOST_OPPONENTS)?),
+            "--race" | "--watch" => {
+                options.watch = name == "--watch";
+                let own = options.watch as u64;
+                opponents = Some(within(name, &value, 1 + own, MOST_OPPONENTS + own)? - own);
+            }
             "--laps" => laps = within(name, &value, 1, MOST_LAPS)?,
             "--strength" => strength = within(name, &value, 0, 100)?,
             "--stall" => options.stall_ms = number(name, &value)?,
@@ -284,7 +292,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         strength,
     });
     if options.track.is_none() && options.race.is_some() {
-        return Err(String::from("--race needs a track"));
+        return Err(String::from("--race and --watch need a track"));
     }
     if options.track.is_none() && options.join.is_some() {
         return Err(String::from("--join needs a track"));

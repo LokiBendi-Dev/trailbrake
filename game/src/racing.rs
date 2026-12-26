@@ -6,9 +6,9 @@
 use crate::files;
 use crate::worn::Worn;
 use driver::Origin;
-use racecraft::{field_of, Circuit, Contest, Tyres};
+use racecraft::{field_of, Circuit, Contest, Seat, Start, Tyres};
 use replay::{FileHash, TrackFile};
-use session::NewTyres;
+use session::{NewTyres, NOBODY};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tape::{CircuitFiles, Header, Place};
@@ -71,6 +71,19 @@ impl Ring {
         Ok(Ring { circuit, files })
     }
 
+    /// A race of the computer's drivers alone, for somebody to watch. `RaceOptions::grid` means nothing for it.
+    pub fn prepare_show(&self, race: &RaceOptions, new_tyres: NewTyres, seed: u64) -> Result<Contest, String> {
+        let shares = field_of(race.strength, race.opponents + 1, seed);
+        let start = Start {
+            grid: (0..shares.len()).collect(),
+            seats: shares.into_iter().map(Seat::Driver).collect(),
+            laps: race.laps,
+            tyres: tyres(new_tyres),
+            seed,
+        };
+        Contest::new(&self.circuit, &start).map_err(|refusal| refusal.to_string())
+    }
+
     pub fn prepare(
         &self,
         race: &RaceOptions,
@@ -88,16 +101,20 @@ impl Ring {
             grid,
             places,
             laps: race.laps,
-            tyres: match new_tyres {
-                NewTyres::Warm => Tyres::Warm,
-                NewTyres::Cold => Tyres::Cold,
-            },
+            tyres: tyres(new_tyres),
             seed,
             program: String::from(program),
         };
         let start = header.start().ok_or("the car can't be read")?;
         let contest = Contest::new(&self.circuit, &start).map_err(|refusal| refusal.to_string())?;
         Ok(Prepared { contest, header })
+    }
+}
+
+fn tyres(new_tyres: NewTyres) -> Tyres {
+    match new_tyres {
+        NewTyres::Warm => Tyres::Warm,
+        NewTyres::Cold => Tyres::Cold,
     }
 }
 
@@ -115,6 +132,9 @@ fn grid_of(opponents: usize, place: GridPlace) -> Vec<usize> {
 
 /// What the game calls a car. Its number stays the same for the whole race.
 pub fn name_of(number: usize, player: usize) -> String {
+    if player == NOBODY {
+        return format!("Driver {}", number + 1);
+    }
     if number == player { String::from("You") } else { format!("Opponent {}", if number > player { number } else { number + 1 }) }
 }
 
@@ -148,5 +168,6 @@ mod tests {
         assert!(names(0) == ["You", "Opponent 1", "Opponent 2"]);
         assert!(names(1) == ["Opponent 1", "You", "Opponent 2"]);
         assert!(names(2) == ["Opponent 1", "Opponent 2", "You"]);
+        assert!(names(NOBODY) == ["Driver 1", "Driver 2", "Driver 3"]);
     }
 }

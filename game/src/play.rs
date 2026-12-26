@@ -154,7 +154,9 @@ fn driven(
         pages.open_multiplayer(is_asking);
     } else if waits {
         pages.open_start_screen();
-    } else if options.race.is_some() && !game.prepare_race() {
+    } else if options.watch && !game.prepare_show() {
+        return Err(String::from("there can't be a race"));
+    } else if options.race.is_some() && !options.watch && !game.prepare_race() {
         return Err(String::from("there can't be a race"));
     }
     let mut run = Run { game: &mut game, pages: &mut pages, devices: &mut devices, statistics: &mut statistics };
@@ -252,10 +254,12 @@ impl Run<'_, '_> {
                 self.pages.notice_results(reading.race.as_ref());
                 self.pages.notice_connection(self.game);
             }
+            // From here on, `seen` is what the picture and the sound go by.
+            let seen = self.game.watch(&reading, frame_time);
             let is_driving = reading.phase == Phase::Running && !self.pages.is_open();
             let mode = if self.pages.has_pointer() {
                 MouseMode::Shown
-            } else if self.devices.has_mouse() && is_driving {
+            } else if (self.game.is_flying() || self.devices.has_mouse()) && is_driving {
                 // While the mouse steers, it stays in the window.
                 MouseMode::Captured
             } else {
@@ -274,13 +278,13 @@ impl Run<'_, '_> {
                     let phase = if shown.speed == 1.0 { shown.reading.phase } else { Phase::Paused };
                     &Reading { phase, ..shown.reading }
                 }
-                _ => &reading,
+                _ => &seen,
             };
             self.statistics.queued(self.game.feed(backend, self.devices, &reading, heard, frame_time));
 
             self.statistics.drawn(&stats);
             let size = (stats.width.max(1), stats.height.max(1));
-            let painted = self.paint(&reading, &shown, frame_time, size);
+            let painted = self.paint(&seen, &shown, frame_time, size);
             let is_shown = backend.draw(&scene_of(&painted)).map_err(graphics)? == Frame::Shown;
             if options.film && is_shown {
                 let film = film.get_or_insert_with(|| {
@@ -357,6 +361,7 @@ impl Run<'_, '_> {
 
     fn take_picture(&mut self, backend: &mut Backend, path: &str) -> Result<(), String> {
         let reading = self.game.read();
+        let reading = self.game.watch(&reading, 0.0);
         let mut shown = self.pages.shown();
         self.game.show(backend, &mut shown)?;
         let painted = self.paint(&reading, &shown, 0.0, (WIDTH, HEIGHT));

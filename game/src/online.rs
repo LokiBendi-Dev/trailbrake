@@ -82,13 +82,14 @@ pub fn reason(end: &End) -> String {
     }
 }
 
-/// What the driver is told as long as it holds. `next` is the key that shows another car.
-pub fn lasting(now: &OnlineNow, next: &str) -> Option<String> {
+/// What the driver is told as long as it holds. `followed` is whose car they watch, and `next` the key that shows another
+/// one.
+pub fn lasting(now: &OnlineNow, followed: Option<usize>, next: &str) -> Option<String> {
     if now.connection == Connection::Lost {
         return Some(String::from("Nothing comes from the server. Your car rolls until it is back"));
     }
     let (board, own) = (now.board.as_deref()?, now.own()?);
-    let followed = now.followed.and_then(|place| board.player(place));
+    let followed = followed.and_then(|place| board.player(place));
     let and_whom = followed.map_or(String::new(), |other| format!(". This is {}, and {next} shows the next car", other.name));
     if own.stage == Stage::Watching {
         return Some(format!("You drive as soon as the race is over{and_whom}"));
@@ -215,7 +216,7 @@ pub fn tags(names: &[(usize, String)], cars: &[OtherCar], share: f64, camera: &C
 }
 
 /// To the right and down from the middle, each -1 to 1 in the window. `None` behind the camera.
-fn in_window(camera: &Camera, from_eye: Vec3) -> Option<(f64, f64)> {
+pub fn in_window(camera: &Camera, from_eye: Vec3) -> Option<(f64, f64)> {
     let m = &camera.view_projection;
     let row = |i: usize| {
         m[i] as f64 * from_eye.x + m[4 + i] as f64 * from_eye.y + m[8 + i] as f64 * from_eye.z + m[12 + i] as f64
@@ -277,13 +278,13 @@ mod tests {
     fn who_watches_is_told_whom() {
         let mut board = board(Phase::Race, None);
         board.players[0].stage = Stage::Watching;
-        let mut now = OnlineNow { followed: Some(2), ..now(board) };
-        assert!(lasting(&now, "R").unwrap().ends_with("This is P2, and R shows the next car"));
+        let mut now = now(board);
+        assert!(lasting(&now, Some(2), "R").unwrap().ends_with("This is P2, and R shows the next car"));
         now.connection = Connection::Lost;
-        assert!(lasting(&now, "R").unwrap().starts_with("Nothing comes"));
+        assert!(lasting(&now, None, "R").unwrap().starts_with("Nothing comes"));
         now.board = None;
         now.connection = Connection::Asking;
-        assert!(lasting(&now, "R").is_none() && table(&now, &None).is_none());
+        assert!(lasting(&now, None, "R").is_none() && table(&now, &None).is_none());
     }
 
     /// A camera that looks along x, as wide as high, with 1 m at a distance of 1 m to the edge.

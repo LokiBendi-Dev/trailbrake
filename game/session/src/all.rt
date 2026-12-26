@@ -19,6 +19,7 @@ mod online;
 mod others;
 mod racer;
 mod runner;
+mod show;
 mod tape;
 #[cfg(test)]
 mod tests;
@@ -28,7 +29,7 @@ pub use course::{Course, Stand};
 pub use notes::{Lapped, Note};
 pub use online::{Connection, End, Invitation, OnlineNow};
 pub use others::OtherCar;
-pub use racer::{RaceNow, RaceTape, Standing};
+pub use racer::{RaceNow, RaceTape, Standing, NOBODY};
 pub use runner::NewTyres;
 pub use tape::{Jump, Tape};
 
@@ -44,6 +45,7 @@ use racecraft::Contest;
 use racer::Racer;
 use replay::CarFile;
 use runner::{Prepared, Runner};
+use show::Show;
 use sim::Car;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
@@ -217,6 +219,16 @@ impl Session {
         let racer = Racer::new(contest, tape, 0)?;
         let first = Shared::new(racer.news(0), &racer);
         Some(Session::run(first, racer, line, is_paused))
+    }
+
+    /// A race without a person, for somebody to watch, which hasn't begun yet. `None` if there is a person in it, or no
+    /// laps. All cars are among those of `read_all`, with their laps. Of the reading, only the race and `share` count, and
+    /// `RaceNow::player` is `NOBODY`.
+    #[unconfined]
+    pub fn start_show<L: Line + Send + 'static>(contest: Contest, line: L, is_paused: bool) -> Option<Session> {
+        let show = Show::new(contest, 0)?;
+        let first = Shared::new(show.news(0), &show);
+        Some(Session::run(first, show, line, is_paused))
     }
 
     /// A drive on a server, beginning with the lookup of its name. `online` says how it goes.

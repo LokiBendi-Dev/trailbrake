@@ -3,6 +3,7 @@
 //! Everything that is only for tests is an option, and `options.rs` lists them.
 
 mod bodywork;
+mod cameras;
 mod files;
 mod game;
 mod loading;
@@ -25,6 +26,7 @@ mod sound;
 mod stage;
 mod standings;
 mod statistics;
+mod watching;
 mod wheel;
 mod worn;
 

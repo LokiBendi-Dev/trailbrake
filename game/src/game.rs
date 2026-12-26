@@ -2,11 +2,12 @@
 //! set. The pages work on it, and the loop in `play.rs` drives it.
 
 use crate::bodywork::{Models, Problem};
+use crate::cameras::{self, Fixed};
 use crate::files::{self, stem, Making, NewCar};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
-use crate::painter::{graphics, livery, Look, Painted, Painter, Seen};
+use crate::painter::{graphics, livery, Look, Painted, Painter, Seen, Watch};
 use crate::racing::{self, GridPlace, Prepared, RaceOptions, Ring};
 use crate::recording::{self, Label, Writer};
 use crate::rumble::Rumble;
@@ -14,6 +15,7 @@ use crate::servers::Servers;
 use crate::screens::{ordinal, Shown};
 use crate::sound::Sound;
 use crate::standings::Standings;
+use crate::watching::{self, Extent, Places, Sight, Watching};
 use crate::wheel::Wheel;
 use crate::worn::Worn;
 use crate::{complain, say};
@@ -22,7 +24,9 @@ use hud::{Force, Race, Rival, Sector};
 use input::{Control, Devices};
 use laps::{Film, Laps, Opening};
 use menu::{Answer, Device};
+use moment::{Car as Seat, Moment};
 use race::{Fate, Phase as RacePhase};
+use racecraft::Contest;
 use session::{
     Connection, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, Session, Timing, WheelNow,
 };
@@ -33,7 +37,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 use store::Store;
 use tb_backend::{Backend, Error, MouseMode, Stats};
-use tb_types::{Aids, CarInfo, Command, PadId, PadKind, Phase, RawInput, Snapshot, Source, DT};
+use tb_types::{Aids, CarInfo, Command, Event, PadId, PadKind, Phase, RawInput, Snapshot, Source, DT};
 use view::Ghost;
 use wire::Phase as OnlinePhase;
 
@@ -58,6 +62,8 @@ enum Next {
     /// On the start screen, where it waits.
     Drive,
     Race(Box<Prepared>),
+    /// One to watch.
+    Show(Box<Contest>),
     Online(Box<Invitation>),
 }
 
@@ -70,6 +76,15 @@ pub struct Game<'a> {
     /// Whether the session is a race, and how it was in the last reading.
     is_race: bool,
     pub race: Option<RaceNow>,
+    /// Whether the session is a race that the player only watches.
+    is_show: bool,
+    /// For that, and for a race on a server without the player.
+    pub watching: Watching,
+    /// What the last look gave. `None` unless the player watches.
+    sight: Option<Sight>,
+    fixed_cameras: Vec<Fixed>,
+    /// What the keyboard calls the keys for watching.
+    letters: Vec<(u32, String)>,
     /// Whether the session is on a server, and how it was in the last reading.
     is_online: bool,
     online: Option<Arc<OnlineNow>>,
@@ -177,6 +192,11 @@ impl<'a> Game<'a> {
             next: None,
             is_race: false,
             race: None,
+            is_show: false,
+            watching: Watching::new(),
+            sight: None,
+            fixed_cameras: Vec::new(),
+            letters: Vec::new(),
             is_online: false,
             online: None,
             servers,
@@ -231,6 +251,13 @@ impl<'a> Game<'a> {
         if let Some(complaint) = complaint {
             game.warn(complaint);
         }
+        if let (Some(track), Some(path)) = (game.painter.track(), &options.track) {
+            let (fixed, problems) = cameras::read(track, path);
+            game.fixed_cameras = fixed;
+            for problem in problems {
+                complain(&format!("a camera is left out: {problem}"));
+            }
+        }
         game
     }
 
@@ -275,6 +302,45 @@ impl<'a> Game<'a> {
         self.session.read_all(&mut self.others)
     }
 
+    /// What the picture and the sound are to show: the session's car, or the one that the player watches, which then takes
+    /// its place. Once a frame, after `read` and `follow`.
+    pub fn watch(&mut self, reading: &Reading, frame_time: f64) -> Reading {
+        let followed = self.online.as_ref().and_then(|now| now.followed);
+        self.sight = None;
+        if !self.is_show && followed.is_none() {
+            self.watching.forget_cars();
+            return *reading;
+        }
+        let mut cars: Vec<Seat> = self.others.iter().map(seat).collect();
+        // On a server, the session has already put one in the player's place.
+        if let Some(number) = followed.filter(|number| !cars.iter().any(|car| car.number == *number)) {
+            cars.push(Seat { number, previous: reading.previous, latest: reading.latest, solid: 1.0, laps: None });
+        }
+        let in_race = |race: &RaceNow| race.standings().filter(|car| car.fate != Fate::Empty).map(|car| car.number).collect();
+        let order = reading.race.as_ref().map_or(Vec::new(), in_race);
+        let moment = Moment { cars, order, share: reading.share };
+        let places = Places { posts: self.painter.posts(), fixed: &self.fixed_cameras, eye: self.painter.eye() };
+        let seconds = if reading.phase == Phase::Running { frame_time } else { 0.0 };
+        let Some(sight) = self.watching.look(&moment, &places, seconds) else { return *reading };
+        self.others.clone_from(&sight.others);
+        let shown = Reading { previous: sight.previous, latest: sight.latest, laps: sight.laps, has_rolled_over: false, ..*reading };
+        self.sight = Some(sight);
+        shown
+    }
+
+    fn watch_of_picture(&self) -> Option<Watch> {
+        let sight = self.sight.as_ref()?;
+        let name = self.players.iter().find(|(number, _)| *number == sight.number);
+        let name = name.map_or(racing::name_of(sight.number, session::NOBODY), |(_, name)| name.clone());
+        let letter = |key: u32| self.letters.iter().find(|(known, _)| *known == key).map_or(String::new(), |(_, name)| name.clone());
+        Some(Watch {
+            shot: sight.shot,
+            is_missing: sight.is_missing,
+            corner: self.watching.corner(&name, matches!(self.device, Device::Gamepad(_)), letter),
+            is_for_viewers: self.watching.extent() != Extent::All,
+        })
+    }
+
     pub fn is_racing(&self) -> bool {
         self.is_race
     }
@@ -286,6 +352,26 @@ impl<'a> Game<'a> {
             race.phase == RacePhase::Racing && (self.is_race || matches!(race.fate(), Fate::Racing | Fate::Waiting { .. }))
         });
         (self.is_race || self.is_online) && is_driven
+    }
+
+    /// Whether the session is a race that the player only watches.
+    pub fn is_show(&self) -> bool {
+        self.is_show
+    }
+
+    /// Whether the picture shows somebody else's car, whom the player has chosen.
+    pub fn is_watching(&self) -> bool {
+        self.sight.is_some()
+    }
+
+    /// Whether the mouse turns a camera.
+    pub fn is_flying(&self) -> bool {
+        self.is_watching() && self.watching.is_free()
+    }
+
+    /// The keys for whoever watches. True if the event has done its work.
+    pub fn handle_watching(&mut self, event: &Event, is_open: bool) -> bool {
+        self.is_watching() && self.watching.handle(event, is_open)
     }
 
     pub fn is_online(&self) -> bool {
@@ -348,7 +434,33 @@ impl<'a> Game<'a> {
         }
     }
 
-    fn prepared(&mut self) -> Result<Prepared, String> {
+    /// The same for a race of the computer's drivers alone.
+    pub fn prepare_show(&mut self) -> bool {
+        // The one in the picture has the player's meshes, but all drive the standard car.
+        let has_other_car = car_file(self.options, self.file) != racing::opponents_car(&self.options.cars);
+        let contest = if has_other_car {
+            Err(String::from("the computer's drivers have only the roadster"))
+        } else {
+            let (options, new_tyres) = (race_options(self.settings.present()), new_tyres(self.settings.present()));
+            self.read_ring().and_then(|()| {
+                let seed = self.next_seed();
+                self.ring.as_ref().map_or(Err(String::from("there is no track for it")), |ring| ring.prepare_show(&options, new_tyres, seed))
+            })
+        };
+        match contest {
+            Ok(contest) => {
+                self.next = Some(Next::Show(Box::new(contest)));
+                true
+            }
+            Err(message) => {
+                self.warn(format!("There can't be a race: {message}"));
+                false
+            }
+        }
+    }
+
+    /// All that the computer's drivers need of the track, before the first race.
+    fn read_ring(&mut self) -> Result<(), String> {
         let (Some(path), Some(track)) = (&self.options.track, self.painter.track()) else {
             return Err(String::from("there is no track for it"));
         };
@@ -358,11 +470,20 @@ impl<'a> Game<'a> {
         if self.ring.is_none() {
             self.ring = Some(Ring::read(Arc::new(track.clone()), path, &self.options.cars)?);
         }
-        let Some(ring) = &self.ring else { return Err(String::from("there is no track for it")) };
-        let own = Worn::of(&self.setups.dressed())?;
+        Ok(())
+    }
+
+    fn next_seed(&mut self) -> u64 {
         self.races += 1;
         // Tests want the same race again.
-        let seed = if self.options.script.is_some() { self.races } else { racing::some_seed() };
+        if self.options.script.is_some() || self.options.watch { self.races } else { racing::some_seed() }
+    }
+
+    fn prepared(&mut self) -> Result<Prepared, String> {
+        self.read_ring()?;
+        let seed = self.next_seed();
+        let Some(ring) = &self.ring else { return Err(String::from("there is no track for it")) };
+        let own = Worn::of(&self.setups.dressed())?;
         ring.prepare(&race_options(self.settings.present()), &own, new_tyres(self.settings.present()), seed, &self.options.name)
     }
 
@@ -381,6 +502,9 @@ impl<'a> Game<'a> {
 
         self.new_tyres = new_tyres(self.settings.present());
         self.is_race = matches!(next, Next::Race(_));
+        self.is_show = matches!(next, Next::Show(_));
+        self.watching.forget_cars();
+        self.sight = None;
         self.is_online = matches!(next, Next::Online(_));
         self.online = None;
         self.is_ready = false;
@@ -392,6 +516,12 @@ impl<'a> Game<'a> {
                 let (tape, writer) =
                     recording::start_race(&self.options.recordings, &self.label.track_name, &header);
                 (Session::start_race(contest, tape, self.wheel.way(), true), writer)
+            }
+            // Nobody could watch its recording, since that holds only what people did.
+            Next::Show(contest) => {
+                self.dress_opponents(backend);
+                self.players = (0..contest.race().count()).map(|number| (number, racing::name_of(number, session::NOBODY))).collect();
+                (Session::start_show(*contest, self.wheel.way(), true), None)
             }
             // Nothing of it is recorded, and its laps stay on the server.
             Next::Online(invitation) => {
@@ -472,7 +602,7 @@ impl<'a> Game<'a> {
             Err(message) => return self.warn(message),
         };
         // The next drive gets it. No page changes the car of a race, but the setup of the last game may come late.
-        if self.is_race {
+        if self.is_race || self.is_show {
             return;
         }
         if self.is_online {
@@ -534,6 +664,7 @@ impl<'a> Game<'a> {
         self.pads = pads;
         let controls = self.settings.present().controls();
         self.names = Names::of(controls, devices.pad_kind(), |scancode| backend.key_name(scancode));
+        self.letters = watching::KEYS.map(|key| (key, input::key_name(key, backend.key_name(key).as_deref()))).into();
         self.painter.style.throttle = format!("right trigger or {}", self.names.key(Control::Throttle));
     }
 
@@ -560,7 +691,6 @@ impl<'a> Game<'a> {
                 self.warn(format!("The quality of the picture stays as it is: {error:?}"));
             }
         }
-        self.painter.set_angle(now.choice(Setting::Camera));
         self.painter.style.is_mph = now.choice(Setting::SpeedUnit) == 1;
         self.painter.style.has_frame_rate = now.is_on(Setting::FrameRate);
         self.painter.has_radar = now.is_on(Setting::Radar);
@@ -584,7 +714,7 @@ impl<'a> Game<'a> {
 
     /// The car goes back to the start for a new drive. A race ends for that, and a server is left.
     pub fn begin_drive(&mut self) {
-        if self.is_race || self.is_online || self.next.is_some() {
+        if self.is_race || self.is_show || self.is_online || self.next.is_some() {
             self.next = Some(Next::Drive);
         } else {
             self.wants_begin = true;
@@ -675,6 +805,10 @@ impl<'a> Game<'a> {
     fn obey(&mut self, command: Command) {
         match command {
             Command::ToggleFullscreen => self.settings.toggle(Setting::Fullscreen),
+            // Whoever watches has no car of their own, and another race only by the pages.
+            Command::Reset if self.is_watching() => {}
+            Command::Recover if self.is_watching() => self.watching.next_car(),
+            Command::NextCamera if self.is_watching() => self.watching.next_camera(),
             // The pages have asked, if there was something to ask.
             Command::Reset if self.is_race => {
                 self.prepare_race();
@@ -686,7 +820,7 @@ impl<'a> Game<'a> {
                 let next = (self.settings.present().choice(Setting::Camera) + 1) % CAMERAS;
                 self.settings.choose(Setting::Camera, next as f64);
             }
-            Command::ReloadCar if self.is_race => {
+            Command::ReloadCar if self.is_race || self.is_show => {
                 let text = String::from("The car stays as it is until the race is over");
                 self.notice.show(self.painter.hud(), text, SHORT);
             }
@@ -851,7 +985,7 @@ impl<'a> Game<'a> {
 
     fn lasting(&self, reading: &Reading) -> Option<String> {
         if let Some(now) = &self.online {
-            let text = online::lasting(now, &self.names.keys(Control::Recover));
+            let text = online::lasting(now, self.sight.as_ref().map(|sight| sight.number), &self.names.keys(Control::Recover));
             if text.is_some() {
                 return text;
             }
@@ -986,7 +1120,9 @@ impl<'a> Game<'a> {
     ) -> Option<f64> {
         // On a page, the one in the hand may not be the one that drives.
         let pad = devices.pad().or(if own.phase == Phase::Running { None } else { devices.pads().last().map(|pad| pad.0) });
-        self.rumble.feed(backend, pad, &own.latest, own.phase, frame_time);
+        // Nobody feels the car of somebody else.
+        let phase = if self.is_watching() { Phase::Paused } else { own.phase };
+        self.rumble.feed(backend, pad, &own.latest, phase, frame_time);
         let others: &[OtherCar] = if self.has_guest { &[] } else { &self.others };
         self.sound.as_mut().and_then(|sound| sound.feed(backend, shown, others, frame_time))
     }
@@ -1020,9 +1156,13 @@ impl<'a> Game<'a> {
         }
         let has_ghost = self.settings.present().is_on(Setting::Ghost);
         let length = self.painter.track().as_ref().map_or(0.0, |track| track.info().length);
+        let watch = self.watch_of_picture();
         let standings = &mut self.standings;
         // Who watches sees the race of the car in the picture.
-        let followed = self.online.as_ref().and_then(|now| now.followed);
+        let followed = self.sight.as_ref().map(|sight| sight.number);
+        let angle = self.sight.as_ref().map_or(self.settings.present().choice(Setting::Camera), |sight| sight.angle);
+        self.painter.set_angle(angle);
+        let has_display = has_display && !(watch.is_some() && self.watching.extent() == Extent::Nothing);
         let race_view = reading.race.map(|mut race| {
             race.player = followed.unwrap_or(race.player);
             standings.look(&race, &reading.latest, &self.others, length)
@@ -1043,6 +1183,7 @@ impl<'a> Game<'a> {
                 rim: None,
                 livery: None,
                 has_display: true,
+                watch: None,
             },
             _ => Seen {
                 reading,
@@ -1054,11 +1195,12 @@ impl<'a> Game<'a> {
                 names: &self.players,
                 table: self.online.as_ref().and_then(|now| online::table(now, &reading.race)),
                 aids: self.aids(),
-                is_automatic: self.is_automatic(),
+                is_automatic: self.is_automatic() && followed.is_none(),
                 force: self.force(),
                 rim: self.driven_wheel().map(|wheel| wheel.hands.angle),
                 livery: followed.map(livery),
                 has_display,
+                watch,
             },
         };
         let (frame_time, frames_per_second) = times;
@@ -1070,8 +1212,7 @@ impl<'a> Game<'a> {
 
     /// `None` if something else drives, or if the picture shows the car of somebody else.
     fn driven_wheel(&self) -> Option<&WheelNow> {
-        let is_watching = self.online.as_ref().is_some_and(|now| now.followed.is_some());
-        self.wheel.now().filter(|_| self.raw.source == Source::Wheel && !is_watching)
+        self.wheel.now().filter(|_| self.raw.source == Source::Wheel && !self.is_watching())
     }
 
     fn force(&self) -> Option<Force> {
@@ -1124,6 +1265,11 @@ impl<'a> Game<'a> {
             complain(&format!("the mouse can't be {mode:?}: {error:?}"));
         }
     }
+}
+
+fn seat(car: &OtherCar) -> Seat {
+    let OtherCar { number, previous, latest, solid, laps } = *car;
+    Seat { number, previous, latest, solid, laps }
 }
 
 fn log_laps(notes: &[Note]) {

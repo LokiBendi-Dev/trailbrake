@@ -201,7 +201,8 @@ fn plain(answer: &Answer) -> Step {
 
 /// Another race, if there can be one. The player stays on the page otherwise, where a notice says why.
 fn race_again(game: &mut Game) -> Step {
-    if game.prepare_race() { Step::Drive(None) } else { Step::Stay }
+    let is_prepared = if game.is_show() { game.prepare_show() } else { game.prepare_race() };
+    if is_prepared { Step::Drive(None) } else { Step::Stay }
 }
 
 /// To the start screen, or first to the question whether the race is to end.
@@ -405,6 +406,8 @@ impl Pages {
         } else {
             self.menu.watch(event);
         }
+        // The keys for whoever watches a race come before those of the driver.
+        is_used = game.handle_watching(event, was_open) || is_used;
         // What a page acted on has no other effect, until it is pressed anew.
         let is_loose = match event {
             Event::MouseMove { .. } => was_open || !game.is_mouse_captured(),

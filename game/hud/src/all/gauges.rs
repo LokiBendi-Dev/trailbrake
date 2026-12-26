@@ -20,8 +20,8 @@ const KERB_RED: Colour = [0.42, 0.03, 0.02, 1.0];
 
 pub(super) const MARGIN: f64 = 24.0;
 pub(super) const PAD: f64 = 20.0;
-const PANEL_WIDTH: f64 = 372.0;
-const PANEL_HEIGHT: f64 = 188.0;
+pub(super) const PANEL_WIDTH: f64 = 372.0;
+pub(super) const PANEL_HEIGHT: f64 = 188.0;
 /// Heights of capitals.
 const SPEED: f64 = 72.0;
 const GEAR: f64 = 44.0;

@@ -20,6 +20,7 @@ mod place;
 mod pose;
 mod scenery;
 mod shadows;
+mod shot;
 mod site;
 mod sky;
 #[cfg(test)]
@@ -40,6 +41,7 @@ use shadows::Shadows;
 use site::{Footing, Site};
 pub use car::{generated, lit, split, CarShapes, Part, Places, FRONT, REAR};
 pub use others::Other;
+pub use shot::Shot;
 use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Plane, Road, Segment, Shape, Snapshot};
 
 /// Towards the sun: (-6, 6, 7) / 11, whose length is 1. It stands 40 degrees high in the afternoon, so that slopes and
@@ -129,7 +131,9 @@ pub struct Picture {
 pub struct Viewer {
     angle: Angle,
     tripod: Option<Tripod>,
-    post: Option<Vec3>,
+    shot: Option<Shot>,
+    /// The car itself isn't in the picture.
+    is_absent: bool,
     rim: Option<f64>,
     livery: Option<[f32; 3]>,
     car: CarInfo,
@@ -159,7 +163,8 @@ impl Viewer {
         Viewer {
             angle: Angle::Chase,
             tripod: None,
-            post: None,
+            shot: None,
+            is_absent: false,
             rim: None,
             livery: None,
             car: car.clone(),
@@ -226,9 +231,15 @@ impl Viewer {
         self.tripod = tripod;
     }
 
-    /// A camera beside the track in place of the usual one, at this place of the world. It looks after the car.
-    pub fn set_post(&mut self, post: Option<Vec3>) {
-        self.post = post;
+    /// A camera that isn't fixed to the car, in place of the usual one. The pictures are taken by it until this is called
+    /// again.
+    pub fn set_shot(&mut self, shot: Option<Shot>) {
+        self.shot = shot;
+    }
+
+    /// Whether the car itself is off the road, so that the camera looks at where it was.
+    pub fn set_absent(&mut self, is_absent: bool) {
+        self.is_absent = is_absent;
     }
 
     /// How far the driver's own steering wheel is turned, in rad and positive to the left, for the one in the car. `None`
@@ -311,9 +322,12 @@ impl Viewer {
             feel = feel.still();
         }
 
-        let eye = match (&self.tripod, &self.post, self.angle) {
+        let shot = self.shot.as_ref().filter(|_| self.tripod.is_none());
+        let other = shot.and_then(|shot| shot.other()).and_then(|index| self.others.get(index));
+        let other = other.map(|other| pose_between(&other.previous, &other.latest, share).body.position);
+        let eye = match (&self.tripod, shot, self.angle) {
             (Some(tripod), _, _) => camera::standing(tripod, &pose.body, &site),
-            (None, Some(post), _) => camera::beside(*post, &pose.body, &site),
+            (None, Some(shot), _) => shot::eye(shot, &pose.body, other, &follow, &site),
             (None, None, Angle::Chase) => camera::chase(&pose.body, &follow, &feel, &site),
             (None, None, Angle::Cockpit) => camera::onboard(&self.shapes.places, &pose.body, &feel, &site, false),
             (None, None, Angle::Bonnet) => camera::onboard(&self.shapes.places, &pose.body, &feel, &site, true),
@@ -322,14 +336,19 @@ impl Viewer {
         self.eye = Some(eye.position);
         let lens = camera::lens(eye.field, size);
         let has_scenery = !self.scenery.is_empty();
-        let foot = vec3(pose.body.position.x, pose.body.position.y, below.point.z);
+        // The finest shadows reach both cars of a fight, if they are close enough.
+        let middle = other.map(|other| (pose.body.position + other) * 0.5);
+        let middle = middle.filter(|middle| (*middle - pose.body.position).length() < Shadows::BOTH);
+        let around = middle.unwrap_or(pose.body.position);
+        let foot = vec3(around.x, around.y, below.point.z);
         let cabin = self.is_inside().then_some((&pose.body, self.shapes.places.eye));
-        let shadows = Shadows::new(foot, &eye, self.tripod.is_none() && self.post.is_some(), cabin);
+        let is_far = shot.is_some_and(|shot| shot.is_far(&eye, pose.body.position));
+        let shadows = Shadows::new(foot, &eye, is_far, cabin);
         let (middle, half) = body::underside_of(&self.car);
         let orientation = pose.body.orientation;
         let middle = pose.body.position - eye.position + orientation.rotate(middle);
         let others = others::standing(&self.others, share, &eye, &lens, &shadows);
-        let own = Underside { middle, orientation, half, strength: 1.0 };
+        let own = Underside { middle, orientation, half, strength: if self.is_absent { 0.0 } else { 1.0 } };
         let light = light::light(eye.position, &shadows, &others::undersides(own, &self.car, &others, eye.position));
         Picture {
             camera: camera::camera(&eye, &lens, light),
@@ -340,7 +359,7 @@ impl Viewer {
 
     /// Whether one looks through the driver's eyes.
     fn is_inside(&self) -> bool {
-        self.tripod.is_none() && self.post.is_none() && self.angle == Angle::Cockpit
+        self.tripod.is_none() && self.shot.is_none() && self.angle == Angle::Cockpit
     }
 
     fn draws(
@@ -363,7 +382,9 @@ impl Viewer {
         let driver = if self.is_inside() { flags | Draw::UNSEEN } else { flags };
         let livery = self.livery.unwrap_or(self.shapes.livery);
         let look = Look { flags, driver, tint: WHITE, livery, is_far: false, rim: self.rim };
-        car::draws(&mut draws, &self.shapes, &[Drawn { pose, latest, look }], eye.position);
+        if !self.is_absent {
+            car::draws(&mut draws, &self.shapes, &[Drawn { pose, latest, look }], eye.position);
+        }
         others::draws(&mut draws, &self.other_shapes, others, eye.position);
         if self.scenery.is_empty() {
             for landmark in &self.landmarks {
@@ -410,7 +431,9 @@ impl Viewer {
         if !is_nearer {
             draws.append(&mut ghost);
         }
-        car::glass(draws, &self.shapes, pose, eye);
+        if !self.is_absent {
+            car::glass(draws, &self.shapes, pose, eye);
+        }
         draws.append(&mut ghost);
         others::see_through_draws(draws, &self.other_shapes, &others[nearer..], eye);
     }
