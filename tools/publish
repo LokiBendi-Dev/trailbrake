@@ -9,7 +9,7 @@
 #                                     ci.sh, and nothing is proved.
 #   tools/publish --local             only makes target/release/Trailbrake{,Server}-{windows,linux}.zip, and contacts nobody
 #
-# It uploads what is on GitHub's main, and nothing if the page is open to everybody. Then it posts the newest section of
+# It uploads what is on GitHub's main, and nothing if strangers can't download from the page. Then it posts the newest section of
 # docs/NEWS.md to Discord. docs/ITCH.md has the details.
 set -euo pipefail
 cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.."
@@ -20,12 +20,13 @@ stop() {
     exit 1
 }
 [ -n "$page" ] || stop "there is no page"
-is_restricted() {
+# The page has been public since 2026-12-26. If it no longer is, somebody closed it, and Discord would lead people to a
+# locked door.
+is_public() {
     local answer
     answer=$(curl -sS --max-time 20 -w '\n%{http_code}' "https://${page%/*}.itch.io/${page#*/}") || return 1
-    # With a password, the page may answer with 200 and ask for it.
-    [[ ${answer##*$'\n'} =~ ^(200|403|404)$ ]] &&
-        grep -qiE 'has been restricted by the author|password is required to view this page' <<< "$answer"
+    # With a password, the page answers with 200 too, but has no downloads.
+    [ "${answer##*$'\n'}" = 200 ] && grep -q 'class="button download_btn"' <<< "$answer"
 }
 
 news() { # COMMIT: the newest section of docs/NEWS.md there
@@ -60,7 +61,7 @@ publish_from_mac() {
     butler validate --platform linux --arch amd64 target/release/linux/Trailbrake
     validate_servers
     is_unchanged
-    is_restricted || stop "the page isn't restricted any more"
+    is_public || stop "the page isn't public any more"
     butler push target/windows/Trailbrake "$page:windows-alpha" --userversion "${version#alpha }"
     butler push target/release/linux/Trailbrake "$page:linux-alpha" --userversion "${version#alpha }"
     push_servers
@@ -93,7 +94,7 @@ main() {
         [ -z "$(git status --porcelain)" ] || stop "there are uncommitted changes"
         git fetch -q origin main
         [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || stop "this isn't the main of GitHub"
-        is_restricted || stop "the page https://${page%/*}.itch.io/${page#*/} doesn't exist or isn't restricted"
+        is_public || stop "strangers can't download from https://${page%/*}.itch.io/${page#*/}"
         [ -z "$from_mac" ] || check_logins
         # The version of an upload ends with its commit.
         last=$(butler status "$page:windows-alpha" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9a-f]{7,40}' | cut -d ' ' -f 2) ||
@@ -135,7 +136,7 @@ main() {
     butler validate --platform linux --arch amd64 target/release/linux/Trailbrake
     validate_servers
     is_unchanged
-    is_restricted || stop "the page isn't restricted any more"
+    is_public || stop "the page isn't public any more"
     if [ -z "$approved" ]; then
         read -rp "Upload $version to $page? Type yes: " answer
         [ "$answer" = yes ] || stop "not confirmed"

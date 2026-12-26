@@ -23,13 +23,13 @@ The page can only be made in a browser that is signed in as StrikeSide, by the o
    | Genre, tags | Racing. `driving`, `simulation`, `3d`, `low-poly` |
    | AI generation disclosure | Yes. The code was written with AI, and the car's model was made with it. |
    | Community | Comments, or off if the reports should come to you only |
-   | Visibility | **Restricted**, with "Also allow a password to view page" |
+   | Visibility | **Public**, with "Unlisted in search & browse" under "Configure settings...". Until 2026-12-26 it was restricted, with a password. |
 
 2. Add the pictures from [assets/itch](../assets/itch): `cover.jpg` as the cover, and the screenshots.
 3. Save the page.
 4. Run `tools/publish` as below.
 5. Reload the page's settings. All uploads should have the mark of their system: Windows or Linux. Tick it if it is missing, and save.
-6. Open `https://strikeside.itch.io/trailbrake?password=PASSWORD` in a private window. That link is what testers get, and it needs no typing. The password is in the page's settings, and doesn't belong in this repository.
+6. Open `https://strikeside.itch.io/trailbrake` in a private window. That link is what players get.
 
 ## Each release
 
@@ -42,7 +42,7 @@ The page can only be made in a browser that is signed in as StrikeSide, by the o
    tools/publish --approved COMMIT
    ```
 
-It runs all tests, builds the downloads of the game and of the server, uploads them, and posts the section to Discord. Without `--approved` it asks at the terminal before it uploads. It takes about five minutes. It stops if anything isn't committed, isn't on GitHub's `main`, or if the page isn't restricted. `tools/publish --local` only makes the zip files in `target/release`.
+It runs all tests, builds the downloads of the game and of the server, uploads them, and posts the section to Discord. Without `--approved` it asks at the terminal before it uploads. It takes about five minutes. It stops if anything isn't committed, isn't on GitHub's `main`, or if strangers can't download from the page. `tools/publish --local` only makes the zip files in `target/release`.
 
 `tools/publish --from-mac --approved COMMIT` does the same on a Mac, for as long as the Linux PC is away. Both are built by stock Rust then, and **nothing is proved**, so `docs/NEWS.md` has to say so, and that nobody has run that version on Windows. The parts:
 
@@ -57,17 +57,17 @@ The server goes out with every game, as `server-windows-alpha` and `server-linux
 
 People with the itch app get the update by themselves. The others download it again.
 
-The check that the page is restricted goes by the words that itch.io shows to strangers. If itch.io changes them, the script stops before it uploads anything.
+The check that the page is public looks for the download buttons that itch.io shows to strangers. If itch.io changes them, the script stops before it uploads anything.
 
 ## Discord
 
-`tools/release/announce` posts to the channel for releases, after the upload has worked. If only the post fails, the release is out all the same, and `tools/publish` says how to post it again. `tools/release/announce --show VERSION` prints the message without posting it. The link in it is the plain one, without the page's password.
+`tools/release/announce` posts to the channel for releases, after the upload has worked. If only the post fails, the release is out all the same, and `tools/publish` says how to post it again. `tools/release/announce --show VERSION` prints the message without posting it.
 
 It uses a webhook, which can only write to that one channel. So Trailbrake Bot needs no more rights than it has. To set it up again: in Discord, open the channel's settings, "Integrations", "Webhooks", "New Webhook", "Copy Webhook URL", and put that address into `~/.config/trailbrake/discord-webhook`, readable by the owner alone. It is a secret and doesn't belong in this repository. Deleting the webhook in Discord makes it worthless.
 
 ## The description
 
-The page still shows an older text, without opponents and servers. Changing it needs the owner's go-ahead.
+The page has had this text since 2026-12-26. Changing it needs the owner's go-ahead.
 
 > **Trailbrake is an early test version of a sim racing game.** One open sports car and one track, the Falkenbruchring, with a physics engine of its own that calculates the car a thousand times a second.
 >

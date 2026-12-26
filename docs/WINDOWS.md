@@ -79,6 +79,8 @@ Office One, the owner's Windows PC, is linked to T3 Code as `office-1`: Windows 
 | Xbox gamepad, rumble, sound, fullscreen on a real screen, Alt+Tab, display scaling | Not tested |
 | Download by browser, and install by the itch app | Not tested |
 
+**On 2026-12-26, with `1745729`,** nothing failed there: the hashes, a lap of 185.439 s, a race against 11 opponents with 13.4 ms for a frame and 22.7 at most, no dropped ticks, the pictures, and the server with four scripted players and the game. When the server starts, Windows' firewall adds rules that block it from outside if nobody answers its question. The launcher writes its log to `%LOCALAPPDATA%\Trailbrake` even with `--data`, so a test there replaces the player's log.
+
 It covers NVIDIA only. Among the first testers there should be an AMD and an Intel graphics card, and one with a gamepad should go first. The game needs Vulkan 1.3, which leaves out older laptops.
 
 ### 4. Put it on itch.io: done
@@ -107,7 +109,7 @@ Signing isn't worth it for the alpha. Microsoft's cheap service (about $10 a mon
 By the owner on 2026-12-23:
 
 - **The Windows build has no proofs.** Linux keeps them.
-- **The page is restricted, with a password that is part of the link:** one link for everybody, and it can be withdrawn. It can become public once the car's feel is accepted (M1c).
+- **The page is restricted, with a password that is part of the link:** one link for everybody, and it can be withdrawn. It could become public once the car's feel was accepted (M1c). Since 2026-12-26 it is public, without a password, but not listed in itch.io's search.
 - **There is a Linux download too.**
 - **Steps 1 and 2 began at once.** The first upload waits until the owner has accepted M1b and driven the game on Windows. M1b was accepted the same day, and the film of a lap on Office One took the place of the drive.
 - **Each release on itch.io needs the owner's go-ahead.** An agent then does it.
