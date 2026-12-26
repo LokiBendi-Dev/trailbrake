@@ -56,6 +56,7 @@ const MOST_TICKS: f64 = 7_200_000.0;
 const LAST_TIME: f64 = 253_402_300_799.0;
 const MOST_GEARS: usize = 12;
 const ON: [&str; 2] = ["off", "on"];
+const DRIVE: [&str; 2] = ["rear", "front"];
 
 impl Head {
     pub fn text(&self) -> String {
@@ -77,6 +78,7 @@ impl Head {
         let CarInfo {
             front,
             rear,
+            is_front_driven,
             mass_height,
             length,
             width,
@@ -94,6 +96,7 @@ impl Head {
         } = &self.car.info;
         write_axle(&mut to, "front", front);
         write_axle(&mut to, "rear", rear);
+        to.words("car", "drive", DRIVE[*is_front_driven as usize]);
         to.number("car", "mass_height", *mass_height);
         to.number("car", "length", *length);
         to.number("car", "width", *width);
@@ -151,6 +154,8 @@ fn take(from: &mut Reader<'_>) -> Option<Head> {
     let info = CarInfo {
         front: read_axle(from, "front")?,
         rear: read_axle(from, "rear")?,
+        // Laps from before there was a car that is driven in front don't say it.
+        is_front_driven: from.choice_or("car", "drive", &DRIVE, 0) == 1,
         mass_height: number(from, "car", "mass_height", 0.01, 10.0)?,
         // Laps from before there was a second car don't say these. They are the roadster's.
         length: from.number_or("car", "length", 3.96, 0.2, 20.0),

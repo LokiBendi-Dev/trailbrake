@@ -44,6 +44,7 @@ fn info() -> CarInfo {
     CarInfo {
         front: axle(1.2),
         rear: axle(-1.3),
+        is_front_driven: false,
         mass_height: 0.45,
         length: 3.96,
         width: 1.74,
@@ -553,13 +554,14 @@ fn a_head_comes_back_whole() {
 fn a_head_of_an_older_version_has_the_roadsters_numbers() {
     let mut head = head();
     (head.car.info.length, head.car.info.width) = (4.7, 2.03);
+    head.car.info.is_front_driven = true;
     (head.car.info.turning_grip, head.car.info.turning_grip_by_square) = (14.0, 0.01);
     (head.car.info.locking_pedal, head.car.info.locking_pedal_by_square) = (0.5, 0.00005);
     let of = |text: &str| Head::of(text).unwrap().car.info;
     assert!(of(&head.text()) == head.car.info);
-    let is_new = |line: &str| ["length", "width", "turning_grip", "locking_pedal"].iter().any(|name| line.starts_with(name));
+    let is_new = |line: &str| ["length", "width", "drive", "turning_grip", "locking_pedal"].iter().any(|name| line.starts_with(name));
     let old: Vec<String> = head.text().lines().filter(|line| !is_new(line)).map(String::from).collect();
-    assert!(old.len() + 6 == head.text().lines().count());
+    assert!(old.len() + 7 == head.text().lines().count());
     assert!(of(&old.join("\n")) == info());
 }
 
