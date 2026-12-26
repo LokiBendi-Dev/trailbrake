@@ -1,17 +1,16 @@
-//! A closed track: read from a file, driven on, and drawn.
+//! A closed track: read from a file and driven on.
 //!
 //! The ground is one smooth function of the place on the map. `line` has the centreline and all that changes along it
 //! as cubic splines over even steps of 2 m, `land` has the country around as a spline over a grid, and `surface` puts
 //! the two and the kerbs together: beside the asphalt, the road's own shape goes over into the land's. Every part of
-//! that has a continuous slope, and so has the sum. `picture` draws the same function.
+//! that has a continuous slope, and so has the sum. `game/scenery` draws the same function, out of `parts`.
 //!
 //! Offsets count along the surface: 1 m to the left on a banked road is less than 1 m on the map.
 
 mod land;
 mod line;
 mod locate;
-mod picture;
-mod posts;
+pub mod parts;
 mod range;
 mod read;
 mod ribs;
@@ -21,10 +20,10 @@ mod tests;
 mod walls;
 
 use math::{Vec3, vec3};
-pub use posts::{post_for, Post};
+use parts::{Forest, Parts, Stand};
 use surface::Ground as Lay;
 use tb_text::TextError;
-use tb_types::{Barrier, Ground, Road, Segment, Shape, SurfaceKind, TrackInfo, TrackPoint, Under};
+use tb_types::{Barrier, Ground, Road, Segment, SurfaceKind, TrackInfo, TrackPoint, Under};
 use walls::Walls;
 
 /// A valid track, with what the lookups need.
@@ -33,7 +32,8 @@ pub struct Track {
     info: TrackInfo,
     lay: Lay,
     walls: Walls,
-    scenery: picture::Scenery,
+    stands: Vec<Stand>,
+    forests: Vec<Forest>,
 }
 
 /// The centreline at one place.
@@ -49,18 +49,6 @@ pub struct Centre {
     /// From the centreline to the edges of the asphalt in m.
     pub width_left: f64,
     pub width_right: f64,
-}
-
-/// A part of the picture, small enough for `f32` and for leaving it out when nobody sees it.
-#[derive(Clone, Debug)]
-pub struct Piece {
-    /// In the world. The shape's points are relative to it.
-    pub origin: Vec3,
-    /// No point of the shape is further from the origin than this, in m.
-    pub radius: f64,
-    /// Whether it throws a shadow. The ground doesn't, since the sun reaches all its slopes.
-    pub casts: bool,
-    pub shape: Shape,
 }
 
 /// Takes any text without panicking.
@@ -140,14 +128,9 @@ impl Track {
         }
     }
 
-    /// Cameras beside the track, for a lap that is watched. It takes some 100 ms.
-    pub fn posts(&self) -> Vec<Post> {
-        posts::all(self)
-    }
-
-    /// Everything that stands still: asphalt with its lines, kerbs, grass, gravel, walls and what is beside the track.
-    pub fn pieces(&self) -> Vec<Piece> {
-        picture::pieces(self)
+    /// What it is made of, for the picture.
+    pub fn parts(&self) -> Parts<'_> {
+        Parts { lay: &self.lay, walls: &self.walls, stands: &self.stands, forests: &self.forests }
     }
 }
 

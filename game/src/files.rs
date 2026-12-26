@@ -8,7 +8,8 @@ use sim::Car;
 use std::fmt::Display;
 use std::thread::{self, JoinHandle};
 use tb_types::CarInfo;
-use track::{Piece, Track};
+use scenery::Piece;
+use track::Track;
 
 /// A valid car with all that the main thread needs of it.
 pub struct NewCar {
@@ -104,7 +105,7 @@ pub fn start_reading(path: &str, models: &Models) -> Making<Result<NewCar, Strin
 pub fn start_building(track: NewTrack) -> Making<(NewTrack, Vec<Piece>)> {
     Making {
         thread: thread::spawn(move || {
-            let pieces = track.track.pieces();
+            let pieces = scenery::pieces(&track.track);
             (track, pieces)
         }),
     }

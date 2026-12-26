@@ -5,7 +5,8 @@ use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
 use tb_types::{Aids, CarInfo, Finish, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
-use track::{post_for, Post, Track};
+use scenery::{Post, post_for};
+use track::Track;
 use view::{Angle, Ghost, Other, Picture, Placed, Viewer, World};
 
 use crate::bodywork::{Body, CarShapes};
@@ -110,7 +111,7 @@ impl Painter {
 
     /// The track's picture, and points of its centreline for the map. Without any, there is a plane and no map.
     pub fn show_track(&mut self, track: Track, scenery: Vec<Placed>, outline: Vec<Vec3>) {
-        self.posts = track.posts();
+        self.posts = scenery::posts(&track);
         self.track = Some(track);
         self.scenery = scenery;
         self.outline = outline;

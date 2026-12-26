@@ -1,7 +1,8 @@
 //! Forests of simple trees, each of at most 26 triangles.
 
-use super::super::line::{SIGNS, side_of};
-use super::super::{Piece, Track};
+use track::parts::{SIGNS, side_of};
+use super::Piece;
+use track::parts::Parts;
 use super::build::{Builder, chance};
 use math::{UP, Vec3, vec3};
 use tb_types::{Finish, Material};
@@ -16,10 +17,10 @@ const NEEDLES: Finish = Finish::new(Material::Leaves, [0.018, 0.068, 0.028]);
 const LEAVES: Finish = Finish::new(Material::Leaves, [0.055, 0.125, 0.022]);
 const AUTUMN: Finish = Finish::new(Material::Leaves, [0.150, 0.130, 0.022]);
 
-pub(super) fn forests(track: &Track, pieces: &mut Vec<Piece>) {
+pub(super) fn forests(track: &Parts, pieces: &mut Vec<Piece>) {
     let line = &track.lay.line;
     let mut wanted = 0.0;
-    for forest in &track.scenery.forests {
+    for forest in track.forests {
         wanted += forest.range.reach * forest.depth * forest.density;
     }
     let share = (MOST / wanted.max(1.0)).min(1.0);
@@ -32,7 +33,7 @@ pub(super) fn forests(track: &Track, pieces: &mut Vec<Piece>) {
     for _ in 0..columns * rows {
         squares.push(Builder::new());
     }
-    for (number, forest) in track.scenery.forests.iter().enumerate() {
+    for (number, forest) in track.forests.iter().enumerate() {
         let density = forest.density * share;
         if density <= 0.0 {
             continue;
@@ -66,13 +67,13 @@ pub(super) fn forests(track: &Track, pieces: &mut Vec<Piece>) {
     }
 }
 
-fn land_height(track: &Track, x: f64, y: f64) -> f64 {
+fn land_height(track: &Parts, x: f64, y: f64) -> f64 {
     let found = track.lay.line.search(x, y);
     track.lay.lie(&found.at, found.across).height
 }
 
 /// Not on a road, its run-off, a wall or a stand, of whichever stretch is there.
-fn has_room(track: &Track, x: f64, y: f64) -> bool {
+fn has_room(track: &Parts, x: f64, y: f64) -> bool {
     let line = &track.lay.line;
     let found = line.search(x, y);
     let at = &found.at;
@@ -89,7 +90,7 @@ fn has_room(track: &Track, x: f64, y: f64) -> bool {
             return false;
         }
     }
-    for stand in &track.scenery.stands {
+    for stand in track.stands {
         let past = stand.range.past(distance + 4.0, line.length);
         let is_beside = past < stand.range.reach + 8.0 && offset > stand.offset - 4.0;
         if stand.side == side && is_beside && offset < stand.offset + stand.depth + 4.0 {

@@ -13,7 +13,8 @@ use input::{Filter, Motion, Shifter};
 use sim::{Car, Observer, State};
 use tb_types::{Aids, CarInfo, ControlInput, LapTimes, RawInput, Snapshot, DT};
 use timing::Timer;
-use track::{Piece, Track};
+use scenery::Piece;
+use track::Track;
 
 const SIZE: (u32, u32) = (1920, 1080);
 /// Between two images of the lap, in ticks.

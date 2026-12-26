@@ -3,7 +3,7 @@
 use math::{vec3, Vec3, UP};
 use tb_types::{Road, Segment, TrackPoint};
 
-use super::{picture, Track};
+use track::Track;
 
 /// A camera beside the track, for the cars from `from` in m up to where the next one takes over.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -48,8 +48,8 @@ pub fn post_for(posts: &[Post], distance: f64) -> Option<&Post> {
 
 /// Once round the track, the first one from its start on.
 pub(super) fn all(track: &Track) -> Vec<Post> {
-    let length = track.info.length;
-    let boards = picture::board_feet(track);
+    let length = track.info().length;
+    let boards = super::board_feet(track);
     let mut posts = Vec::new();
     let mut from = 0.0;
     while from < length {

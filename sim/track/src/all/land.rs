@@ -11,7 +11,7 @@ const MOST_CELLS: f64 = 200.0;
 
 /// A cubic B-spline over a square grid: smooth up to its second derivative, and never beyond the heights around it.
 #[derive(Clone, Debug)]
-pub(super) struct Land {
+pub struct Land {
     /// Row by row, along x first.
     heights: Vec<f64>,
     columns: usize,
@@ -24,7 +24,7 @@ pub(super) struct Land {
 
 /// A height and its slopes along x and y.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Slope {
+pub struct Slope {
     pub height: f64,
     pub x: f64,
     pub y: f64,

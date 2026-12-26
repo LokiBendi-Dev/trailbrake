@@ -11,7 +11,7 @@ use math::{vec3, Quat, Vec3, LEFT};
 use session::OtherCar;
 use sim::Observer;
 use tb_types::{ControlInput, Graphics, Plane, Quality, Road, Snapshot};
-use track::Piece;
+use scenery::Piece;
 use view::{Angle, Ghost, Tripod};
 
 const SIZE: (u32, u32) = (640, 360);

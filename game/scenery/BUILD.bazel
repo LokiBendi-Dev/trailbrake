@@ -1,0 +1,20 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "scenery",
+    # For the constants that call `Finish::new`.
+    const_eval = True,
+    deps = [
+        "//sim/elementary",
+        "//sim/math",
+        "//sim/track",
+        "//types:tb_types",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "test",
+    crate = ":scenery",
+    proved = False,
+)

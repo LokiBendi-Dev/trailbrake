@@ -26,7 +26,7 @@ use std::time::{Duration, Instant};
 use store::Store;
 use tb_backend::{Backend, Config, Error, Frame, MouseMode};
 use tb_types::{Command, Event, Phase, Plane, Scene};
-use track::Piece;
+use scenery::Piece;
 
 const WIDTH: u32 = 1280;
 const HEIGHT: u32 = 720;

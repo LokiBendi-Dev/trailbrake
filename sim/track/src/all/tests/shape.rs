@@ -1,3 +1,4 @@
+use super::tracks::without;
 use super::*;
 
 fn ground(track: &Track, distance: f64, offset: f64) -> Ground {
@@ -76,22 +77,6 @@ fn a_kerb_has_its_height_and_ramps() {
     // The ramp at its start is 3 m long.
     assert!(is_near(height(241.5, 6.7), 0.03, 1e-6) && is_near(height(298.5, 6.7), 0.03, 1e-6));
     assert!(height(239.9, 6.7) == 0.0);
-}
-
-/// The file without one of its sections.
-pub(super) fn without(text: &str, section: &str) -> String {
-    let mut result = String::new();
-    let mut is_in = false;
-    for line in text.lines() {
-        if line.starts_with('[') {
-            is_in = line == format!("[{section}]");
-        }
-        if !is_in {
-            result.push_str(line);
-        }
-        result.push('\n');
-    }
-    result
 }
 
 /// The slopes of the ground at a point, from its normal.

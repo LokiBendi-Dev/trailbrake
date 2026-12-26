@@ -13,7 +13,7 @@ pub(super) const REACH: f64 = 5.0;
 const NOWHERE: f64 = f64::NEG_INFINITY;
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Wall {
+pub struct Wall {
     pub range: Range,
     pub side: usize,
     /// From the centreline to its face, along the surface.
@@ -27,7 +27,7 @@ pub(super) struct Wall {
 
 /// Where a wall goes on as another one.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Joint {
+pub struct Joint {
     /// Of the other wall.
     pub offset: f64,
     pub height: f64,
@@ -41,7 +41,7 @@ pub(super) struct Joint {
 
 /// How to get out of the nearest wall.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Touch {
+pub struct Touch {
     /// Level, of length 1, out of the wall.
     pub normal: Vec3,
     /// How far the point is inside, below 0 outside.
@@ -49,7 +49,7 @@ pub(super) struct Touch {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Walls {
+pub struct Walls {
     pub all: Vec<Wall>,
     at: Touching,
 }

@@ -13,7 +13,8 @@ use sim::Car;
 use tb_backend::{Backend, Config, Error, Stats};
 use tb_types::{Aids, CarInfo, Graphics, LapTimes, Phase, Quality, Scene, Snapshot};
 use timing::Details;
-use track::{Piece, Track};
+use scenery::Piece;
+use track::Track;
 use view::{Ghost, Placed};
 
 pub struct Stage {

@@ -1,6 +1,6 @@
 //! Puts a mesh together, in the world's axes, and moves it to an origin of its own in the end.
 
-use super::super::Piece;
+use super::Piece;
 use math::{UP, Vec3, ZERO, vec3};
 use tb_types::{Finish, Shape, Vertex};
 

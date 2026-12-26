@@ -64,7 +64,7 @@ impl Map {
 
 /// Every place has something drawn, and all that is drawn there is where a wheel would stand, within the tolerances.
 fn check_drawn(track: &Track, low: Vec3, high: Vec3, seed: u64) {
-    let map = Map::new(&picture::only_ground(track), low, high);
+    let map = Map::new(&only_ground(track), low, high);
     let mut dice = Dice(seed);
     for i in 0..60_000 {
         let point = if i % 3 == 0 {
@@ -95,7 +95,7 @@ fn check_drawn(track: &Track, low: Vec3, high: Vec3, seed: u64) {
 #[test]
 fn ribs_are_drawn_where_wheels_stand() {
     let track = oval();
-    let map = Map::new(&picture::only_ground(&track), vec3(-190.0, -90.0, 0.0), vec3(320.0, 200.0, 0.0));
+    let map = Map::new(&only_ground(&track), vec3(-190.0, -90.0, 0.0), vec3(320.0, 200.0, 0.0));
     let mut dice = Dice(12);
     let mut worst: f64 = 0.0;
     for i in 0..40_000 {
@@ -120,7 +120,7 @@ fn ribs_leave_no_gap() {
     let past = |distance: f64| distance - if distance < 600.0 { 340.0 } else { 830.0 };
     let mut own = Vec::new();
     let mut others = Vec::new();
-    for piece in &picture::only_ground(&track) {
+    for piece in &only_ground(&track) {
         let point = |index: u32| {
             let [x, y, z] = piece.shape.vertices[index as usize].position;
             piece.origin + vec3(x as f64, y as f64, z as f64)
@@ -185,7 +185,7 @@ fn nothing_is_missing_between_two_stretches() {
 #[test]
 fn pieces_are_sound() {
     let track = oval();
-    let pieces = track.pieces();
+    let pieces = super::pieces(&track);
     let (mut triangles, mut vertices) = (0, 0);
     for piece in &pieces {
         let shape = &piece.shape;
@@ -222,7 +222,7 @@ fn pieces_are_sound() {
 fn walls_and_stands_look_to_the_track() {
     let track = oval();
     let (mut walls, mut seats) = (0, 0);
-    for piece in track.pieces() {
+    for piece in pieces(&track) {
         assert!(piece.casts || piece.shape.vertices.iter().all(|vertex| vertex.normal().z > 0.5));
         for corners in piece.shape.indices.chunks(3) {
             let mut point = piece.origin;

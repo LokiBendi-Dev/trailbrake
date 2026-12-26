@@ -8,7 +8,8 @@ use math::Vec3;
 use std::time::Instant;
 use tb_backend::Backend;
 use tb_types::{Camera, Event, Quad, Scene};
-use track::{Piece, Track};
+use scenery::Piece;
+use track::Track;
 use view::Placed;
 
 /// How much of a frame goes into uploads, in seconds. The rest of a 60th is for the frame itself.
