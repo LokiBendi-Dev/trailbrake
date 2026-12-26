@@ -5,19 +5,20 @@ use crate::game::{new_tyres, Game};
 use crate::loading::{self, Loaded};
 use crate::options::Options;
 use crate::painter::{graphics, Painted, Painter};
-use crate::recording::{self, Label};
+use crate::recording::{self, Label, Recording};
 use crate::online::Wish;
 use crate::screens::{Pages, Shown};
 use crate::script::{Driver, Trick};
 use crate::servers::Servers;
 use crate::statistics::{Start, Statistics};
-use crate::wheel::Wheel;
+use crate::wheel::{Way, Wheel};
 use crate::worn::{first, Worn};
 use crate::{picture, say, sound};
 use input::Devices;
 use laps::{Laps, Road};
-use replay::TrackFile;
-use session::{Reading, Session};
+use replay::{CarFile, TrackFile};
+use session::{Course, NewTyres, Reading, Session};
+use sim::Car;
 use std::sync::Arc;
 use settings::{Opened, Setting};
 use setups::Setups;
@@ -31,6 +32,8 @@ const WIDTH: u32 = 1280;
 const HEIGHT: u32 = 720;
 /// The backend doesn't wait for the screen when it skips a frame, so the loop does.
 const HIDDEN_PAUSE_MS: u64 = 10;
+/// For `--fast`: what a frame lasts, in microseconds.
+const FAST_FRAME: u64 = 16_667;
 /// For `--fault-at-pause`: long enough for the car's thread to do its next tick.
 const FAULT_MS: u64 = 5;
 /// How long `--join` waits for the player's name. It was asked for before the track was loaded.
@@ -52,7 +55,7 @@ pub fn play(
         validation: options.validation,
         headless: false,
         audio: !options.mute,
-        vsync: true,
+        vsync: !options.is_fast,
         fullscreen: opened.settings.present().is_on(Setting::Fullscreen),
     };
     let mut backend = match Backend::start(&config, &options.name, &options.shaders) {
@@ -119,12 +122,12 @@ fn driven(
             let Worn { car, file, info } = first(own, &mut setups, &store);
             // A race takes its place before the first tick.
             let waits = waits || options.race.is_some() || options.join.is_some();
-            (Session::start(car, file, new_tyres, track, tape, wheel.way(), waits), writer, info)
+            (first_session(options, car, file, new_tyres, track, tape, wheel.way(), waits), writer, info)
         }
         None => {
             let (tape, writer) = recording::start(&options.recordings, label.clone());
             let Worn { car, file, info } = first(own, &mut setups, &store);
-            (Session::start(car, file, new_tyres, Plane::FLAT, tape, wheel.way(), waits), writer, info)
+            (first_session(options, car, file, new_tyres, Plane::FLAT, tape, wheel.way(), waits), writer, info)
         }
     };
     let Some(session) = session else {
@@ -178,6 +181,24 @@ fn driven(
     Ok(report)
 }
 
+/// `None` if the car isn't valid.
+fn first_session<C: Course + Send + 'static>(
+    options: &Options,
+    car: Car,
+    file: Option<CarFile>,
+    new_tyres: NewTyres,
+    course: C,
+    tape: Recording,
+    line: Way,
+    is_paused: bool,
+) -> Option<Session> {
+    if options.is_fast {
+        Session::start_in_steps(car, file, new_tyres, course, tape, line, is_paused)
+    } else {
+        Session::start(car, file, new_tyres, course, tape, line, is_paused)
+    }
+}
+
 /// All that takes part in a frame.
 struct Run<'r, 'o> {
     game: &'r mut Game<'o>,
@@ -190,6 +211,7 @@ impl Run<'_, '_> {
     /// Until the game is to end.
     fn go(&mut self, backend: &mut Backend, script: &mut Option<Driver>, began: Instant) -> Result<(), String> {
         let options = self.game.options;
+        let fast_frame = FAST_FRAME as f64 * 1e-6;
         let start = Instant::now();
         let mut read_at = start;
         let mut frame_time = 0.0;
@@ -206,6 +228,9 @@ impl Run<'_, '_> {
             tricks.clear();
             // First of all, so that the picture shows what the driver does now and not a frame ago.
             backend.wait().map_err(graphics)?;
+            if options.is_fast {
+                self.game.session.pass(FAST_FRAME);
+            }
             let was_open = self.pages.is_open();
             let goes_on = self.take_events(backend, script.is_some(), &mut commands)?;
             if !goes_on || !self.pages.pass(self.game, frame_time, &mut commands) {
@@ -219,7 +244,8 @@ impl Run<'_, '_> {
             let mut raw = self.devices.raw();
             if let Some(driver) = script {
                 let reading = self.game.read();
-                raw = driver.next(start.elapsed().as_secs_f64(), &reading.latest, &self.game.info, &mut tricks);
+                let seconds = if options.is_fast { frames as f64 * fast_frame } else { start.elapsed().as_secs_f64() };
+                raw = driver.next(seconds, &reading.latest, &self.game.info, &mut tricks);
                 self.game.settings.suppose(Setting::Automatic, if raw.is_automatic { 1.0 } else { 0.0 });
                 for trick in &tricks {
                     match trick {
@@ -244,7 +270,8 @@ impl Run<'_, '_> {
             }
             let stats = backend.stats().map_err(graphics)?;
             let now = Instant::now();
-            frame_time = now.duration_since(read_at).as_secs_f64();
+            let real_time = now.duration_since(read_at).as_secs_f64();
+            frame_time = if options.is_fast { fast_frame } else { real_time };
             read_at = now;
             self.statistics.read(&reading, frame_time);
             self.game.follow(backend, &reading, &stats, frame_time, self.pages.has_start_screen())?;
@@ -293,7 +320,7 @@ impl Run<'_, '_> {
                 film.take(backend, &scene_of(&painted), size)?;
             }
             if is_shown && was_shown {
-                self.statistics.shown(frame_time, read_at.elapsed().as_secs_f64());
+                self.statistics.shown(real_time, read_at.elapsed().as_secs_f64());
             }
             if frames == 0 {
                 self.statistics.first_frame(began.elapsed().as_secs_f64());
