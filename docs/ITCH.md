@@ -67,7 +67,7 @@ It uses a webhook, which can only write to that one channel. So Trailbrake Bot n
 
 ## The description
 
-The page still shows an older text, without opponents and servers. Changing it needs the owner's go-ahead.
+The page has had this text since 2026-12-26. Changing it needs the owner's go-ahead.
 
 > **Trailbrake is an early test version of a sim racing game.** One open sports car and one track, the Falkenbruchring, with a physics engine of its own that calculates the car a thousand times a second.
 >

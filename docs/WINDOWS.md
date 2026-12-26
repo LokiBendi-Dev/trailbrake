@@ -79,6 +79,8 @@ Office One, the owner's Windows PC, is linked to T3 Code as `office-1`: Windows 
 | Xbox gamepad, rumble, sound, fullscreen on a real screen, Alt+Tab, display scaling | Not tested |
 | Download by browser, and install by the itch app | Not tested |
 
+**On 2026-12-26, with `1745729`,** nothing failed there: the hashes, a lap of 185.439 s, a race against 11 opponents with 13.4 ms for a frame and 22.7 at most, no dropped ticks, the pictures, and the server with four scripted players and the game. When the server starts, Windows' firewall adds rules that block it from outside if nobody answers its question. The launcher writes its log to `%LOCALAPPDATA%\Trailbrake` even with `--data`, so a test there replaces the player's log.
+
 It covers NVIDIA only. Among the first testers there should be an AMD and an Intel graphics card, and one with a gamepad should go first. The game needs Vulkan 1.3, which leaves out older laptops.
 
 ### 4. Put it on itch.io: done
