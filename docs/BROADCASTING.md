@@ -238,7 +238,7 @@ Each step ends with `tools/macos/check` and a test version of its own. "Size" co
 - **Order:** 1 comes first, then 2 and 3 side by side. In the second part 5 comes first, then 6, 7 and 9. Step 8 needs only step 1.
 - **After step 6** it is good for a whole evening. **After step 7** nobody has to direct.
 - **Step 1 needs nobody else and no server,** so the owner can judge it alone.
-- **Owed on the Linux PC,** as for M3 to M5 and the radar: `ci.sh` and the proofs, here for `game/moment` and `game/caption` besides the changed packages, and in the second part for three more.
+- **Needs the Linux PC,** where it was done for steps 1 and 2 on 2026-12-26: `ci.sh` and the proofs, here for `game/moment` and `game/caption` besides the changed packages, and in the second part for three more.
 
 ## 6. Risks
 
@@ -272,7 +272,7 @@ Built on 2026-12-26 on a Mac.
 - **All cameras are there,** on a race of the computer's drivers and while watching on a server. A test drives two cars round the Falkenbruchring and sees each of them whole from every camera that follows cars, and both from those for two. It leaves out cockpit, bonnet and the free camera. Another test sees to the ten fixed cameras.
 - **The time for the graphics card isn't settled.** The Mac was busy whenever it was measured, and "pack", the twelve close cars of today, took 7.9 to 10.0 ms in place of 7.1. The new cameras took from 8% less than "pack" to 16% more in the same runs. So some may lie a little over the limit. `--measure` has them by name, and a quiet Mac has to tell.
 - **Seen on the way:** on the long straight, the camera beside the track is so far away that the haze makes the cars pale.
-- **Still to do:** filming the window with OBS, by the owner. `ci.sh` and the proofs, for `game/moment`, `game/session`, `game/view`, `game/hud` and `game/scenery`.
+- **Still to do:** filming the window with OBS, by the owner. Done on 2026-12-26: `ci.sh` and the proofs, for `game/moment`, `game/session`, `game/view`, `game/hud` and `game/scenery`.
 
 ## 9. What step 2 showed
 
@@ -285,7 +285,7 @@ Built on 2026-12-26 on a Mac.
 - **Text can be read** at 1280 by 720 after compression to 3 Mbit/s with x264, down to the sector times. That was one picture that moved a little, and no real stream.
 - **Seen on the way:** a post of the scenery at the start line stands in front of the cars for the camera beside the track. The file with the cameras can correct that.
 - **On a server,** lap times come from the server, and sector times and the running lap time are missing until step 3.
-- **Still to do:** `ci.sh` and the proofs, for `game/caption`, `game/canvas`, `game/moment`, `game/session` and `game/hud`.
+- **Done on 2026-12-26:** `ci.sh` and the proofs, for `game/caption`, `game/canvas`, `game/moment`, `game/session` and `game/hud`.
 
 ## 10. How to go on
 

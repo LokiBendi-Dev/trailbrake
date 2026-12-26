@@ -4,19 +4,17 @@ Each release has a section here, the newest first, written for the people who te
 
 ## A mirror, a radar, and the computer fills the grid on a server
 
-- **See who is around you.** When a car comes close, a radar appears above the road and shows it from above. Its edge turns red on the side where a car is beside you, and amber when one is behind. It replaces the arrows. You can switch it off under Settings, Display.
-- **A rear-view mirror** at the top shows the road behind you while there are other cars. The radar is below it. The mirror has a switch of its own under Settings, Display, which also makes the game a little faster.
-- **Race on a server even if few people come.** Whoever runs one can write `opponents = yes` in `server.txt`. The computer's drivers then take the free places in each race, and one player is enough to start one. `strength` says how quick they are.
-- **Watch a race.** On the page for races, "Watch a race" lets up to twelve of the computer's drivers race without you. Choose any car, and look on from beside the track, from a helicopter, from fixed cameras, from on board, at two cars that fight, or fly a camera yourself. The keys stand at the bottom of the picture, and `I` hides them. The same cameras are there when you watch on a server.
-- **Graphics as on television** when you watch: the order with all gaps, names, fights, sector times, the followed car's pedals and tyres, and a map. `F1` to `F8` or the page "Graphics" in the pause switch each one off, for your stream or if you have your own.
-- **The computer's drivers get away faster.** The strongest keep up with you off the line, and the weaker ones react a little later. Races that you recorded with an older version can't be played any more.
-- **They are harder to pass at the start.** They stay close together on the way to the first bends, where they used to brake for each other and let you drive past.
-- Whoever joins during a race still gets in and watches, as before.
-- All need the new version, the server too.
-- **Clouds in the sky,** which paint and glass mirror. The road no longer looks like a patchwork of tiles, and forests stand on the horizon.
-- **The dashboard no longer flickers** in the driver's view. Its shadows are sharp and stand still now, also on low quality.
+- **A radar** appears above the road when a car comes close. Its edge turns red where a car is beside you, and amber when one is behind.
+- **A rear-view mirror** shows the road behind you while there are other cars. Both have a switch under Settings, Display. Without the mirror, the game is a little faster.
+- **Race on a server even if few people come.** With `opponents = yes` in `server.txt`, the computer's drivers take the free places. `strength` says how quick they are.
+- **Watch a race.** "Watch a race" on the page for races lets up to twelve of the computer's drivers race without you. Look on from beside the track, a helicopter or on board, or fly a camera yourself. It works on a server too.
+- **Graphics as on television** when you watch: the order, gaps, names, fights, sector times and a map. `F1` to `F8` switch each one off, for your stream.
+- **The computer's drivers get away faster** and are harder to pass at the start.
+- **Clouds in the sky,** forests on the horizon, and a road that no longer looks like tiles. The dashboard no longer flickers.
+- **Better tested than the last version,** and the safety proofs have run again. We tried the Windows version only on Linux, so tell me if it doesn't start.
+- Everybody needs the new version, servers too. Races recorded with an older version can't be played any more.
 
-I'd like to know: do the computer's cars drive smoothly on your screen, and is it fun to race them together with others? And do the mirror and the radar warn you early enough?
+I'd like to know: do the computer's cars drive smoothly on your screen, and is it fun to race them together with others? Do the mirror and the radar warn you early enough?
 
 ## Races, driving with others, and steering wheels
 

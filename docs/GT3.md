@@ -1,0 +1,180 @@
+# A GT3 car
+
+Status: the owner made the decisions in section 8 on 2026-12-26. Nothing is built yet.
+
+## Overview
+
+A second car: a closed racing coupé with a wing, slicks and about 540 hp, as in the GT3 class. One chooses it on the start screen, and drives it alone, against the computer and on a server.
+
+1. **The physics can do it already.** Every value of a car is in its file, downforce included. A rough GT3 car, written for this plan, laps the Falkenbruchring cleanly in 1:33.2. The roadster takes 1:55.7.
+2. **What stands in the way are numbers of the roadster in the code:** in the tyres, ABS, the opponents and the steering by keyboard. They have to come from the car.
+3. **The roadster may change a little.** The players' best times then begin again, which the owner accepts for now. So a fix may simply apply to both cars. All such changes go into step 1, so that this happens once.
+4. **Feel comes before looks.** The owner drives the car with a made-up body first. The model, which is the largest piece, is made once the car's size is settled.
+
+## 1. Where things stand
+
+Read in the code at 559bdd0. Measured on the owner's Mac with stock Rust, in copies outside the repository.
+
+### What works for a second car without a change
+
+| | |
+|---|---|
+| Car file | All of chassis, tyres, engine, gearbox, ABS and traction control. All limits of the reader admit a GT3 car. |
+| Contact and tow | Go by each car's own body |
+| Sound | Takes cylinders (up to 12), engine speeds and torque from the car |
+| Laps and setups | Have a folder for each car |
+| Changing car while the game runs | F5 does it, with the model and the sound |
+| A car without a model | Gets a made-up body, which is open and has no wing |
+
+### What is tied to the roadster
+
+| Where | What | What it does to a GT3 car |
+|---|---|---|
+| `sim/tyre/src/all/rubber.rs` | Tyres must have their full grip at 45 °C outside and 55 °C inside | **A car with slicks that are best from 75 to 95 °C isn't loaded at all** |
+| `sim/aids/src/all/reference.rs` | `MOST_PUSH`: the control unit believes in 15 m/s² at most | **ABS loses the car's speed.** From 200 km/h it stops in 140 m, and locked wheels in 116 m |
+| `sim/racecraft/src/all.rs`, `sim/driver/src/all/practised.rs` | A car is 3.96 m long and 1.74 m wide, and follows with brakes of 5 m/s² | Opponents hit the test's stranger from behind once a race. With the right size they never did. |
+| `game/input/src/all/filter.rs` | `GRIP` 9.4 m/s² | Keys, stick and mouse are held back too early, above all at speed. Read in the code, not tried. |
+| `game/src/racing.rs`, `net`, `server/src/files.rs`, `tools/server/pack` | The opponents' car and the server's is `roadster.car`, and a track has one practised line | No race, no server |
+| `game/src/screens`, `game/src/game.rs` | No choice of a car. The folder of setups stays that of the first car. | Only `--car FILE` |
+| `game/hud/src/all/radar.rs`, `game/src/nearby.rs` | Cars on the radar have the roadster's size | Too small by a sixth |
+| `simlab`, `ci.sh`, `tools/check_setups`, `tools/looks`, `assets/cars/modelling` | One car's file, and expected values for road tyres without downforce | Not tested |
+
+### The rough car, measured
+
+| | Roadster | Rough GT3 car |
+|---|---|---|
+| Mass with driver, power | 1000 kg, 149 kW (200 hp) | 1370 kg, 405 kW (543 hp) |
+| 0 to 100 km/h, top speed | 5.6 s, 246 km/h | 3.7 s, 280 km/h |
+| 200 km/h to rest with ABS | 129 m | 88 m, with the limit of 15 m/s² raised |
+| Steady turn on a plane | 0.96 g | 1.28 g |
+| Most in a bend of the Falkenbruchring | 1.25 g | 2.05 g |
+| Lap by the computer's driver | 115.67 s | 93.21 s, never off the track |
+| `simlab`, checks not met | 0 of 317 | 26, in 4 of the 16 tests that were run. With that limit raised and a slick's temperatures, those 4 had 17. |
+
+What the trials showed:
+
+- **The computer's driver needs no change.** Its cap of 2 g and its 6 rounds for the speed in a bend looked too small for downforce. With 5 g and 60 rounds the lap is no quicker, and working out the plans for a race takes far longer.
+- **Raising `MOST_PUSH` to 40 m/s² repairs the lost speed,** and the roadster still meets all 317 checks of `simlab`. But its reference drives end differently, so `physics check` and `races rules check` ask for new numbers. The players' best times then begin again, and older recordings can't be played.
+- **Twelve rough GT3 cars can race.** With their own size and line, the opponents hit nobody in 4 races of 3 laps, and none left the road. Only the test's stranger, who doesn't look to the side, drove into others, 3 times. `races rude` and 6 races of `races chase` went well. One limit of nine is broken: they change their mind 5.6 times a minute, and 4 are allowed.
+- **A tick** with twelve takes 67 µs instead of 54 µs, so a server can bear it.
+- **The rest of what isn't met** has two kinds. Some expected values are for a car without downforce on road tyres. Others may be real: the brake force swings under ABS, a wheel takes long to roll again, and humps cost the brakes more. Step 2 has to tell them apart.
+
+## 2. The car
+
+**Our own invention,** as the roadster: a front-engined coupé with a V8, wide arches, a splitter and a wing on the boot. No badge, and nothing that recalls a real make. The file is `gt3.car`, and players see "GT3".
+
+| | Starting value | From |
+|---|---|---|
+| Mass | 1370 kg with driver and fuel, 48% on the front axle | About 1,250 kg for the [Porsche 911 GT3 R](https://racing.porsche.com/en-GB/cars/911-gt3-r-992), and an estimated 120 kg for driver and fuel |
+| Size | 4.70 m long, 2.03 m wide, wheelbase 2.70 m | Between that car (2.51 m) and the [BMW M4 GT3 EVO](https://www.bmw-m.com/en_PM/fastlane/motorsport/race-cars/bmw-m4-gt3-evo.html) (5.02 by 2.04 m, 2.92 m) |
+| Engine | V8, 405 kW at 7000 rpm, 600 N m, limit 7800 rpm | 404 kW and 650 N m from 6.3 l for the [Mercedes-AMG GT3](https://mercedes-amg.com/en/mercedes-amg-gt3), 416 kW for the Porsche |
+| Gearbox | 6 gears, sequential, a shift takes 60 ms | Both have 6 gears in sequence. The time is an estimate. |
+| Tyres | Slicks, best from 75 to 95 °C, start at 75 °C | No maker's number found. Other simulations are said to use [65 to 80 °C](https://support.gosetups.gg/hc/en-gb/articles/23222442800018-What-Are-the-Optimal-Tyre-Temperatures-in-ACC) or [70 to 95 °C](https://boxthislap.org/project-motor-racing-gt3-tyre-temperatures-guide-update-1-6-0-1/). |
+| Grip | About 1.5 times the load on the wheel | Estimate |
+| Downforce | 9.2 kN at 250 km/h, 44% in front; drag 0.70 N/(m/s)² | Estimate |
+| Springs and bars, front and rear | 115 and 130 kN/m, 45 and 15 kN/m | Estimate |
+| Brakes | 14 kN m, 70% of it in front | Estimate |
+| Slip that ABS allows, and traction control | 8%, and 4.5% in a turn; 10%, and 7% in a turn | Estimate |
+
+**The estimates are the weak point,** which the owner accepts. I found no published figures for downforce, drag, tyre grip or wheel rates of a GT3 car. The rules of the class balance the cars and change with each season, so there is no single right value either. We tune by what is known, which is power, mass and 0 to 100 km/h in [3.0 s](https://mercedes-amg.com/en/mercedes-amg-gt3), where the rough car takes 3.7 s, and by how it feels to the owner. The car file says of each value whether it is a source, a calculation or an estimate.
+
+## 3. In and out
+
+**In:** the car with its physics, ABS and traction control; choosing it; time trial, laps and ghost; the eight values of a setup, with a steady and a lively one; races against up to 11 opponents in the same car; a server with this car for everybody; a model with a cabin; its sound.
+
+**Out, for now:**
+
+- races with both cars, and classes
+- the wing as a setup value, which comes after the first release
+- downforce that depends on ride height, or that is lost behind another car. So following is easier than in a real GT3 car, since the tow only lowers drag.
+- pit stops, fuel, damage, other tyres, rain
+- liveries, a digital dashboard that works, headlamps that light the road
+
+## 4. Design
+
+### Numbers that come from the car
+
+| Number | Now | Then |
+|---|---|---|
+| Temperature at which tyres have their full grip | 45 and 55 °C | The car's `start_surface` and `start_core`. `garage` overwrites them for its cold start, so it must keep the reference apart. |
+| What the control unit believes in | 15 m/s² | 40 m/s² for all cars, as tried in section 1. No car brakes harder. |
+| Length, width, following distance, distance from the edge | Constants | From the car's `BodyParams` and its `Limits`. The roadster's may come out slightly different from today's. |
+| Grip for steering by keys, stick and mouse | 9.4 m/s² | `CarInfo` gets the grip in a turn at rest and how it grows with the square of the speed. Also length and width, for the radar. |
+
+**The new numbers of the roadster** are written once, at the end of step 1: `physics driving`, `races rules write`, and its practised line. The commit and `NEWS.md` say that best times begin again.
+
+**Kept laps hold a `CarInfo` too** (`game/laps/src/all/head.rs`). The players' old laps stay in the list, although they no longer count as best times. For that, a number that is missing in the file gets the roadster's value, which is one line for each.
+
+### Choosing the car
+
+- **"Car: Roadster / GT3"** at the top of the start screen. It changes the car behind the menu by the way that F5 has: read, upload, swap. The choice is kept as `car = gt3` in the settings.
+- **Everything goes by it:** laps, ghost, setups, race and the title. `Setups` must change its folder with the car, which it doesn't do today.
+- **A list in the code** has file, name and one sentence for each car. A name in `roadster.car` would change the number of the file, and with it the best times.
+- **`--car FILE`** still beats it, for one run.
+
+### Races
+
+- **The opponents drive the player's car.** Their line is practised for one track and one car, so the files become `falkenbruch.roadster.line` and `falkenbruch.gt3.line`. Recordings know a line by its content and not its name, so the new names cost nothing.
+- **`Ring`** is kept for each car. The opponents' look and sound change with it, which today stay those of the first race.
+- **Changes of mind:** the limit of 4 a minute has to hold with the GT3 car too. The limit stays, and the numbers in `racecraft` that depend on speed or brakes are looked at.
+
+### Server
+
+- **`car = gt3` in `server.txt`,** and the roadster without it. One car for everybody, computer's drivers included.
+- **The refusal names the server's car,** and the game then changes to it and asks again. So nobody has to know it before. This changes the packet, which costs nothing, since all need the same version anyway.
+- `tools/server/pack` takes both cars and their lines.
+
+### Model and sound
+
+- **By a script in Blender,** as for the roadster. Fittings, wheels, seats, driver and shade can be used again. New are the skin, roof with glass all round, wing, splitter, roll cage, racing seat and the steering wheel.
+- **The checks in `fit.py` and `convert.py`** take the car as an argument instead of `roadster.car`. The limits stay: 92,000 triangles, wheels to 5 mm, a free view from the driver's eye.
+- **The cockpit camera** gets a roof and pillars around it, so shadows and glass there need a look of their own.
+- **Until then** the made-up body gets a wing and a roof line, so that opponents look like something.
+- **Sound:** a V8 with a louder exhaust and gears that whine. The engine model fires evenly, so the burble of a big American V8 is out.
+
+## 5. Steps
+
+One branch for each step, merged only after the owner agrees. Every step ends with `tools/macos/check`.
+
+| Step | Work | Done when |
+|---|---|---|
+| 1. Free the code of the roadster | The four numbers of section 4 in `sim/tyre`, `sim/aids`, `sim/driver`, `sim/racecraft`, `game/input`; `CarInfo` in `types`; radar | `simlab all`, `check_races` and `check_setups` pass for the roadster, and its lap is within 0.5 s of today's 115.67 s. The new numbers and its line are committed, once. Laps from before are still in the list. A car with slicks loads. |
+| 2. The car | `gt3.car` with a reason for each value; `simlab` works out its expectations with downforce and slicks; a steady and a lively setup | `simlab all` passes for both cars. Each check whose limit differs between them says why. `check_setups` passes for both. |
+| 3. Choosing, and **first test version** | Start screen, setting, setups, laps; the made-up body with a wing | The owner has driven it, and says what to change. Repeat steps 2 and 3 until it feels right. **Then the size is fixed.** |
+| 4. Races and server | Line, `Ring`, opponents' look; the server's `car` | `check_races` keeps all nine limits with both cars. `online.py` joins a server with the other car. **Second test version.** |
+| 5. Model and sound, alongside step 4 | `assets/cars/gt3.py`, `gt3.model`, the voice | First a grey shape for the owner to accept, then the whole. `tools/looks` has pictures of both cars, and the roadster's don't change. **Third test version.** |
+| 6. Finish | `CONVENTIONS.md`, `M4-OPPONENTS.md`, `assets/cars/README.md`, `NEWS.md`, the page on itch.io | Merged. The release and the owner's server need their own go-ahead. |
+
+Steps 1 and 2 come first, one after the other. After step 3, steps 4 and 5 touch different folders and can run at the same time.
+
+**To try in the first test version:** braking from full speed at the end of the straight, with and without ABS. The slow bend at 2150 m, where there is hardly any downforce, against the fast ones at 200 and 1500 m. A lap by keyboard. Does it slide in a way that one can catch? Are the first bends on fresh tyres too easy or too hard?
+
+## 6. Tests
+
+- **Each number of section 4** gets a test with a car that isn't the roadster, since a constant that was forgotten doesn't show with the roadster.
+- **ABS** from 200 and 250 km/h: the control unit's speed is off by 1 m/s at most, and it stops shorter than with locked wheels.
+- **Downforce:** the grip in a turn at 100, 150, 200 and 250 km/h, against a calculation by hand.
+- **A lap in the files of an older version** is read, shown and driven against.
+- **Changing cars** on the start screen, back and forth, and in the middle of loading: the laps, setups and ghost are always those of the car.
+- **Planted bugs,** as in the milestones before: swap the two cars' lines, sizes and folders, and see whether a test notices.
+
+## 7. What to know before
+
+- **Owed on the Linux PC,** as for M3 to M5: `ci.sh` and the proofs, here for `tyre`, `aids`, `sim`, `driver`, `racecraft`, `types`, `input`, `laps`, `wire`, `host`, `guest` and what depends on them. Step 1 changes code with contracts, so this debt grows.
+- **Blender 5.3.0 is on the Mac** since 2026-12-26, at `/Applications/Blender.app/Contents/MacOS/Blender`. That is the version that made the roadster on the Linux PC, so don't update it, and Homebrew has a newer one. Run there, `roadster.py` gives the same shape, to 2·10⁻¹⁹ m, and the converter accepts it. But a few bytes of both files differ, so leave the committed `roadster.glb` and `roadster.model` alone, and make the GT3 car's always on one of the two computers. It took 3 min 44 s.
+- **The branch `t3/increase-track-visual-fidelity`** is being worked on. It may change the pictures of `tools/looks` as well, so whoever merges second has to look at them again.
+- **No test version can join the owner's server,** since the versions differ. `online.py` tries it on the Mac.
+- **The slicks' heat isn't tried out.** Laps were measured with tyres held at one temperature. In the first trials, a tyre that got too hot still had 9% less grip 10 s later, where the test allows 1%.
+
+## 8. Decisions
+
+Made by the owner on 2026-12-26:
+
+1. **The car:** a front-engined V8 coupé, our own invention.
+2. **The first release has all of it:** driving alone, races and the server.
+3. **The wing can be set later,** after the first release.
+4. **The model is made on the Mac.** Blender is installed.
+5. **The roadster's best times may begin again,** so its physics needn't stay the same for now.
+6. **Estimated values are fine** where nothing is published. The test drives decide.
+
+None are open.

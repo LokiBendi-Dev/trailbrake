@@ -1,6 +1,6 @@
 # M4: opponents
 
-Status: draft of 2026-12-24, reviewed and revised the same day. The owner made the decisions in section 8. All steps are built and tested on the Mac, the limits for the races hold there, and what needs the Linux PC is owed. Section 4 says what each step has shown, and where the code differs from this design.
+Status: draft of 2026-12-24, reviewed and revised the same day. The owner made the decisions in section 8. All steps are built and tested on the Mac, the limits for the races hold there, and what needed the Linux PC was done on 2026-12-26, except for two measurements. Section 4 says what each step has shown, and where the code differs from this design.
 
 ## Overview
 
@@ -223,7 +223,7 @@ Steps 1 to 4 come one after the other, and each ends with `ci.sh`, which also pr
 
 **Without the owner and the Linux PC:** the owner can't reach that PC for now, wants to go on without it, and can't drive test versions either. So everything is compiled and tested only with stock Rust on the Mac. Scripted drives, limits and pictures take the place of the test versions, and section 6 lists what only a person can judge.
 
-**Owed on Linux,** before anything here counts as proved or released:
+**Done on the Linux PC on 2026-12-26:** points 1 to 5 and 7, and of point 6 the time of a tick with 12 cars: 67 µs on average and 266 µs in 99.9% of ticks. The slowest took 1004 µs as measured, and 244 µs as the fastest of three tries. `--measure` with 12 cars and `lab cost` are still open. The list as it was:
 
 1. `ci.sh`: it proves every crate again and the new ones for the first time (`sim/driver`, `sim/race`, `sim/race/tape`, `sim/racecraft`), builds the new and changed `BUILD.bazel` files, which nobody has built, and compares both compilers.
 2. The line: whether Rattle's build practises to the same bytes as `content/tracks/falkenbruch.line`.

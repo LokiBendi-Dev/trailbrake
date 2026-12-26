@@ -1,6 +1,6 @@
 # Mirror: what is behind the player
 
-Status: the owner approved the plan on 2026-12-26, and the merge on the same day after the test version. `ci.sh`, the proofs and the tests `gfx_fault`, `gfx_window` and `whole_test` are owed, since they need the Linux PC.
+Status: the owner approved the plan on 2026-12-26, and the merge on the same day after the test version. `ci.sh`, the proofs and the tests `gfx_fault`, `gfx_window` and `whole_test` passed on the Linux PC on 2026-12-26.
 
 ## Overview
 
@@ -113,7 +113,7 @@ One agent, on this branch. Each step ends with `tools/macos/check`.
 
 - **`t3/increase-track-visual-fidelity` changes the same parts.** Its first step only touches shaders and the sky, which doesn't matter here. Its second one rebuilds `backend`, `types` and the scenery, so the mirror should be merged before that begins. Better trees will also cost twice where the mirror shows them.
 - **The test version can't join the owner's server,** which needs the same version. Racing the computer is enough.
-- **Owed on the Linux PC,** as for the radar: `ci.sh`, the proofs, and the tests `gfx_fault` and `gfx_window`, which don't run on the Mac. This change is larger there than the radar was, since it changes `types`, and with it every crate is proved again.
+- **Needed the Linux PC,** and done on 2026-12-26, as for the radar: `ci.sh`, the proofs, and the tests `gfx_fault` and `gfx_window`, which don't run on the Mac. This change is larger there than the radar was, since it changes `types`, and with it every crate is proved again.
 
 ## 6. Decisions
 

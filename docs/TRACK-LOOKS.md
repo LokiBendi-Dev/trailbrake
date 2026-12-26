@@ -1,6 +1,6 @@
 # A track that looks real
 
-Status: approved by the owner on 2026-12-26, with the decisions in section 7. Steps 1 and 2 are in `main`. Step 3 is next, and waits for the owner's word. The proofs of both steps and `ci.sh` are still to run, since they need the Linux PC.
+Status: approved by the owner on 2026-12-26, with the decisions in section 7. Steps 1 and 2 are in `main`. Step 3 is next, and waits for the owner's word. The proofs of both steps and `ci.sh` passed on the Linux PC on 2026-12-26.
 
 ## Overview
 

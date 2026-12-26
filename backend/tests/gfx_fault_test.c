@@ -379,11 +379,11 @@ static void test_headless(void) {
     arm("vkAllocateMemory", 1, UINT32_MAX - 1, VK_ERROR_OUT_OF_DEVICE_MEMORY);
     CHECK(!headless().initialised);
     CHECK(validation_errors() == 0);
-    // The device is lost, in init (the first submission is the white texture) and later.
-    for (uint32_t at = 1; at <= 4; at++) {
+    // The device is lost, in init (its two submissions are the white texture and the empty image of surfaces) and later.
+    for (uint32_t at = 1; at <= 5; at++) {
         arm("vkQueueSubmit2", at, UINT32_MAX - at, VK_ERROR_DEVICE_LOST);
         Result result = headless();
-        CHECK(fired && result.errors > 0 && result.initialised == (at > 1));
+        CHECK(fired && result.errors > 0 && result.initialised == (at > 2));
         CHECK(validation_errors() == 0);
     }
     // A GPU that is stuck for a while: the image is given up, and a later one works.
