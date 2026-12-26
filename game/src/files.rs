@@ -8,7 +8,7 @@ use sim::Car;
 use std::fmt::Display;
 use std::thread::{self, JoinHandle};
 use tb_types::CarInfo;
-use scenery::Piece;
+use scenery::{ImageFile, Piece};
 use track::Track;
 
 /// A valid car with all that the main thread needs of it.
@@ -101,12 +101,41 @@ pub fn start_reading(path: &str, models: &Models) -> Making<Result<NewCar, Strin
     Making { thread: thread::spawn(move || read_car(&path, &models)) }
 }
 
-/// Makes the picture of a track, and gives the track back with it.
-pub fn start_building(track: NewTrack) -> Making<(NewTrack, Vec<Piece>)> {
+/// A track with its picture.
+pub struct Built {
+    pub track: NewTrack,
+    pub pieces: Vec<Piece>,
+    pub images: Vec<ImageFile>,
+}
+
+/// Makes the picture of a track. `images` is the folder of the images that its surfaces are made of.
+pub fn start_building(track: NewTrack, images: &str) -> Making<Built> {
+    let folder = String::from(images);
     Making {
         thread: thread::spawn(move || {
             let pieces = scenery::pieces(&track.track);
-            (track, pieces)
+            Built { track, pieces, images: read_images(&folder) }
         }),
     }
+}
+
+/// Without a good file, what it is for has plain colours.
+fn read_images(folder: &str) -> Vec<ImageFile> {
+    let mut images = Vec::new();
+    if !std::path::Path::new(folder).is_dir() {
+        complain(&format!("there are no images in {folder}, so surfaces are plain"));
+        return images;
+    }
+    for name in ["colour", "normal", "sheet"] {
+        let path = format!("{folder}/{name}.images");
+        let read = match std::fs::read(&path) {
+            Ok(bytes) => ImageFile::read(bytes).map_err(String::from),
+            Err(error) => Err(error.to_string()),
+        };
+        match read {
+            Ok(file) => images.push(file),
+            Err(error) => complain(&format!("no images from {path}, so their surfaces are plain: {error}")),
+        }
+    }
+    images
 }

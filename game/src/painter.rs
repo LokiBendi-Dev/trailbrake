@@ -5,11 +5,12 @@ use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
 use tb_types::{Aids, CarInfo, Finish, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
-use scenery::{Post, post_for};
+use scenery::{ImageFile, Post, post_for};
 use track::Track;
 use view::{Angle, Ghost, Other, Picture, Placed, Viewer, World};
 
 use crate::bodywork::{Body, CarShapes};
+use crate::complain;
 use crate::nearby;
 use crate::online;
 
@@ -333,6 +334,20 @@ pub fn graphics(error: Error) -> String {
 
 pub fn upload(backend: &mut Backend, shape: &Shape) -> Result<Mesh, String> {
     create(backend, shape).map_err(graphics)
+}
+
+/// The world's images. Where the graphics card can't take them, it goes on without.
+pub fn upload_images(backend: &mut Backend, images: Vec<ImageFile>) -> Result<(), String> {
+    for file in &images {
+        match backend.set_images(file.kind, file.side, file.layers, file.blocks()) {
+            Ok(()) => {}
+            Err(error @ (Error::Limit | Error::Graphics)) => {
+                complain(&format!("the graphics card doesn't take the images, so surfaces are plain: {error:?}"));
+            }
+            Err(error) => return Err(graphics(error)),
+        }
+    }
+    Ok(())
 }
 
 fn create(backend: &mut Backend, shape: &Shape) -> Result<Mesh, Error> {

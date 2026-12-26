@@ -1,6 +1,6 @@
 //! The loop of the main thread, which owns the window. The car runs on the thread of `session`.
 
-use crate::files::{stem, Making, NewCar, NewTrack};
+use crate::files::{Built, stem, Making, NewCar, NewTrack};
 use crate::game::{new_tyres, Game};
 use crate::loading::{self, Loaded};
 use crate::options::Options;
@@ -26,7 +26,6 @@ use std::time::{Duration, Instant};
 use store::Store;
 use tb_backend::{Backend, Config, Error, Frame, MouseMode};
 use tb_types::{Command, Event, Phase, Plane, Scene};
-use scenery::Piece;
 
 const WIDTH: u32 = 1280;
 const HEIGHT: u32 = 720;
@@ -41,7 +40,7 @@ const SERVERS_MS: u64 = 500;
 pub fn play(
     options: &Options,
     car: NewCar,
-    track: Option<Making<(NewTrack, Vec<Piece>)>>,
+    track: Option<Making<Built>>,
     store: Store,
     opened: Opened,
     began: Instant,
@@ -75,7 +74,7 @@ fn driven(
     backend: &mut Backend,
     options: &Options,
     car: NewCar,
-    track: Option<Making<(NewTrack, Vec<Piece>)>>,
+    track: Option<Making<Built>>,
     store: Store,
     opened: Opened,
     began: Instant,

@@ -7,6 +7,7 @@
 mod build;
 mod furniture;
 mod ground;
+mod images;
 mod posts;
 mod ribbed;
 mod speed;
@@ -16,6 +17,7 @@ mod trees;
 
 use build::Builder;
 use ground::Stations;
+pub use images::{ImageFile, MOST_BYTES, write_images};
 use math::Vec3;
 pub use posts::{Post, post_for};
 use tb_types::Shape;

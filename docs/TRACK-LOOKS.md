@@ -1,6 +1,6 @@
 # A track that looks real
 
-Status: approved by the owner on 2026-12-26, with the decisions in section 7. Step 1 is built, and waits for the owner's look. Its proofs are still to run, since they need the Linux PC.
+Status: approved by the owner on 2026-12-26, with the decisions in section 7. Step 1 is in `main`, and step 2 is built. The proofs of both and `ci.sh` are still to run, since they need the Linux PC.
 
 ## Overview
 
@@ -131,6 +131,8 @@ If a limit is missed, the trees' distances shrink first, then their shadows in t
 | 7 | **Finish:** levels of quality, a review by an agent that hasn't worked on it, NEWS and the page on itch.io | None | Medium | All limits of section 4 |
 
 - **Step 1, as built:** the shader works the clouds out, also for paint, glass and mirrors, so there is no image of the sky. Two rows of far forest hide where the land pales. The asphalt's shade changes softly instead of from tile to tile. On the M1 Pro, the old and the new shaders took the same time in two pairs of laps: 6.15 and 5.95 ms before, 6.14 and 5.98 ms after. Other work kept that Mac busy, so these times say nothing about the limits in section 4.
+- **Step 2, as built:** images multiply the colours of the corners, and the packer gives each one the same mean, so from afar everything keeps its colour. A trial with four scans of 1024² took 11 MB for colours, roughness and normals. Without images, all is as in step 1, and the track's meshes are the same to the last bit after the move. `Track::parts` is wider than planned: the picture needs the splines, kerbs, strips and walls themselves. Owed on Linux: the backend has one function more, `tb_images_set`, so the verdict's 22 becomes 23, and `backend/tests/platform.sh` checks its arguments there.
+- **For step 3:** a scan with cracks or stains shows at once that it repeats, so choose even ones.
 - **Step 1 stands alone.** It needs no decision but the look, and can go out by itself.
 - **In parallel:** while step 2 is under way, one agent can already model trees and objects. After it, steps 3, 4 and 5 touch different files.
 - **If only half gets done,** do 1 to 4. Step 5 can grow over many releases.

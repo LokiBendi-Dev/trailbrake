@@ -1,14 +1,13 @@
 //! The window while the track's picture is made. It answers to the window system all the time, shows how far things are,
 //! and can be closed.
 
-use crate::files::{self, Making, NewTrack};
-use crate::painter::{graphics, upload};
+use crate::files::{self, Built, Making, NewTrack};
+use crate::painter::{graphics, upload, upload_images};
 use input::Devices;
 use math::Vec3;
 use std::time::Instant;
 use tb_backend::Backend;
 use tb_types::{Camera, Event, Quad, Scene};
-use scenery::Piece;
 use track::Track;
 use view::Placed;
 
@@ -40,7 +39,7 @@ pub struct Loaded {
 pub fn load(
     backend: &mut Backend,
     devices: &mut Devices,
-    making: Making<(NewTrack, Vec<Piece>)>,
+    making: Making<Built>,
 ) -> Result<Option<Loaded>, String> {
     let mut frames = Frames { before: Instant::now(), longest: 0.0, fullscreen: None };
     while !making.is_done() {
@@ -48,7 +47,8 @@ pub fn load(
             return Ok(None);
         }
     }
-    let (track, mut pieces) = making.take()?;
+    let Built { track, mut pieces, images } = making.take()?;
+    upload_images(backend, images)?;
     let count = pieces.len();
     let mut scenery = Vec::new();
     let mut vertices = 0;
@@ -79,8 +79,8 @@ pub fn outline_of(track: &Track) -> Vec<Vec3> {
 }
 
 /// Reads the track before the window opens, and begins with its picture.
-pub fn start(path: &str) -> Result<Making<(NewTrack, Vec<Piece>)>, String> {
-    Ok(files::start_building(files::read_track(path)?))
+pub fn start(path: &str, images: &str) -> Result<Making<Built>, String> {
+    Ok(files::start_building(files::read_track(path)?, images))
 }
 
 struct Frames {

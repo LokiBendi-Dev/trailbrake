@@ -58,7 +58,7 @@ fn main() -> ExitCode {
 fn started(options: &Options, began: Instant) -> Result<(), String> {
     let car = files::read_car(&options.car, &Models::new(&options.cars))?;
     let track = match &options.track {
-        Some(path) => Some(loading::start(path)?),
+        Some(path) => Some(loading::start(path, &options.images)?),
         None => None,
     };
     let report = match &options.task {

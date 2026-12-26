@@ -2,7 +2,7 @@
 //!
 //! A tester's numbers can be compared with ours, since every PC draws the same images, and no monitor holds them up.
 
-use crate::files::{Making, NewCar, NewTrack};
+use crate::files::{Built, Making, NewCar};
 use crate::looks;
 use crate::options::Options;
 use crate::painter::graphics;
@@ -13,7 +13,6 @@ use input::{Filter, Motion, Shifter};
 use sim::{Car, Observer, State};
 use tb_types::{Aids, CarInfo, ControlInput, LapTimes, RawInput, Snapshot, DT};
 use timing::Timer;
-use scenery::Piece;
 use track::Track;
 
 const SIZE: (u32, u32) = (1920, 1080);
@@ -30,7 +29,7 @@ const IMAGES: usize = 50;
 pub fn measure(
     options: &Options,
     car: NewCar,
-    track: Option<Making<(NewTrack, Vec<Piece>)>>,
+    track: Option<Making<Built>>,
 ) -> Result<String, String> {
     let mut stage = Stage::open(options, car, track, options.size.unwrap_or(SIZE))?;
     let (width, height) = stage.size;
