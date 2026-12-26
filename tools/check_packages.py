@@ -74,6 +74,8 @@ RULES = [
     ("game/session", ("sim", "types", "game/input", "game/wheel", "net")),
     # Which laps count, and how the present one compares. It hears of them from the session.
     ("game/laps", ("game/session", "game/store", "sim", *PLAIN)),
+    # What one sees of a track, which may know all that a track is made of.
+    ("game/scenery", ("sim/track", "types", *LOWEST)),
     # It reads a file, whose bytes come through the codec.
     ("game/model/lab", ANY),
     ("game/model", ("sim/codec", "types", *LOWEST)),

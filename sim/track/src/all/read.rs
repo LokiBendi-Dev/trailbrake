@@ -6,7 +6,7 @@
 use super::Track;
 use super::land::Land;
 use super::line::{Cubic, Line, Piece, closed_cubics, length_of, rooms};
-use super::picture::{Forest, Scenery, Stand};
+use super::parts::{Forest, Stand};
 use super::range::{Range, Touching};
 use super::ribs::Ribs;
 use super::surface::{Ground, Kerb, Strip};
@@ -169,7 +169,7 @@ fn build(raw: &Raw) -> Result<Track, TextError> {
     let strips_at = Touching::new(&ranges_of(&ranged), 0.0, count, step);
 
     let walls = walls(raw, &shape, &profile, &rooms, kerb_width)?;
-    let scenery = Scenery { stands: stands(raw, &shape)?, forests: forests(raw, &shape)? };
+    let (stands, forests) = (stands(raw, &shape)?, forests(raw, &shape)?);
 
     let lean = closed_cubics(&profile.lean, step);
     let widths = [closed_cubics(&profile.width[0], step), closed_cubics(&profile.width[1], step)];
@@ -205,7 +205,7 @@ fn build(raw: &Raw) -> Result<Track, TextError> {
         }
     }
     let info = info(raw, &line)?;
-    Ok(Track { info, lay: Ground { line, land, kerbs, strips, kerbs_at, strips_at }, walls, scenery })
+    Ok(Track { info, lay: Ground { line, land, kerbs, strips, kerbs_at, strips_at }, walls, stands, forests })
 }
 
 fn info(raw: &Raw, line: &Line) -> Result<TrackInfo, TextError> {

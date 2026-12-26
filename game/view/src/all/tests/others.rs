@@ -5,7 +5,7 @@ use super::world::{draw_of, eye_of, on_scenery};
 use super::*;
 
 pub(super) const OTHER_BODY: Mesh = Mesh(61);
-const OTHER_GLASS: Mesh = Mesh(62);
+pub(super) const OTHER_GLASS: Mesh = Mesh(62);
 const BLUE: [f32; 3] = [0.1, 0.2, 0.5];
 
 /// A viewer that shows the others in shapes of their own, and the player's car at x = 0.
@@ -250,6 +250,6 @@ fn a_split_car_is_whole() {
     for index in &old.indices {
         let was = old.vertices[*index as usize];
         let is = if was.colour == split.livery { of_livery.next() } else { of_body.next() }.unwrap();
-        assert!((is.position, is.normal, is.surface) == (was.position, was.normal, was.surface));
+        assert!((is.position, is.packed_normal, is.surface) == (was.position, was.packed_normal, was.surface));
     }
 }

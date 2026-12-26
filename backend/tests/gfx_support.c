@@ -136,7 +136,7 @@ static int32_t square_with(const float colour[3], uint32_t surface) {
     for (int i = 0; i < 4; i++) {
         vertices[i] = (TbVertex){
             .position = {0, i & 1 ? 1.0f : -1.0f, i & 2 ? 1.0f : -1.0f},
-            .normal = {-1, 0, 0},
+            .packed_normal = {-32767, 0},
             .colour = {colour[0], colour[1], colour[2]},
             .surface = surface,
         };
@@ -164,7 +164,11 @@ int32_t cube_create(void) {
             vertex.position[axis] = side;
             vertex.position[(axis + 1) % 3] = i & 1 ? 1.0f : -1.0f;
             vertex.position[(axis + 2) % 3] = i & 2 ? 1.0f : -1.0f;
-            vertex.normal[axis] = side;
+            if (axis < 2) {
+                vertex.packed_normal[axis] = side > 0 ? 32767 : -32767;
+            } else if (side < 0) {
+                vertex.packed_normal[0] = vertex.packed_normal[1] = 32767;
+            }
             vertices[face * 4 + i] = vertex;
         }
         const uint32_t corners[] = {0, 1, 2, 2, 1, 3};

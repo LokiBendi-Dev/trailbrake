@@ -10,6 +10,7 @@ rattle_binary(
     proved = False,
     deps = [
         "//backend/tb_backend",
+        "//game/scenery",
         "//sim/elementary",
         "//sim/math",
         "//sim/track",

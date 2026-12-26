@@ -1,5 +1,8 @@
-//! The same text as content/tracks/test-oval.track, since a test reads no files.
+//! Tracks to test on. The tests of `game/scenery` use this file too, through a link.
 
+use super::{Track, Vec3, parse_track};
+
+/// The same text as content/tracks/test-oval.track, since a test reads no files.
 pub(super) const OVAL: &str = "\
 # A small oval to test with, driven anticlockwise. It is an example of the format too, whose sections and columns are
 # in docs/M1B.md. Units are m and rad.
@@ -160,3 +163,79 @@ columns = from, to, side, offset, depth, density
 150, 390, -1, 38, 40, 0.02
 410, 590, -1, 20, 50, 0.02
 ";
+
+pub(super) fn oval() -> Track {
+    parse_track(OVAL).unwrap()
+}
+
+/// The same numbers on every machine.
+pub(super) struct Dice(pub u64);
+
+impl Dice {
+    /// From `low` to `high`.
+    pub(super) fn between(&mut self, low: f64, high: f64) -> f64 {
+        self.0 = self.0.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407);
+        low + (high - low) * ((self.0 >> 33) as f64 / (1u64 << 31) as f64)
+    }
+}
+
+/// A point of the map, `offset` m to the left along the surface.
+pub(super) fn beside(track: &Track, distance: f64, offset: f64) -> Vec3 {
+    let centre = track.centre(distance);
+    centre.position + centre.left * offset
+}
+
+/// A track of two parallel straights, 300 m long and `gap` m apart, that hairpins join. It has other widths, no kerbs
+/// and no walls, unless `more` says so.
+pub(super) fn hairpins(gap: f64, more: &str) -> String {
+    let radius = 0.5 * gap;
+    let mut text = String::from("[track]\nname = Pins\nsector_starts = 200\nstart = 0\n[centreline]\ncolumns = x, y, z\n");
+    for i in 0..30 {
+        text.push_str(&format!("{}, 0, 0\n", i as f64 * 10.0));
+    }
+    for i in 0..8 {
+        let angle = std::f64::consts::PI * i as f64 / 8.0;
+        text.push_str(&format!("{}, {}, 0\n", 300.0 + radius * angle.sin(), radius - radius * angle.cos()));
+    }
+    for i in 0..30 {
+        text.push_str(&format!("{}, {gap}, {}\n", 300.0 - i as f64 * 10.0, if i > 5 && i < 25 { 1.0 } else { 0.0 }));
+    }
+    for i in 0..8 {
+        let angle = std::f64::consts::PI * i as f64 / 8.0;
+        text.push_str(&format!("{}, {}, 0\n", -radius * angle.sin(), radius + radius * angle.cos()));
+    }
+    text.push_str("[profile]\ncolumns = distance, left, right, banking\n0, 5, 6, 0\n");
+    text.push_str(more);
+    text
+}
+
+/// The file without one of its sections.
+pub(super) fn without(text: &str, section: &str) -> String {
+    let mut result = String::new();
+    let mut is_in = false;
+    for line in text.lines() {
+        if line.starts_with('[') {
+            is_in = line == format!("[{section}]");
+        }
+        if !is_in {
+            result.push_str(line);
+        }
+        result.push('\n');
+    }
+    result
+}
+
+pub(super) const KERB: &str = "[kerbs]\ncolumns = from, to, side, width, height, ribs, pitch\n";
+
+/// The oval with ribs all the way round on both sides: over the hill and the finish line, where the banking and the
+/// asphalt's width change, and at every joint.
+pub(super) fn ribbed_oval() -> Track {
+    let rows = "100, 100, 1, 1.2, 0.05, 0.008, 0.45\n30, 30, -1, 1.0, 0.04, 0.01, 0.6\n";
+    parse_track(&format!("{}{KERB}{rows}", without(OVAL, "kerbs"))).unwrap()
+}
+
+/// Kerbs with ribs inside both hairpins, whose radius is 12 m, and across the finish line on the other side.
+pub(super) fn ribbed_pins(ribs: &str) -> Track {
+    let kerbs = format!("{KERB}290, 350, 1, 1.0, 0.05, {ribs}\n630, 670, 1, 1.0, 0.05, {ribs}\n660, 25, -1, 1.5, 0.025, {ribs}\n");
+    parse_track(&hairpins(24.0, &kerbs)).unwrap()
+}

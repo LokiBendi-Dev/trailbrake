@@ -16,7 +16,7 @@ const EDGE: f64 = 1e6;
 
 /// A cubic of the distance since a segment's start.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Cubic {
+pub struct Cubic {
     a: f64,
     b: f64,
     c: f64,
@@ -78,15 +78,15 @@ pub(super) fn closed_cubics(values: &[f64], step: f64) -> Vec<Cubic> {
 }
 
 /// 0 is left and 1 is right, for all that lies on both sides.
-pub(super) const SIGNS: [f64; 2] = [1.0, -1.0];
+pub const SIGNS: [f64; 2] = [1.0, -1.0];
 
-pub(super) fn side_of(offset: f64) -> usize {
+pub fn side_of(offset: f64) -> usize {
     if offset < 0.0 { 1 } else { 0 }
 }
 
 /// About 2 m of the track.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Piece {
+pub struct Piece {
     pub x: Cubic,
     pub y: Cubic,
     pub z: Cubic,
@@ -106,7 +106,7 @@ pub(super) struct Piece {
 
 /// A place on the centreline.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Frame {
+pub struct Frame {
     pub segment: usize,
     /// Since the segment's start in m.
     pub past: f64,
@@ -130,7 +130,7 @@ pub(super) struct Frame {
 
 /// A point beside the centreline.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Found {
+pub struct Found {
     pub at: Frame,
     /// To the left, as seen from above.
     pub across: f64,
@@ -145,7 +145,7 @@ struct Block {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Line {
+pub struct Line {
     pub pieces: Vec<Piece>,
     pub step: f64,
     pub length: f64,

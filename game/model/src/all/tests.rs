@@ -132,9 +132,8 @@ fn triangles_wind_counterclockwise() {
                     let [x, y, z] = shape.vertices[triangle[i] as usize].position;
                     vec3(x as f64, y as f64, z as f64)
                 };
-                let [x, y, z] = shape.vertices[triangle[0] as usize].normal;
                 let out = (corner(1) - corner(0)).cross(corner(2) - corner(0));
-                assert!(out.normalized_or(vec3(0.0, 0.0, 0.0)).dot(vec3(x as f64, y as f64, z as f64)) > 0.98);
+                assert!(out.normalized_or(vec3(0.0, 0.0, 0.0)).dot(shape.vertices[triangle[0] as usize].normal()) > 0.98);
             }
         }
     }
@@ -343,7 +342,7 @@ fn assert_sound(model: &Model) {
     for shape in all_of(&model.parts) {
         assert!(shape.indices.iter().all(|index| (*index as usize) < shape.vertices.len()));
         for vertex in &shape.vertices {
-            assert!(vertex.position.iter().chain(&vertex.normal).chain(&vertex.colour).all(|x| x.abs() <= 10.0));
+            assert!(vertex.position.iter().chain(&vertex.colour).all(|x| x.abs() <= 10.0));
         }
         assert!(mirrored(shape).indices.len() == shape.indices.len());
     }

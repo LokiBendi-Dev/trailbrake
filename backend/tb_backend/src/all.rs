@@ -17,7 +17,7 @@ pub use wheel::{WheelAbout, WheelForce, WheelPort, WheelStats};
 use event::event_of;
 use ffi::{RawConfig, RawEvent};
 use std::marker::PhantomData;
-use tb_types::{Event, Graphics, Mesh, PadId, Scene, Texture, Vertex};
+use tb_types::{Event, Graphics, Images, Mesh, PadId, Scene, Texture, Vertex};
 
 /// How many events cross at a time.
 const EVENT_BATCH: usize = 64;
@@ -238,6 +238,13 @@ impl Backend {
         done(ffi::tb_texture_destroy(texture.0))
     }
 
+    /// Puts these images in place of all of their kind, or takes them away with no layers and no blocks. `tb_backend.h` has
+    /// their form. It waits for the graphics card, so call it while nothing moves. A `Limit` error means that the card can't
+    /// read such images, and `Graphics` that it has no memory for them. Then all stays as it was.
+    pub fn set_images(&mut self, kind: Images, side: u32, layers: u32, blocks: &[u8]) -> Result<(), Error> {
+        done(ffi::tb_images_set(kind as u32, side, layers, blocks))
+    }
+
     /// Waits for the moment to begin the next frame, so that `draw` needn't. Call it before `poll`, and the picture shows
     /// the newest input. `Skipped` means that nobody sees the window. Draw then too, since only that can tell later.
     pub fn wait(&mut self) -> Result<Frame, Error> {
@@ -247,13 +254,15 @@ impl Backend {
 
     /// Draws one frame in the window.
     pub fn draw(&mut self, scene: &Scene) -> Result<Frame, Error> {
-        let code = value(ffi::tb_frame_draw(scene.camera, scene.draws, scene.lines, scene.quads))?;
+        let Scene { camera, draws, lines, quads, mirror, mirror_draws } = *scene;
+        let code = value(ffi::tb_frame_draw(camera, draws, lines, quads, mirror, mirror_draws))?;
         Ok(if code == ffi::SKIPPED { Frame::Skipped } else { Frame::Shown })
     }
 
     /// Draws into `rgba`, which has to have `width * height * 4` bytes. It needs no visible window.
     pub fn draw_offscreen(&mut self, width: u32, height: u32, scene: &Scene, rgba: &mut [u8]) -> Result<(), Error> {
-        done(ffi::tb_draw_offscreen(width, height, scene.camera, scene.draws, scene.lines, scene.quads, rgba))
+        let Scene { camera, draws, lines, quads, mirror, mirror_draws } = *scene;
+        done(ffi::tb_draw_offscreen(width, height, camera, draws, lines, quads, mirror, mirror_draws, rgba))
     }
 
     /// Makes one harmless mistake, which `Stats::validation_errors` then counts if validation works.

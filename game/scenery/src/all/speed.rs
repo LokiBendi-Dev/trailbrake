@@ -1,6 +1,6 @@
 //! Roughly how fast a car goes round, for the rubber on the road and the boards before the corners.
 
-use super::super::line::Line;
+use track::parts::Line;
 use math::clamp;
 
 /// In m/s^2. They suit a light sports car, and only the picture goes by them.

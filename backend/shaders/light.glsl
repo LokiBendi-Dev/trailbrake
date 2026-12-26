@@ -21,9 +21,13 @@ layout(set = 1, binding = 0) uniform Frame {
     mat4 cars[4];     // from a place to each car's axes, from the middle of its underside
     vec4 car_sizes[4]; // half its length, half its width, how much of the sky it hides. One that hides none ends the list
     vec4 texels;      // the size of a texel of each map in m
-    vec4 detail;      // samples in a row for a shadow's edge; 1 if there is grain; bit i says whether map i is there
+    // Samples in a row for a shadow's edge; 1 if there is grain; bit i says whether map i is there; and images of kind i.
+    vec4 detail;
 } frame;
 layout(set = 1, binding = 1) uniform sampler2DArrayShadow shadow_maps;
+layout(set = 1, binding = 2) uniform sampler2DArray colours; // see tb_images_set
+layout(set = 1, binding = 3) uniform sampler2DArray leanings;
+layout(set = 1, binding = 4) uniform sampler2DArray sheets;
 
 float square(float x) {
     return x * x;
@@ -120,24 +124,27 @@ struct Look {
     float coat;   // 1: a clear, smooth layer on top
 };
 
-const Look LOOKS[TB_MATERIAL_COUNT] = Look[](
-    Look(1.00, 0.0, 0.0, 0.0),  // plain
-    Look(1.00, 0.0, 0.0, 0.0),  // glow
-    Look(0.50, 0.0, 0.0, 1.0),  // paint, whose coat does the shining
-    Look(0.48, 0.0, 1.0, 0.0),  // plastic
-    Look(0.75, 0.0, 0.7, 0.0),  // rubber
-    Look(0.32, 1.0, 1.0, 0.0),  // metal
-    Look(0.05, 0.0, 1.0, 0.0),  // glass
-    Look(0.85, 0.0, 0.5, 0.0),  // asphalt
-    Look(0.60, 0.0, 0.9, 0.0),  // line
-    Look(0.50, 0.0, 1.0, 0.0),  // kerb
-    Look(0.88, 0.0, 0.7, 0.0),  // concrete
-    Look(0.95, 0.0, 0.4, 0.0),  // gravel
-    Look(0.90, 0.0, 0.25, 0.0), // grass
-    Look(0.80, 0.0, 0.35, 0.0), // leaves
-    Look(0.45, 0.0, 1.0, 0.0),  // steel
-    Look(1.00, 0.0, 0.0, 0.0)   // sky
-);
+// A `switch` and not an array: MoltenVK copies a constant array for every pixel, which took half of the time of an image.
+Look look_of(uint material) {
+    switch (material) {
+        case TB_MATERIAL_PLAIN: return Look(1.00, 0.0, 0.0, 0.0);
+        case TB_MATERIAL_GLOW: return Look(1.00, 0.0, 0.0, 0.0);
+        case TB_MATERIAL_PAINT: return Look(0.50, 0.0, 0.0, 1.0); // its coat does the shining
+        case TB_MATERIAL_PLASTIC: return Look(0.48, 0.0, 1.0, 0.0);
+        case TB_MATERIAL_RUBBER: return Look(0.75, 0.0, 0.7, 0.0);
+        case TB_MATERIAL_METAL: return Look(0.32, 1.0, 1.0, 0.0);
+        case TB_MATERIAL_GLASS: return Look(0.05, 0.0, 1.0, 0.0);
+        case TB_MATERIAL_ASPHALT: return Look(0.85, 0.0, 0.5, 0.0);
+        case TB_MATERIAL_LINE: return Look(0.60, 0.0, 0.9, 0.0);
+        case TB_MATERIAL_KERB: return Look(0.50, 0.0, 1.0, 0.0);
+        case TB_MATERIAL_CONCRETE: return Look(0.88, 0.0, 0.7, 0.0);
+        case TB_MATERIAL_GRAVEL: return Look(0.95, 0.0, 0.4, 0.0);
+        case TB_MATERIAL_GRASS: return Look(0.90, 0.0, 0.25, 0.0);
+        case TB_MATERIAL_LEAVES: return Look(0.80, 0.0, 0.35, 0.0);
+        case TB_MATERIAL_STEEL: return Look(0.45, 0.0, 1.0, 0.0);
+        default: return Look(1.00, 0.0, 0.0, 0.0);
+    }
+}
 const float COAT_ROUGH = 0.09;
 
 // ---- Shadows ---------------------------------------------------------------------------------
@@ -257,7 +264,7 @@ vec4 glass(vec3 normal, vec3 view, vec3 colour, float open, float sunny, float c
     float mirrored = 2.0 * once / (1.0 + once);
     float to_sun = max(dot(normal, frame.sun.xyz), 0.0);
     vec3 sunlight = frame.sunlight.rgb * sunny;
-    Surface s = Surface(normal, view, colour, open, sunny, LOOKS[TB_MATERIAL_GLASS], curve);
+    Surface s = Surface(normal, view, colour, open, sunny, look_of(TB_MATERIAL_GLASS), curve);
     vec3 own = colour * (sunlight * to_sun + around(normal) * open);
     vec3 light = own * OWN * (1.0 - mirrored) + mirrored * reflected(reflect(-view, normal), s.look.rough) * open
         + sunlight * highlight(s, vec3(0.04), s.look.rough, to_sun, to_view);
@@ -301,6 +308,54 @@ float speckle(uint material, vec3 at, float pixel) {
         default:
             return 1.0;
     }
+}
+
+// ---- Images ----------------------------------------------------------------------------------
+
+// What an image has where it leaves a surface's own colour as it is.
+const float AS_IT_IS = 0.2;
+
+struct Weave {
+    int layer;  // TB_LAYER_*, or -1
+    float size; // how many m an image covers, a power of 2, so that it fits into GRAIN_WORLD
+    float bump; // how much of its slopes counts
+};
+
+Weave weave_of(uint material) { // see look_of
+    switch (material) {
+        case TB_MATERIAL_ASPHALT: return Weave(TB_LAYER_ASPHALT, 4.0, 0.8);
+        case TB_MATERIAL_LINE: return Weave(TB_LAYER_ASPHALT, 4.0, 0.5); // the stones below it
+        case TB_MATERIAL_KERB: return Weave(TB_LAYER_CONCRETE, 4.0, 0.3);
+        case TB_MATERIAL_CONCRETE: return Weave(TB_LAYER_CONCRETE, 4.0, 1.0);
+        case TB_MATERIAL_GRAVEL: return Weave(TB_LAYER_GRAVEL, 2.0, 1.0);
+        case TB_MATERIAL_GRASS: return Weave(TB_LAYER_GRASS, 4.0, 1.0);
+        default: return Weave(-1, 1.0, 0.0);
+    }
+}
+
+// Puts the material's image onto a surface, along the world's axes: straight from above, or from the side onto what
+// stands. `at` is the place in the world, and the next two its change from pixel to pixel. False if there is no image.
+bool woven(uint material, vec3 at, vec3 to_right, vec3 to_below, inout vec3 colour, inout vec3 normal, inout float rough) {
+    Weave weave = weave_of(material);
+    if ((int(frame.detail.w) >> TB_IMAGES_COLOUR & 1) == 0 || weave.layer < 0 || weave.layer >= textureSize(colours, 0).z) {
+        return false;
+    }
+    vec3 size = abs(normal);
+    int x = size.z < 0.5 && size.x > size.y ? 1 : 0, y = size.z < 0.5 ? 2 : 1;
+    vec2 on = vec2(at[x], at[y]) / weave.size;
+    vec2 right = vec2(to_right[x], to_right[y]) / weave.size, below = vec2(to_below[x], to_below[y]) / weave.size;
+    vec4 near = textureGrad(colours, vec3(on, weave.layer), right, below);
+    // The same image eight times as large lies over it, or one would see it repeat.
+    vec3 wide = textureGrad(colours, vec3(on.yx / 8.0, weave.layer), right.yx / 8.0, below.yx / 8.0).rgb;
+    colour *= near.rgb / AS_IT_IS * mix(vec3(1.0), wide / AS_IT_IS, 0.5);
+    rough = near.a;
+    if ((int(frame.detail.w) >> TB_IMAGES_NORMAL & 1) != 0 && weave.layer < textureSize(leanings, 0).z) {
+        vec2 lean = (textureGrad(leanings, vec3(on, weave.layer), right, below).rg * 255.0 - 128.0) / 127.0 * weave.bump;
+        normal[x] += lean.x;
+        normal[y] += lean.y;
+        normal = normalize(normal);
+    }
+    return true;
 }
 
 // ---- The screen ------------------------------------------------------------------------------

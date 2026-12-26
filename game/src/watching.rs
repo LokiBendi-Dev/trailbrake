@@ -10,7 +10,7 @@ use moment::{Car, Moment, Watched};
 use session::OtherCar;
 use std::f64::consts::PI;
 use tb_types::{Event, LapTimes, Snapshot};
-use track::{post_for, Post};
+use scenery::{post_for, Post};
 use view::Shot;
 
 /// Where somebody watches from.
@@ -767,7 +767,7 @@ mod tests {
         let track = track::parse_track(text).unwrap();
         let (fixed, problems) = crate::cameras::parse(&track, include_str!("shipped/falkenbruch.cameras"));
         assert!(problems.is_empty());
-        let posts = track.posts();
+        let posts = scenery::posts(&track);
         for camera in CAMERAS {
             // From on board and flying by hand, it needn't be there.
             if matches!(camera, Camera::Aboard(1 | 2) | Camera::Free) {

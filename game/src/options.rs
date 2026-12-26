@@ -39,7 +39,7 @@ usage: game [OPTION]...
   --data DIR       the player's folder, for the settings and all else that the game keeps: $XDG_DATA_HOME/trailbrake if
                    left out
   --recordings DIR where each drive is recorded: recordings in the player's folder if left out
-  --content DIR    where cars/ and tracks/ are, for what the options above don't name
+  --content DIR    where cars/, tracks/ and images/ are, for what the options above don't name
   --shaders DIR    where the compiled shaders are
   --name NAME      the window's title
   --measure        drive a lap without a window, and say how long the graphics card takes for an image
@@ -90,6 +90,8 @@ pub struct Options {
     /// Of images without a window, in pixels.
     pub size: Option<(u32, u32)>,
     pub car: String,
+    /// The content's folder for the images of the world.
+    pub images: String,
     /// The content's folder for cars.
     pub cars: String,
     /// The files that F5 goes on to, in turn.
@@ -146,6 +148,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         player: None,
         size: None,
         car: String::new(),
+        images: String::new(),
         cars: String::new(),
         compare: Vec::new(),
         track: None,
@@ -281,6 +284,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             },
         }
     }
+    options.images = format!("{content}/images");
     options.cars = format!("{content}/cars");
     options.car = car.unwrap_or(format!("{}/{DEFAULT_CAR}", options.cars));
     if !wants_plane {

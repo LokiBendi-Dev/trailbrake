@@ -6,10 +6,12 @@ use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
 use tb_types::{Aids, CarInfo, Finish, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
-use track::{post_for, Post, Track};
+use scenery::{post_for, ImageFile, Post};
+use track::Track;
 use view::{Angle, Ghost, Other, Picture, Placed, Shot, Viewer, World};
 
 use crate::bodywork::{Body, CarShapes};
+use crate::complain;
 use crate::nearby;
 use crate::online;
 
@@ -64,6 +66,8 @@ pub struct Painter {
     pub style: Style,
     /// The player wants to see the radar.
     pub has_radar: bool,
+    /// The same for the mirror, which is there as long as there are other cars.
+    pub has_mirror: bool,
     /// For viewers of a race.
     captions: Captions,
 }
@@ -96,6 +100,7 @@ impl Painter {
             posts: Vec::new(),
             style: Style { is_mph: false, has_frame_rate: true, throttle: String::new() },
             has_radar: true,
+            has_mirror: true,
             captions: Captions::new(letters),
         };
         painter.own.set_up(&painter.scenery, &painter.outline);
@@ -114,7 +119,7 @@ impl Painter {
 
     /// The track's picture, and points of its centreline for the map. Without any, there is a plane and no map.
     pub fn show_track(&mut self, track: Track, scenery: Vec<Placed>, outline: Vec<Vec3>) {
-        self.posts = track.posts();
+        self.posts = scenery::posts(&track);
         self.track = Some(track);
         self.scenery = scenery;
         self.captions.set_map(&outline);
@@ -257,10 +262,6 @@ impl Painter {
         let beside = post.map(|post| Shot::Beside { eye: post.eye, other: None });
         look.viewer.set_shot(seen.watch.as_ref().map_or(beside, |watch| watch.shot));
         look.viewer.set_absent(seen.watch.as_ref().is_some_and(|watch| watch.is_missing));
-        let picture = match &self.track {
-            Some(track) => look.viewer.look_on(track, previous, latest, *share, camera_time, size),
-            None => look.viewer.look(previous, latest, *share, camera_time, size),
-        };
         look.hud.set_laps(seen.laps, Some(seen.reading.details.laps));
         look.hud.set_race(seen.race);
         look.hud.set_race_view(seen.race_view.clone());
@@ -270,6 +271,16 @@ impl Painter {
         look.hud.set_force(seen.force);
         look.hud.set_style(&self.style);
         look.hud.set_table(seen.table.clone());
+        // Viewers have the graphics in its place.
+        let is_told = seen.watch.as_ref().is_some_and(|watch| watch.told.is_some());
+        let is_there = seen.has_display && !is_told && look.viewer.is_on_car() && self.track.is_some() && !seen.others.is_empty();
+        let has_mirror = self.has_mirror && is_there;
+        look.hud.set_mirror(has_mirror);
+        look.viewer.set_mirror(look.hud.mirror(size));
+        let picture = match &self.track {
+            Some(track) => look.viewer.look_on(track, previous, latest, *share, camera_time, size),
+            None => look.viewer.look(previous, latest, *share, camera_time, size),
+        };
         let eye = look.viewer.eye().unwrap_or(ZERO);
         look.hud.set_tags(online::tags(seen.names, seen.others, *share, &picture.camera, eye, size));
         let quads = match seen.watch.as_ref().and_then(|watch| watch.told.as_ref()) {
@@ -383,6 +394,20 @@ pub fn graphics(error: Error) -> String {
 
 pub fn upload(backend: &mut Backend, shape: &Shape) -> Result<Mesh, String> {
     create(backend, shape).map_err(graphics)
+}
+
+/// The world's images. Where the graphics card can't take them, it goes on without.
+pub fn upload_images(backend: &mut Backend, images: Vec<ImageFile>) -> Result<(), String> {
+    for file in &images {
+        match backend.set_images(file.kind, file.side, file.layers, file.blocks()) {
+            Ok(()) => {}
+            Err(error @ (Error::Limit | Error::Graphics)) => {
+                complain(&format!("the graphics card doesn't take the images, so surfaces are plain: {error:?}"));
+            }
+            Err(error) => return Err(graphics(error)),
+        }
+    }
+    Ok(())
 }
 
 fn create(backend: &mut Backend, shape: &Shape) -> Result<Mesh, Error> {

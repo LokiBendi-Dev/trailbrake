@@ -114,7 +114,7 @@ fn camera(track: &Track, values: [f64; 9]) -> Result<Fixed, String> {
     let mut along = 0.0;
     while along < stretch {
         let at = (from + along) % length;
-        if !track.sees(eye, at) {
+        if !scenery::sees(track, eye, at) {
             return Err(format!("something is between the camera and the car at {at:.0} m"));
         }
         if !camera.shows(track.centre(at).position + UP * CAR) {

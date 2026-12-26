@@ -2,7 +2,7 @@
 
 /// From a distance onwards, past the start line if need be.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct Range {
+pub struct Range {
     /// 0 up to the track's length.
     pub from: f64,
     /// How far it goes on in m. The whole lap has the track's length.
@@ -29,7 +29,7 @@ impl Range {
 
 /// For each segment, the numbers of the ranges that touch it, in their order.
 #[derive(Clone, Debug)]
-pub(super) struct Touching {
+pub struct Touching {
     /// Where each segment's numbers begin in `numbers`, and then where the last one's end.
     starts: Vec<u32>,
     numbers: Vec<u32>,

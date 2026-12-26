@@ -52,7 +52,7 @@ _Static_assert(sizeof(TbStats) == 88, "TbStats");
 _Static_assert(sizeof(TbWheelAxes) == 24, "TbWheelAxes");
 _Static_assert(sizeof(TbWheelAbout) == 92, "TbWheelAbout");
 _Static_assert(sizeof(TbWheelStats) == 48, "TbWheelStats");
-_Static_assert(sizeof(TbVertex) == 40 && offsetof(TbVertex, surface) == 9 * sizeof(float), "TbVertex");
+_Static_assert(sizeof(TbVertex) == 40 && offsetof(TbVertex, packed_normal) == 8 * sizeof(float), "TbVertex");
 _Static_assert(sizeof(TbLineVertex) == 7 * sizeof(float), "TbLineVertex");
 _Static_assert(sizeof(TbCamera) == 192 * sizeof(float), "TbCamera");
 _Static_assert(sizeof(TbDraw) == 88 && offsetof(TbDraw, mesh) == 20 * sizeof(float), "TbDraw");
@@ -162,6 +162,15 @@ static bool valid_camera(const TbCamera *camera) {
     return all_finite(camera, sizeof(TbCamera) / sizeof(float)) && within_one(camera->light.haze_density);
 }
 
+static bool valid_draws(const TbDraw *draws, size_t count) {
+    for (size_t i = 0; i < count; i++) {
+        const TbDraw *draw = &draws[i];
+        if ((draw->flags & ~TB_DRAW_ALL_FLAGS) != 0 || (draw->flags & TB_DRAW_SEE_THROUGH) == TB_DRAW_SEE_THROUGH
+            || !all_finite(draw, offsetof(TbDraw, mesh) / sizeof(float))) return false;
+    }
+    return true;
+}
+
 // Checks all of a scene but its handles, and replaces the addresses of empty slices by null. The other
 // ranges in the header that go beyond "finite", such as a sun direction of unit length, only affect
 // colours, so they are not enforced.
@@ -169,17 +178,17 @@ static bool valid_scene(TbScene *scene) {
     if (scene->camera == NULL
         || !valid_slice(scene->draws, scene->draw_count, TB_MAX_DRAWS)
         || !valid_slice(scene->lines, scene->line_vertex_count, TB_MAX_LINE_VERTICES)
-        || !valid_slice(scene->quads, scene->quad_count, TB_MAX_QUADS)) return false;
+        || !valid_slice(scene->quads, scene->quad_count, TB_MAX_QUADS)
+        || !valid_slice(scene->mirror_draws, scene->mirror_draw_count, TB_MAX_DRAWS)) return false;
     if (scene->draw_count == 0) scene->draws = NULL;
     if (scene->line_vertex_count == 0) scene->lines = NULL;
     if (scene->quad_count == 0) scene->quads = NULL;
+    if (scene->mirror_draw_count == 0) scene->mirror_draws = NULL;
 
-    if (!valid_camera(scene->camera)) return false;
-    for (size_t i = 0; i < scene->draw_count; i++) {
-        const TbDraw *draw = &scene->draws[i];
-        if ((draw->flags & ~TB_DRAW_ALL_FLAGS) != 0 || (draw->flags & TB_DRAW_SEE_THROUGH) == TB_DRAW_SEE_THROUGH
-            || !all_finite(draw, offsetof(TbDraw, mesh) / sizeof(float))) return false;
-    }
+    if (!valid_camera(scene->camera) || !valid_draws(scene->draws, scene->draw_count)
+        || !valid_draws(scene->mirror_draws, scene->mirror_draw_count)) return false;
+    // The graphics part decides by the image's size whether its place is in there.
+    if (scene->mirror != NULL && !valid_camera(&scene->mirror->camera)) return false;
     for (size_t i = 0; i < scene->quad_count; i++) {
         const TbQuad *quad = &scene->quads[i];
         if (quad->flags != 0 || !all_finite(quad, offsetof(TbQuad, texture) / sizeof(float))) return false;
@@ -446,7 +455,7 @@ int32_t tb_mesh_create(const TbVertex *vertices, size_t vertex_count,
         || index_count == 0 || !valid_slice(indices, index_count, TB_MAX_INDICES)
         || index_count % 3 != 0) return TB_ERR_ARGUMENT;
     for (size_t i = 0; i < vertex_count; i++) {
-        if (!all_finite(&vertices[i], offsetof(TbVertex, surface) / sizeof(float))) return TB_ERR_ARGUMENT;
+        if (!all_finite(&vertices[i], offsetof(TbVertex, packed_normal) / sizeof(float))) return TB_ERR_ARGUMENT;
     }
     return tb_gfx_mesh_create(vertices, vertex_count, indices, index_count);
 }
@@ -481,14 +490,38 @@ int32_t tb_texture_destroy(int32_t texture) {
     return tb_gfx_texture_destroy(texture);
 }
 
+// How many bytes a layer of tb_images_set has. For a power of 2 up to TB_MAX_IMAGE_SIDE it is below 2^25.
+static size_t layer_bytes(uint32_t side) {
+    size_t bytes = 0;
+    for (uint32_t pixels = side; pixels > 0; pixels /= 2) {
+        const size_t across = (pixels + 3) / 4;
+        bytes += across * across * 16;
+    }
+    return bytes;
+}
+
+// Any thread: `admit`. Any arguments: the side and the layers are limited before they are multiplied, to less than 2^31,
+// and tie the length of the slice, so the graphics part reads exactly the slice. Any bytes are valid blocks.
+int32_t tb_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8_t *blocks, size_t blocks_len) {
+    int32_t refused = admit();
+    if (refused != TB_OK) return refused;
+    if (kind >= TB_IMAGE_KINDS || layers > TB_MAX_IMAGE_LAYERS) return TB_ERR_ARGUMENT;
+    if (layers == 0) return blocks_len == 0 ? tb_gfx_images_set(kind, 0, 0, NULL, 0) : TB_ERR_ARGUMENT;
+    if (side < 4 || side > TB_MAX_IMAGE_SIDE || (side & (side - 1)) != 0
+        || blocks == NULL || blocks_len != layers * layer_bytes(side)) return TB_ERR_ARGUMENT;
+    return tb_gfx_images_set(kind, side, layers, blocks, blocks_len);
+}
+
 // Any thread: `admit`. Any arguments: `valid_scene` limits every count and checks every pointer,
 // float and flag; the graphics part checks the handles. TB_ERR_STATE without a window.
 int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_count,
                       const TbLineVertex *lines, size_t line_vertex_count,
-                      const TbQuad *quads, size_t quad_count) {
+                      const TbQuad *quads, size_t quad_count,
+                      const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count) {
     int32_t refused = admit();
     if (refused != TB_OK) return refused;
-    TbScene scene = { camera, draws, draw_count, lines, line_vertex_count, quads, quad_count };
+    TbScene scene = { camera, draws, draw_count, lines, line_vertex_count, quads, quad_count,
+                      mirror, mirror_draws, mirror_draw_count };
     if (!valid_scene(&scene)) return TB_ERR_ARGUMENT;
     if (tb_platform_window() == NULL) return TB_ERR_STATE;
     return tb_gfx_frame(&scene);
@@ -508,10 +541,12 @@ int32_t tb_draw_offscreen(uint32_t width, uint32_t height, const TbCamera *camer
                           const TbDraw *draws, size_t draw_count,
                           const TbLineVertex *lines, size_t line_vertex_count,
                           const TbQuad *quads, size_t quad_count,
+                          const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
                           uint8_t *rgba, size_t rgba_len) {
     int32_t refused = admit();
     if (refused != TB_OK) return refused;
-    TbScene scene = { camera, draws, draw_count, lines, line_vertex_count, quads, quad_count };
+    TbScene scene = { camera, draws, draw_count, lines, line_vertex_count, quads, quad_count,
+                      mirror, mirror_draws, mirror_draw_count };
     if (!valid_image(width, height, TB_MAX_OFFSCREEN_SIDE, rgba, rgba_len) || !valid_scene(&scene)) {
         return TB_ERR_ARGUMENT;
     }

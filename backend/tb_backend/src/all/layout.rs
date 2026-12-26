@@ -5,12 +5,14 @@ use super::ffi::{RawConfig, RawEvent};
 use super::stats::Stats;
 use super::wheel::{RawAbout, WheelStats};
 use std::mem::{offset_of, size_of};
-use tb_types::{AllWheelAxes, Camera, Draw, Light, LineVertex, Material, Quad, Quality, Vertex, WheelAxes};
+use tb_types::{
+    AllWheelAxes, Camera, Draw, Images, Light, LineVertex, Material, Mirror, Quad, Quality, Vertex, WheelAxes,
+};
 
 /// Each struct's size, then its fields' offsets, and in the end the flags and the materials, in the order of `layout.c`.
 ///
 /// A constant, since `offset_of!` in a function has no proof.
-pub const LAYOUT: [usize; 123] = [
+pub const LAYOUT: [usize; 131] = [
     size_of::<RawConfig>(),
     offset_of!(RawConfig, width),
     offset_of!(RawConfig, height),
@@ -65,8 +67,9 @@ pub const LAYOUT: [usize; 123] = [
     offset_of!(WheelStats, send_every),
     size_of::<Vertex>(),
     offset_of!(Vertex, position),
-    offset_of!(Vertex, normal),
     offset_of!(Vertex, colour),
+    offset_of!(Vertex, place),
+    offset_of!(Vertex, packed_normal),
     offset_of!(Vertex, surface),
     size_of::<LineVertex>(),
     offset_of!(LineVertex, position),
@@ -108,6 +111,9 @@ pub const LAYOUT: [usize; 123] = [
     offset_of!(Camera, view_projection),
     offset_of!(Camera, clear_colour),
     offset_of!(Camera, light),
+    size_of::<Mirror>(),
+    offset_of!(Mirror, camera),
+    offset_of!(Mirror, place),
     Draw::MAPS[0] as usize,
     Draw::MAPS[1] as usize,
     Draw::MAPS[2] as usize,
@@ -115,6 +121,7 @@ pub const LAYOUT: [usize; 123] = [
     Draw::GHOST as usize,
     Draw::GLASS as usize,
     Draw::MAPS[3] as usize,
+    Draw::LEAVES as usize,
     Material::Plain as usize,
     Material::Glow as usize,
     Material::Paint as usize,
@@ -134,4 +141,7 @@ pub const LAYOUT: [usize; 123] = [
     Quality::Low as usize,
     Quality::Medium as usize,
     Quality::High as usize,
+    Images::Colour as usize,
+    Images::Normal as usize,
+    Images::Sheet as usize,
 ];
