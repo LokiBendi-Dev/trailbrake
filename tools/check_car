@@ -24,6 +24,7 @@ start lab $lab all "$car"
 start lab-live $lab all "$car@live"
 start laps bazel-bin/simlab/lap/lap content/tracks/falkenbruch.track car "$car" check line "$out/falkenbruch.line"
 start wheel bazel-bin/simlab/wheel/wheel_lab check "$car"
+start opponents tools/check_races bazel-bin/simlab/race/races --few "$(basename "$car" .car)"
 start kerbs bazel-bin/simlab/kerbs/kerbs check "$car"
 
 failed=0

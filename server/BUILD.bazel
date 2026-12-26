@@ -5,6 +5,8 @@ rattle_binary(
     name = "server",
     const_eval = True,
     o3 = True,
+    # Its list of cars has to be that of the game.
+    test_deps = ["//game/settings"],
     deps = [
         "//net/host",
         "//net/link",

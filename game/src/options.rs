@@ -1,6 +1,7 @@
 //! The command line.
 
-use crate::cars::{Cars, COMMON};
+use crate::cars::Cars;
+use crate::racing::line_of;
 use crate::script::Script;
 use session::NewTyres;
 use settings::{Setting, Values};
@@ -161,7 +162,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         size: None,
         images: String::new(),
         cars: String::new(),
-        garage: Cars::new("", None, Vec::new()),
+        garage: Cars::new("", None, Vec::new(), |_| false),
         track: None,
         shaders: String::from("bazel-bin/backend/shaders"),
         name: String::from("Trailbrake"),
@@ -307,10 +308,13 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
     }
     options.images = format!("{content}/images");
     options.cars = format!("{content}/cars");
-    options.garage = Cars::new(&options.cars, car, compared);
     if !wants_plane {
         options.track = track.or(DEFAULT_TRACK.map(|file| format!("{content}/tracks/{file}")));
     }
+    let on = options.track.as_deref();
+    options.garage = Cars::new(&options.cars, car, compared, |car| {
+        on.is_some_and(|track| std::path::Path::new(&line_of(track, car)).is_file())
+    });
     options.race = opponents.map(|count| RaceOptions {
         opponents: count,
         laps,
@@ -353,11 +357,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
 impl Options {
     /// The number of the car to begin with.
     pub fn first_car(&self, values: &Values) -> usize {
-        if let Some(given) = self.garage.given() {
-            return given;
-        }
-        // Nobody drives another one there so far.
-        if self.watch || self.join.is_some() { COMMON } else { values.choice(Setting::Car) }
+        self.garage.given().unwrap_or(values.choice(Setting::Car))
     }
 }
 

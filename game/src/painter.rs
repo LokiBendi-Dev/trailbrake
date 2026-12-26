@@ -50,7 +50,7 @@ pub struct Painter {
     own: Look,
     /// Of another drive's car, which a page shows in its place.
     guest: Option<Look>,
-    /// Of the opponents, if they don't look like the session's car.
+    /// Of the opponents of a car that isn't theirs. It stays for all later races with such a car.
     rivals: Option<Look>,
     letters: Texture,
     world: World<Mesh>,
@@ -154,17 +154,16 @@ impl Painter {
         self.discard(backend, old)
     }
 
-    /// What the other cars look like from now on: like this, which stays for all later races, or like the session's car.
-    pub fn show_rivals(&mut self, look: Option<Look>) {
-        if look.is_some() {
-            self.rivals = look;
-        }
-        let shapes = self.rivals.as_ref().unwrap_or(&self.own).meshes.clone();
-        self.own.viewer.set_other_shapes(shapes);
+    /// What other cars look like that aren't the session's.
+    pub fn keep_rivals(&mut self, look: Look) {
+        self.rivals = Some(look);
     }
 
-    pub fn has_rivals(&self) -> bool {
-        self.rivals.is_some()
+    /// The other cars look like the session's from now on, or else like what `keep_rivals` got, if that is there.
+    pub fn show_rivals(&mut self, are_like_own: bool) {
+        let look = if are_like_own { &self.own } else { self.rivals.as_ref().unwrap_or(&self.own) };
+        let shapes = look.meshes.clone();
+        self.own.viewer.set_other_shapes(shapes);
     }
 
     /// Shows another drive's car from now on. The session's keeps its place.

@@ -4,11 +4,14 @@
 use crate::files::stem;
 use settings::CARS;
 
-/// The one that the computer's drivers and the servers have so far.
+/// The one that the computer's drivers have against a car that nobody has practised with, and that stands in for one that
+/// can't be read.
 pub const COMMON: usize = 0;
 
 pub struct Cars {
     paths: Vec<String>,
+    /// Whether the track has a practised line for it, so that the computer's drivers can drive it.
+    are_practised: Vec<bool>,
     /// Of `--car`.
     given: Option<usize>,
     /// Of `--compare`, in turn.
@@ -16,12 +19,18 @@ pub struct Cars {
 }
 
 impl Cars {
-    /// `folder` is the content's for cars.
-    pub fn new(folder: &str, given: Option<String>, compared: Vec<String>) -> Cars {
+    /// `folder` is the content's for cars. `is_practised` says whether the track has a line for the car with this path.
+    pub fn new(
+        folder: &str,
+        given: Option<String>,
+        compared: Vec<String>,
+        is_practised: impl Fn(&str) -> bool,
+    ) -> Cars {
         let paths = CARS.iter().map(|car| format!("{folder}/{}.car", car.file)).collect();
-        let mut cars = Cars { paths, given: None, compared: Vec::new() };
+        let mut cars = Cars { paths, are_practised: Vec::new(), given: None, compared: Vec::new() };
         cars.given = given.map(|path| cars.number_of(path));
         cars.compared = compared.into_iter().map(|path| cars.number_of(path)).collect();
+        cars.are_practised = cars.paths.iter().map(|path| is_practised(path)).collect();
         cars
     }
 
@@ -68,6 +77,17 @@ impl Cars {
         number < CARS.len()
     }
 
+    /// The one that the computer's drivers have against this car: the same if they have practised with it on this track, or
+    /// else the common one. `None` if they haven't practised with that either.
+    pub fn rivals_of(&self, number: usize) -> Option<usize> {
+        [number, COMMON].into_iter().find(|car| self.are_practised.get(*car) == Some(&true))
+    }
+
+    /// The one that a server names, which always comes with the game.
+    pub fn named(&self, name: &str) -> Option<usize> {
+        CARS.iter().position(|car| car.file == name)
+    }
+
     /// The one that F5 goes on to: the next one of `--compare`, or else back to `base`, which the player has chosen.
     pub fn after(&self, number: usize, base: usize) -> usize {
         let next = self.compared.iter().position(|car| *car == number).map_or(0, |at| at + 1);
@@ -85,7 +105,9 @@ mod tests {
 
     fn cars(given: &str, compared: &[&str]) -> Cars {
         let given = if given.is_empty() { None } else { Some(String::from(given)) };
-        Cars::new("content/cars", given, compared.iter().map(|path| String::from(*path)).collect())
+        // The GT3 and one from elsewhere have a line.
+        let is_practised = |path: &str| !path.contains("fast") && !path.contains("b.car");
+        Cars::new("content/cars", given, compared.iter().map(|path| String::from(*path)).collect(), is_practised)
     }
 
     #[test]
@@ -94,7 +116,20 @@ mod tests {
         assert!(cars.count() == 3 && cars.given() == Some(1) && cars.compared == [2, COMMON, 2]);
         assert!(cars.name(1) == "GT3" && cars.stem(1) == "gt3" && cars.name(2) == "fast");
         assert!(cars.is_shipped(1) && !cars.is_shipped(2));
-        assert!(cars.path(COMMON) == crate::racing::opponents_car("content/cars"));
+        assert!(cars.named("gt3") == Some(1) && cars.named("roadster") == Some(0) && cars.named("fast").is_none());
+    }
+
+    /// It goes by the lines that are there, and not by which cars come with the game.
+    #[test]
+    fn the_opponents_have_a_car_that_they_have_practised_with() {
+        let rivals = |lines: &'static [&str]| {
+            let is_practised = move |path: &str| lines.contains(&stem(path));
+            let cars = Cars::new("content/cars", Some(String::from("mine/own.car")), Vec::new(), is_practised);
+            [0, 1, 2].map(|number| cars.rivals_of(number))
+        };
+        assert!(rivals(&["roadster", "gt3"]) == [Some(0), Some(1), Some(0)]);
+        assert!(rivals(&["roadster", "own"]) == [Some(0), Some(0), Some(2)]);
+        assert!(rivals(&["gt3"]) == [None, Some(1), None] && rivals(&[]) == [None; 3]);
     }
 
     #[test]

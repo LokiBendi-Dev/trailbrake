@@ -4,7 +4,7 @@ Each release has a section here, the newest first, written for the people who te
 
 ## A second car, and best times begin again
 
-- **A GT3 car.** Choose it at the top of the start screen. It has slicks, a V8 and a wing that presses it down harder the faster it goes. Laps, the ghost and setups are kept for each car. You can race it against the computer's roadsters. On a server there is only the roadster so far. Its body is a stand-in for now.
+- **A GT3 car.** Choose it at the top of the start screen. It has slicks, a V8 and a wing that presses it down harder the faster it goes. Laps, the ghost and setups are kept for each car. The computer's drivers race you in the same car, whichever you choose. A server can have it too: with `car = gt3` in `server.txt`, everybody drives it, and your game changes to it by itself when you join. Its body is a stand-in for now.
 - **Your best times begin again,** since the car drives a little differently: ABS and traction control now follow it better when it brakes hard. Your old laps stay in the list, and the best of them is your ghost until there is a new one.
 - Drives and races recorded with an older version can't be played any more. Everybody needs the new version, servers too.
 

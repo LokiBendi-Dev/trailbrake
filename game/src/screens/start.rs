@@ -2,7 +2,6 @@
 
 use super::sample::Sample;
 use super::{controls, laps, plain, setups, side, Screen, Step};
-use crate::cars::COMMON;
 use crate::game::Game;
 use menu::{Answer, Id, Item, Kind, Page};
 use settings::Sheet;
@@ -57,16 +56,17 @@ fn car(game: &Game) -> Item {
 pub(super) fn page(game: &Game) -> Page {
     let mut items = vec![car(game), Item::button(DRIVE, "Drive")];
     if game.options.track.is_some() {
-        let is_common = game.chosen_car() == COMMON;
-        let race = if is_common {
-            "Against up to 11 opponents."
+        let (garage, car) = (&game.options.garage, game.chosen_car());
+        let rivals = garage.rivals_of(car);
+        let race = if rivals.is_none_or(|rivals| rivals == car) {
+            "Against up to 11 opponents in the same car."
         } else {
-            "Against up to 11 opponents, who all drive the roadster for now."
+            "Against up to 11 opponents, who all drive the roadster, since they haven't practised with this car here."
         };
-        let why_not = if is_common { None } else { Some(String::from("Only the roadster drives there for now.")) };
+        let why_not = if rivals.is_none() { Some(String::from("Nobody has practised on this track.")) } else { None };
         let multiplayer = Item::button(MULTIPLAYER, "Multiplayer").with_help("With others, on a server that anybody can run.");
-        items.push(Item::button(RACE, "Race").with_help(race));
-        items.push(Item { why_not, ..multiplayer });
+        items.push(Item { why_not, ..Item::button(RACE, "Race").with_help(race) });
+        items.push(multiplayer);
     }
     if game.options.has_sample_page {
         items.push(Item::button(SAMPLE, "Another drive"));

@@ -116,7 +116,7 @@ What the trials showed:
 - **A list in the code** has file, name and one sentence for each car. A name in `roadster.car` would change the number of the file, and with it the best times.
 - **`--car FILE`** still beats it, for one run.
 
-**As built in step 3:** the list is `game/settings/src/all/cars.rs`, and `game/src/cars.rs` numbers these cars and those of `--car` and `--compare`. Whoever chooses "Drive" or another page while the car is on its way gets there once it has come, with its last setup, so no drive begins in the wrong car. If a car can't be read, the setting goes back. Until step 4, opponents and servers have the roadster.
+**As built in step 3:** the list is `game/settings/src/all/cars.rs`, and `game/src/cars.rs` numbers these cars and those of `--car` and `--compare`. Whoever chooses "Drive" or another page while the car is on its way gets there once it has come, with its last setup, so no drive begins in the wrong car. If a car can't be read, the setting goes back.
 
 **The body that is made up** has a roof, windows and a wing if the car's grip grows with its speed as only a wing's does (`game/view/src/all/coupe.rs`), and is as long and wide as `CarInfo` says.
 
@@ -133,6 +133,12 @@ What the trials showed:
 - **`car = gt3` in `server.txt`,** and the roadster without it. One car for everybody, computer's drivers included.
 - **The refusal names the server's car,** and the game then changes to it and asks again. So nobody has to know it before. This changes the packet, which costs nothing, since all need the same version anyway.
 - `tools/server/pack` takes both cars and their lines.
+
+**As built in step 4:**
+
+- **The opponents drive the player's car if the track has a line for it,** and else the roadster, so a car from `--car` and one that nobody has practised with yet can race too. If the track has no line for the roadster either, "Race" says why there is none. "Multiplayer" is always open, since the game changes to the server's car anyway.
+- **What depends on the car in `racecraft`:** a car that brakes twice as hard gains and loses twice as many metres by each way through the next seconds. So changing one's mind costs more metres (`Form::vigour`: how much harder than the roadster it brakes at 60 m/s, 1.78 for the GT3), and a driver looks as many times further ahead. At the start, the throttle stays down until past the car's own first shift. For the roadster all three are what they were, to the last bit, so its races from before still play back.
+- **The names of the server's car and track are in its answer to the first packet,** together with the checksum. The game only goes by the car's so far. A game with another car becomes a drive alone for a moment, reads the car, and asks once more. It does so once for each attempt to join, so no fault can make it go in circles.
 
 ### Model and sound
 
@@ -192,4 +198,12 @@ Made after the first test drive, on 2026-12-26, when the owner accepted steps 1 
 7. **A looser limit for the roadster's random setups:** braking by key without ABS may take 47 m there. One of them needs 45.6 m, which is 16% more than a good trigger. A stronger key brake would lock a wheel of the GT3 on gravel.
 8. **`check_races` depends on its seed:** the full run breaks one limit with seed 101, as it did before this car with 201 and 501. Step 4 lets it judge several seeds together.
 
-None are open.
+### Decided overnight, for the owner to confirm
+
+On 2026-12-27, while the owner slept, by their wish to go on with what is recommended:
+
+1. **Several seeds together (decision 8):** `check_races` drives 50 races from each of the seeds 101, 201 and 501, 150 in all, with each car. Rates and what may never happen are judged over all 150. The hardest contact and the longest time off the road are the greatest of all races, which grow with their number, so of these the middle one of the three groups counts, and no group may be over twice the limit. The limits are unchanged.
+2. **After a visit to a server with another car, that car stays chosen,** as if the player had chosen it on the start screen. Its setup is the one that they had last for it.
+3. **A car without a practised line races against roadsters,** as a car from `--car` did before, instead of not at all.
+
+None are open besides these.

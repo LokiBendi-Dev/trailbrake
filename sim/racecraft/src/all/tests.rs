@@ -627,11 +627,14 @@ fn a_larger_car_with_better_brakes_has_its_own_form() {
         (tyre.grip_forward, tyre.grip_left) = (1.5, 1.5);
     }
     (other.chassis.downforce_front, other.chassis.downforce_rear) = (0.4, 0.6);
+    other.powertrain.final_ratio *= 0.6;
     let track = || Arc::new(track::parse_track(include_str!("tests/reference.track")).unwrap());
     let circuits = [own, other].map(|car| Circuit::unpractised(track(), &car));
     let [a, b] = [&circuits[0].form, &circuits[1].form];
     assert!((b.length - a.length - 0.7).abs() < 1e-9 && (b.width - a.width - 0.3).abs() < 1e-9);
     assert!(b.follows > 1.2 * a.follows && b.gentle > 1.2 * a.gentle && b.hardest - b.follows > a.hardest - a.follows + 1.0);
+    // What the numbers in m of a decision are for, and until when the throttle is down at the start.
+    assert!(a.vigour == 1.0 && b.vigour > 1.3 && a.launched == 20.0 && b.launched > 1.5 * a.launched);
     // It keeps its sides as far from the edges and from the others.
     let ((right, left), (its_right, its_left)) = (circuits[0].room(0), circuits[1].room(0));
     assert!((its_right - right - 0.15).abs() < 1e-9 && (left - its_left - 0.15).abs() < 1e-9);

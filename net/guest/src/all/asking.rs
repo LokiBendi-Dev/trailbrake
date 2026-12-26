@@ -88,6 +88,8 @@ impl Guest {
                 }
                 if proof.version != self.request.version {
                     self.stage = Stage::Offline(Why::OtherVersion(proof.version.clone()));
+                } else if proof.car != self.request.car {
+                    self.stage = Stage::Offline(Why::OtherCar(proof.car.clone()));
                 } else if proof.content != self.request.content {
                     self.stage = Stage::Offline(Why::OtherContent);
                 } else {

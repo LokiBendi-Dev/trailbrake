@@ -78,7 +78,7 @@ With two cars, the quicker one gained about 4 s a lap on its own, and still sat 
 
 ### The line
 
-`content/tracks/falkenbruch.line` has the offset and the share of grip at each of 1,280 places. `simlab/lap` writes it, for the car as it is in its file, which the setups page calls Standard. It names the track and the car by their hashes.
+`content/tracks/falkenbruch.roadster.line` has the offset and the share of grip at each of 1,280 places. `simlab/lap` writes it, for the car as it is in its file, which the setups page calls Standard. It names the track and the car by their hashes.
 
 - **`ci.sh` and the game both check it:** the hashes, the number of places, and that every number is finite and on the asphalt. The reader is tested with mutated files, as `car_file` is.
 - **The opponents always drive Standard,** since the line and its limits belong to that car. The player drives the setup that they chose. Both are fixed when the race begins.
@@ -226,7 +226,7 @@ Steps 1 to 4 come one after the other, and each ends with `ci.sh`, which also pr
 **Done on the Linux PC on 2026-12-26:** points 1 to 5 and 7, and of point 6 the time of a tick with 12 cars: 67 µs on average and 266 µs in 99.9% of ticks. The slowest took 1004 µs as measured, and 244 µs as the fastest of three tries. `--measure` with 12 cars and `lab cost` are still open. The list as it was:
 
 1. `ci.sh`: it proves every crate again and the new ones for the first time (`sim/driver`, `sim/race`, `sim/race/tape`, `sim/racecraft`), builds the new and changed `BUILD.bazel` files, which nobody has built, and compares both compilers.
-2. The line: whether Rattle's build practises to the same bytes as `content/tracks/falkenbruch.line`.
+2. The line: whether Rattle's build practises to the same bytes as `content/tracks/falkenbruch.roadster.line`.
 3. `races rules check` and the recorded hashes of races, in Rattle's build.
 4. `game/check.sh`, with the race through its pages and the new positions of its keys and clicks, and `tools/looks` on the RTX 3080, which hasn't drawn `grid` and `pack` yet.
 5. `tools/windows/build` and `tools/windows/check`.

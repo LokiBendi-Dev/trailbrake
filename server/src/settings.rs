@@ -9,10 +9,14 @@ pub struct ServerFile {
     pub port: u16,
     /// A file's name in `content/tracks`.
     pub track: String,
+    /// What everybody drives: a file's name in `content/cars`, without its ending.
+    pub car: String,
     pub host: Settings,
 }
 
 const SECTION: &str = "server";
+/// Those that come with the game, since each player needs the same one. The first is the usual one.
+const CARS: [&str; 2] = ["roadster", "gt3"];
 /// A day.
 const MOST_MINUTES: f64 = 1440.0;
 /// Of a code, in characters. A shorter one could be found by trying.
@@ -39,6 +43,8 @@ pub fn parse(text: &str) -> Result<ServerFile, TextError> {
         let has_contact = reader.choice_or(SECTION, "contact", &["yes", "no"], 0) == 0;
 
         let has_opponents = reader.choice_or(SECTION, "opponents", &["yes", "no"], 1) == 0;
+
+        let car = String::from(CARS[reader.choice_or(SECTION, "car", &CARS, 0)]);
 
         let given = reader.words_if(SECTION, "name").unwrap_or(String::from("Trailbrake server"));
         let name = clean_name(&given, MOST_TEXT);
@@ -70,7 +76,7 @@ pub fn parse(text: &str) -> Result<ServerFile, TextError> {
             most_casters,
             caster_code,
         };
-        ServerFile { port, track, host }
+        ServerFile { port, track, car, host }
     })
 }
 
@@ -82,11 +88,21 @@ mod tests {
     fn the_file_that_comes_with_the_server_has_the_usual_values() {
         let shipped = parse(include_str!("server.txt")).unwrap();
         assert_eq!(shipped, parse("").unwrap());
-        assert_eq!((shipped.port, shipped.track.as_str()), (47800, "falkenbruch.track"));
+        assert_eq!((shipped.port, shipped.track.as_str(), shipped.car.as_str()), (47800, "falkenbruch.track", "roadster"));
         assert_eq!((shipped.host.most_players, shipped.host.most_per_address), (12, 4));
         assert_eq!((shipped.host.practice_minutes, shipped.host.race_laps, shipped.host.has_contact), (10, 5, true));
         assert_eq!(shipped.host.opponents, None);
         assert_eq!((shipped.host.most_casters, shipped.host.caster_code), (2, None));
+    }
+
+    /// Whoever adds a car to the game finds this list by it, since the names also have to be those of its files.
+    #[test]
+    fn it_can_have_each_car_of_the_game() {
+        let of_game: Vec<&str> = ::settings::CARS.iter().map(|car| car.file).collect();
+        assert_eq!(of_game, CARS);
+        for car in CARS {
+            assert_eq!(parse(&format!("[server]\ncar = {car}")).unwrap().car, car);
+        }
     }
 
     #[test]
@@ -110,7 +126,7 @@ mod tests {
             "port = 0", "port = 65536", "port = 1.5", "port = x", "most_players = 0", "most_players = 13",
             "most_per_address = 0", "practice_minutes = -1", "race_laps = 0", "race_laps = 1e9", "contact = perhaps",
             "opponents = 5", "strength = 101", "strength = -1", "strength = 1.5",
-            "name =", "name = K\u{e4}the", "track = ../secret", "track =", "password = x",
+            "name =", "name = K\u{e4}the", "track = ../secret", "track =", "car = lorry", "car = gt3.car", "car =", "password = x",
             "most_casters = 5", "most_casters = -1", "caster_code =", "caster_code = seven77", "caster_code = K\u{e4}the 2026",
             "caster_code = short#but not after this", "caster_code = this one is longer than 32 signs, by one",
         ] {
