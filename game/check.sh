@@ -191,8 +191,10 @@ finish aids 22900 1
 jumps=$(sed -n 's/ at tick .*//p' "$out/aids" | tr '\n' ' ')
 [ "$jumps" = "Reset Reload Fault " ] || fail "the jumps were: $jumps"
 # Both start on, and what is switched twice in one frame says nothing.
-[ "$(switches aids ABS)" = "off on off on off on off on off on " ] || fail "ABS went $(switches aids ABS)"
-# After 25 s the script's first switch comes again, which a slow screen still gets to.
+# The script begins again after 24 s. A slow screen still gets to its first switches: traction control after 25 s, and ABS
+# after 27.4 and 27.9 s.
+[[ "$(switches aids ABS)" =~ ^"off on off on off on off on off on "("off "("on ")?)?$ ]] ||
+    fail "ABS went $(switches aids ABS)"
 [[ "$(switches aids "Traction control")" =~ ^"off on off on off on off "("on ")?$ ]] ||
     fail "traction control went $(switches aids "Traction control")"
 # The fault is a jump of its own after the state is spoilt.
@@ -577,7 +579,7 @@ is_set "volume = 90" "by the gamepad"
 { taps 3300:key:81 3350:key:81 3400:key:81 3450:key:81 3500:key:81 3600:key:40 3650:key:81 3700:key:81 3750:key:81 \
       3800:key:79 3850:key:78 \
       3900:key:81 3950:key:79 4000:key:81 4050:key:79 4100:key:81 4150:key:79 4200:key:78 4250:key:78 4300:key:81 4350:key:81 \
-      4400:key:81 4450:key:81 4600:key:40 4800:key:44 5000:key:19 6500:key:30
+      4400:key:81 4450:key:81 4500:key:81 4600:key:40 4800:key:44 5000:key:19 6500:key:30
   printf '%s\n' "5200 key 44 1" "7000 quit 0 0"; } > "$out/by-keys.hands"
 handed by-keys --data "$player" --recordings "$out/recordings"
 finish by-keys 1700
