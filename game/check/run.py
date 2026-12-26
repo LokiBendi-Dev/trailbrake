@@ -69,6 +69,7 @@ class Run:
             # A session of its own, so that Ctrl-C reaches it only through `stop`.
             self.process = subprocess.Popen(command, cwd=TOP, env=environment, stdin=subprocess.DEVNULL, stdout=log,
                                             stderr=subprocess.STDOUT, start_new_session=True)
+        self.asked = time.monotonic()
         own = group_of("self")
         self.group = None
         while self.process.poll() is None and self.group is None:
@@ -80,6 +81,9 @@ class Run:
                 self.group = group
                 load.add(group)
             time.sleep(0.01)
+
+    def has_begun(self):
+        return (self.folder / "began").exists()
 
     def is_over(self):
         if self.process.poll() is None:
@@ -113,6 +117,7 @@ class Check:
         self.chosen, self.environment = chosen, environment
         self.load = Load()
         self.waiting = MOST_WAITING
+        self.has_told = False
         self.failed, self.unmeasured = [], []
         # What was late in each run of a part.
         self.said = {}
@@ -128,6 +133,11 @@ class Check:
 
     def start(self, part, is_beside):
         return Run(part, is_beside, self.environment, self.load)
+
+    def tell_of_waiting(self, run):
+        if not self.has_told and not run.has_begun() and time.monotonic() - run.asked > 5:
+            self.has_told = True
+            print("          waiting for an invisible screen, since another worktree uses them", flush=True)
 
     def judge(self, run):
         """Says how a run went. True if the part has to run again."""
@@ -160,6 +170,8 @@ class Check:
             while waiting or running:
                 while waiting and len(running) < BESIDE:
                     running.append(self.start(waiting.pop(0), True))
+                for run in running:
+                    self.tell_of_waiting(run)
                 for run in [run for run in running if run.is_over()]:
                     running.remove(run)
                     if self.judge(run):
@@ -177,6 +189,7 @@ class Check:
             run = self.start(part, False)
             try:
                 while not run.is_over():
+                    self.tell_of_waiting(run)
                     time.sleep(0.05)
             finally:
                 run.stop()
