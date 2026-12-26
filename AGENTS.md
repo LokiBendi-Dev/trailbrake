@@ -28,9 +28,9 @@ Fast checks are a priority of the owner. Whoever adds or changes a check keeps t
 
 - Before you add a check, say which mistake it would find. If another check finds that already, extend that one or leave it out. Plant the mistake once, to see that the new check notices it.
 - Take the cheapest kind that finds it: a proof or a unit test before a program without a window, and that before a drive in the real game. Drive in real time only to test time itself, such as smooth frames or gaps in the sound.
-- Wait for what should happen, not for a fixed time. Let what is independent run side by side, but run alone what measures time.
-- While you work, run only the checks that your change touches. Run everything once before a merge or a release, and again only what a later change touches.
-- Look into a failure before you repeat the check. Never blame other work on this machine without having measured it.
+- Wait for what should happen, not for a fixed time. Let what is independent run side by side, but run alone what measures time. In `game/check.sh` a part that measures time says `# Alone: REASON.` in its second line, and a script that isn't about time drives with `--fast`.
+- While you work, run only the checks that your change touches, by name: `game/check.sh settings pad`, `ci.sh rig`. `--list` has the names, and `game/check.sh --failed` repeats only what didn't pass. [docs/CONVENTIONS.md](docs/CONVENTIONS.md) has more under "Running the checks". Run everything once before a merge, and before a release with `game/check.sh --release`, which adds a lap in real time, and again only what a later change touches.
+- Look into a failure before you repeat the check. `game/check.sh` measures how busy the PC was, and repeats by itself what a busy one may have spoilt. Never blame other work on this machine without having measured it.
 - Say how long a new check takes. If it adds more than about 10 seconds to `ci.sh` or `game/check.sh`, make room for it elsewhere or ask the owner.
 - Never make a check faster by letting it find less. If it's unclear whether a check is worth its time, or whether one may be dropped, loosened or left out, ask the owner.
 

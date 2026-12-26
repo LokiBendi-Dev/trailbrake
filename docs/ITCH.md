@@ -34,7 +34,7 @@ The page can only be made in a browser that is signed in as StrikeSide, by the o
 ## Each release
 
 1. The agent writes a section at the top of [NEWS.md](NEWS.md), for the players, and merges it.
-2. The agent says which commit of `main` it would release, and shows the owner that section.
+2. The agent runs `game/check.sh --release` on that commit of `main`, since `tools/publish` runs only `ci.sh`. Then it says which commit it would release, and shows the owner that section.
 3. The owner gives the go-ahead, for the release and the post.
 4. The agent runs this in a clean checkout of that commit:
 
