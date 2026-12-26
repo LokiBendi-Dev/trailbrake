@@ -2,6 +2,22 @@
 
 Things that the owner wants to keep in mind. None of them is decided or planned. [PLAN.md](PLAN.md) has what is.
 
+## After the second track, the race rules and the touring car
+
+Noted on 2026-12-26, in the order that was proposed. Those three were being planned that day. What testers say may change the order.
+
+1. **Shared best laps and ghosts.** A table for each track and car, and the ghost of somebody just ahead to race against.
+   - A server could drive each lap again and refuse a made-up time, since the same version gives the same result from the same inputs. But a kept lap holds the car's path and not its inputs ([M2-TIME-TRIAL.md](M2-TIME-TRIAL.md)), so a lap that is sent in would need its recording too.
+   - It needs a service that always runs, and rules for names, personal data and what happens to times when the physics changes.
+2. **Race weekends and championships.** Practice, qualifying and a race, then points over several races, alone or on a server. It builds on the race rules.
+3. **Races with several classes.** Faster and slower cars together. The opponents have to learn to pass and to let by, and blue flags matter more.
+4. **Longer races with strategy.** Fuel, pit stops and a choice of tyres. It needs pit lanes, so a new track should leave room for one.
+5. **Rain and other times of day.** A big step for grip, tyres, opponents and graphics. Best after the new look of the tracks is finished.
+
+**Smaller pieces in between:** the GT3 car's wing as a setup value, and downforce that is lost behind another car, which makes following and passing more realistic.
+
+**Later:** damage, which can frustrate online while it is hard to judge who is to blame for a touch. A bumpy road, below, changes every lap time, so it should come before the shared laps, or together with a planned new start of the times.
+
 ## More of the car's setup
 
 Left out of [M2-SETUP.md](M2-SETUP.md) on 2026-12-23, where the measurements behind the first two are.
