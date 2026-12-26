@@ -184,12 +184,14 @@ pub struct Sectors {
     cars: Vec<CarSectors>,
     /// The quickest of all cars.
     best: [Option<u64>; SPLITS],
-    /// They are those of a race on a server, and not of a practice there.
-    is_of_race: bool,
+    /// Of the server, at the last look.
+    phase: Option<OnlinePhase>,
 }
 
 struct CarSectors {
     number: usize,
+    /// On a server, whose it is.
+    name: String,
     /// How many laps got a time so far.
     laps: u64,
     /// Of the lap that the car is on, and of the one before it.
@@ -207,18 +209,20 @@ impl Sectors {
     /// On a server, before `look`. What was driven before there were pictures of it counts too, as far as the server says.
     pub fn learn(&mut self, board: &Board) {
         // Each practice and each race has bests of its own.
-        let is_of_race = matches!(board.phase, OnlinePhase::Race | OnlinePhase::Results);
-        if is_of_race != self.is_of_race {
-            *self = Sectors { is_of_race, ..Sectors::default() };
+        let has_begun = Some(board.phase) != self.phase && matches!(board.phase, OnlinePhase::Practice | OnlinePhase::Race);
+        if has_begun {
+            self.forget();
         }
+        self.phase = Some(board.phase);
         // Another player may get the place of one who has left.
-        self.cars.retain(|car| board.player(car.number).is_some_and(|entry| entry.timed as u64 >= car.laps));
+        let is_same = |car: &CarSectors, entry: &Entry| entry.name == car.name && entry.timed as u64 >= car.laps;
+        self.cars.retain(|car| board.player(car.number).is_some_and(|entry| is_same(car, entry)));
         for entry in &board.players {
             let number = entry.place as usize;
             if self.cars.iter().any(|car| car.number == number) {
                 continue;
             }
-            let mut car = CarSectors { number, laps: entry.timed as u64, now: Vec::new(), last: Vec::new(), best: [None; SPLITS] };
+            let mut car = CarSectors::new(number, entry.name.clone(), entry.timed as u64);
             for (i, &ticks) in entry.best_sectors.as_slice().iter().enumerate() {
                 car.best[i] = Some(ticks);
                 self.best[i] = Some(self.best[i].map_or(ticks, |best| best.min(ticks)));
@@ -243,8 +247,7 @@ impl Sectors {
 
     fn hear(&mut self, number: usize, details: &Details, counts: bool, did_count: bool) {
         let index = self.cars.iter().position(|car| car.number == number).unwrap_or_else(|| {
-            let (now, last) = (Vec::new(), Vec::new());
-            self.cars.push(CarSectors { number, laps: details.laps, now, last, best: [None; SPLITS] });
+            self.cars.push(CarSectors::new(number, String::new(), details.laps));
             self.cars.len() - 1
         });
         let car = &mut self.cars[index];
@@ -270,6 +273,10 @@ impl Sectors {
 }
 
 impl CarSectors {
+    fn new(number: usize, name: String, laps: u64) -> CarSectors {
+        CarSectors { number, name, laps, now: Vec::new(), last: Vec::new(), best: [None; SPLITS] }
+    }
+
     /// The times of a lap, of which the first ones are known already.
     fn add(&mut self, times: &[u64], best: &mut [Option<u64>; SPLITS], counts: bool) {
         for (i, &ticks) in times.iter().enumerate().take(SPLITS).skip(self.now.len()) {
@@ -566,5 +573,15 @@ mod tests {
         board.phase = OnlinePhase::Practice;
         sectors.learn(&board);
         assert!(sectors.best == [None; SPLITS] && sectors.cars.len() == 1);
+        // Another player at once in the place of one who has left, and a new practice after all have left.
+        sectors.hear(1, &details(0, &[], &[30_000]), true, true);
+        board.players[0].name = String::from("Berta");
+        sectors.learn(&board);
+        assert!(sectors.of(1, None).is_empty() && sectors.best[0] == Some(30_000));
+        for phase in [OnlinePhase::Empty, OnlinePhase::Practice] {
+            board.phase = phase;
+            sectors.learn(&board);
+        }
+        assert!(sectors.best == [None; SPLITS]);
     }
 }

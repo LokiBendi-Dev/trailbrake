@@ -3,9 +3,10 @@
 //! They hear what a driver hears, and all that they can do is to be there. While no driver is, the server rests, and
 //! they get a sign of life each second.
 
+use std::collections::VecDeque;
 use wire::{clean_name, News, Refusal, ToPlayer, MOST_CASTERS, MOST_NAME};
 
-use super::gate::Recent;
+use super::gate::{Recent, PAUSE};
 use super::player::Rate;
 use super::{Address, Host, Leaving, Note};
 
@@ -29,16 +30,27 @@ const SIGN: u64 = 1_000_000;
 const MOST_ENTRIES: usize = 2 * MOST_CASTERS;
 /// After so many wrong codes within that time, even the right one from there has to wait.
 const MOST_WRONG: usize = 5;
+/// More of them aren't remembered, and the oldest goes.
+const MOST_KEPT: usize = 1024;
+
+struct WrongCode {
+    time: u64,
+    home: [u8; 16],
+    /// From the hello.
+    number: u64,
+    code: String,
+}
 
 /// What the server remembers of those who asked for such a place.
 pub(super) struct Door {
     entries: Recent,
-    wrong: Recent,
+    /// The oldest first.
+    wrong: VecDeque<WrongCode>,
 }
 
 impl Door {
     pub(super) fn new() -> Door {
-        Door { entries: Recent::new(64), wrong: Recent::new(1024) }
+        Door { entries: Recent::new(64), wrong: VecDeque::new() }
     }
 
     #[cfg(test)]
@@ -84,7 +96,7 @@ impl Host {
         if self.settings.most_casters == 0 {
             return self.refuse(from, number, Refusal::CastersFull);
         }
-        if let Some(why) = self.objection(&from, code) {
+        if let Some(why) = self.objection(&from, number, code) {
             return self.refuse(from, number, why);
         }
         if !self.may_cast(&from) {
@@ -112,16 +124,26 @@ impl Host {
     }
 
     /// What speaks against this code. Only a wrong one counts, or else a game that keeps asking would never get in.
-    fn objection(&mut self, from: &Address, code: &str) -> Option<Refusal> {
+    fn objection(&mut self, from: &Address, number: u64, code: &str) -> Option<Refusal> {
         let wanted = self.settings.caster_code.as_ref()?;
-        if self.door.wrong.count(self.now, from.home()) >= MOST_WRONG {
+        let (now, home) = (self.now, from.home());
+        self.door.wrong.retain(|wrong| now - wrong.time < PAUSE);
+        let from_there = || self.door.wrong.iter().filter(|wrong| wrong.home == home);
+        // The answer isn't there yet, so the game says the same again. That is no other guess.
+        if from_there().any(|wrong| wrong.number == number && wrong.code == code) {
+            return Some(Refusal::Code);
+        }
+        if from_there().count() >= MOST_WRONG {
             self.counts.too_many += 1;
             return Some(Refusal::TooManyCodes);
         }
         if is_same(code, wanted) {
             return None;
         }
-        self.door.wrong.add(self.now, from.home());
+        if self.door.wrong.len() == MOST_KEPT {
+            self.door.wrong.pop_front();
+        }
+        self.door.wrong.push_back(WrongCode { time: now, home, number, code: String::from(code) });
         Some(Refusal::Code)
     }
 

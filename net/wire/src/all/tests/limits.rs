@@ -91,6 +91,24 @@ fn a_setup_has_only_finite_numbers() {
     }
 }
 
+/// What a caster sends for a code, and a server for a place.
+#[test]
+fn a_code_and_a_place_have_an_end() {
+    let role = Role::Caster("x".repeat(MOST_CODE));
+    let mut bytes = ToServer::Join { number: 1, proof: 2, old: 3, name: String::from("Anna"), role }.write();
+    assert!(ToServer::read(&bytes).is_some());
+    let at = bytes.windows(MOST_CODE).position(|part| part.iter().all(|byte| *byte == b'x')).unwrap();
+    // Its length comes before it, the lowest byte first.
+    assert!(bytes[at - 4] as usize == MOST_CODE);
+    bytes[at - 4] += 1;
+    bytes.insert(at, b'x');
+    assert!(ToServer::read(&bytes).is_none());
+    for (place, is_fine) in [(None, true), (Some(11), true), (Some(12), false), (Some(254), false)] {
+        let accepted = ToPlayer::Accepted { number: 1, connection: 2, place, tick: 3 };
+        assert!(ToPlayer::read(&accepted.write()).is_some() == is_fine);
+    }
+}
+
 /// Each count and number at its end, and one beyond it.
 #[test]
 fn a_board_has_so_many_casters_and_sectors() {

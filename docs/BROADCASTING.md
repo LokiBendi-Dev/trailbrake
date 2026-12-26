@@ -1,6 +1,6 @@
 # Broadcasting: showing a race to others
 
-Status: the owner decided the open questions on 2026-12-26, see section 7. Steps 1 to 3 come first, and then the owner looks again. Steps 1 and 2 are built and merged into `main`, and what they showed stands in sections 8 and 9. **Step 3, the place on the server, is next.** Section 10 says how to go on.
+Status: the owner decided the open questions on 2026-12-26, see section 7. Steps 1 and 2 are in `main`, and sections 8 and 9 say what they showed. **Steps 3 and 4, the place on the server and its review, are built, and the owner looks at them next.** Section 10 says what they showed, and section 11 how to go on. Nothing of the second part is agreed.
 
 ## Overview
 
@@ -18,7 +18,7 @@ Read in the code at eeb95cc.
 
 | | Now |
 |---|---|
-| Watching a race on a server | Only for who comes during one. They take one of the 12 places and have to drive from the next practice on. `T` goes to the next car. |
+| Watching a race on a server | Since step 3 for up to four broadcasters, and for drivers who come during a race |
 | Cameras | Chase, cockpit, bonnet and from above, each fixed to one car. The camera beside the track, with 25 places on the Falkenbruchring that are worked out by lines of sight, works only for a lap that is watched again. |
 | Other cars' data | All there. Each game gets speed, gear, pedals, tyres and place of every car, 31 times a second. |
 | Gaps | `Trail` in `game/src/standings.rs` can give the seconds between any two cars. The display shows two of them. |
@@ -28,7 +28,7 @@ Read in the code at eeb95cc.
 | Races without a person | `sim/racecraft` can drive them, as `simlab` does. The session refuses them. |
 | Sound | Mono. It sounds as if one sat in the followed car, also from a camera far away. Three other engines are heard, within 200 m. |
 | Output | One window. `--film` writes frames for ffmpeg, without sound. |
-| Sector times of others | The server knows them and doesn't send them |
+| Sector times of others | On the board of the server since step 3 |
 
 **How others do it**
 
@@ -284,14 +284,24 @@ Built on 2026-12-26 on a Mac.
 - **Results:** at the end of a race on this computer, the page with the results opens as before and covers the picture. The results for viewers appear on a server, where nothing opens.
 - **Text can be read** at 1280 by 720 after compression to 3 Mbit/s with x264, down to the sector times. That was one picture that moved a little, and no real stream.
 - **Seen on the way:** a post of the scenery at the start line stands in front of the cars for the camera beside the track. The file with the cameras can correct that.
-- **On a server,** lap times come from the server, and sector times and the running lap time are missing until step 3.
 - **Done on 2026-12-26:** `ci.sh` and the proofs, for `game/caption`, `game/canvas`, `game/moment`, `game/session` and `game/hud`.
 
-## 10. How to go on
+## 10. What step 3 showed
 
-- **Next is step 3.** Its rules and cases are in section 4 under "A place on the server", and what has to be shown is in section 5. The owner has agreed to steps 1 to 3 in principle, and to nothing of the second part.
-- **Where it begins:** `net/wire` has the packets, `net/host` the server's places, `net/guest` the player's side, and `server` reads `server.txt`. In the game, `game/src/captions.rs` makes the story that the graphics tell. It has no sector times and no running lap time on a server, because `OtherCar::details` is only filled for a race on this computer.
-- **It changes the packets,** so the game and the server have to be released together. Each release and each change to a server needs the owner's go-ahead.
-- **Then step 4,** the review by somebody who hasn't worked on it, and the owner looks again.
+Built on 2026-12-26 on the Linux PC. `net/wire`, `net/host`, `net/guest`, `server`, `game/session` and the game are proved there as before.
+
+- **A broadcaster joins** on the page "Multiplayer" or with `--broadcast` and `--code`, has no car, and sees everybody's, in practice too. All cameras, graphics and keys of steps 1 and 2 work. While nobody drives, the picture waits at the start line.
+- **Every row of the table** in section 4 has a test on a made-up net. The drivers' cars are the same to the last bit with four broadcasters and without, and none of their inputs comes later.
+- **The times are the server's:** the board says in which tick a lap began, so the running time needs no packets of its own. It also has the sectors of the present, the last and the best lap. A test compares them with the server's clock in every tick of a race.
+- **The code is hidden** in the game's window, since OBS films that, and it is neither saved nor written to a log.
+- **What only the broadcaster has to know** stands in the corner that `I` hides: that the connection is lost, or that nobody is there.
+- **Seen on the way:** in a server's practice, one sees the best of a car's sectors from before one came only as far as they belong to its best lap.
+
+NUMBERS
+
+## 11. How to go on
+
+- **The owner looks at steps 3 and 4 next.** The game and the server have to be released together, since the packets have changed. Each release and each change to a server needs the owner's go-ahead.
+- **The second part,** steps 5 to 10, waits until the owner has agreed to it, best after a real evening with the first one.
 - **Viewers see no mirror,** since the graphics are in its place.
-- **Still owed** from steps 1 and 2: the last points of sections 8 and 9, and the times of the graphics card on a quiet Mac.
+- **Still owed:** filming the window with OBS, by the owner, and the times of the graphics card on a quiet Mac, both from section 8.

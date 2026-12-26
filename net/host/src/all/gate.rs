@@ -11,7 +11,7 @@ const MOST_OF_ALL: u32 = 5000;
 pub(super) const HOMES: usize = 256;
 
 /// Of what `Recent` remembers, in microseconds.
-const PAUSE: u64 = 10_000_000;
+pub(super) const PAUSE: u64 = 10_000_000;
 
 /// For one kind of packet. A single address can't use up what others need, and many made-up ones have to send a lot.
 pub(super) struct Gate {

@@ -616,6 +616,8 @@ fn a_bad_server_does_a_caster_no_harm() {
         assert!(*game.stage() == Online::Online);
         game.take_packets();
         let mut shown = 0;
+        // Then it says that nobody is there, and sends cars all the same.
+        let is_resting = round % 4 == 1;
         for now in 3..1500 {
             let now = now * 1000;
             for _ in 0..2 {
@@ -629,7 +631,8 @@ fn a_bad_server_does_a_caster_no_harm() {
                     game.hear(now, 0, &ToPlayer::Exact(Box::new(kept)).write());
                 }
                 if random.below(8) == 0 {
-                    let mut bytes = Host::new(four(), world(), [1, 2], 0).board().write();
+                    let phase = if is_resting { Phase::Empty } else { Phase::Practice };
+                    let mut bytes = wire::Board { phase, ..Host::new(four(), world(), [1, 2], 0).board() }.write();
                     let at = random.below(bytes.len() as u64) as usize;
                     bytes[at] = random.next() as u8;
                     let version = random.next() as u32;
@@ -668,6 +671,170 @@ fn a_bad_server_does_a_caster_no_harm() {
                 assert!(matches!(ToServer::read(bytes), Some(ToServer::Watch { connection: 9, .. })));
             });
         }
-        assert!(shown > 100, "round {round}: {shown}");
+        assert!(shown > 100 || is_resting, "round {round}: {shown}");
     }
+}
+
+/// Only the connection's number from its own address counts, for staying as well as for leaving.
+#[test]
+fn a_caster_is_known_by_address_and_number() {
+    let mut host = Host::new(four(), world(), [5, 6], 0);
+    let (connection, _) = accepted(ask(&mut host, 0, home(1), 1, 0, with(""))).unwrap();
+    for (from, number) in [(home(1), connection ^ 1), (home(2), connection), (Address { port: 9, ..home(1) }, connection)] {
+        host.hear(3_000_000, from, &ToServer::Watch { connection: number, board: 5 }.write());
+        host.hear(3_000_000, from, &ToServer::Leave { connection: number }.write());
+        let caster = host.casters.iter().flatten().next().unwrap();
+        assert!(caster.heard == 0 && caster.board == 0);
+    }
+    host.hear(3_000_000, home(1), &ToServer::Watch { connection, board: 0 }.write());
+    host.advance(6_000_000);
+    assert!(host.caster_count() == 1);
+    host.hear(6_000_000, home(1), &ToServer::Leave { connection }.write());
+    assert!(host.caster_count() == 0);
+}
+
+#[test]
+fn a_caster_and_who_wants_to_be_one_may_send_so_much() {
+    let mut host = Host::new(locked(), world(), [5, 6], 0);
+    let (connection, _) = accepted(ask(&mut host, 0, home(1), 1, 0, with("falken-2026"))).unwrap();
+    host.take_counts();
+    for _ in 0..300 {
+        host.hear(2_000_000, home(1), &ToServer::Watch { connection, board: 0 }.write());
+    }
+    assert!(host.take_counts().too_many == 100);
+    host.take_packets();
+    for number in 0..60 {
+        let proof = host.keys.proof(&home(2).words(), 0);
+        let join = ToServer::Join { number, proof, old: 0, name: String::from("Eve"), role: with("wrong") };
+        host.hear(2_000_000, home(2), &join.write());
+    }
+    assert!(host.take_packets().len() == 50);
+}
+
+/// Each address of an IPv6 network is as good as any other, so they have their guesses together.
+#[test]
+fn a_network_has_its_guesses_together() {
+    let mut host = Host::new(locked(), world(), [5, 6], 0);
+    let from = |last: u8| {
+        let mut ip = [0; 16];
+        (ip[0], ip[15]) = (0x20, last);
+        Address { ip, port: 7 }
+    };
+    for i in 0..5 {
+        assert!(refusal(ask(&mut host, 0, from(i), i as u64, 0, with("wrong"))) == Some(Refusal::Code));
+    }
+    assert!(refusal(ask(&mut host, 0, from(5), 5, 0, with("falken-2026"))) == Some(Refusal::TooManyCodes));
+    assert!(accepted(ask(&mut host, 0, home(1), 6, 0, with("falken-2026"))).is_some());
+}
+
+/// A game repeats its wish until it hears an answer. Another code with the same number is another guess, though.
+#[test]
+fn a_repeated_code_is_one_guess() {
+    let mut net = Net::new(locked());
+    let far = Weather { delay: 300_000, ..CALM };
+    for _ in 0..4 {
+        let seat = net.ask("Anna", far, home(0), with("falken-2025"));
+        net.run(2 * SECOND);
+        assert!(net.is_offline(seat, Why::Refused(Refusal::Code)));
+        net.seats.clear();
+    }
+    net.ask("Anna", far, home(0), with("falken-2026"));
+    net.run(2 * SECOND);
+    assert!(net.is_online(0));
+    let mut host = Host::new(locked(), world(), [5, 6], 0);
+    for i in 0..5 {
+        assert!(refusal(ask(&mut host, 0, home(1), 1, 0, with(&format!("guess {i}")))) == Some(Refusal::Code));
+    }
+    assert!(refusal(ask(&mut host, 0, home(1), 1, 0, with("guess 5"))) == Some(Refusal::TooManyCodes));
+}
+
+/// Neither side counts in the other one's limits, nor in what a stranger hears.
+#[test]
+fn casters_and_drivers_count_apart() {
+    let mut host = Host::new(Settings { most_casters: 9, most_players: 4, most_per_address: 4, ..settings() }, world(), [5, 6], 0);
+    let here = |port: u16| Address { port, ..home(1) };
+    for i in 0..4 {
+        assert!(accepted(ask(&mut host, 0, here(i), i as u64, 0, with(""))).is_some());
+    }
+    assert!(refusal(ask(&mut host, 0, here(4), 4, 0, with(""))) == Some(Refusal::CastersFull), "there are four places");
+    host.hear(0, home(2), &ToServer::Hello { number: 1, version: String::from("test") }.write());
+    let answer = host.take_packets().last().and_then(|(_, bytes)| ToPlayer::read(bytes));
+    assert!(matches!(answer, Some(ToPlayer::Proof(Proof { players: 0, most_players: 4, .. }))));
+    let driver = Role::Driver([None; 8]);
+    for i in 5..9 {
+        assert!(accepted(ask(&mut host, 0, here(i), i as u64, 0, driver.clone())).is_some());
+    }
+    // Who can't drive goes on broadcasting.
+    assert!(refusal(ask(&mut host, 0, here(0), 9, 0, driver)) == Some(Refusal::Full));
+    assert!(host.caster_count() == 4 && host.player_count() == 4);
+}
+
+/// The server may rest right after any of the news, so that no later tick says that the car has gone.
+#[test]
+fn no_car_stays_when_the_server_rests() {
+    let mut net = Net::new(four());
+    let seat = net.cast("Clara", CALM, "");
+    net.run(6 * SECOND);
+    for turn in 0..32 {
+        let port = turn as u16 + 1;
+        let driver = net.ask("Anna", CALM, Address { port, ..home(7) }, Role::Driver([None; 8]));
+        net.run_until(SECOND, |net| net.guest(seat).others().count() == 1);
+        net.seats[driver].is_frozen = true;
+        // What was under way has arrived by then.
+        net.run(40 + turn);
+        net.host.players[0].as_mut().unwrap().heard = 0;
+        // They come and go too often for one household.
+        net.host.gates = super::super::door::Gates::new();
+        net.run_until(5, |net| net.host.phase() == Phase::Empty);
+        net.run(1200);
+        assert!(net.guest(seat).others().count() == 0 && net.guest(seat).standings().is_empty(), "{turn}");
+    }
+}
+
+#[test]
+fn one_lost_sign_of_life_is_nothing() {
+    let mut net = Net::new(settings());
+    net.cast("Clara", CALM, "");
+    net.run(3 * SECOND);
+    net.seats[0].is_cut = true;
+    for time in 0..4 * SECOND {
+        net.seats[0].is_cut = time < 2 * SECOND;
+        net.pass();
+        assert!(net.is_online(0), "{time}");
+    }
+}
+
+#[test]
+fn a_caster_waits_while_somebody_near_guesses() {
+    let mut net = Net::new(locked());
+    net.ask("Clara", CALM, home(0), with("falken-2026"));
+    net.run(SECOND);
+    net.start_anew();
+    for number in 0..5 {
+        ask(&mut net.host, net.now, Address { port: 9, ..home(0) }, number, 0, with("wrong"));
+    }
+    net.run(8 * SECOND);
+    assert!(!net.is_online(0) && net.host.caster_count() == 0);
+    net.run_until(4 * SECOND, |net| net.is_online(0));
+}
+
+/// A slower lap changes nothing of the best one, and a race begins without any.
+#[test]
+fn the_best_sectors_are_those_of_the_best_lap() {
+    let mut net = Net::new(Settings { practice_minutes: 60, ..settings() });
+    let anna = net.join("Anna", CALM);
+    let entry = |net: &Net| net.host.board().players[0].clone();
+    net.run(SECOND);
+    net.run_until(90 * SECOND, |net| entry(net).best.is_some());
+    let first = entry(&net);
+    net.seats[anna].hands.speed = 14.0;
+    net.run_until(90 * SECOND, |net| entry(net).timed > first.timed);
+    let second = entry(&net);
+    assert!(second.last.is_some_and(|last| last.is_valid && Some(last.ticks) > second.best));
+    assert!(second.best == first.best && second.best_sectors == first.best_sectors && second.last_sectors != first.last_sectors);
+    net.join("Berta", CALM);
+    net.seats.iter_mut().for_each(|seat| seat.guest.set_ready(true));
+    net.run_until(20 * SECOND, |net| net.host.phase() == Phase::Race);
+    let third = entry(&net);
+    assert!(third.best.is_none() && third.best_sectors.as_slice().is_empty() && third.timed == 0);
 }

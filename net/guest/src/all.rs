@@ -559,6 +559,21 @@ impl Guest {
             self.is_ready = false;
         }
         self.board = Some(board);
+        if self.is_at_rest() {
+            self.forget_cars();
+        }
+    }
+
+    /// Nobody drives any more, and maybe no later tick says so.
+    fn forget_cars(&mut self) {
+        self.news = None;
+        self.present.clear();
+        if let Some(next) = self.next.take() {
+            self.spare = Some(next);
+        }
+        if let Some(latest) = &mut self.latest {
+            (latest.others, latest.standings) = (Vec::new(), Vec::new());
+        }
     }
 
     fn hear_news(&mut self, mut news: News) {
@@ -566,6 +581,10 @@ impl Guest {
             return;
         }
         self.counts.news += 1;
+        if self.is_at_rest() {
+            // Some may have been under way for longer than the board.
+            (news.others, news.standings) = (Vec::new(), Vec::new());
+        }
         if let Some(margin) = news.margin {
             self.clock.heard(margin.ticks, margin.first);
         }

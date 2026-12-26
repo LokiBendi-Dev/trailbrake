@@ -176,12 +176,13 @@ mod tests {
             log.note(&Note::Left { place: 1, name: String::from("Eve"), why: Leaving::Goodbye });
             log.note(&Note::CasterJoined { name: String::from("Eve"), from });
             log.note(&Note::CasterLeft { name: String::from("Eve"), why: Leaving::Goodbye });
+            log.note(&Note::CasterBack { name: String::from("Eve") });
         }
-        assert_eq!((log.lines, log.left_out), (70, 990 + 1940));
+        assert_eq!((log.lines, log.left_out), (70, 990 + 2440));
         for _ in 0..1000 {
             log.note(&Note::Phase(Phase::Practice));
         }
-        assert_eq!((log.lines, log.left_out), (200, 990 + 1940 + 870));
+        assert_eq!((log.lines, log.left_out), (200, 990 + 2440 + 870));
         log.begin_minute();
         assert_eq!((log.lines, log.left_out), (0, 0));
     }
