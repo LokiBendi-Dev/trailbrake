@@ -47,6 +47,8 @@ LAB_MISSES = [
     (r"asphalt: 100 km/h comes as soon as by hand", r"^  asphalt, aids", 0, lambda s: s < 5.9, "a longer final drive"),
     (r"asphalt +(?:60|100) km/h: a key needs at most", r"^  asphalt +KMH ", (4, 3), lambda key, best: key < 1.25 * best,
      "the filter is made for the car's own brake balance"),
+    (r"a key needs at most 15% more road than a good trigger", r"^  keyboard +1\.00 ", 1, lambda road: road < 47.0,
+     "with more brake in front the wheels lock sooner, so a key presses less"),
     (r"left grass +60 km/h: a key needs at most", r"^  left grass +60 ", (3, 2), lambda key, best: key < 1.3 * best, "the same"),
     (r"left gravel 100 km/h: a key doesn't lock", r"^  left gravel +100 ", 5, lambda slip: slip > -0.5, "the same"),
     (r"the full brake at \d+ frames", r"^  WHAT .* ", (-2, -1), lambda low, high: low < 0.2 and high < 0.05,
@@ -61,6 +63,7 @@ LAB_MISSES = [
 # What only setups of this car may miss, as in MISSES and LAB_MISSES.
 MISSES_OF = {"gt3": [
     ("abs", r"switched on with locked wheels", MOST, 1.1, "the brake balance isn't the best one"),
+    ("skidpad", r"peak at \d+ km/h", None, 0.1, "the calculation gives a loose car's rear axle a little too little"),
     ("hills", r"full throttle: slides", MOST, 1.1, "a loose car slides further before traction control holds it"),
     ("reverse", r"on a quarter of the brakes", None, 0.25, "with more brake in front, even a quarter locks the front wheels backwards"),
 ]}
