@@ -493,7 +493,7 @@ fn ribs_shake_neither_the_shadows_nor_the_camera() {
 fn a_camera_beside_the_track_looks_after_the_car() {
     let mut viewer = on_scenery();
     let post = vec3(10.0, 20.0, 9.0);
-    viewer.set_post(Some(post));
+    viewer.set_shot(Some(Shot::Beside { eye: post, other: None }));
     let mut sizes = Vec::new();
     // Past the camera, and up to 180 m away. From any angle that the usual camera has.
     for x in [-150.0, -40.0, 0.0, 10.0, 60.0, 190.0] {
@@ -515,7 +515,7 @@ fn a_camera_beside_the_track_looks_after_the_car() {
     }
     // A metre is a third of the way from the middle to the top, wherever the car is.
     assert!(sizes.iter().all(|size| near(*size, 1.0 / 3.2, 0.03)));
-    viewer.set_post(None);
+    viewer.set_shot(None);
     let snapshot = moved(&at_rest(), vec3(0.0, 0.0, 7.0));
     assert!(!are_near(eye_of(&look(&mut viewer, &snapshot, FRAME), &snapshot), post, 1.0));
 }

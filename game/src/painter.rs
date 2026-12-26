@@ -1,13 +1,14 @@
 //! All that turns a reading into a frame, and what the GPU has for it.
 
-use hud::{Force, Hud, Race, RaceView, Style, Table};
+use caption::{Captions, Choice, Graphic, Story};
+use hud::{Corner, Force, Hud, Race, RaceView, Style, Table};
 use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
 use tb_types::{Aids, CarInfo, Finish, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
-use scenery::{ImageFile, Post, post_for};
+use scenery::{post_for, ImageFile, Post};
 use track::Track;
-use view::{Angle, Ghost, Other, Picture, Placed, Viewer, World};
+use view::{Angle, Ghost, Other, Picture, Placed, Shot, Viewer, World};
 
 use crate::bodywork::{Body, CarShapes};
 use crate::complain;
@@ -67,6 +68,8 @@ pub struct Painter {
     pub has_radar: bool,
     /// The same for the mirror, which is there as long as there are other cars.
     pub has_mirror: bool,
+    /// For viewers of a race.
+    captions: Captions,
 }
 
 /// What one frame shows.
@@ -98,6 +101,7 @@ impl Painter {
             style: Style { is_mph: false, has_frame_rate: true, throttle: String::new() },
             has_radar: true,
             has_mirror: true,
+            captions: Captions::new(letters),
         };
         painter.own.set_up(&painter.scenery, &painter.outline);
         Ok(painter)
@@ -118,6 +122,7 @@ impl Painter {
         self.posts = scenery::posts(&track);
         self.track = Some(track);
         self.scenery = scenery;
+        self.captions.set_map(&outline);
         self.outline = outline;
         self.own.set_up(&self.scenery, &self.outline);
     }
@@ -189,6 +194,11 @@ impl Painter {
         self.car_meshes
     }
 
+    /// Cameras beside the track.
+    pub fn posts(&self) -> &[Post] {
+        &self.posts
+    }
+
     /// The next camera on another drive's car, of which the last one is beside the track. That on the session's stays.
     pub fn next_angle_on_guest(&mut self) {
         if let Some(guest) = &mut self.guest {
@@ -249,7 +259,9 @@ impl Painter {
         look.viewer.set_livery(seen.livery);
         // A lap's last tick is already at the beginning of the next one.
         let post = previous.place.filter(|_| look.is_beside).and_then(|place| post_for(&self.posts, place.distance));
-        look.viewer.set_post(post.map(|post| post.eye));
+        let beside = post.map(|post| Shot::Beside { eye: post.eye, other: None });
+        look.viewer.set_shot(seen.watch.as_ref().map_or(beside, |watch| watch.shot));
+        look.viewer.set_absent(seen.watch.as_ref().is_some_and(|watch| watch.is_missing));
         look.hud.set_laps(seen.laps, Some(seen.reading.details.laps));
         look.hud.set_race(seen.race);
         look.hud.set_race_view(seen.race_view.clone());
@@ -259,7 +271,9 @@ impl Painter {
         look.hud.set_force(seen.force);
         look.hud.set_style(&self.style);
         look.hud.set_table(seen.table.clone());
-        let is_there = seen.has_display && look.viewer.is_on_car() && self.track.is_some() && !seen.others.is_empty();
+        // Viewers have the graphics in its place.
+        let is_told = seen.watch.as_ref().is_some_and(|watch| watch.told.is_some());
+        let is_there = seen.has_display && !is_told && look.viewer.is_on_car() && self.track.is_some() && !seen.others.is_empty();
         let has_mirror = self.has_mirror && is_there;
         look.hud.set_mirror(has_mirror);
         look.viewer.set_mirror(look.hud.mirror(size));
@@ -269,7 +283,17 @@ impl Painter {
         };
         let eye = look.viewer.eye().unwrap_or(ZERO);
         look.hud.set_tags(online::tags(seen.names, seen.others, *share, &picture.camera, eye, size));
-        let quads = if seen.has_display { look.hud.quads(latest, *phase, frames_per_second, size) } else { Vec::new() };
+        let quads = match seen.watch.as_ref().and_then(|watch| watch.told.as_ref()) {
+            Some(told) => {
+                // Also while nobody sees them, since they go by what has just happened.
+                self.captions.look(told.story.clone(), camera_time);
+                if seen.has_display { told_quads(&self.captions, &look.hud, told, frames_per_second, size) } else { Vec::new() }
+            }
+            None => {
+                self.captions.forget();
+                if seen.has_display { look.hud.quads(latest, *phase, frames_per_second, size) } else { Vec::new() }
+            }
+        };
         Painted { picture, quads }
     }
 }
@@ -297,6 +321,35 @@ pub struct Seen<'a> {
     /// The paint of the car itself, if it is somebody else's.
     pub livery: Option<[f32; 3]>,
     pub has_display: bool,
+    /// `None` unless somebody watches a race.
+    pub watch: Option<Watch>,
+}
+
+/// What is different for whoever watches a race.
+pub struct Watch {
+    /// The camera, unless it is on the car.
+    pub shot: Option<Shot>,
+    pub is_missing: bool,
+    /// In place of the driver's display. `None` without a race.
+    pub told: Option<Told>,
+}
+
+/// What viewers read.
+pub struct Told {
+    pub story: Story,
+    pub choice: Choice,
+    /// For the one at the keys alone, with the notices. `None` if the picture is for others.
+    pub corner: Option<Vec<String>>,
+}
+
+fn told_quads(captions: &Captions, hud: &Hud, told: &Told, frames_per_second: f64, size: (u32, u32)) -> Vec<Quad> {
+    // Below all else, since they belong to the world.
+    let mut quads = if told.choice.has(Graphic::Tags) { hud.names(size) } else { Vec::new() };
+    let corner = told.corner.as_ref().map(|texts| hud.corner(texts, frames_per_second, captions.sides(size), size));
+    let Corner { quads: others, top, bottom } = corner.unwrap_or(Corner { quads: Vec::new(), top: 0.0, bottom: 0.0 });
+    quads.extend(captions.quads(&told.choice, size, top, bottom));
+    quads.extend(others);
+    quads
 }
 
 impl Look {

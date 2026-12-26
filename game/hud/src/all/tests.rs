@@ -1,11 +1,11 @@
 use super::lamps::{Lamp, Lamps};
 use super::laps::{finished, Finished};
-use super::map::Map;
-use super::number::{clock, difference, fixed, short};
+use canvas::Map;
+use canvas::{clock, difference, fixed, short};
 use super::race::{self, gap_text};
 use super::gauges::{AMBER, BLUE, DARK, GREEN, INK, QUIET};
 use super::tyre::{grip, Grip};
-use super::{Dot, Force, Hud, Lights, Nearby, Race, RaceView, Radar, Rival, Row, Sector, Style, Table, Tag, LAMPS};
+use super::{Corner, Dot, Force, Hud, Lights, Nearby, Race, RaceView, Radar, Rival, Row, Sector, Style, Table, Tag, LAMPS};
 use canvas::{Cell, Sheet, Size, WIDTH};
 use math::{vec3, Vec3, IDENTITY, ZERO};
 use tb_types::{Aids, AidsReport, AxleInfo, Body, CarInfo, ControlInput, Lap, LapTime, LapTimes, Phase, Quad, Ribs, Snapshot, SurfaceKind, Wheel, WHITE};
@@ -709,6 +709,41 @@ fn a_notice_covers_nothing() {
             }
         }
     }
+}
+
+/// With as many words as there ever are.
+#[test]
+fn the_corner_is_inside_and_says_what_it_takes() {
+    let texts = ["Somebody with a name: two cars from beside the track, but nobody is near".to_string(),
+        "Arrows or 1 to 0: car. B beside, V two cars, H helicopter, F fixed, O on board, N free. F1 to F8 graphics, G gaps, I display".to_string(),
+        "W, A, S, D, Q, E and the mouse: fly. Shift: faster. Mouse wheel: zoom".to_string()];
+    let mut hud = full();
+    for size in [(1280, 720), (1920, 1080), (3440, 1440), (1024, 768), (1000, 1000), (600, 1000)] {
+        let Corner { quads, top, bottom } = hud.corner(&texts, 60.0, 0.4 * size.1 as f64, size);
+        assert!(quads.len() > 100 && bottom > 0.0 && bottom < 0.2 * size.1 as f64);
+        for quad in quads {
+            assert!(quad.x >= 0.0 && quad.y >= 0.0 && quad.x + quad.w <= size.0 as f32 && quad.y + quad.h <= size.1 as f32);
+            let (from, to) = (quad.y as f64, (quad.y + quad.h) as f64);
+            // Where there is no room at the top, the notice is below the sides.
+            let is_notice = to <= top + 0.01 || (top == 0.0 && from >= 0.4 * size.1 as f64 && to < 0.7 * size.1 as f64);
+            assert!(is_notice || from >= size.1 as f64 - bottom - 0.01, "{size:?} {quad:?}");
+        }
+    }
+    hud.set_notice(None);
+    let Corner { quads, top, bottom } = hud.corner(&[], 60.0, 0.0, FULL_HD);
+    assert!(quads.is_empty() && top == 0.0 && bottom == 0.0);
+}
+
+/// Whoever watches has nothing of the driver's display but these.
+#[test]
+fn the_names_come_alone() {
+    let mut hud = full();
+    let tag = Tag { text: String::from("Ada"), x: 900.0, y: 500.0, solid: 1.0 };
+    hud.set_tags(vec![tag]);
+    let count = hud.names(FULL_HD).len();
+    assert!((4..=16).contains(&count), "{count}");
+    hud.set_tags(Vec::new());
+    assert!(hud.names(FULL_HD).is_empty());
 }
 
 #[test]

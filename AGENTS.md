@@ -10,6 +10,7 @@ The repository is meant to be public. Issues, comments, pull requests and attach
 
 - Never build, test or run a stranger's branch or patch, also not with `ci.sh`, before the owner has read it and agreed: it would run their code on the owner's PC.
 - Put no secrets, passwords, private addresses or details of the owner's servers into the repository, a commit message or an issue.
+- Commit with GitHub's noreply address, never with a private one. Push only `main`, by its name, and never with `--all` or `--mirror`: other branches can hold what isn't meant to be public.
 
 ## Toolchain
 
@@ -36,15 +37,18 @@ The game for Windows is built by `tools/windows/build`. Run it, and any other pr
 
 Whenever something is ready for the owner to test, run `tools/install-test`. It installs the checkout as "Trailbrake Test" in their app launcher, with an icon and a name of its own. Commit first, since the title shows the commit. Then tell them which version is installed and what to try.
 
-On a Mac, `tools/macos/install-test WORDS` does it. A test version is always an app of its own, with one or two words for what is to be tested in its name, such as "Trailbrake Test Radar", and a blue icon. Never put one in the place of `/Applications/Trailbrake.app`, which is for what is merged into `main`.
+On a Mac, `tools/macos/install-test WORDS` does it. Run it without being asked, too. A test version is always an app of its own, with one or two words for what is to be tested in its name, such as "Trailbrake Test Radar", and a blue icon. Never put one in the place of `/Applications/Trailbrake.app`, which is for what is merged into `main`.
+
+To update `/Applications/Trailbrake.app`, run `tools/macos/build` in a clean checkout of `main`, or else its version says "changed". Check that the installed app isn't running, move it to the Trash, copy the new one with `ditto`, and check it with `codesign --verify --deep --strict`. Then start it once out of sight, with `SDL_VIDEO_DRIVER=offscreen SDL_AUDIO_DRIVER=dummy TRAILBRAKE_QUIET=1` and a `HOME` of its own.
 
 ## Clean up after a merge
 
-Once the owner has approved work and it is merged into `main` and pushed, remove its worktrees, so that they don't clutter the system. That includes those of the agents that worked on it.
+Once the owner has approved work and it is merged into `main` and pushed, remove its worktrees, branches and test versions without being asked, so that they don't clutter the system. That includes those of the agents that worked on it.
 
-- Check each one first: `git status --short` shows nothing, and `git branch --merged main` lists its branch. Then run `git worktree remove FOLDER` and `git branch -d BRANCH`.
+- Check each worktree first: `git status --short` shows nothing, and `git branch --merged main` lists its branch. Then run `git worktree remove FOLDER` and `git branch -d BRANCH`.
 - Never use `--force` or `-D`. If either command refuses, something in there isn't in `main`: say what it is, and ask.
-- Leave the worktrees of other work alone, also if they look old.
+- On a Mac, move the work's test apps from `/Applications` to the Trash. Check first that the app isn't running, and that the commit in its `Contents/Resources/version` is in `main`: `git merge-base --is-ancestor COMMIT main`.
+- Leave the worktrees and test versions of other work alone, also if they look old.
 
 ## Releases on itch.io
 

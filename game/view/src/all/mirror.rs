@@ -29,7 +29,7 @@ pub(super) fn reflection<R: Road>(
 
     let (middle, half) = body::underside_of(&viewer.car);
     let middle = car.position - eye.position + car.orientation.rotate(middle);
-    let own = Underside { middle, orientation: car.orientation, half, strength: 1.0 };
+    let own = Underside { middle, orientation: car.orientation, half, strength: viewer.strength() };
     let undersides: [Underside; Light::CARS] = others::undersides(own, &viewer.car, &standing, eye.position);
     let light = light::light(eye.position, shadows, &undersides);
     // A camera that looks back has the car's left on the right of its image. In a mirror it is on the left.

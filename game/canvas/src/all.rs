@@ -6,6 +6,8 @@
 mod colours;
 mod drawing;
 mod face;
+mod map;
+mod number;
 mod sheet;
 #[cfg(test)]
 mod tests;
@@ -14,6 +16,8 @@ mod text;
 pub use colours::*;
 pub use drawing::*;
 pub use face::Measures;
+pub use map::{Dash, Map, MAP_SIZE};
+pub use number::*;
 pub use sheet::*;
 pub use text::*;
 

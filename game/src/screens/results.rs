@@ -6,7 +6,7 @@ use crate::racing::name_of;
 use hud::clock;
 use menu::{Answer, Id, Item, Page};
 use race::{Fate, Finish};
-use session::RaceNow;
+use session::{RaceNow, NOBODY};
 
 const AGAIN: Id = 1;
 const START_SCREEN: Id = 2;
@@ -14,7 +14,7 @@ const QUIT: Id = 3;
 
 pub(super) fn page(game: &Game) -> Page {
     let mut items = vec![
-        Item::button(AGAIN, "Race again"),
+        Item::button(AGAIN, if game.is_show() { "Watch another race" } else { "Race again" }),
         Item::button(START_SCREEN, "Start screen"),
         Item::button(QUIT, "Quit"),
     ];
@@ -40,6 +40,7 @@ pub(super) fn answer(answer: &Answer, game: &mut Game) -> Step {
 
 fn title_of(race: &RaceNow) -> String {
     match race.fate() {
+        _ if race.player == NOBODY => String::from("The race is over"),
         Fate::Finished(_) => format!("You came {}", ordinal(race.place())),
         _ => String::from("You didn't finish"),
     }
@@ -112,5 +113,6 @@ mod tests {
         assert!(names[2] == format!("3  {}", name_of(2, 2)) && names[0] == format!("1  {}", name_of(4, 2)));
         assert!(title_of(&race) == "You came 3rd");
         assert!(title_of(&RaceNow::new(Phase::Over, 303_000, 3, 3, &cars)) == "You didn't finish");
+        assert!(title_of(&RaceNow::new(Phase::Over, 303_000, 3, NOBODY, &cars)) == "The race is over");
     }
 }

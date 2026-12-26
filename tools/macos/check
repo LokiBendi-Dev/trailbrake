@@ -137,6 +137,23 @@ grep -q ' 0 dropped, 0 faults,' "$work/race.txt" || fail "the race dropped ticks
 "$crates/races" play "$work"/racer/recordings/*.race | sed 's/^/  played back: /'
 "$crates/replay_tool" play "$work"/racer/recordings/*.replay --on $track | tail -n 1 | sed 's/^/  the drive after it: /'
 
+echo "== a race of the computer's drivers, watched from every camera"
+# Letters B, V, H, F, O and N, some of them more than once, and the arrow to the next car.
+at=5500 hands=
+for key in 5 25 25 25 79 11 9 18 18 18 18 17 79 5; do
+    hands+="$at key $key 1"$'\n'"$((at + 40)) key $key 0"$'\n'
+    at=$((at + 400))
+done
+printf '%s' "$hands" "$at quit 0 0"$'\n' > "$work/watch.hands"
+HANDS=$work/watch.hands MINE=$work/hands.dylib perl -e \
+    'alarm 40; $ENV{DYLD_INSERT_LIBRARIES} = $ENV{MINE}; exec @ARGV or die "$ARGV[0]: $!\n"' \
+    "$app/Contents/MacOS/game" --shaders "$out/shaders" --mute --window --watch 12 --go --data "$work/watcher" \
+    > "$work/watch.txt" 2>&1 || { cat "$work/watch.txt" >&2; fail "the watched race ended with an error"; }
+grep -q '^Race: Racing' "$work/watch.txt" || { cat "$work/watch.txt" >&2; fail "the watched race didn't start"; }
+grep -q ' 0 dropped, 0 faults,' "$work/watch.txt" || fail "the watched race dropped ticks or had faults"
+! grep 'camera is left out' "$work/watch.txt" || fail "a fixed camera of the track is wrong"
+grep '^graphics card:' "$work/watch.txt" | sed 's/^/  /'
+
 echo "== a made-up steering wheel: its setup, rides with it, and what can go wrong"
 game/ride.py "$app/Contents/MacOS/game" "$out/shaders" "$work/hands.dylib" "$work/ride" > "$work/ride.txt" 2>&1 ||
     { cat "$work/ride.txt" >&2; fail "the steering wheel"; }
@@ -239,7 +256,7 @@ for entry in elementary:sim/elementary math:sim/math tb_types:types tb_text:text
     codec:sim/codec fields:sim/fields replay:sim/replay trace:sim/trace garage:simlab/garage telemetry:simlab/telemetry \
     driver:sim/driver race:sim/race racecraft:sim/racecraft tape:sim/race/tape wheel_limit:game/wheel/limit wheel:game/wheel \
     wire:net/wire guest:net/guest host:net/host link:net/link drives:simlab/physics/drives \
-    model:game/model view:game/view scenery:game/scenery canvas:game/canvas hud:game/hud menu:game/menu input:game/input \
+    model:game/model moment:game/moment view:game/view scenery:game/scenery canvas:game/canvas hud:game/hud caption:game/caption menu:game/menu input:game/input \
     wheel_seat:game/wheel/seat wheel_file:game/wheel/file wheel_desk:game/wheel/desk audio:game/audio session:game/session \
     store:game/store laps:game/laps settings:game/settings setups:game/setups; do
     crate=${entry%%:*} root=${entry#*:}/src/stock.rs

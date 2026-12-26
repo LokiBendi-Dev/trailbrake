@@ -81,8 +81,9 @@ RULES = [
     ("game/model", ("sim/codec", "types", *LOWEST)),
     # Any package may keep files in it, and it knows nothing of what is in them.
     ("game/store", ()),
-    # What draws text and rectangles: the display and the pages share the canvas, and know nothing of each other.
+    # What draws text and rectangles: the display, the captions and the pages share the canvas, and know nothing of each other.
     ("game/hud", ("game/canvas", "types", *LOWEST)),
+    ("game/caption", ("game/canvas", "types", *LOWEST)),
     ("game/menu", ("game/canvas", "types", *LOWEST)),
     # What a setup may change is in the car's file. It has a page, and files of the player's.
     ("game/setups", ("game/menu", "game/store", "sim/car_file", "text")),

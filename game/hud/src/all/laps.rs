@@ -3,7 +3,7 @@
 
 use canvas::{faded, Align, Canvas, Grid};
 use super::gauges::{AMBER, CORNER, DARK, GREEN, INK, LABEL, MARGIN, PAD, PANEL, QUIET};
-use super::number::{clock, difference, fixed, NO_TIME};
+use canvas::{clock, difference, fixed, NO_TIME};
 use super::race::Rival;
 use math::clamp;
 use tb_types::{Lap, LapTime, LapTimes};

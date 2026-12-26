@@ -1,0 +1,32 @@
+# Fixed cameras of the Falkenbruchring, for whoever shows a race. They stand still and don't turn. Where none is, the
+# usual camera beside the track films in its place.
+#
+# Units are m and degrees, and distances run along the centreline as in falkenbruch.track.
+#   from, to                              the stretch that the camera films. It may go over the start line.
+#   distance, offset, height              where it stands: along the track, to the left of its middle, above the ground
+#   target, target_offset, target_height  what is in the middle of its picture, in the same way
+#   field                                 the angle from the bottom of the picture to its top
+#
+# The game sees to it that a car is in the picture all along the stretch and that nothing is in between. It leaves out
+# a camera for which that isn't so, and its log names the line.
+[fixed]
+columns = from, to, distance, offset, height, target, target_offset, target_height, field
+# The start and the finish, from above the road.
+4250, 5, 75, 0, 6, 4355, 0, 0.5, 20
+40, 140, 20, 10.9, 5, 40, 0, 0.5, 34
+# Sägewerk
+367, 492, 357, -9.5, 2.5, 387, 0, 0.5, 50
+# Försterei
+746, 866, 876, 8.5, 2.5, 846, 0, 0.5, 32
+# Köhlerkehre
+2078, 2233, 2128, 28.6, 2.5, 2128, 0, 0.5, 40
+# Dachsbau
+2645, 2775, 2785, -8.5, 2.5, 2765, 0, 0.5, 25
+# Holzplatz
+2963, 3118, 2953, 8.5, 2.5, 2973, 0, 0.5, 25
+# Stadiontor
+3524, 3644, 3514, 9, 2.5, 3524, 0, 0.5, 32
+# Schüssel
+3801, 3946, 3801, -18.2, 8, 3811, 0, 0.5, 40
+# Kanzel
+4052, 4177, 4042, 8.5, 2.5, 4052, 0, 0.5, 25

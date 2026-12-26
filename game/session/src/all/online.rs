@@ -362,7 +362,8 @@ impl Engine for Online {
         let Some(guest) = &self.guest else { return };
         for other in guest.others() {
             if Some(other.place) != self.followed {
-                others.push(Seen { number: other.place, is_there: true, snapshot: *other.snapshot, solid: other.visibility });
+                let (number, snapshot) = (other.place, *other.snapshot);
+                others.push(Seen { number, is_there: true, snapshot, solid: other.visibility, laps: None, details: None });
             }
         }
     }

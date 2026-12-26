@@ -3,7 +3,7 @@
 
 use canvas::{faded, Align, Canvas, Colour, Grid, DASH_LENGTH, DASH_WAYS};
 use super::gauges::{AMBER, CORNER, DARK, GREEN, INK, LABEL, MARGIN, PAD, PANEL, QUIET, RED, TRACK};
-use super::number::{clock, fixed, NO_TIME};
+use canvas::{clock, fixed, NO_TIME};
 use super::{laps, map, race};
 use math::{clamp, Vec3};
 use tb_types::LapTimes;

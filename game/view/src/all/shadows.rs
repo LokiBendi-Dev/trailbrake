@@ -49,6 +49,10 @@ pub(super) struct Shadows {
 }
 
 impl Shadows {
+    /// Two cars are both within the smallest map, if it is around the middle between them and they are no further from it
+    /// than this, in m.
+    pub const BOTH: f64 = HALVES[0] - 2.6;
+
     /// `car` is on or near the ground, and in the world. A camera that `is_far` from it sees little but what is around it.
     /// `cabin` is the body, and where the driver's eyes are in it, if one looks through them.
     pub fn new(car: Vec3, eye: &Eye, is_far: bool, has_mirror: bool, cabin: Option<(&Body, Vec3)>) -> Shadows {

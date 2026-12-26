@@ -4,99 +4,50 @@ use crate::nearby;
 use crate::painter::livery;
 use hud::{Dot, Lights, RaceView, LAMPS};
 use math::clamp;
-use race::{Fate, Phase, MOST_CARS};
+use moment::Gaps;
+use race::{Fate, Phase};
 use session::{OtherCar, RaceNow};
-use tb_types::{Snapshot, DT};
+use tb_types::Snapshot;
 
-/// The cars' times are kept for each of these pieces of the race, in m.
-const PIECE: f64 = 20.0;
-/// No race is longer, in m. A server may say anything.
-const LONGEST: f64 = 1e6;
 /// A lamp comes on so often, in ticks. All of them are on before the shortest wait of 3 s ends.
 const LAMP: u64 = 500;
 /// How long the display says that the race goes on, in ticks.
 const GO: u64 = 1500;
-/// When one car was where.
-#[derive(Clone, Default)]
-struct Trail {
-    /// At each multiple of `PIECE` since the line at the start, in ticks since the lights went out. Not a number where
-    /// the car already was past it at the first look.
-    times: Vec<f64>,
-    /// The metres and the time at the last look.
-    last: Option<(f64, f64)>,
-}
-
-impl Trail {
-    fn go_on(&mut self, metres: f64, time: f64) {
-        let metres = metres.min(LONGEST);
-        // Where it was before the first look, nobody knows.
-        let (from, since) = self.last.unwrap_or((metres, f64::NAN));
-        while self.times.len() as f64 * PIECE <= metres {
-            let mark = self.times.len() as f64 * PIECE;
-            let share = clamp(math::divide_or(mark - from, metres - from, 1.0), 0.0, 1.0);
-            self.times.push(if mark == metres { time } else { since + share * (time - since) });
-        }
-        self.last = Some((metres, time));
-    }
-
-    /// `None` where it hasn't been.
-    fn time_at(&self, metres: f64) -> Option<f64> {
-        let (last, now) = self.last?;
-        if !(metres >= 0.0 && metres <= last) {
-            return None;
-        }
-        let piece = (metres / PIECE) as usize;
-        let start = self.times.get(piece).copied().filter(|start| start.is_finite())?;
-        let mark = piece as f64 * PIECE;
-        let (end, there) = match self.times.get(piece + 1) {
-            Some(end) => (*end, mark + PIECE),
-            None => (now, last),
-        };
-        Some(start + clamp(math::divide_or(metres - mark, there - mark, 0.0), 0.0, 1.0) * (end - start))
-    }
-}
 
 /// It follows one race after another.
 pub struct Standings {
-    trails: Vec<Trail>,
-    /// Of the race at the last look.
-    time: u64,
+    gaps: Gaps,
     /// The player's tick when the lights came on.
     lit_since: Option<u64>,
 }
 
 impl Standings {
     pub fn new() -> Standings {
-        Standings { trails: vec![Trail::default(); MOST_CARS], time: 0, lit_since: None }
+        Standings { gaps: Gaps::new(), lit_since: None }
+    }
+
+    /// Between any two cars, as of the last look.
+    pub fn gaps(&self) -> &Gaps {
+        &self.gaps
     }
 
     /// Once a frame. `length` is that of a lap in m, and `others` are from the same tick as `own`.
     pub fn look(&mut self, race: &RaceNow, own: &Snapshot, others: &[OtherCar], length: f64) -> RaceView {
-        if race.time < self.time || race.time == 0 {
-            self.trails.fill(Trail::default());
-        }
-        self.time = race.time;
         let is_lit = race.phase == Phase::Lights;
         self.lit_since = if is_lit { self.lit_since.filter(|since| *since <= own.tick).or(Some(own.tick)) } else { None };
 
-        let time = race.time as f64;
         let cars: Vec<_> = race.standings().copied().collect();
-        for car in &cars {
-            if let (true, Some(trail)) = (race.time > 0, self.trails.get_mut(car.number)) {
-                trail.go_on(car.metres, time);
-            }
-        }
+        self.gaps.look(race.time, cars.iter().map(|car| (car.number, car.metres)));
         let index = cars.iter().position(|car| car.number == race.player);
         let metres = index.map_or(0.0, |index| cars[index].metres);
         let (mut ahead, mut behind) = (None, None);
         if let (Some(index), Fate::Racing) = (index, race.fate()) {
-            let time_of = |number: usize, metres: f64| self.trails.get(number).and_then(|trail| trail.time_at(metres));
             let is_there = |fate: Fate| matches!(fate, Fate::Racing | Fate::Finished(_));
             if let Some(car) = index.checked_sub(1).and_then(|before| cars.get(before)).filter(|car| is_there(car.fate)) {
-                ahead = time_of(car.number, metres).map(|then| (time - then).max(0.0) * DT);
+                ahead = self.gaps.since(car.number, metres);
             }
             if let Some(car) = cars.get(index + 1).filter(|car| car.fate == Fate::Racing) {
-                behind = time_of(race.player, car.metres).map(|then| (time - then).max(0.0) * DT);
+                behind = self.gaps.since(race.player, car.metres);
             }
         }
         let is_beside = |side: f64| others.iter().any(|other| nearby::beside(own, &other.latest) == Some(side));
@@ -170,7 +121,7 @@ mod tests {
     }
 
     fn other(number: usize, x: f64, y: f64) -> OtherCar {
-        OtherCar { number, previous: at(0, x, y), latest: at(0, x, y), solid: 1.0 }
+        OtherCar { number, previous: at(0, x, y), latest: at(0, x, y), solid: 1.0, laps: None, details: None }
     }
 
     /// Car 5 leads car 2, the player's, and car 0. They do 50 m/s, 100 m and 50 m apart.
@@ -186,15 +137,6 @@ mod tests {
             time += 17;
         }
         standings.look(&race(until), &at(until, 0.0, 0.0), &[], LENGTH)
-    }
-
-    #[test]
-    fn a_car_that_is_nowhere_takes_no_room() {
-        let mut trail = Trail::default();
-        for metres in [-1e300, 1e300, f64::INFINITY, f64::NAN, -5.0] {
-            trail.go_on(metres, 1.0);
-            assert!(trail.times.len() <= (LONGEST / PIECE) as usize + 1);
-        }
     }
 
     fn is_near(gap: Option<f64>, seconds: f64) -> bool {
@@ -269,33 +211,5 @@ mod tests {
         let mut around = own;
         around.body.orientation = Quat::about(UP, std::f64::consts::PI);
         assert!(sides(&around, other(4, 12.0, 3.0)) == (false, true));
-    }
-
-    /// 50 m/s, looked at 60 times a second, which hits no mark exactly.
-    #[test]
-    fn a_trail_knows_when_the_car_was_where() {
-        let mut trail = Trail::default();
-        for frame in 0..=600 {
-            let time = frame as f64 * 1000.0 / 60.0;
-            trail.go_on(-8.0 + 0.05 * time, time);
-        }
-        for metres in [0.0, 1.0, 20.0, 333.3, 491.9] {
-            let time = trail.time_at(metres).unwrap();
-            assert!((time - (metres + 8.0) / 0.05).abs() < 1e-6, "{metres} m at {time}");
-        }
-        assert!(trail.time_at(-1.0).is_none() && trail.time_at(492.1).is_none() && trail.time_at(f64::NAN).is_none());
-    }
-
-    /// Stopped, or set back a little by a missed sector, it keeps the times from before.
-    #[test]
-    fn a_trail_that_goes_back_keeps_its_times() {
-        let mut trail = Trail::default();
-        trail.go_on(0.0, 0.0);
-        trail.go_on(100.0, 2000.0);
-        trail.go_on(70.0, 5000.0);
-        assert!(trail.time_at(50.0) == Some(1000.0) && trail.time_at(90.0).is_none());
-        trail.go_on(100.0, 6000.0);
-        trail.go_on(120.0, 7000.0);
-        assert!(trail.time_at(110.0) == Some(4500.0) && trail.time_at(120.0) == Some(7000.0));
     }
 }

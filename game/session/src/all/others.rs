@@ -1,6 +1,7 @@
 //! The cars besides the player's. This is plain data, which doesn't say who drives them or where they are worked out.
 
-use tb_types::Snapshot;
+use tb_types::{LapTimes, Snapshot};
+use timing::Details;
 
 /// Another car, for the picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,6 +14,10 @@ pub struct OtherCar {
     pub latest: Snapshot,
     /// From 0, where one doesn't see it, to 1.
     pub solid: f64,
+    /// `None` if nobody times it here.
+    pub laps: Option<LapTimes>,
+    /// The same for its sectors.
+    pub details: Option<Details>,
 }
 
 /// The same after one tick.
@@ -24,6 +29,8 @@ pub(super) struct Seen {
     pub(super) snapshot: Snapshot,
     /// As in `OtherCar`.
     pub(super) solid: f64,
+    pub(super) laps: Option<LapTimes>,
+    pub(super) details: Option<Details>,
 }
 
 /// Of the last two ticks. Each turn overwrites the older one, so that this takes no memory while cars drive.
@@ -59,6 +66,8 @@ impl Others {
                 previous: from(&before.unwrap_or(seen).snapshot),
                 latest: from(&seen.snapshot),
                 solid: seen.solid,
+                laps: seen.laps,
+                details: seen.details,
             });
         }
     }

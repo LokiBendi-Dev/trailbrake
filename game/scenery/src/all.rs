@@ -69,6 +69,11 @@ pub fn posts(track: &Track) -> Vec<Post> {
     posts::all(track)
 }
 
+/// Whether no hill, wall or tree is between a camera at `eye` and a car in the middle of the road.
+pub fn sees(track: &Track, eye: Vec3, distance: f64) -> bool {
+    posts::sees(track, eye, distance, 0.0)
+}
+
 /// The ground alone, for the tests that compare it with where wheels stand.
 #[cfg(test)]
 fn only_ground(track: &Track) -> Vec<Piece> {

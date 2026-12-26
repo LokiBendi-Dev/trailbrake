@@ -29,7 +29,7 @@ pub(super) fn at(own: &Snapshot, x: f64, y: f64) -> Other {
     Other { previous: latest, latest, solid: 1.0, livery: BLUE }
 }
 
-fn count(picture: &Picture, mesh: Mesh) -> usize {
+pub(super) fn count(picture: &Picture, mesh: Mesh) -> usize {
     picture.draws.iter().filter(|draw| draw.mesh == mesh).count()
 }
 

@@ -36,7 +36,7 @@ pub fn measure(
     let mut seen = 0;
 
     let mut views = Vec::new();
-    for view in &looks::views() {
+    for view in looks::views().iter().chain(&looks::shows()) {
         if view.place.is_none() {
             continue;
         }
@@ -58,7 +58,7 @@ pub fn measure(
     stage.backend.set_graphics(usual).map_err(graphics)?;
     stage.dress(false)?;
     stage.painter.renew_viewer(&stage.info);
-    (stage.ghost, stage.others) = (None, Vec::new());
+    (stage.ghost, stage.others, stage.shot) = (None, Vec::new(), None);
     let (car, info, track) = (stage.car.clone(), stage.info.clone(), stage.track.clone());
     let mut lap = Lap::begin(&car, &info, &track);
     let mut times = GpuTimes::after(stage.draw(&lap.latest, None, true, 0.0)?.timed_images);
@@ -83,7 +83,7 @@ pub fn measure(
     views.sort_by(|(_, a), (_, b)| b.median().unwrap_or(0.0).total_cmp(&a.median().unwrap_or(0.0)));
     report.push_str("\neach view, the slowest first:");
     for (name, times) in &views {
-        report.push_str(&format!("\n  {name:8} {}", times.report()));
+        report.push_str(&format!("\n  {name:16} {}", times.report()));
     }
     let errors = stage.close()?;
     report.push_str(&format!("\nvalidation errors: {errors}"));

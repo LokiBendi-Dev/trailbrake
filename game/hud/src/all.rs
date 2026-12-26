@@ -9,6 +9,7 @@
 //! cars around the player's. The rest of the middle stays free but for messages. In a race, the place and the gaps to
 //! others replace the lap times, and the starting lights the mirror for a moment.
 
+mod corner;
 mod gauges;
 mod lamps;
 mod laps;
@@ -16,7 +17,6 @@ mod map;
 mod messages;
 mod mirror;
 mod notice;
-mod number;
 mod race;
 mod race_view;
 mod radar;
@@ -27,15 +27,14 @@ mod tags;
 mod tests;
 mod tyre;
 
-use canvas::{cleaned, Area, Canvas, Sheet};
+use canvas::{cleaned, Area, Canvas, Map, Sheet};
 use lamps::Lamps;
 use laps::Finished;
-use map::Map;
 use math::Vec3;
 use revs::Revs;
 use tb_types::{Aids, CarInfo, Lap, LapTimes, Phase, Quad, Snapshot, Texture};
 
-pub use number::{clock, short};
+pub use canvas::{clock, short};
 pub use race::{Race, Rival, Sector};
 pub use race_view::{Dot, Lights, RaceView, LAMPS};
 pub use radar::{Nearby, Radar};
@@ -84,6 +83,14 @@ pub struct Force {
     pub share: f64,
     /// The car wants more than that.
     pub is_at_limit: bool,
+}
+
+/// See `Hud::corner`.
+pub struct Corner {
+    pub quads: Vec<Quad>,
+    /// How much of the window it takes in the middle, from the top and from the bottom, in pixels.
+    pub top: f64,
+    pub bottom: f64,
 }
 
 /// The height of the window that the design is made for.
@@ -264,7 +271,7 @@ impl Hud {
         }
         if let Some(map) = &self.map {
             let others = self.race_view.as_ref().map_or(&[][..], |view| &view.dots);
-            map.draw(&mut canvas, snapshot.body.position, others, scale);
+            map::draw(map, &mut canvas, snapshot.body.position, others, scale);
         }
         if phase == Phase::Running {
             let above = match &self.race_view {
@@ -281,6 +288,31 @@ impl Hud {
             }
         }
         canvas.into_quads()
+    }
+
+    /// The names above other cars alone, for whoever watches a race and has no other display of a driver's.
+    pub fn names(&self, size: (u32, u32)) -> Vec<Quad> {
+        let (width, height) = (size.0 as f64, size.1 as f64);
+        let mut canvas = Canvas::new(&self.sheet, self.letters, width, height);
+        tags::draw(&mut canvas, &self.tags, None, (height / DESIGN_HEIGHT).min(width / gauges::WIDTH));
+        canvas.into_quads()
+    }
+
+    /// What only the one at the keys has to know while others watch: the notice, and at the bottom these texts, each a line
+    /// of its own or two. `at_the_sides` is how far down the left and the right are taken, in pixels.
+    pub fn corner(&self, texts: &[String], frames_per_second: f64, at_the_sides: f64, size: (u32, u32)) -> Corner {
+        let (width, height) = (size.0 as f64, size.1 as f64);
+        let mut canvas = Canvas::new(&self.sheet, self.letters, width, height);
+        let scale = (height / DESIGN_HEIGHT).min(width / gauges::WIDTH);
+        let mut texts = texts.to_vec();
+        if let (Some(first), true) = (texts.first_mut(), self.style.has_frame_rate) {
+            first.push_str(&format!("  ({} fps)", canvas::fixed(frames_per_second, 0, 9999.0)));
+        }
+        let lowest = self.draw_notice(&mut canvas, 0.0, math::divide_or(at_the_sides, scale, 0.0), scale);
+        // Else it is below what is at the sides, where nothing else is in the middle.
+        let top = if notice::is_at_top(math::divide_or(width, scale, 0.0)) { lowest } else { 0.0 };
+        let bottom = corner::draw(&mut canvas, &texts, scale);
+        Corner { quads: canvas.into_quads(), top, bottom }
     }
 
     /// The notice alone, and how far down from the top it reaches in pixels, which is 0 if there is none.

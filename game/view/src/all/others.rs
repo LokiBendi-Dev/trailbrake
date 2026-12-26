@@ -12,8 +12,10 @@ use super::{body, pose_between, scenery, Vec3, WHITE};
 
 /// No point of a car is further from its centre of mass than this, in m.
 const RADIUS: f64 = 2.6;
-/// Beyond this distance in m, a car has no cabin, steering wheel and calipers.
+/// Beyond this distance in m, a car has no cabin, steering wheel and calipers, as the usual cameras see it.
 const FAR: f64 = 40.0;
+/// `Lens::upward` of the usual cameras is at most this. A longer lens shows as much from further away.
+const USUAL: f64 = 2.2;
 /// The same in the mirror, where everything is less than half as large.
 const FAR_IN_MIRROR: f64 = 15.0;
 /// The last dark place below a car is as strong as the others if the next car is this much further away, in m.
@@ -43,6 +45,7 @@ pub(super) struct Standing<'a> {
     flags: u32,
     /// From the camera.
     pub(super) distance: f64,
+    /// So small in the picture that nobody misses its details.
     is_far: bool,
 }
 
@@ -75,7 +78,8 @@ pub(super) fn standing<'a>(
             flags |= Draw::UNSEEN;
         }
         let distance = (place - eye.position).length();
-        let is_far = distance > if shadows.is_some() { FAR } else { FAR_IN_MIRROR };
+        let far = if shadows.is_some() { FAR * (lens.upward / USUAL).max(1.0) } else { FAR_IN_MIRROR };
+        let is_far = distance > far;
         standing.push(Standing { latest, solid: clamp(*solid, 0.0, 1.0), livery: *livery, flags, distance, is_far, pose });
     }
     standing.sort_by(|a, b| b.distance.total_cmp(&a.distance));

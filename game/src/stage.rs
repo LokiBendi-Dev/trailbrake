@@ -5,7 +5,7 @@ use crate::bodywork::{Body, CarShapes};
 use crate::files::{Built, Making, NewCar};
 use crate::loading;
 use crate::options::Options;
-use crate::painter::{graphics, upload, upload_images, Painter, Seen};
+use crate::painter::{graphics, upload, upload_images, Painter, Seen, Watch};
 use crate::play::scene_of;
 use crate::sound;
 use hud::Race;
@@ -16,7 +16,7 @@ use tb_types::{Aids, CarInfo, Graphics, LapTimes, Phase, Quality, Snapshot};
 use timing::Details;
 use scenery::{ImageFile, Piece};
 use track::Track;
-use view::{Ghost, Placed};
+use view::{Ghost, Placed, Shot};
 
 pub struct Stage {
     pub backend: Backend,
@@ -34,6 +34,8 @@ pub struct Stage {
     pub ghost: Option<Ghost>,
     /// Of a race.
     pub others: Vec<OtherCar>,
+    /// In place of the camera on the car.
+    pub shot: Option<Shot>,
     /// For the views that don't have their own.
     pub usual: Graphics,
     /// The last image.
@@ -77,7 +79,8 @@ impl Stage {
         let Built { track, pieces, images } = making.take()?;
         let track = track.track;
         let rgba = vec![0u8; width as usize * height as usize * 4];
-        Ok(Stage { backend, painter, car, info, body, track, pieces, images, size, ghost: None, others: Vec::new(), usual, rgba })
+        let (ghost, others, shot) = (None, Vec::new(), None);
+        Ok(Stage { backend, painter, car, info, body, track, pieces, images, size, ghost, others, shot, usual, rgba })
     }
 
     pub fn show_track(&mut self) -> Result<(), String> {
@@ -140,6 +143,7 @@ impl Stage {
             rim: None,
             livery: None,
             has_display,
+            watch: self.shot.map(|shot| Watch { shot: Some(shot), is_missing: false, told: None }),
         };
         let painted = self.painter.paint(&seen, seconds, 60.0, self.size);
         let (width, height) = self.size;

@@ -23,6 +23,7 @@ use tyre::{MagicFormula, Rubber, Tread};
 
 mod online;
 mod racing;
+mod show;
 mod wheel;
 
 fn table(points: &[(f64, f64)]) -> Lut {

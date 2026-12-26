@@ -26,7 +26,7 @@ pub(super) struct Eye {
 
 impl Eye {
     /// `up` only has to point roughly up. It can't be along `forward`. `ground` is the ground's height here.
-    fn new(position: Vec3, ground: f64, forward: Vec3, up: Vec3, field: f64) -> Eye {
+    pub(super) fn new(position: Vec3, ground: f64, forward: Vec3, up: Vec3, field: f64) -> Eye {
         let position = vec3(position.x, position.y, position.z.max(ground + LEAST_HEIGHT));
         let forward = forward.normalized_or(FORWARD);
         let left = up.cross(forward).normalized_or(LEFT);
@@ -40,7 +40,7 @@ fn growth(body: &Body) -> f64 {
     speed / (speed + 40.0)
 }
 
-fn degrees(angle: f64) -> f64 {
+pub(super) fn degrees(angle: f64) -> f64 {
     angle * std::f64::consts::PI / 180.0
 }
 
@@ -97,16 +97,6 @@ pub(super) fn standing<R: Road>(tripod: &Tripod, body: &Body, site: &Site<R>) ->
     let position = body.position + turn.rotate(tripod.eye);
     let forward = turn.rotate(tripod.target - tripod.eye);
     Eye::new(position, site.height(position), forward, turn.rotate(UP), degrees(tripod.field))
-}
-
-/// Half of the height that a camera beside the track shows at the car, in m.
-const SHOWN: f64 = 3.2;
-
-/// At a place of the world. It turns with the car, and zooms so that the car keeps its size.
-pub(super) fn beside<R: Road>(place: Vec3, body: &Body, site: &Site<R>) -> Eye {
-    let way = body.position - place;
-    let field = 2.0 * (SHOWN / way.length().max(1.0)).atan();
-    Eye::new(place, site.height(place), way, UP, clamp(field, degrees(1.5), degrees(75.0)))
 }
 
 /// Behind the driver's head in the middle of the car, looking back. It is fixed to the body.

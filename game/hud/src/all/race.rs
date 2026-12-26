@@ -3,7 +3,7 @@
 
 use canvas::{Align, Canvas, Grid};
 use super::gauges::{AMBER, CORNER, DARK, GREEN, INK, LABEL, MARGIN, PANEL, QUIET};
-use super::number::{difference, fixed, short};
+use canvas::{difference, fixed, short};
 use tb_types::{Lap, LapTimes};
 
 /// Which lap the ghost drives.

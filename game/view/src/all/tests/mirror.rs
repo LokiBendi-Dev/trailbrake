@@ -170,3 +170,18 @@ fn any_place_gives_a_finite_mirror() {
         assert!(picture.mirror_draws.iter().all(|draw| draw.transform.iter().all(|x| x.is_finite())));
     }
 }
+
+/// Whoever watches from beside the track or from above has no use for a mirror.
+#[test]
+fn only_a_camera_on_the_car_wants_a_mirror() {
+    let (mut viewer, _) = stage();
+    assert!(viewer.is_on_car());
+    viewer.set_shot(Some(Shot::Air { bearing: 0.0, other: None }));
+    assert!(!viewer.is_on_car());
+    viewer.set_shot(None);
+    while viewer.angle() != Angle::Top {
+        assert!(viewer.is_on_car());
+        viewer.next_angle();
+    }
+    assert!(!viewer.is_on_car());
+}

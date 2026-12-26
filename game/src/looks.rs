@@ -10,8 +10,9 @@ use crate::stage::Stage;
 use math::{vec3, Quat, Vec3, LEFT};
 use session::OtherCar;
 use sim::Observer;
-use tb_types::{ControlInput, Graphics, Plane, Quality, Road, Snapshot};
-use view::{Angle, Ghost, Tripod};
+use scenery::post_for;
+use tb_types::{ControlInput, Graphics, Plane, Quality, Road, Snapshot, TrackPoint};
+use view::{Angle, Ghost, Shot, Tripod};
 
 const SIZE: (u32, u32) = (640, 360);
 /// How long the car stands before the picture, in ticks, until its springs have settled.
@@ -54,6 +55,18 @@ pub struct Place {
 pub enum Eye {
     Game(Angle),
     Beside(Tripod),
+    /// For whoever watches a race.
+    Show(Show),
+}
+
+/// A camera of `watching`. `other` is one of the view's other cars.
+#[derive(Clone, Copy)]
+pub enum Show {
+    Fight { other: usize, is_ahead: bool },
+    Beside { other: Option<usize> },
+    Air,
+    /// Above the edge of the road, so far behind the car.
+    Fixed { behind: f64 },
 }
 
 /// What most of the views share.
@@ -195,6 +208,24 @@ pub fn views() -> Vec<View> {
     ]
 }
 
+/// Twelve cars from the cameras for whoever watches a race. Only `--measure` draws them.
+pub fn shows() -> Vec<View> {
+    let show = |name: &'static str, show: Show| View {
+        place: at(140.0, -2.4),
+        camera: Eye::Show(show),
+        others: &PACK,
+        ..still(name)
+    };
+    vec![
+        show("two from behind", Show::Fight { other: 8, is_ahead: false }),
+        show("two from ahead", Show::Fight { other: 2, is_ahead: true }),
+        show("beside the track", Show::Beside { other: None }),
+        show("two from beside", Show::Beside { other: Some(5) }),
+        show("helicopter", Show::Air),
+        show("fixed", Show::Fixed { behind: 35.0 }),
+    ]
+}
+
 pub fn draw_all(
     options: &Options,
     car: NewCar,
@@ -231,7 +262,12 @@ pub fn set_up(stage: &mut Stage, view: &View) -> Result<Snapshot, String> {
     match view.camera {
         Eye::Beside(tripod) => viewer.set_tripod(Some(tripod)),
         Eye::Game(angle) => turn_to(viewer, angle),
+        Eye::Show(_) => {}
     }
+    stage.shot = match (view.camera, view.place) {
+        (Eye::Show(show), Some(place)) => Some(shot(stage, show, place)),
+        _ => None,
+    };
     let (point, facing, left) = match view.place {
         Some(Place { distance, offset }) => {
             let centre = stage.track.centre(distance);
@@ -252,10 +288,29 @@ pub fn set_up(stage: &mut Stage, view: &View) -> Result<Snapshot, String> {
     let mut others = Vec::with_capacity(view.others.len());
     for (number, by) in view.others.iter().enumerate() {
         let latest = stand(stage, point + facing * by.distance + left * by.offset)?;
-        others.push(OtherCar { number, previous: latest, latest, solid: 1.0 });
+        others.push(OtherCar { number, previous: latest, latest, solid: 1.0, laps: None, details: None });
     }
     stage.others = others;
     stand(stage, point)
+}
+
+fn shot(stage: &Stage, show: Show, place: Place) -> Shot {
+    let above = |distance: f64, offset: f64, height: f64| {
+        stage.track.ground_at(TrackPoint { distance, offset }).point + vec3(0.0, 0.0, height)
+    };
+    match show {
+        Show::Fight { other, is_ahead } => Shot::Fight { other, is_ahead },
+        Show::Beside { other } => {
+            let post = post_for(stage.painter.posts(), place.distance);
+            Shot::Beside { eye: post.map_or(above(place.distance, 20.0, 4.0), |post| post.eye), other }
+        }
+        Show::Air => Shot::Air { bearing: 0.0, other: None },
+        Show::Fixed { behind } => Shot::Still {
+            eye: above(place.distance - behind, 9.0, 4.0),
+            target: above(place.distance - 5.0, 0.0, 0.5),
+            field: 30.0,
+        },
+    }
 }
 
 fn standing<R: Road>(stage: &Stage, road: &R, point: Vec3, facing: Vec3, view: &View) -> Result<Snapshot, String> {

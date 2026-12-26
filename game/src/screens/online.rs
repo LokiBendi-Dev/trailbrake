@@ -1,6 +1,6 @@
 //! On the way to a server, and the pause there, which is none: the others drive on.
 
-use super::{controls, plain, setups, side, to_start_screen, Screen, Step};
+use super::{controls, graphics, plain, setups, side, to_start_screen, Screen, Step};
 use crate::game::Game;
 use crate::online::reason;
 use menu::{Answer, Id, Item, Page, Place};
@@ -20,6 +20,7 @@ const QUIT: Id = 8;
 const AGAIN: Id = 9;
 /// Another one than `LEAVE`, so that the focus is on the first item when that has gone.
 const CANCEL: Id = 10;
+const GRAPHICS: Id = 11;
 
 /// Until the driver has a place there, and again when the connection has ended.
 pub(super) fn connecting(game: &Game) -> Page {
@@ -90,6 +91,9 @@ pub(super) fn pause(game: &Game, is_sudden: bool) -> Page {
             ..Item::button(START, "To the start").with_help("On new tyres, in the same practice.")
         });
     }
+    if game.is_watching() {
+        items.push(graphics::entry(GRAPHICS));
+    }
     let setup = setups::entry(SETUP, game);
     items.extend([
         Item { why_not: of_practice, ..setup },
@@ -120,6 +124,7 @@ pub(super) fn answer_pause(answer: &Answer, game: &mut Game) -> Step {
             game.open_setups();
             Step::Open(Screen::Setups { is_driving: true })
         }
+        Answer::Chosen(GRAPHICS) => Step::Open(Screen::Graphics),
         Answer::Chosen(SETTINGS) => Step::Open(Screen::Settings(Sheet::new())),
         Answer::Chosen(LEAVE) => to_start_screen(game),
         Answer::Chosen(QUIT) => Step::Open(Screen::Quit),
