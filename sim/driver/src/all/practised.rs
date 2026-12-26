@@ -10,8 +10,6 @@ use super::learn::{LEAST_GRIP, MOST_GRIP};
 use super::limits::Limits;
 use super::plan::Plan;
 
-/// From the middle of the car to its side in m. At least this much lies between the line and the edge of the asphalt.
-const HALF_WIDTH: f64 = 0.87;
 const SECTION: &str = "line";
 
 /// What a line belongs to, as digests of what the files say.
@@ -49,8 +47,8 @@ impl PractisedLine {
     }
 
     /// Reads a file. It refuses one that was practised on another track or in another car, that hasn't one row for each
-    /// station, or whose line leaves the asphalt.
-    pub fn read(text: &str, origin: &Origin, course: &Course) -> Result<PractisedLine, TextError> {
+    /// station, or on which a car of this width in m leaves the asphalt.
+    pub fn read(text: &str, origin: &Origin, course: &Course, width: f64) -> Result<PractisedLine, TextError> {
         read(text, |reader| {
             for (name, expected) in [("track", origin.track), ("car", origin.car)] {
                 let found = reader.words(SECTION, name);
@@ -68,7 +66,7 @@ impl PractisedLine {
             let mut line = PractisedLine { offsets: Vec::with_capacity(count), grips: Vec::with_capacity(count) };
             for (row, station) in rows.iter().zip(&course.stations) {
                 let [offset, grip] = row.values;
-                if offset > station.width_left - HALF_WIDTH || offset < HALF_WIDTH - station.width_right {
+                if offset > station.width_left - 0.5 * width || offset < 0.5 * width - station.width_right {
                     reader.refuse(row.line, format!("the car would leave the asphalt at an offset of {offset}"));
                 }
                 if !(LEAST_GRIP..=MOST_GRIP).contains(&grip) {

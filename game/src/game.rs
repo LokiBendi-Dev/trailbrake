@@ -1236,7 +1236,7 @@ impl<'a> Game<'a> {
         self.painter.set_angle(angle);
         let race_view = reading.race.map(|mut race| {
             race.player = followed.unwrap_or(race.player);
-            standings.look(&race, &reading.latest, &self.others, length)
+            standings.look(&race, &reading.latest, &self.others, length, &self.info)
         });
         let lights = race_view.as_ref().map_or(Lights::None, |view| view.lights);
         let watch = self.watch_of_picture(reading.race.as_ref(), lights, length);

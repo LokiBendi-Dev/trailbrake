@@ -53,6 +53,9 @@ pub struct Gear {
 
 #[derive(Clone, Debug)]
 pub struct Limits {
+    /// Of the car's outline in m.
+    pub length: f64,
+    pub width: f64,
     pub mass: f64,
     /// About the vertical axis, with the wheels, in kg m^2.
     pub yaw_inertia: f64,
@@ -86,6 +89,8 @@ impl Limits {
         }
         let (front, rear) = (&car.chassis.front, &car.chassis.rear);
         Limits {
+            length: car.body.nose - car.body.tail,
+            width: car.body.width,
             mass: whole.mass,
             yaw_inertia: car.chassis.inertia.z
                 + 2.0 * front.unsprung_mass * (front.position * front.position + 0.25 * front.track * front.track)

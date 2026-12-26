@@ -27,7 +27,8 @@ pub fn practise<L: Layout>(car: &Car, layout: &L, style: &Style, pedals: Pedals,
     // What it learns has to fit every lap, so its tyres stay as they are.
     let held = car.with_held_tyres();
     let car = if car.held.is_none() { &held } else { car };
-    let course = course(layout, style);
+    let inside = 0.5 * car.body.width - 0.25 * (car.chassis.front.track + car.chassis.rear.track);
+    let course = course(layout, style, inside);
     let limits = Limits::of(car);
     let first = Plan::new(&course, &limits, style);
     let mut result = Practised { course, limits, plan: first.clone(), first, laps: Vec::new() };

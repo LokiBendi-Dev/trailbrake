@@ -156,6 +156,11 @@ impl Hud {
     }
 
     /// The cars around the player's, until the next call. Without a radar, arrows say in a race who is beside the player.
+    /// Of the car that the display is for, in m.
+    pub fn car_length(&self) -> f64 {
+        self.car.length
+    }
+
     pub fn set_radar(&mut self, radar: Option<Radar>) {
         self.radar = radar;
     }
@@ -254,7 +259,7 @@ impl Hud {
             mirror::draw(&mut canvas, outer, inner);
         }
         if let Some(radar) = &self.radar {
-            radar::draw(&mut canvas, radar, below_mirror, scale);
+            radar::draw(&mut canvas, radar, self.car.length, below_mirror, scale);
         }
         gauges::draw(&mut canvas, self, snapshot, scale);
         if let Some(table) = &self.table {
@@ -282,7 +287,7 @@ impl Hud {
             let at_the_sides = self.table.as_ref().map_or(0.0, table::bottom);
             let top = self.draw_notice(&mut canvas, above, at_the_sides, scale);
             if snapshot.is_stalled {
-                let radar = self.radar.as_ref().map_or(0.0, |radar| radar::bottom(radar, below_mirror, width));
+                let radar = self.radar.as_ref().map_or(0.0, |radar| radar::bottom(radar, self.car.length, below_mirror, width));
                 let taken = scale * radar.max(below_mirror.unwrap_or(0.0));
                 messages::stalled(&mut canvas, scale, top.max(taken), &self.style.throttle);
             }

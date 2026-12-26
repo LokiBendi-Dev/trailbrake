@@ -262,6 +262,22 @@ fn counts_only_whole_cylinders() {
     assert!(parse_car(&VALID.replace("cylinders = 4", "cylinders = 0")).is_err());
 }
 
+/// Slicks have their full grip where road tyres already lose some.
+#[test]
+fn takes_tyres_that_are_best_when_hot() {
+    let mut text = String::from(VALID);
+    for (road, slick) in [
+        ("start_surface = 45", "start_surface = 85"),
+        ("start_core = 55", "start_core = 80"),
+        ("grip = 20 : 0.90, 35 : 1, 70 : 1", "grip = 20 : 0.75, 75 : 1, 89 : 1"),
+    ] {
+        assert!(text.contains(road));
+        text = text.replace(road, slick);
+    }
+    let rubber = parse_car(&text).unwrap().rubber;
+    assert!(rubber.reference == rubber.start() && rubber.grip_of(&rubber.reference) == 1.0);
+}
+
 #[test]
 fn refuses_tyres_that_cannot_be() {
     for (sound, broken) in [

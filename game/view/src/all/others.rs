@@ -10,8 +10,8 @@ use super::pose::Pose;
 use super::shadows::Shadows;
 use super::{body, pose_between, scenery, Vec3, WHITE};
 
-/// No point of a car is further from its centre of mass than this, in m.
-const RADIUS: f64 = 2.6;
+/// No point of a car is further from its centre of mass than this, in m. A car of 5 m reaches that far with its corners.
+const RADIUS: f64 = 2.9;
 /// Beyond this distance in m, a car has no cabin, steering wheel and calipers, as the usual cameras see it.
 const FAR: f64 = 40.0;
 /// `Lens::upward` of the usual cameras is at most this. A longer lens shows as much from further away.

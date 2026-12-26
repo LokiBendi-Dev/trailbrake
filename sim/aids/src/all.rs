@@ -56,6 +56,9 @@ pub struct Build {
     pub mass: f64,
     /// The air's force in N by the square of the speed.
     pub drag: f64,
+    /// The most lateral acceleration in m/s^2 of a steady turn on dry asphalt: at rest, and what the square of the speed
+    /// adds to it.
+    pub turning_grip: (f64, f64),
 }
 
 /// What the sensors show at the start of a tick.
@@ -168,10 +171,10 @@ pub fn step(
 const LOOSE_SLIP: f64 = 0.32;
 
 /// How hard the car turns, from 0 to 1 for about as hard as it can.
-fn turning_share(state: &AidsState) -> f64 {
-    /// In m/s^2.
-    const MOST: f64 = 9.5;
-    math::clamp(state.push_left.abs() / MOST, 0.0, 1.0)
+fn turning_share(build: &Build, state: &AidsState) -> f64 {
+    let (slow, by_square) = build.turning_grip;
+    let most = slow + by_square * state.forward * state.forward;
+    math::clamp(math::divide_or(state.push_left.abs(), most, 1.0), 0.0, 1.0)
 }
 
 /// From the slip for a straight line to the one for the hardest turn, along a circle.

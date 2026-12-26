@@ -12,9 +12,10 @@ pub const CAR_FILE: &str = "content/cars/roadster.car";
 /// What may stand behind the `@`, for a program's help.
 pub const TYRES: &str = "live, cold-start, warm, cold, hot, worn, front-hot or rear-hot";
 
-/// The heat in degrees Celsius of a tyre that has lost 13% of its grip in the roadster, and of one that has lost 6%.
-const HOT: f64 = 110.0;
-const WARMER: f64 = 90.0;
+/// The shares of its grip that heat leaves a hot tyre, and one that is only too warm. In the roadster these are 110 and 90
+/// degrees Celsius.
+const HOT: f64 = 0.87;
+const WARMER: f64 = 0.94;
 
 fn even(temperature: f64) -> Tread {
     Tread { surface: temperature, core: temperature, wear: 0.0 }
@@ -39,7 +40,9 @@ fn parts(name: &str) -> (&str, &str) {
 
 /// `None` if there are no such tyres.
 pub fn fitted(car: &Car, tyres: &str) -> Option<Car> {
-    let (warm, warmer) = (Rubber::REFERENCE, even(WARMER));
+    let warm = car.rubber.reference;
+    let heated = |share: f64| even(car.rubber.range_of(share).1);
+    let warmer = heated(WARMER);
     let treads = match tyres {
         "live" => return Some(Car { held: None, ..car.clone() }),
         // Live too, but they begin as cold as the air.
@@ -49,7 +52,7 @@ pub fn fitted(car: &Car, tyres: &str) -> Option<Car> {
         }
         "warm" => [warm; 4],
         "cold" => [Rubber::COLD; 4],
-        "hot" => [even(HOT); 4],
+        "hot" => [heated(HOT); 4],
         "worn" => [Tread { wear: 1.0, ..warm }; 4],
         "front-hot" => [warmer, warmer, warm, warm],
         "rear-hot" => [warm, warm, warmer, warmer],

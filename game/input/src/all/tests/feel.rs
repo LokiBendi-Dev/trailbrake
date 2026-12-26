@@ -85,6 +85,15 @@ fn limits_at_100_km_h() {
     assert!(near(after(&mouse(1.0), FAST, 2.0).steering * LOCK, GRIP + RESERVE));
 }
 
+/// A car that holds 13 m/s^2 at rest and 13 + 0.003 * 27.78^2 = 15.315 at this speed is held back later: 2.35 * 15.315 /
+/// 27.78^2 + 0.078491 = 0.125128.
+#[test]
+fn a_car_with_downforce_may_steer_further() {
+    let mut filter = Filter::new(&CarInfo { turning_grip: 13.0, turning_grip_by_square: 0.003, ..car() });
+    let turned = run(&mut filter, &key(1.0), FAST, 2.0).steering * LOCK;
+    assert!((turned - 0.125128).abs() < 1e-4, "{turned}");
+}
+
 /// 3 m of wheelbase turn the wheels by 0.65 * 9.4 / 27.78^2 = 0.0079186 rad more, and 8 degrees of lock end at that.
 #[test]
 fn limits_go_by_the_car() {

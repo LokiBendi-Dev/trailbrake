@@ -28,12 +28,30 @@ pub use contest::{Contest, Seat, Start, Tyres};
 pub use field_of::field_of;
 pub use rules::RULES;
 
-/// A car's outline in m. All opponents drive the same car, and a player's setup doesn't change it.
-const LENGTH: f64 = 3.96;
-const WIDTH: f64 = 1.74;
+use driver::Limits;
 
-/// How hard a follower counts on braking in m/s^2, and what it keeps from the car ahead in m.
-const FOLLOW_BRAKES: f64 = 5.0;
+/// What the drivers reckon with of a car. All opponents drive the same one, and a player's setup hardly changes it.
+#[derive(Clone, Copy, Debug)]
+struct Form {
+    /// Of the outline in m.
+    length: f64,
+    width: f64,
+    /// How hard a follower counts on braking in m/s^2.
+    follows: f64,
+    /// Whoever moves behind another car and has to brake harder than this in m/s^2 for it has nothing left if that one
+    /// brakes too.
+    gentle: f64,
+    /// No car slows down more than this in m/s^2, only one that hits something.
+    hardest: f64,
+}
+
+/// The first two by the brakes at rest. The roadster has 10.6 m/s^2, so these are 5 and 6.
+const FOLLOWS: f64 = 0.47;
+const GENTLE: f64 = 0.565;
+/// The hardest is what the brakes do at this speed in m/s, where downforce helps them.
+const FAST: f64 = 60.0;
+
+/// What a follower keeps from the car ahead in m.
 const FOLLOW_GAP: f64 = 0.9;
 /// What else it keeps in s, and how much slower than the other car it gets for each m that is missing, in 1/s: behind
 /// somebody who says nothing, and behind an opponent, whose brakes are no surprise. On the grid the cars stand 8 m apart.
@@ -42,10 +60,23 @@ const FOLLOW_GAP: f64 = 0.9;
 const FOLLOW_GUESS: (f64, f64) = (0.3, 1.5);
 const FOLLOW_TOLD: (f64, f64) = (0.15, 0.7);
 
-/// The most speed behind a car with this speed, whose middle is `gap` m ahead. If its future is a guess, nobody has told
-/// what it is up to.
-fn follow(gap: f64, speed: f64, own: f64, is_guess: bool) -> f64 {
-    let (time, slows) = if is_guess { FOLLOW_GUESS } else { FOLLOW_TOLD };
-    let room = gap - LENGTH - FOLLOW_GAP - time * own;
-    if room > 0.0 { (speed * speed + 2.0 * FOLLOW_BRAKES * room).sqrt() } else { (speed + slows * room).max(0.0) }
+impl Form {
+    fn of(limits: &Limits) -> Form {
+        let brakes = limits.at(0.0).brake;
+        Form {
+            length: limits.length,
+            width: limits.width,
+            follows: FOLLOWS * brakes,
+            gentle: GENTLE * brakes,
+            hardest: limits.at(FAST).brake,
+        }
+    }
+
+    /// The most speed behind a car with this speed, whose middle is `gap` m ahead. If its future is a guess, nobody has
+    /// told what it is up to.
+    fn follow(&self, gap: f64, speed: f64, own: f64, is_guess: bool) -> f64 {
+        let (time, slows) = if is_guess { FOLLOW_GUESS } else { FOLLOW_TOLD };
+        let room = gap - self.length - FOLLOW_GAP - time * own;
+        if room > 0.0 { (speed * speed + 2.0 * self.follows * room).sqrt() } else { (speed + slows * room).max(0.0) }
+    }
 }

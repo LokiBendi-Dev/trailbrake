@@ -8,12 +8,11 @@ use tb_types::{Aids, DT};
 use crate::limits::{follow, side_by_side, Contact};
 use crate::whole::{course_of, Ring};
 
-const LENGTH: f64 = 3.96;
-
 /// `races chase RACES`: a car whose own lap is 3% quicker starts right behind another one, and has three laps to get past.
 pub fn chase(words: &[String]) -> Result<(), String> {
     let count = words.first().and_then(|word| word.parse::<u64>().ok()).ok_or("see src/main.rs")?;
     let ring = Ring::real()?;
+    let length = ring.car_length();
     let results = side_by_side(count, |i| -> Result<_, String> {
         let slow = 0.60 + 0.30 * i as f64 / count as f64;
         // Behind an empty person, who leaves at once.
@@ -29,9 +28,9 @@ pub fn chase(words: &[String]) -> Result<(), String> {
             |contest| {
                 let lead = metres(contest, 2) - metres(contest, 1);
                 match past {
-                    None if lead > LENGTH => past = Some(metres(contest, 2)),
+                    None if lead > length => past = Some(metres(contest, 2)),
                     Some(at) if metres(contest, 2) > at + 300.0 => {
-                        is_ahead = lead > LENGTH;
+                        is_ahead = lead > length;
                         if is_ahead {
                             return true;
                         }

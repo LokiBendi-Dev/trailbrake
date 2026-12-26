@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// Of the car in m.
+const WIDTH: f64 = 1.74;
+
 const ORIGIN: Origin = Origin { track: 0x12, car: 0xfedc_ba98_7654_3210 };
 
 /// A line that is nowhere the same.
@@ -14,7 +17,7 @@ fn line(course: &Course) -> PractisedLine {
 }
 
 fn error_of(text: &str, course: &Course) -> (usize, String) {
-    let error = PractisedLine::read(text, &ORIGIN, course).unwrap_err();
+    let error = PractisedLine::read(text, &ORIGIN, course, WIDTH).unwrap_err();
     (error.line, error.message)
 }
 
@@ -33,7 +36,7 @@ fn with_first_row(text: &str, row: &str) -> (usize, String) {
 fn a_line_reads_back_to_the_last_bit() {
     let course = square();
     let line = line(&course);
-    assert!(PractisedLine::read(&line.text(&ORIGIN), &ORIGIN, &course).unwrap() == line);
+    assert!(PractisedLine::read(&line.text(&ORIGIN), &ORIGIN, &course, WIDTH).unwrap() == line);
 }
 
 #[test]
@@ -54,7 +57,7 @@ fn a_line_of_another_track_or_car_is_refused() {
     let course = square();
     let text = line(&course).text(&ORIGIN);
     for (name, origin) in [("track", Origin { track: 0x13, ..ORIGIN }), ("car", Origin { car: 0, ..ORIGIN })] {
-        let error = PractisedLine::read(&text, &origin, &course).unwrap_err();
+        let error = PractisedLine::read(&text, &origin, &course, WIDTH).unwrap_err();
         assert!(error.line > 0 && error.message.contains(name) && error.message.contains("practise again"));
     }
 }
@@ -80,11 +83,20 @@ fn a_bad_line_is_refused() {
         assert!(line == at && message.contains(part), "{row}: {line} {message}");
     }
     let (_, whole) = with_first_row(&text, "5.1, 1.12");
-    assert!(PractisedLine::read(&whole, &ORIGIN, &course).is_ok());
+    assert!(PractisedLine::read(&whole, &ORIGIN, &course, WIDTH).is_ok());
     let (_, fewer) = with_first_row(&text, "");
     assert!(error_of(&fewer, &course).1.contains("needs 320 rows, found 319"));
     assert!(error_of(&format!("{text}0, 1\n"), &course).1.contains("found 321"));
-    assert!(PractisedLine::read("", &ORIGIN, &course).is_err());
+    assert!(PractisedLine::read("", &ORIGIN, &course, WIDTH).is_err());
+}
+
+/// A wider car leaves the asphalt sooner.
+#[test]
+fn a_line_has_to_leave_room_for_the_car() {
+    let course = square();
+    let (_, text) = with_first_row(&line(&course).text(&ORIGIN), "5.1, 1");
+    assert!(PractisedLine::read(&text, &ORIGIN, &course, 1.74).is_ok());
+    assert!(PractisedLine::read(&text, &ORIGIN, &course, 2.03).unwrap_err().message.contains("asphalt"));
 }
 
 #[test]
@@ -135,7 +147,7 @@ fn survives_mutations() {
             }
         }
         let text: String = text.iter().collect();
-        match PractisedLine::read(&text, &ORIGIN, &course) {
+        match PractisedLine::read(&text, &ORIGIN, &course, WIDTH) {
             // Whatever it takes can be driven.
             Ok(line) => {
                 accepted += 1;

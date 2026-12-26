@@ -214,7 +214,7 @@ fn car() -> Car {
         brake_bias: 0.68,
         wheel_inertia: 0.9,
     };
-    let held = Some([Rubber::REFERENCE; 4]);
+    let held = Some([rubber().reference; 4]);
     Car { chassis: chassis(), body: body(), powertrain, front_tyre: magic_formula(), rear_tyre: magic_formula(), rubber: rubber(), aids: AIDS, held }
 }
 
@@ -225,6 +225,7 @@ fn live_car() -> Car {
 
 fn rubber() -> Rubber {
     Rubber {
+        reference: Tread { surface: 45.0, core: 55.0, wear: 0.0 },
         start_surface: 45.0,
         start_core: 55.0,
         surface_capacity: 900.0,
@@ -1171,6 +1172,22 @@ fn a_car_is_described() {
         assert!(near(tyre.grip_used(&peak, &state, 2344.59), 1.0, 1e-9));
     }
     assert!(near(info.front.peak_slip_ratio, car.front_tyre.peak_slips(&peak, 2344.59).0, 1e-6));
+}
+
+/// Against a calculation by hand, for a car with slicks and a wing.
+#[test]
+fn what_a_car_holds_in_a_turn_is_its_own() {
+    let mut car = car();
+    let slick = MagicFormula { grip_left: 1.6, load_sensitivity: 0.0, ..magic_formula() };
+    (car.front_tyre, car.rear_tyre) = (slick.clone(), slick);
+    (car.chassis.downforce_front, car.chassis.downforce_rear) = (1.5, 2.5);
+    (car.body.nose, car.body.tail, car.body.width) = (2.5, -2.2, 2.03);
+    let info = info(&car);
+    assert!(near(info.length, 4.7, 1e-9) && info.width == 2.03);
+    assert!(near(info.turning_grip, 0.87 * 1.6 * GRAVITY, 1e-9));
+    // The front axle carries 4689 N, and its share of the downforce is the smaller one.
+    let expected = 0.87 * 1.6 * GRAVITY * 1.5 / 4689.18;
+    assert!(near(info.turning_grip_by_square, expected, 1e-7) && near(info.turning_grip_at(60.0), info.turning_grip + 3600.0 * expected, 1e-3));
 }
 
 /// The tyres of a car that braked to a halt stay wound up against each other while the brakes hold the wheels.

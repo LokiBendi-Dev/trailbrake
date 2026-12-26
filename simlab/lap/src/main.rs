@@ -174,7 +174,8 @@ fn go<L: Layout + Sync>(wishes: &Wishes, car: &Car, layout: &L, origin: Option<O
 fn keep(path: &str, practised: &practice::Practised, origin: &Origin) -> Result<(), String> {
     let line = PractisedLine::of(&practised.plan);
     let text = line.text(origin);
-    let again = PractisedLine::read(&text, origin, &practised.course).map_err(|error| error.to_string())?;
+    let again = PractisedLine::read(&text, origin, &practised.course, practised.limits.width)
+        .map_err(|error| error.to_string())?;
     if again != line || again.plan(&practised.course, &practised.limits, 1.0).marks != practised.plan.marks {
         return Err(String::from("the line doesn't read back as it was"));
     }

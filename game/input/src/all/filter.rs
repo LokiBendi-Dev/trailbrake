@@ -9,10 +9,10 @@ use tb_types::{CarInfo, ControlInput, RawInput, Source};
 use super::motion::MOST_USED;
 use super::Motion;
 
-/// The most lateral acceleration in m/s^2 that a car on road tyres holds in a steady turn on dry asphalt. `CarInfo`
-/// doesn't say it. The roadster has 9.4.
-const GRIP: f64 = 9.4;
-/// Where the tyres are in such a turn, as shares of the slip tangents with the most force. The front ones push nearly
+/// In m/s^2, for a car whose body lifts it.
+const LEAST_GRIP: f64 = 1.0;
+
+/// Where the tyres are in a steady turn with the most lateral acceleration, as shares of the slip tangents with the most force. The front ones push nearly
 /// as hard from here on, and the rear ones have some grip left, or the car would spin.
 const FRONT_SLIP: f64 = 0.86;
 const REAR_SLIP: f64 = 0.438;
@@ -105,6 +105,9 @@ pub struct Filter {
 struct Geometry {
     lock: f64,
     wheelbase: f64,
+    /// See `CarInfo`.
+    turning_grip: f64,
+    turning_grip_by_square: f64,
     /// From the centre of mass to the axles in m, positive forward.
     front: f64,
     rear: f64,
@@ -134,6 +137,8 @@ impl Geometry {
         Geometry {
             lock: car.steering_lock,
             wheelbase: car.wheelbase(),
+            turning_grip: car.turning_grip,
+            turning_grip_by_square: car.turning_grip_by_square,
             front: car.front.position,
             rear: car.rear.position,
             front_peak: car.front.peak_slip_tangent,
@@ -146,8 +151,9 @@ impl Geometry {
     fn limits(&self, motion: &Motion, hand: f64) -> Limits {
         let speed = motion.speed();
         let speed = if speed.is_finite() { speed.max(WALKING) } else { UNKNOWN_SPEED };
+        let holds = (self.turning_grip + self.turning_grip_by_square * speed * speed).max(LEAST_GRIP);
         let understeer = FRONT_SLIP * self.front_peak - REAR_SLIP * self.rear_peak;
-        let grip = clamp_finite(self.wheelbase * GRIP / (speed * speed) + understeer, 0.0, self.lock);
+        let grip = clamp_finite(self.wheelbase * holds / (speed * speed) + understeer, 0.0, self.lock);
         let share = speed / COUNTER_SPEED;
         let side = math::sign(hand);
         // The tangents of the angles at which the axles move over the ground, positive to the side of the hand.
@@ -156,11 +162,11 @@ impl Geometry {
         let rear_way = side * (motion.sideways + self.rear * motion.yaw_rate) / forward;
         // A tail that slides to the left goes with a hand to the left, which is countersteer.
         let slide = divide_or(rear_way, self.rear_peak, 0.0);
-        let turning = side * motion.yaw_rate * speed / GRIP;
+        let turning = side * motion.yaw_rate * speed / holds;
         let push = clamp(-turning, -1.0, 1.0);
         Limits {
             grip,
-            most: (grip + REACTION * GRIP / speed).min(self.lock),
+            most: (grip + REACTION * holds / speed).min(self.lock),
             counter_rate: grip / (COUNTER * share * share),
             swing: 1.0 - SWING_EASE * smooth_step(SWINGING.0, SWINGING.1, turning),
             slide: smooth_step(SLIDING.0, SLIDING.1, slide),

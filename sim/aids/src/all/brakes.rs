@@ -82,7 +82,7 @@ pub(super) fn advance(
     let was_on = state.is_braking;
     state.is_braking =
         settings.has_abs && sensors.brake > 0.0 && speed > if was_on { SLOW.0 } else { SLOW.1 };
-    let slip = target(&params.abs, turning_share(state));
+    let slip = target(&params.abs, turning_share(build, state));
     let slip = slip + state.looseness * (LOOSE_SLIP - slip).max(0.0);
     let bring = BRINGS.min(TYRE_SHARE * speed.abs() / TYRE_LAG);
     // How fast the front wheels alone would turn the car, in rad/s to the left.

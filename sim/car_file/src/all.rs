@@ -8,7 +8,7 @@ use chassis::{AxleParams, ChassisParams};
 use powertrain::PowertrainParams;
 use sim::{BodyParams, Car};
 use tb_text::{Reader, TextError};
-use tyre::{MagicFormula, Rubber};
+use tyre::{MagicFormula, Rubber, Tread};
 
 mod setup;
 #[cfg(test)]
@@ -71,9 +71,11 @@ fn car(file: &mut Reader<'_>) -> Car {
 
 fn rubber(file: &mut Reader<'_>) -> Rubber {
     let (heat, wear) = ("tyre_heat", "tyre_wear");
+    let (start_surface, start_core) = (file.number(heat, "start_surface"), file.number(heat, "start_core"));
     Rubber {
-        start_surface: file.number(heat, "start_surface"),
-        start_core: file.number(heat, "start_core"),
+        reference: Tread { surface: start_surface, core: start_core, wear: 0.0 },
+        start_surface,
+        start_core,
         surface_capacity: file.number(heat, "surface_capacity"),
         core_capacity: file.number(heat, "core_capacity"),
         conduction: file.number(heat, "conduction"),

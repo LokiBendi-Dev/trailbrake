@@ -10,7 +10,7 @@ use super::field_of::{LEAST_SHARE, MOST_SHARE, SPREAD};
 use super::future::{Future, Rival};
 use super::sights::Sight;
 use super::ways::{Book, Desk, Situation, Way};
-use super::{follow, LENGTH, WIDTH};
+use super::Form;
 
 /// So many ticks lie between two decisions of a driver.
 pub(super) const THINKS: u64 = 100;
@@ -286,18 +286,20 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
     let made = |time: f64| own.at(age + time).0 - own.at(age).0;
     // How far it is off its way, which it comes back to.
     let error = place.offset - offsets[view.circuit.station(place.distance)];
+    let form = view.circuit.form;
+    let Form { length, width, .. } = form;
     for rival in rivals {
         let gap = rival.gap;
         let aside = (rival.offset - place.offset).abs();
         if gap <= 0.0 {
-            look.is_blocked_behind |= gap > -(LENGTH + ROOM_BEHIND) && aside < WIDTH + 1.0;
+            look.is_blocked_behind |= gap > -(length + ROOM_BEHIND) && aside < width + 1.0;
             continue;
         }
         let its_speed = rival.speed.max(0.0);
-        if gap < 0.6 * LENGTH || (gap < LENGTH && aside > 0.8 * WIDTH) {
+        if gap < 0.6 * length || (gap < length && aside > 0.8 * width) {
             // Beside each other, the one that is behind gives way if they come too near.
             let soon = (rival.offset + rival.drift(0.5) - place.offset - drift(0.5)).abs();
-            if gap > 0.1 && soon.min(aside) < WIDTH + TOO_NEAR {
+            if gap > 0.1 && soon.min(aside) < width + TOO_NEAR {
                 look.most = look.most.min((its_speed - 3.0).max(0.0));
             }
             continue;
@@ -310,13 +312,13 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
             let time = step as f64 * 0.2;
             // Nobody knows whether a stranger goes on braking, so it doesn't count on its own brakes then.
             let made = if rival.future.is_guess { speed * time } else { made(time) };
-            if gap < CLOSE && time < 1.3 || rival.after(time).0 - made < LENGTH + 1.0 {
+            if gap < CLOSE && time < 1.3 || rival.after(time).0 - made < length + 1.0 {
                 let there = offsets[view.circuit.station(place.distance + speed * time)] + error;
                 least = least.min((rival.offset + rival.drift(time) - there).abs());
             }
         }
-        if least < WIDTH + 0.2 + rival.future.wide {
-            look.most = look.most.min(follow(gap, its_speed, speed, rival.future.is_guess));
+        if least < width + 0.2 + rival.future.wide {
+            look.most = look.most.min(form.follow(gap, its_speed, speed, rival.future.is_guess));
         }
     }
     look

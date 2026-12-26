@@ -60,7 +60,7 @@ impl Car {
 
     /// The same car with tyres that neither warm nor wear, and have just the grip that the car file gives them.
     pub fn with_held_tyres(&self) -> Car {
-        self.with_tyres_held_at([Rubber::REFERENCE; 4])
+        self.with_tyres_held_at([self.rubber.reference; 4])
     }
 
     pub fn with_tyres_held_at(&self, treads: [Tread; 4]) -> Car {

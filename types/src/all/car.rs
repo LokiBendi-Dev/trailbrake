@@ -155,8 +155,15 @@ pub struct CarInfo {
     pub rear: AxleInfo,
     /// Of the body's centre of mass above level ground in m, when the car stands on it.
     pub mass_height: f64,
+    /// Of the car's outline in m.
+    pub length: f64,
+    pub width: f64,
     /// Of the front wheels in rad at full steering, before toe.
     pub steering_lock: f64,
+    /// The most lateral acceleration in m/s^2 that the car holds in a slow, steady turn on dry asphalt, and by how much
+    /// downforce raises it for each (m/s)^2.
+    pub turning_grip: f64,
+    pub turning_grip_by_square: f64,
     /// Of the engine in rad/s.
     pub idle_speed: f64,
     /// Fuel is cut above this engine speed in rad/s.
@@ -181,6 +188,11 @@ impl CarInfo {
     /// Of a wheel by its number. Anything above 1 counts as a rear one.
     pub fn axle_of(&self, wheel: usize) -> &AxleInfo {
         if wheel < 2 { &self.front } else { &self.rear }
+    }
+
+    /// The most lateral acceleration in m/s^2 that it holds at this speed in m/s.
+    pub fn turning_grip_at(&self, speed: f64) -> f64 {
+        self.turning_grip + self.turning_grip_by_square * speed * speed
     }
 
     /// From axle to axle in m.

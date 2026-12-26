@@ -9,14 +9,12 @@ use tb_types::{Aids, DT};
 
 use crate::whole::{course_of, Ring};
 
-/// A car's length in m.
-const LENGTH: f64 = 3.96;
-/// Its line keeps so many m from its middle to the edge of the road, and it keeps so many when it goes past somebody.
-const LINE_MARGIN: f64 = 1.6;
-const MARGIN: f64 = 1.2;
-/// From another car's middle to its own when it goes past, and what still counts as being in its way, in m.
-const BESIDE: f64 = 2.3;
-const IN_THE_WAY: f64 = 2.0;
+/// Its line keeps so many m from its side to the edge of the road, and it keeps so many when it goes past somebody.
+const LINE_MARGIN: f64 = 0.73;
+const MARGIN: f64 = 0.33;
+/// Between another car's side and its own when it goes past, and what still counts as being in its way, in m.
+const BESIDE: f64 = 0.56;
+const IN_THE_WAY: f64 = 0.26;
 /// It decides once in so many ticks, and looks so many steps of so many s ahead.
 const THINKS: u64 = 200;
 const STEPS: usize = 20;
@@ -55,7 +53,8 @@ impl Skill {
     /// The offsets between which its middle may be.
     fn room(&self, station: usize) -> (f64, f64) {
         let station = &self.course.stations[station];
-        (MARGIN - station.width_right, station.width_left - MARGIN)
+        let margin = 0.5 * self.limits.width + MARGIN;
+        (margin - station.width_right, station.width_left - margin)
     }
 
     /// How much quicker it can get in a step.
@@ -126,8 +125,8 @@ impl<'a> Attacker<'a> {
         for other in &others {
             let there = self.offsets[skill.station(place.distance + other.gap)];
             let aside = (other.offset - there).abs().min((other.offset - own.offset).abs());
-            let most = behind(other.gap, other.speed, speed);
-            if other.gap > 2.5 && aside < 1.9 && speed > most {
+            let most = behind(other.gap - skill.limits.length, other.speed, speed);
+            if other.gap > 2.5 && aside < skill.limits.width + 0.16 && speed > most {
                 input.throttle = 0.0;
                 input.brake = input.brake.max((0.7 * (speed - most)).min(1.0));
             }
@@ -154,7 +153,8 @@ impl<'a> Attacker<'a> {
         let mut aims = vec![None];
         for other in others.iter().filter(|other| other.gap > 0.0).take(4) {
             let (right, left) = skill.room(skill.station(distance + other.gap));
-            for aim in [other.offset - BESIDE, other.offset + BESIDE] {
+            let beside = skill.limits.width + BESIDE;
+            for aim in [other.offset - beside, other.offset + beside] {
                 if aim > right && aim < left {
                     aims.push(Some(aim));
                 }
@@ -212,14 +212,15 @@ impl<'a> Attacker<'a> {
                 let is_on_line = (other.offset - line).abs() < 2.0;
                 let its_offset = if is_on_line { skill.line(there) + other.offset - line } else { other.offset };
                 let ahead = *gap - made;
-                if (its_offset - offsets[skill.station(there)]).abs() < IN_THE_WAY {
-                    if ahead.abs() < LENGTH {
+                if (its_offset - offsets[skill.station(there)]).abs() < skill.limits.width + IN_THE_WAY {
+                    if ahead.abs() < skill.limits.length {
                         // Right behind a car, braking is enough.
-                        let is_behind = other.gap > 0.6 * LENGTH && (other.offset - own.offset).abs() < 1.9;
+                        let is_behind = other.gap > 0.6 * skill.limits.length
+                            && (other.offset - own.offset).abs() < skill.limits.width + 0.16;
                         cost += if is_behind { 1.0 } else { 10.0 };
                     }
                     if ahead > 0.0 {
-                        wanted = wanted.min(behind(ahead, *its_speed, speed));
+                        wanted = wanted.min(behind(ahead - skill.limits.length, *its_speed, speed));
                     }
                 }
                 let most = skill.plan.marks[skill.station(there)].speed;
@@ -242,8 +243,8 @@ fn eased(share: f64) -> f64 {
     share * share * (3.0 - 2.0 * share)
 }
 
-/// The most speed behind a car with this speed, whose middle is `gap` m ahead.
+/// The most speed behind a car with this speed, whose tail is `gap` m ahead.
 fn behind(gap: f64, speed: f64, own: f64) -> f64 {
-    let room = gap - LENGTH - GAP - TIME * own;
+    let room = gap - GAP - TIME * own;
     if room > 0.0 { (speed * speed + 2.0 * BRAKES * room).sqrt() } else { (speed + 1.5 * room).max(0.0) }
 }

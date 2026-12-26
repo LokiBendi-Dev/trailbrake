@@ -13,6 +13,9 @@ use crate::run::nearly_all;
 use crate::survey::survey;
 use crate::{name_of, wishes};
 
+/// About the roadster's.
+const INSIDE: f64 = 0.125;
+
 const PI: f64 = std::f64::consts::PI;
 
 fn assert_near(a: f64, b: f64, tolerance: f64) {
@@ -28,7 +31,7 @@ fn the_oval_is_as_long_as_its_parts() {
     let middle = oval.centre(300.0 + 0.5 * PI * 60.0);
     assert_near(middle.curvature, 1.0 / 60.0, 5e-4);
     assert_near(middle.position.x, 220.0, 0.2);
-    assert!(course(&oval, &Style::FAST).stations.len() == 320);
+    assert!(course(&oval, &Style::FAST, INSIDE).stations.len() == 320);
 }
 
 #[test]
@@ -132,13 +135,13 @@ impl Layout for OnTheLeft {
 #[test]
 fn a_driver_who_uses_kerbs_has_more_room_on_their_side() {
     let widths = |style: &Style| {
-        let first = course(&OnTheLeft(Circuit::oval()), style).stations[0];
+        let first = course(&OnTheLeft(Circuit::oval()), style, INSIDE).stations[0];
         (first.width_left, first.width_right)
     };
     assert!(widths(&Style::FAST) == (6.0, 6.0));
     let (left, right) = widths(&Style::KERBS);
-    // Less the margin, the middle of a wheel 0.74 m from the car's own is on the top.
-    assert_near(left - 6.0, 0.8 + 0.8 * (Style::KERBS.margin - 0.74), 1e-9);
+    // Less the margin, the middle of a wheel is on the top.
+    assert_near(left - 6.0, 0.8 + 0.8 * (Style::KERBS.margin + INSIDE), 1e-9);
     assert_near(right, 6.0, 0.0);
 }
 

@@ -10,8 +10,6 @@ use tb_types::{Aids, SurfaceKind, DT};
 use crate::whole::{course_of, Ring};
 
 const CARS: usize = 12;
-/// A car's length in m.
-const LENGTH: f64 = 3.96;
 /// The end of the first bend in m from the line.
 const FIRST_BEND: f64 = 550.0;
 /// Two blows of the same cars within so many ticks are one contact.
@@ -79,7 +77,7 @@ impl Stranger {
         let car = ring.car();
         let limits = Limits::of(&car);
         let course = course_of(ring.circuit.track());
-        let plan = Plan::new(&course, &limits, &Style { grip: GRIP, margin: 1.9, ..Style::FAST });
+        let plan = Plan::new(&course, &limits, &Style { grip: GRIP, margin: 1.03, ..Style::FAST });
         let driver = Driver::new(&limits, &sim::info(&car), Hands::QUICK, DT);
         Stranger { course, limits, plan, first: None, driver }
     }
@@ -114,10 +112,10 @@ impl Stranger {
         for other in contest.field().runners().iter().filter(|other| other.is_on_road()) {
             let Some(its) = other.place() else { continue };
             let gap = (its.distance - place.distance).rem_euclid(self.course.length);
-            if gap < 0.5 * LENGTH || gap > 90.0 || (its.offset - place.offset).abs() > 2.1 {
+            if gap < 0.5 * self.limits.length || gap > 90.0 || (its.offset - place.offset).abs() > self.limits.width + 0.36 {
                 continue;
             }
-            let room = gap - LENGTH - 1.5 - 0.35 * speed;
+            let room = gap - self.limits.length - 1.5 - 0.35 * speed;
             let its_speed = other.snapshot().body.velocity.length();
             let most = if room > 0.0 {
                 (its_speed * its_speed + 9.0 * room).sqrt()
@@ -157,6 +155,7 @@ pub fn follow(
     let count = contest.field().runners().len();
     let bends = bends(ring);
     let length = ring.circuit.track().info().length;
+    let car_length = ring.car_length();
     let mut found = Findings::default();
     let mut order: Vec<usize> = contest.field().order().to_vec();
     let mut off = vec![0.0; count];
@@ -178,7 +177,7 @@ pub fn follow(
             let [a, b] = touch.cars;
             let is_a_behind = (place_of(&contest, b) - place_of(&contest, a)).rem_euclid(length) < 0.5 * length;
             let (behind, ahead) = if is_a_behind { (a, b) } else { (b, a) };
-            let is_from_behind = (place_of(&contest, a) - place_of(&contest, b)).abs() > 0.7 * LENGTH;
+            let is_from_behind = (place_of(&contest, a) - place_of(&contest, b)).abs() > 0.7 * car_length;
             let was_beside = tick - beside[a * count + b] < 2_000;
             for pair in &mut abreast {
                 pair.3 |= touch.speed > 1.0 && ((pair.0, pair.1) == (a, b) || (pair.0, pair.1) == (b, a));
@@ -212,7 +211,7 @@ pub fn follow(
         if tick % 20 == 0 {
             for a in 0..count {
                 for b in a + 1..count {
-                    if (metres(a) - metres(b)).abs() < 0.8 * LENGTH {
+                    if (metres(a) - metres(b)).abs() < 0.8 * car_length {
                         beside[a * count + b] = tick;
                     }
                 }
@@ -234,7 +233,7 @@ pub fn follow(
                             let is_them = |pair: &(usize, usize, f64, bool)| {
                                 (pair.0, pair.1) == (b, a) || (pair.0, pair.1) == (a, b)
                             };
-                            if a != b && gap < LENGTH && runners[b].is_on_road() && !abreast.iter().any(is_them) {
+                            if a != b && gap < car_length && runners[b].is_on_road() && !abreast.iter().any(is_them) {
                                 abreast.push((a, b, to, false));
                             }
                         }
@@ -246,7 +245,7 @@ pub fn follow(
         if tick % 100 == 0 {
             for i in 1..order.len() {
                 let (front, back) = (order[i - 1], order[i]);
-                if metres(back) > metres(front) + LENGTH {
+                if metres(back) > metres(front) + car_length {
                     order.swap(i - 1, i);
                     found.passes += (metres(front) > FIRST_BEND) as u32;
                 }

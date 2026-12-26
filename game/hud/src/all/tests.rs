@@ -39,7 +39,11 @@ fn car() -> CarInfo {
         front: axle(1.245, 2304.0),
         rear: axle(-1.105, 2601.0),
         mass_height: 0.47,
+        length: 3.96,
+        width: 1.74,
         steering_lock: 0.5585,
+        turning_grip: 9.4,
+        turning_grip_by_square: 0.0002,
         idle_speed: 850.0 * RPM,
         speed_limit: 7500.0 * RPM,
         peak_torque: 215.0,
@@ -1406,6 +1410,28 @@ fn cars_fade_before_they_would_leave_the_disc() {
     let two = on_the_radar(quiet(vec![nearby(9.8, 0.0), nearby(-9.8, 0.0)]), FULL_HD);
     let one = on_the_radar(quiet(vec![nearby(9.8, 0.0)]), FULL_HD);
     assert!(two[0].colour == one[0].colour);
+}
+
+/// All cars of a race are as long as the player's, and a long one is gone sooner, since its corners reach further.
+#[test]
+fn the_radar_draws_cars_as_long_as_they_are() {
+    let shown = |length: f64, distance: f64| {
+        let mut hud = Hud::new(&CarInfo { length, ..car() }, WHITE);
+        let count = hud.quads(&driving(), Phase::Running, 60.0, FULL_HD).len();
+        hud.set_radar(Some(quiet(vec![nearby(distance, 0.0)])));
+        let mut shown = hud.quads(&driving(), Phase::Running, 60.0, FULL_HD);
+        shown.truncate(shown.len() - count);
+        shown
+    };
+    let (short, long) = (shown(3.96, 5.0), shown(4.70, 5.0));
+    let metre = short[0].w as f64 / 13.0;
+    for i in [4, 5] {
+        // Their drawings are of whole pixels, and there is one for each of a few sizes.
+        let (longer, wider) = ((long[i].h - short[i].h) as f64, (long[i].w - short[i].w) as f64);
+        assert!(near(longer, 0.74 * metre, 2.0) && near(wider, 0.74 * metre * 1.74 / 3.96, 2.0), "{longer} {wider}");
+        assert!(near(middle_of(&long[i], FULL_HD).1, middle_of(&short[i], FULL_HD).1, 0.01));
+    }
+    assert!(!shown(3.96, 10.6).is_empty() && shown(4.70, 10.6).is_empty());
 }
 
 #[test]

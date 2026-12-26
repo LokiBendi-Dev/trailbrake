@@ -2,6 +2,11 @@
 
 Each release has a section here, the newest first, written for the people who test the game. `tools/publish` posts the top one to the Discord channel for releases, and stops if it is still the one of the last release.
 
+## Best times begin again
+
+- **Your best times begin again,** since the car drives a little differently: ABS and traction control now follow it better when it brakes hard. Your old laps stay in the list, and the best of them is your ghost until there is a new one.
+- Drives and races recorded with an older version can't be played any more. Everybody needs the new version, servers too.
+
 ## A mirror, a radar, and the computer fills the grid on a server
 
 - **A radar** appears above the road when a car comes close. Its edge turns red where a car is beside you, and amber when one is behind.
