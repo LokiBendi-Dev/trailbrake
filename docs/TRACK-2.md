@@ -1,67 +1,75 @@
 # A second track
 
-Status: a plan. Nothing is built yet.
+Status: a plan, reviewed by several models in the night to 2026-12-27. Nothing is built yet. Section 8 has what was decided that night, for the owner to confirm.
 
 ## Overview
 
-A second track that is everything the Falkenbruchring isn't: hilly, flowing and mostly turning left. The proposal is the **Rabenkamm**, a circuit over a ridge with vineyards on one side and a quarry on the other. It is our own invention, not traced from a real one.
+A second track that is everything the Falkenbruchring isn't: hilly, flowing and mostly turning left. The proposal is the **Rabenkamm**, a circuit over a ridge with vineyards on one side and a gorge on the other. It is our own invention, not traced from a real one.
 
 ![The proposed layout, its height profile and the space kept for pits](track-2.svg)
 
-1. **The physics can do it already.** A rough version with 67 m of height was driven for this plan, by the computer's driver. The roadster laps it cleanly in 1:56.1 and the GT3 car in 1:33.2, about the times of the Falkenbruchring.
+1. **The physics can do it already.** A rough version with 67 m of height was driven for this plan, by the computer's driver. The roadster laps it cleanly in 1:57.2 and the GT3 car in 1:34.1, about 1.5 s more than on the Falkenbruchring.
 2. **Most of the work is that the game knows one track.** It is loaded once at the start, no menu offers another, and the tools and checks name the Falkenbruchring.
-3. **Races need two small repairs,** which the trials found: the first place on the grid is always on the left, and opponents brake too late behind somebody in a steep descent.
-4. **There is room for pits** beside the start straight, on land that is nearly level. They aren't planned here.
+3. **Races need one repair for certain:** the first place on the grid is always on the left, and here it belongs on the right.
+4. **There is room for pits** beside the start straight, on land that is nearly level, with an entry and an exit. They aren't planned here.
+5. **The owner can drive it after the first step,** before any menu is built. That is on purpose, since so far only the computer has driven it.
 
 ## 1. The track
 
 ### Character
 
 - **A climb of 46 m** right after the start: three medium-fast bends that flow into each other, uphill at 7 to 8%.
-- **Over the ridge,** Kamm, taken at 156 km/h by the roadster and 202 by the GT3 car, where the car gets light. Behind it comes Absturz, the hardest place of the lap. One brakes over the crest for a bend that one can't see, and it falls away at 9%.
+- **Over the ridge,** Kamm, taken at 158 km/h by the roadster and 203 by the GT3 car, where the car gets light. Behind it comes Absturz, the boldest place of the lap. One brakes on the crest for a bend that one can't see yet, and it falls away at 9%.
 - **The long descent:** 850 m flat out, down into the valley.
-- **Talsohle** at its lowest point: fast, in a dip that presses the car down, then uphill into the only hairpin. This is the best place to pass.
+- **Talsohle** at its lowest point: fast, in a dip that presses the car down, then uphill into the only hairpin.
 - **The hillside:** five bends of all kinds, up over a second hump and down again.
-- **Kessel,** a banked double left in a hollow, which climbs onto the start straight. A good exit there counts for more than 700 m.
+- **Kessel,** one long banked bowl of 177°, which climbs onto the start straight. A good exit there counts for 700 m.
+
+**How it differs from the first track.** Both have a long stretch into a hairpin and a winding part after it, and a lap takes about as long. The hills, the direction, the linked bends at the start and the bowl at the end make the difference. There is no stadium and hardly a bend between level straights.
 
 ### Targets
 
 | | Rabenkamm | Falkenbruchring |
 |---|---|---|
-| Length | 4.4 to 4.8 km, 4.59 as drawn | 4.38 km |
-| Corners | 14 to 16, anticlockwise | 15, clockwise |
+| Length | 4.4 to 4.8 km, 4.65 as drawn | 4.38 km |
+| Corners | 13 to 15, anticlockwise, 14 as drawn | 15, clockwise |
 | Height | 60 to 70 m, 67 as drawn | 4.6 m |
-| Slope along the road | up to 10%, and 1.2% at most on the start straight | up to 2.5% |
-| Crests and dips | radius of at least 1,250 and 1,700 m | hardly any |
+| Slope along the road | up to 10% | up to 2.5% |
+| Slope of the start straight | 1.3% at most, from 90 m after Kessel to 100 m before Kapelle | nearly level |
+| Crests and dips | radius of at least 1,250 and 1,750 m | hardly any |
 | Longest stretch flat out | about 850 m | 900 to 1,300 m |
-| Slowest and fastest bend | 59 and 201 km/h in the roadster | hairpin at 55 to 65 |
+| Slowest bend | 60 km/h in the roadster | 55 to 65 km/h |
 | Width | 13 to 15 m | 12 to 15 m |
 | Banking | 7° in Kessel, 4° in Absturz, 1.5 to 3° elsewhere | about 6° in one bend |
-| Ground between the asphalt and the walls | 25% at its steepest, where the trial still had 29% | nearly level |
+| Ground between the asphalt and the walls | 25% at its steepest, where the trial still had 28% | nearly level |
 
 ### Layout
 
-The numbers of the trial, as a start for step 1. Easing curves come on top of each corner's radius. Kessel counts as two.
+The numbers of the last trial, as a start for step 1. Easing curves come on top of each corner's radius.
 
 | No | Corner | Turn | Radius | Easing in, out | Banking | Straight after it | Height in the middle |
 |---|---|---|---|---|---|---|---|
 | | Start line | | | | | 252 m | 0 m |
-| 1 | Kapelle | left 72° | 80 m | 45, 50 m | 3° | 45 m | 5.5 m |
+| 1 | Kapelle | left 70° | 80 m | 45, 50 m | 3° | 45 m | 5.5 m |
 | 2 | Weinberg | right 52° | 120 m | 45, 45 m | 2° | 20 m | 19 m |
-| 3 | Rebstock | left 71° | 105 m | 45, 55 m | 3° | 110 m | 32 m |
-| 4 | Kamm | right 37° | 210 m | 60, 60 m | 1.5° | 108 m | 45 m |
-| 5 | Absturz | left 125° | 46 m | 35, 50 m | 4° | 334 m | 34.5 m |
-| 6 | Lichtung | left 13° | 600 m | 50, 50 m | 1.5° | 267 m | 0 m |
-| 7 | Talsohle | right 49° | 190 m | 70, 70 m | 3° | 151 m | −19.5 m |
-| 8 | Schmiede | left 149° | 24 m | 22, 30 m | 3° | 151 m | −2 m |
-| 9 | Hang | left 34° | 160 m | 40, 40 m | 2° | 20 m | 4 m |
-| 10 | Viadukt | right 66° | 85 m | 40, 40 m | 2° | 30 m | 11.5 m |
-| 11 | Buckel | left 85° | 70 m | 40, 45 m | 2.5° | about 108 m, closes the lap | 18 m |
-| 12 | Wasserfall | right 144° | 52 m | 35, 45 m | 2.5° | about 191 m, closes the lap | 8 m |
-| 13 | Steinbruch | right 18° | 170 m | 35, 35 m | 2° | 73 m | −11 m |
-| 14, 15 | Kessel | left 101° and 76° | 75 and 52 m | 40, 30, 50 m | 7° | 482 m, up to the line | −10.5 m |
+| 3 | Rebstock | left 69° | 105 m | 45, 55 m | 3° | 122 m | 32 m |
+| 4 | Kamm | right 36° | 210 m | 60, 60 m | 1.5° | 105 m | 45 m |
+| 5 | Absturz | left 125° | 46 m | 35, 50 m | 4° | 339 m | 34.5 m |
+| 6 | Lichtung | left 13° | 600 m | 50, 50 m | 1.5° | 265 m | 0 m |
+| 7 | Talsohle | right 52° | 190 m | 70, 70 m | 3° | 144 m | −19.5 m |
+| 8 | Schmiede | left 149° | 24 m | 22, 30 m | 3° | 180 m | −2 m |
+| 9 | Hang | left 33° | 160 m | 40, 40 m | 2° | 20 m | 4 m |
+| 10 | Viadukt | right 64° | 85 m | 40, 40 m | 2° | 30 m | 11.5 m |
+| 11 | Buckel | left 89° | 70 m | 40, 45 m | 2.5° | about 110 m, closes the lap | 18 m |
+| 12 | Wasserfall | right 142° | 52 m | 35, 45 m | 2.5° | about 209 m, closes the lap | 8 m |
+| 13 | Hohlweg | right 19° | 170 m | 35, 35 m | 2° | 71 m | −11 m |
+| 14 | Kessel | left 177° | 64 m | 50, 60 m | 7° | 478 m, up to the line | −9.5 m |
 
-Between these, the heights go through: 1 m at 100 m before Kapelle, 44 m at 40 m before the middle of Kamm, 42 m at 20 m before Absturz, 7 m at the start of Lichtung, −19.5 m at 60 m before Talsohle, −7.5 m at 40 m before Schmiede, −8 m at 40 m before Steinbruch, −12 m at 30 m before the middle of Kessel, −3.5 m at its end, and −0.8 m at 110 m after it.
+Between these, the heights go through: 1 m at 100 m before Kapelle, 44 m at 40 m before the middle of Kamm, 42 m at 20 m before Absturz, 7 m at the start of Lichtung, −19.5 m at 60 m before Talsohle, −7.5 m at 40 m before Schmiede, −8 m at 40 m before Hohlweg, −11.5 m at 45 m before the middle of Kessel, −2.6 m at its end, and −0.5 m at 110 m after it.
+
+### Where one gets past
+
+In 24 trials a car that is 3% quicker started right behind another one. All got past: 13 at Kapelle, 4 at Absturz, 3 at Wasserfall, 3 at Kessel, one at Talsohle and **none at Schmiede,** although it is the hardest braking of the lap. Talsohle just before it leaves room for one line only. So step 1 tries a straight of about 200 m between the two, and keeps it if cars then get past there.
 
 ### Room for pits
 
@@ -69,15 +77,17 @@ Pit stops are only an idea ([IDEAS.md](IDEAS.md)). The layout keeps free, on the
 
 | | Where |
 |---|---|
-| Entry | On the left at the end of Kessel, where cars drive at about 100 km/h and go out to the right |
+| Entry | On the left in the last part of Kessel. There cars drive at 100 to 130 km/h, and all of them go out to the right. |
 | Pit wall and lane | 11.5 to 20 m from the centreline, from 420 m before the line to 160 m after it |
 | Garages | 21 to 37 m out, over 390 m. Twelve cars with 15 m each need 180 m. |
 | Paddock | Behind them, up to 65 m out |
-| Exit | Along the inside of Kapelle, and onto the road only after it, away from the racing line |
+| Exit | Along the inside of Kapelle, and onto the road about 400 m after the line, on the left |
 
-- **The land there is nearly level by itself:** where the garages would stand, it is within 0.3 m of the height of the road beside it, and up to 65 m out within 1.1 m. Only the paddock's west end, beyond the garages, falls by up to 4 m.
-- **Nothing else goes there:** no trees, stands or hills. The track's tool checks that and the ground's height, so that later changes don't take the room away.
+- **The exit has a lane of its own to gather speed.** After Kapelle, both cars' lines go straight across to the right for Weinberg, and the middle of the car stays 6 m or more from the left edge for 200 m. What is open is whether whoever leaves the pits sees and is seen in time, since the road climbs there.
+- **The land there is nearly level by itself:** where the garages would stand, it is within 0.2 m of the height of the road beside it, and up to 65 m out within 1.4 m. Only the paddock's west end, beyond the garages, falls by up to 4 m.
+- **Nothing else goes there:** no trees, stands or hills, also not in the file of the scenery. The track's tool checks the pits, the entry, the exit and the ground's height.
 - **Until there are pits,** it is grass behind a wall, with a strip of asphalt.
+- **Pits will end the best times on this track,** since new ground and walls make it another track to the game. With them, its laps, lines and recordings begin again.
 
 ## 2. Where things stand
 
@@ -94,53 +104,49 @@ Read in the code at 5e594a0. Tried in copies outside the repository, with stock 
 | Setups | For each car, on any track. Setups per track are an idea of their own. |
 | Cameras | Those beside the track find their places by themselves and look past hills. The one behind the car follows climbs up to 50%. |
 | Server | `track = rabenkamm.track` in `server.txt` is enough for it to drive there |
+| Trying a track | `--track FILE` drives any, also in a test version |
 
 ### The rough version, measured
 
 | | Roadster | GT3 car |
 |---|---|---|
-| Lap, and on the Falkenbruchring | 116.1 s, 115.7 s | 93.2 s, 92.7 s |
+| Lap, and on the Falkenbruchring | 117.2 s, 115.7 s | 94.1 s, 92.7 s |
 | Wheels off the road | never | never |
-| `lap check`, checks not met | 1 of 25: cold tyres cost 0.14 s, and at least 0.3 are expected | 0 of 25 |
-| Load on the wheels over the ridge, by that at rest | 0.88 | 1.1, with downforce |
-| The same in the dip of Talsohle | 1.31 | 2.2, with downforce |
-| Races of 3 laps with twelve cars | 3 | 3 |
-| Opponents off the road, put back or out | none | none |
-| Changes of mind a minute, 4 allowed | 2.4, 3.3, 4.8 | 3.7, 4.1, 6.1 |
-| The same on the Falkenbruchring | 2.8, 3.1, 4.7 | 5.2, 4.4, 6.1 |
+| `lap check`, checks not met | 1 of 25: cold tyres cost 0.09 s, and at least 0.3 are expected | 0 of 25 |
+| Load on all wheels over the ridge, by that at rest | 0.89 | 1.1, with downforce |
+| The same in the dip of Talsohle | 1.31 | 2.15, with downforce |
 
-So the hills don't make racing worse. The changes of mind are above the limit on both tracks, and GT3 step 4 works on that.
+**Races** were tried on the version before, which differs in Kessel and by a few metres elsewhere: 3 races of 3 laps with twelve of each car. No opponent left the road, was put back or was out. They changed their mind 2.4, 3.3 and 4.8 times a minute in the roadster and 3.7, 4.1 and 6.1 in the GT3 car, where 4 are allowed. On the Falkenbruchring the same trials gave 2.8, 3.1 and 4.7, and 5.2, 4.4 and 6.1. So the hills don't make this worse, and GT3 step 4 works on it.
 
-**The first draft was too rough,** and shows what the tool has to check. Its dip had a radius of 1,000 m, and there one wheel of the GT3 car carried nearly four times its load at rest. Two stretches at different heights were 85 m apart, and the ground between them was up to 45% steep, inside the walls. Both are eased in the layout above.
+**The first draft was too rough,** and shows what the tool has to check. Its dip had a radius of 1,000 m, and there one wheel of the GT3 car carried nearly four times its load at rest. Two stretches at different heights were 85 m apart, and the ground between them was up to 45% steep, inside the walls.
 
 ### What the trials found
 
-| Where | What | What it does |
-|---|---|---|
-| `sim/race/src/all/race.rs`, `begin` | The first place on the grid is always on the left. | In a lap that goes to the left, the racing line starts on the right. So the first car has to cross over, and `races starts` and `races rude` fail. **The mirrored Falkenbruchring fails in the same way,** so it isn't the hills. With the first place on the right, both tracks pass, but for the next row. |
-| `sim/racecraft`, `Form` | An opponent takes its brakes to be as good downhill as on the level. | Behind a car that brakes as hard as it can, 1 of 8 trials ended in a hit, in descents of 7 to 9%: at 9 m/s with the roadster and 15 with the GT3 car. The same layout without hills had none. That is one hit for each car, so it points to the slope and doesn't prove it. |
+**The first place on the grid is always on the left** (`sim/race/src/all/race.rs`, `begin`, and the painted boxes in `game/scenery/src/all/furniture.rs`). In a lap that goes to the left, the racing line starts on the right. So the first car has to cross over in front of the second one, and `races starts` and `races rude` fail. The mirrored Falkenbruchring fails in the same way, so it isn't the hills. With the first place on the right, both tracks pass.
+
+**Following downhill is a suspicion, and not a finding.** An opponent takes its brakes to be as good downhill as on the level (`Form` in `sim/racecraft`). On the version before, 2 of 16 trials behind a car that brakes as hard as it can ended in a hit, both in descents of 7 to 9%. On the last version none of 16 did, and none without hills. Behind a car that weaves, one trial of 8 with each car ended in a hit at 3 to 4 m/s, and 2 are allowed.
 
 ### What assumes one track
 
 | Where | What |
 |---|---|
-| `game/src/options.rs`, `play.rs`, `loading.rs`, `game.rs` | One name in the code. The track is loaded once, before the menu, with its scenery, map, cameras and the opponents' `Ring`. |
+| `game/src/options.rs`, `main.rs`, `play.rs`, `loading.rs`, `game.rs` | One name in the code. The track is loaded once, before the menu, and `Game`, the session, laps, pages, cameras and the label of recordings are built on it. The opponents' `Ring` follows before the first race. |
 | `game/src/screens/start.rs`, `game/settings` | No choice of a track |
-| `net/wire`, `game/src/online.rs` | The server sends only a number for car and track. The player reads "another car or track than your game". |
-| `simlab/race`, `simlab/net`, `simlab/wheel`, `server/crowd` | The Falkenbruchring's files, and the end of its first bend at 550 m |
+| `net/guest`, `net/wire`, `game/src/online.rs` | The server's proof holds one number for car and track together. The player reads "another car or track than your game". |
+| `simlab/race`, `simlab/net`, `simlab/wheel`, `server/crowd` | The Falkenbruchring's files. `limits.rs` has the end of its first bend at 550 m, and `starts.rs` four marks of its own. |
 | `simlab/lap/src/check.rs` | What cold tyres cost is expected for that track. |
-| `tools/track` | One `layout.py`. The targets, the direction, the texts and the height of the drawing are those of the Falkenbruchring. |
-| `ci.sh`, `game/check`, `tools/looks`, `tools/check_car`, `tools/check_setups`, `tools/macos/check`, `tools/windows/check` | Only that track |
+| `tools/track` | One `layout.py`. The targets, the direction (tested twice), one banked bend, the texts and the height of the drawing are those of the Falkenbruchring. |
+| `ci.sh`, `game/check`, `tools/looks`, `--measure`, `tools/check_car`, `tools/check_setups`, `tools/macos/check`, `tools/windows/check` | Only that track |
 
 ### What large heights do to the picture
 
 Calculated, and not yet seen:
 
 - **The ring of woods on the horizon** ends 40 m below the camera. On the ridge the far land is 40 m below, so it only just fits. From the helicopter it is 77 m, and a gap would show.
-- **Absturz is blind.** One brakes 90 m before the bend, and sees the road at its beginning only from 55 m on. Something 1 m high there shows from 110 m on. So its braking boards have to stand high enough to be seen over the crest.
+- **Absturz is blind.** One brakes 90 m before the bend, and sees the road at its beginning only from 55 m on. A board of 1 m shows from 110 m on, and one of 3 m from 160 m, which is 1.4 s before the roadster brakes. A car that stands in the middle of the bend shows only once one is braking.
 - **The largest shadow map** may end a little early on slopes near 10%.
-- **Grandstands lean with the road,** so they only fit where it is nearly level: beside the start straight, at Talsohle and at Steinbruch.
-- **Land beside the track follows the track's own heights,** so the road never cuts into a hill that isn't there, but the ridge doesn't rise above it either.
+- **Grandstands lean with the road,** so they only fit where it is nearly level: beside the start straight, at Talsohle and at Hohlweg.
+- **Land beside the track follows the track's own heights.** So the ridge doesn't rise above the road.
 
 ## 3. In and out
 
@@ -150,7 +156,7 @@ Calculated, and not yet seen:
 
 - pits, beyond the room for them
 - bridges and tunnels, which the ground can't have
-- hills that rise beside the road by themselves. They need heights of their own in the track file, and new proofs in `sim/track`. The track is hilly enough to find out first whether they are missed.
+- hills that rise beside the road by themselves. They need heights of their own in the track file, and new proofs in `sim/track`. The first drive shows whether they are missed.
 - setups for each track, other times of day, bumps
 - anything of the race rules and the touring car
 
@@ -158,35 +164,49 @@ Calculated, and not yet seen:
 
 ### The tool for tracks
 
-- **`tools/track/track.py NAME`** reads `tools/track/layouts/NAME.py`. A layout has its elements, heights, kerbs, ground, walls, stands and trees, as now, and also its targets, its direction and its texts.
-- **The Falkenbruchring's file has to stay the same to the byte.** Otherwise best times, recordings and the opponents' lines end.
-- **New checks,** each from a mistake of the trials: the radius of crests and dips, the steepest ground inside the walls, and the room for pits. Targets for them are in each layout.
+- **`tools/track/track.py NAME`** reads `tools/track/layouts/NAME.py`. A layout has its elements, heights, kerbs, ground, walls, stands and trees, as now, and also its targets, its direction, how many bends are banked, and its texts.
+- **The Falkenbruchring's file has to stay the same to the byte.** Recordings and servers know a track by its whole text, and best laps by most of it.
+- **New checks,** each from a mistake of the trials: the radius of crests and dips, the steepest ground inside the walls, and the room for pits with its entry and exit.
+- **Run-off is judged by the faster car, and with the slope.** Today the tool takes the roadster's speeds and slows a car as on level ground, which is too kind at the foot of a descent. So it gets gravity along the way of the car, and the GT3 car's lap as well.
 
 ### Choosing a track
 
-As for the car, whose pattern is in `main`:
+What one sees is as for the car, whose pattern is in `main`:
 
-- **A list in the code,** `game/settings/src/all/tracks.rs`, with file, name and one sentence for each. A name in the file wouldn't do, for the same reason as there.
+- **A list in the code,** `game/settings/src/all/tracks.rs`, with file, name and one sentence for each, and whether players get it yet. One that isn't ready is offered only with `--all-tracks`, which test versions have. So this step can be in `main` without a release showing half a track.
 - **"Track: Falkenbruchring / Rabenkamm"** on the start screen, below the car, and `track = rabenkamm` in the settings. `--track FILE` still beats it for one run.
-- **The game loads the other track** behind the bar that it has at the start, and comes back to the start screen. The old scenery is freed first, so that both never need memory at once. If the file can't be read, the game goes back to the track before, and says so.
-- **Everything goes by it:** scenery, map, cameras, posts, laps, ghost, the opponents' `Ring`, the label of recordings and the window's title. All that depends on the track goes into one value that is replaced as a whole, so that nothing can be forgotten.
-- **Images of surfaces and trees stay loaded,** since both tracks use them.
+- **"Race" is greyed out,** with the reason, where there is no practised line for this track and car.
+
+**Changing it begins the game anew in the same window.** `play.rs` builds all that depends on the track in one place, and `Game::end` puts all of it away: laps, setup, settings and recordings are saved as on quitting. So nothing of the old track can stay behind, and there is no list of parts to swap. What stays is short: the window with its graphics and sound, the gamepads, which the system announces only once, the images of surfaces and trees, and a test's script.
+
+| State | What happens | Goes on to |
+|---|---|---|
+| Ready | The start screen. In a race or on a server, one can't change the track. | Reading, when another track is chosen |
+| Reading | The file is read and the scenery built in the background, while the old track stays. "Drive", "Race" and "Multiplayer" wait for it, as they do for a car. Another choice begins it anew. A car that is on its way comes first. | Ending, once it is built. Ready with the old track, a message and the old setting, if the file is missing or wrong. |
+| Ending | The old game ends and saves. The painter gives all meshes back. | Uploading |
+| Uploading | The bar that one knows from the start | Ready with the new track, which only now goes into the settings. If the graphics card refuses, once more with the track before, and if that fails too, the game ends with a message as at the start. |
+
+- **A closed window** ends the game in every state, and what the player changed is saved.
+- **At the start,** a track of the settings that can't be read gives way to the Falkenbruchring with a message, as a car does.
+- **How long it takes** has to be measured. Building the scenery took 0.7 s before the new trees.
 
 ### Races
 
-- **A line for each track and car:** `rabenkamm.roadster.line` and `rabenkamm.gt3.line`, named as GT3 step 4 does. The touring car adds one for each track.
-- **The first place on the grid** goes to the side on which the practised line starts. On the Falkenbruchring that is the left, as now, so nothing changes there.
-- **Following downhill:** the brakes that `Form` counts on get the slope of the road ahead, as the driver's own plan has it. This may change races on the Falkenbruchring a little, so older recordings of races can't be played any more. It should come in the same release as the opponents' changes of GT3 step 4.
+- **The grid's side stands in the track file:** `pole = right` under `[track]`, and left without it. The grid and the painted boxes both go by it. It can't come from the practised line, since a server without opponents has none, and each car has another. The Falkenbruchring's file stays as it is.
+- **A line for each track and car:** `rabenkamm.roadster.line` and `rabenkamm.gt3.line`, named as GT3 step 4 does. The touring car adds one for each track. They are made only once the owner accepts the layout.
+- **Following downhill gets a test first:** one car behind another, the same speed and gap, on the level and at 9% down. Only if the slope alone makes it fail do the brakes in `Form` get the slope, for the planning of the way and for the following at once. That would change races on both tracks and end older recordings of races, so it would belong in one release with the opponents' changes of GT3 step 4.
 - **`races`, `net`, `crowd` and `lap check` take a track,** and what they expect of it is written beside each other for both, with the reason.
 
 ### Server
 
-- **The refusal names the server's track as well as its car,** and the game changes to both and asks again. GT3 step 4 builds this for the car. The track goes into the same packet, as a name from the list and never as a path.
-- **A track that the player doesn't have** is refused in words, with its name.
+- **The refusal names the server's track as well as its car,** each as a name from the lists and never as a path. GT3 step 4 builds this for the car. If the track's name goes into the same packet right away, `net/wire` changes only once.
+- **The game then begins anew** with that track and car, and joins at once, as `--join` does today. It does so once for each wish to join.
+- **It ends in words** if the player doesn't have the car or track, if the names are the same and the content isn't, if a file can't be read, or if the server refuses a second time.
+- **The player's own choice stays in the settings.** The server's car and track count only until the game is closed or another one is chosen.
 
 ### Scenery
 
-From the names of the corners: rows of vines at Weinberg and Rebstock, a chapel at Kapelle, a rock face at Steinbruch, open meadow at Lichtung, and forest on the ridge. It is made with the means of [TRACK-LOOKS.md](TRACK-LOOKS.md): its trees, and its things beside the track. Until those are ready, the track has the trees, stands and walls that a track file can have today.
+From the names of the corners: rows of vines at Weinberg and Rebstock, a chapel at Kapelle, steep banks at Hohlweg, open meadow at Lichtung, and forest on the ridge. It goes into `content/tracks/rabenkamm.scene`, the file that [TRACK-LOOKS.md](TRACK-LOOKS.md) brings, so laps, lines and recordings stay valid. Until then, the track has the trees, stands and walls that a track file can have, and these look like those of the Falkenbruchring.
 
 ## 5. Steps
 
@@ -194,57 +214,64 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 
 | Step | Needs | Work | Done when |
 |---|---|---|---|
-| 1. The track | nothing | `tools/track` for several layouts, with the new checks. `rabenkamm.track` with run-off, kerbs, walls, trees and stands. | The Falkenbruchring's file is the same to the byte. The Rabenkamm meets its targets, and nobody who goes straight on hits a wall across it faster than 60 km/h. Both cars pass `lap check` on it. Pictures from ten places show no holes, floating walls or gaps on the horizon. |
-| 2. Choosing it | 1. Best on top of the new trees, which change the same files. | The list, setting, start screen and change of track. | One changes back and forth ten times without memory growing. Laps, ghost and map are always those of the track. A drive never begins on the wrong one. **First test version:** time trial on the Rabenkamm. |
-| 3. The grid's side | nothing | `sim/race`, with its proof. `races` takes a track. | `races starts` passes on both tracks, and races on the Falkenbruchring are the same to the bit. |
-| 4. Races | 1 to 3, and GT3 step 4 | Two lines. Following downhill. Limits for each track. | `check_races` keeps its limits on both tracks with both cars. **Second test version.** |
-| 5. Server | 2 and 4, and GT3 step 4 | The track's name in the refusal, and the change to it. `tools/server/pack`. | `online.py` joins a server with the other car on the other track. |
-| 6. Scenery of its own | 1, and the things beside the track | Vines, chapel, rock face; boards at Absturz; the horizon from the helicopter | The owner accepts pictures and a drive. An image takes no longer than the slowest of today's places. **Third test version.** |
+| 1. The track | nothing | `tools/track` for several layouts, with the new checks. `rabenkamm.track` with run-off, kerbs, walls, trees, stands and high boards before Absturz. The straight before Schmiede. | The Falkenbruchring's file is the same to the byte. The Rabenkamm meets its targets, and nobody who goes straight on hits a wall across it faster than 60 km/h, in either car. Both cars lap it cleanly, and the cost of cold tyres is understood. Pictures of the ridge, the dip, the pits' exit and from the helicopter show no holes or gaps. |
+| **First test version** | 1 | Started with `--track`, so it needs no menu | The owner has driven both cars there, and the layout is settled. Steps 2 and 3 needn't wait for it. |
+| 2. Choosing it | 1, and the new trees, which change the same files | The list, setting, start screen and the new beginning in the same window | One changes back and forth ten times without meshes or memory growing. A lap finished just before is on its own track afterwards. A missing file, a wrong one and a failed upload end as in the table. |
+| 3. The grid's side | nothing | `pole` in `sim/track`, `types`, `sim/race` and the painted boxes, with proofs and a small track for the test | The first car stands on the right where the file says so, and `races rules check` finds the Falkenbruchring's races unchanged. |
+| 4. Races | 1 to 3, the owner's yes to the layout, and GT3 step 4 | Two lines. `races` and the others take a track. The test downhill, and its repair if it is needed. | `check_races` keeps its limits on both tracks with both cars, `starts` and `rude` included. A recorded race plays back for each. **Second test version.** |
+| 5. Server | 2 and 4, and GT3 step 4 with its new packet | The track's name in the refusal, and the new beginning that joins | `online.py` joins a server with the other car on the other track, and gets the right words in each of the cases above. |
+| 6. Scenery of its own | 1, and the things beside the track with their `.scene` file | Vines, chapel, banks; the horizon from the helicopter | The owner accepts pictures and a drive. Images stay within the limits of `TRACK-LOOKS.md`. **Third test version.** Then players get the track. |
 | 7. Finish | all | Cameras for replays, `tools/looks`, `TRACK.md`, `CONVENTIONS.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
 
-**Side by side:** steps 1 and 3 touch nothing in common. After step 2, steps 4 and 6 do so as well.
+**Side by side:** 1 with 3, then 2 with 3, and 4 with 6.
 
-**To try in the first test version:** braking for Absturz without seeing it. Is it exciting or unfair? Whether Talsohle can be taken flat, and what the dip does to the car. The climb after the start in the roadster: does it have enough power to be fun? Kessel, whether two bends can be felt.
+**To try in the first test version:** braking for Absturz without seeing it. Is it exciting or unfair? What does the dip at Talsohle do to the car? Is the climb after the start fun with 200 hp? Does the long bowl of Kessel get boring?
 
 ### Where others work too
 
-| Work | The same files |
-|---|---|
-| GT3 step 4, being built | `game/src/racing.rs`, `server/src/files.rs`, `net/wire`, `simlab/race`, `sim/racecraft`, `ci.sh`, the line files. So steps 4 and 5 wait for it. |
-| Trees and things beside the track, being built | `game/src/loading.rs`, `painter.rs`, `stage.rs`, `game/scenery`. So step 2 starts on top of them if they are ready. |
-| Touring car, being planned | The start screen, `simlab/race`, `ci.sh`, and one line file for each track. Whoever merges second makes the missing ones. |
-| Race rules, being planned | Probably `sim/race`, where step 3 changes one line of the grid, and `server.txt`. Nothing of it was there to read yet. |
+| Work | The same files | So |
+|---|---|---|
+| GT3 step 4, being built | `ci.sh`, `simlab/race`, `racing.rs`, `server/src/files.rs`, the line files; soon `net/wire`, `game.rs`, `start.rs` | Step 1 leaves `ci.sh laps` alone until it has landed. Step 3 keeps out of `simlab/race`. Steps 4 and 5 wait. In step 2, whoever lands second joins `start.rs` and `game.rs`. |
+| Trees and things beside the track, being built | `game/src/files.rs`, `play.rs`, `loading.rs`, `painter.rs`, `stage.rs`, `looks.rs`, `game/scenery` with `furniture.rs` | Step 2 starts once the trees have landed. Step 3 changes one line of `furniture.rs`. |
+| Touring car, planned | The start screen, `simlab/race`, `ci.sh`, one line file for each track | Whoever lands second makes the missing lines. |
+| Race rules, being planned | Probably `sim/race`, where step 3 touches the grid, and `server.txt` | Nothing of it was there to read yet. Step 3 is small and should land first. |
 
 ## 6. Checks and what they cost
 
 | Check | Finds | Time |
 |---|---|---|
-| Targets of each layout, in `track.py` | A crest that throws the car, steep ground, a pit area that is taken | 13 s for each track, only when a layout changes |
+| `track.py --check` for each track, in `ci.sh` as now | A crest that throws the car, steep ground, pits without room, a wall too close | 13 s for the whole tool with its drawings, beside other parts |
 | `lap check` on the new track, in `ci.sh laps` | A layout or physics that the cars can't drive | 14 to 20 s for each car, beside the laps that run there already |
-| A unit test of the grid with a line on the right | The first place on the wrong side | none to speak of |
-| A trial behind a braking car on a steep slope, in `racecraft`'s tests | Following too closely downhill | about 1 s |
-| `check_races` on the new track, with `rude` and `starts` | Opponents that race badly there | Minutes, so only after changes to them, as now. `ci.sh` keeps its four races, and one of them moves to the new track. |
-| A new part `tracks` in `game/check.sh`, as `cars` is | Laps, map or ghost of the wrong track after a change | Aim: 10 s, beside other parts |
+| A test of the grid with `pole = right` | The first place, or its painted box, on the wrong side | none to speak of |
+| The test behind a braking car, level and downhill | Following too closely downhill | about 1 s |
+| `check_races` on the new track | Opponents that race badly there | Minutes, so only after changes to them, as now. The four races of `ci.sh` stay on the first track. |
+| A new part `tracks` in `game/check.sh`, as `cars` is | Laps, map or ghost of the wrong track, a lap lost in the change, a bad file | Aim: 10 s, beside other parts. The ten changes back and forth are done once, and not each time. |
 | Five places in `tools/looks` | Broken scenery | Under 5 s, and 0.6 MB of pictures |
 
-The times are from a busy PC. If `ci.sh` or `game/check.sh` gets more than 10 s longer, something has to make room, or the owner decides.
+The times are from a busy PC, and what counts is how much longer the whole run takes. If `ci.sh` or `game/check.sh` gets more than 10 s longer, the GT3 car's lap goes to `tools/check_car` alone, or else the owner decides.
 
-**Planted mistakes,** as before: swap the two tracks' lines, keep the old map after a change, put the grid's first place on the wrong side, and raise a hill in the room for pits.
+**Planted mistakes,** as before: swap the two tracks' lines, free the meshes of only one track, put the grid's first place on the wrong side, and raise a hill in the room for pits.
 
 ## 7. Risks
 
-- **It drives well for the computer and badly for a person.** Nobody has driven it by hand. That is why the first test version comes after step 2, before races and scenery. Its layout may still change then, and the lines are only made afterwards.
+- **It drives well for the computer and badly for a person.** That is why the first test version comes right after step 1. The layout may still change then, and the lines are only made afterwards.
+- **Run-off on slopes.** In the trial, six places of the walls were still above 60 km/h, the worst at 70 in Talsohle, and that by the kind way of reckoning. If the walls there can't move out far enough, the bend gets slower.
 - **The dip at Talsohle** may press the outer wheels onto their bump stops, in both cars. That is an estimate from springs and loads, since the telemetry has no travel. Step 1 measures it, and eases the dip if a wheel stays there.
-- **Run-off on slopes.** In the trial, cars that go straight on still hit the wall too fast in six places, the worst at 81 km/h in Talsohle. The walls there have to move out, or the bend gets slower.
-- **Changing the track while the game runs** is the largest new piece of the game. If something keeps a part of the old one, laps count for the wrong track.
-- **Speed of the picture:** from the ridge one sees more of the track at once than anywhere on the Falkenbruchring. `--measure` tells in step 1.
+- **The new beginning in the same window** ends and starts the car's thread, sound and wheel, which today happens once for each run. A steering wheel must not jerk, and the sound must not crack.
+- **Speed of the picture:** from the ridge one sees more of the track at once than anywhere on the Falkenbruchring. `--measure` has to get places of its own there, and tells in step 1.
 
-## 8. Decisions
+## 8. Decided overnight, for the owner to confirm
 
-| | Recommendation | Instead |
+The owner was asleep, so the option that seemed best was taken for each. All of them can still be changed, the first six at the least cost before step 4.
+
+| | Decided | Instead |
 |---|---|---|
-| 1. The layout | As drawn, anticlockwise | Mirrored, clockwise. It saves step 3, but it would feel more like the other track, and no later track could turn left. |
+| 1. The layout | As drawn, anticlockwise | Mirrored, clockwise. It saves step 3, but feels more like the first track. |
 | 2. The name | Rabenkamm | Silberkamm or Hochkammring. A short search on the web found no race track with any of the three names. |
-| 3. The blind braking at Absturz | Keep it, with boards that can be seen over the crest | Move the crest 100 m forward, so that one sees the bend. It is easier, and the lap loses its boldest place. |
-| 4. Hills beside the road | Leave them out, and look at them after the first test version | Heights of their own in the track file, now. It gives a grander view and costs new proofs. |
-| 5. When players get it | Only with its own scenery, after step 6 | After step 4, with trees and stands like those of the Falkenbruchring |
+| 3. The braking at Absturz | It stays blind, with boards of 3 m that show in time | The crest 100 m earlier, so that one sees the bend. It is easier, and the lap loses its boldest place. |
+| 4. The last bend | One long banked bowl. The first draft had a double left, too much like the end of the first track. | The double left, with two bends to get right |
+| 5. Hills beside the road | None of their own at first. The first drive shows whether they are missed. | Heights of their own in the track file, now. A grander view, for new proofs. |
+| 6. Pits later | Best times on this track then begin again | Build the lane, its entry and exit and the final walls now, which nobody uses yet |
+| 7. Changing the track | The game begins anew in the same window, with the bar for a moment | Only from the next start on, which is less work, but clumsy |
+| 8. The server's car and track | Only for that visit, and the player's own choice stays | They become the player's choice |
+| 9. When players get it | After step 6, with its own scenery. Until then only test versions show it. | After step 5, with trees and stands like those of the first track |
