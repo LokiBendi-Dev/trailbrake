@@ -81,7 +81,7 @@ Pit stops are only an idea ([IDEAS.md](IDEAS.md)). The layout keeps free, on the
 | Pit wall and lane | 11.5 to 20 m from the centreline, from 420 m before the line to 160 m after it |
 | Garages | 21 to 37 m out, over 390 m. Twelve cars with 15 m each need 180 m. |
 | Paddock | Behind them, up to 65 m out |
-| Exit | Along the inside of Kapelle, and onto the road about 400 m after the line, on the left |
+| Exit | Along the inside of Kapelle, 14 to 20 m from the centreline and so clear of road, kerb and a wall. Onto the road from 480 to 550 m after the line, on the left. |
 
 - **The exit has a lane of its own to gather speed.** After Kapelle, both cars' lines go straight across to the right for Weinberg, and the middle of the car stays 6 m or more from the left edge for 200 m. What is open is whether whoever leaves the pits sees and is seen in time, since the road climbs there.
 - **The land there is nearly level by itself:** where the garages would stand, it is within 0.2 m of the height of the road beside it, and up to 65 m out within 1.4 m. Only the paddock's west end, beyond the garages, falls by up to 4 m.
@@ -103,7 +103,7 @@ Read in the code at 5e594a0. Tried in copies outside the repository, with stock 
 | Laps and ghosts | Have a folder for each track and car, and know the track by its content |
 | Setups | For each car, on any track. Setups per track are an idea of their own. |
 | Cameras | Those beside the track find their places by themselves and look past hills. The one behind the car follows climbs up to 50%. |
-| Server | `track = rabenkamm.track` in `server.txt` is enough for it to drive there |
+| Server | `track = rabenkamm.track` in `server.txt` is enough for people to drive there. With `opponents`, it needs the practised line beside the track, from step 4. |
 | Trying a track | `--track FILE` drives any, also in a test version |
 
 ### The rough version, measured
@@ -134,7 +134,7 @@ Read in the code at 5e594a0. Tried in copies outside the repository, with stock 
 | `game/src/screens/start.rs`, `game/settings` | No choice of a track |
 | `net/guest`, `net/wire`, `game/src/online.rs` | The server's proof holds one number for car and track together. The player reads "another car or track than your game". |
 | `simlab/race`, `simlab/net`, `simlab/wheel`, `server/crowd` | The Falkenbruchring's files. `limits.rs` has the end of its first bend at 550 m, and `starts.rs` four marks of its own. |
-| `simlab/lap/src/check.rs` | What cold tyres cost is expected for that track. |
+| `simlab/lap/src/check.rs` | What cold tyres cost is expected for that track. Step 1 gives each track its own number. |
 | `tools/track` | One `layout.py`. The targets, the direction (tested twice), one banked bend, the texts and the height of the drawing are those of the Falkenbruchring. |
 | `ci.sh`, `game/check`, `tools/looks`, `--measure`, `tools/check_car`, `tools/check_setups`, `tools/macos/check`, `tools/windows/check` | Only that track |
 
@@ -142,7 +142,7 @@ Read in the code at 5e594a0. Tried in copies outside the repository, with stock 
 
 Calculated, and not yet seen:
 
-- **The ring of woods on the horizon** ends 40 m below the camera. On the ridge the far land is 40 m below, so it only just fits. From the helicopter it is 77 m, and a gap would show.
+- **The land around would lie about 30 m too low.** The game draws it flat, 3 m below the lowest piece of the scenery (`land_height` in `game/view/src/all/scenery.rs`), and here that is the valley. The track's own land ends at the middle height of the lap. So it would end at a step, and the nearer ring of woods, 22 m high, would vanish behind it from most places. On the Falkenbruchring the step is a few metres. Raising the flat land isn't enough, since it would then cover the valley.
 - **Absturz is blind.** One brakes 90 m before the bend, and sees the road at its beginning only from 55 m on. A board of 1 m shows from 110 m on, and one of 3 m from 160 m, which is 1.4 s before the roadster brakes. A car that stands in the middle of the bend shows only once one is braking.
 - **The largest shadow map** may end a little early on slopes near 10%.
 - **Grandstands lean with the road,** so they only fit where it is nearly level: beside the start straight, at Talsohle and at Hohlweg.
@@ -167,6 +167,7 @@ Calculated, and not yet seen:
 - **`tools/track/track.py NAME`** reads `tools/track/layouts/NAME.py`. A layout has its elements, heights, kerbs, ground, walls, stands and trees, as now, and also its targets, its direction, how many bends are banked, and its texts.
 - **The Falkenbruchring's file has to stay the same to the byte.** Recordings and servers know a track by its whole text, and best laps by most of it.
 - **New checks,** each from a mistake of the trials: the radius of crests and dips, the steepest ground inside the walls, and the room for pits with its entry and exit.
+- **The boards before corners count the slope too.** `game/scenery/src/all/speed.rs` places them for braking on the level.
 - **Run-off is judged by the faster car, and with the slope.** Today the tool takes the roadster's speeds and slows a car as on level ground, which is too kind at the foot of a descent. So it gets gravity along the way of the car, and the GT3 car's lap as well.
 
 ### Choosing a track
@@ -176,8 +177,9 @@ What one sees is as for the car, whose pattern is in `main`:
 - **A list in the code,** `game/settings/src/all/tracks.rs`, with file, name and one sentence for each, and whether players get it yet. One that isn't ready is offered only with `--all-tracks`, which test versions have. So this step can be in `main` without a release showing half a track.
 - **"Track: Falkenbruchring / Rabenkamm"** on the start screen, below the car, and `track = rabenkamm` in the settings. `--track FILE` still beats it for one run.
 - **"Race" is greyed out,** with the reason, where there is no practised line for this track and car.
+- **The new row moves those below it,** so the scripts in `game/check/parts` that go through the start screen by keys or mouse change with it, `cars.sh` and `settings.sh` first.
 
-**Changing it begins the game anew in the same window.** `play.rs` builds all that depends on the track in one place, and `Game::end` puts all of it away: laps, setup, settings and recordings are saved as on quitting. So nothing of the old track can stay behind, and there is no list of parts to swap. What stays is short: the window with its graphics and sound, the gamepads, which the system announces only once, the images of surfaces and trees, and a test's script.
+**Changing it begins the game anew in the same window.** `play.rs` builds all that depends on the track in one place, and `Game::end` puts all of it away: laps, setup, settings and recordings are saved as on quitting. So nothing of the old track can stay behind, and there is no list of parts to swap. What stays is short: the window with its graphics and sound, the gamepads, which the system announces only once, the images of surfaces and trees, and a test's script. With the new trees, `loading.rs` uploads those images together with the track, so step 2 first takes the two apart.
 
 | State | What happens | Goes on to |
 |---|---|---|
@@ -194,12 +196,12 @@ What one sees is as for the car, whose pattern is in `main`:
 
 - **The grid's side stands in the track file:** `pole = right` under `[track]`, and left without it. The grid and the painted boxes both go by it. It can't come from the practised line, since a server without opponents has none, and each car has another. The Falkenbruchring's file stays as it is.
 - **A line for each track and car:** `rabenkamm.roadster.line` and `rabenkamm.gt3.line`, named as GT3 step 4 does. The touring car adds one for each track. They are made only once the owner accepts the layout.
-- **Following downhill gets a test first:** one car behind another, the same speed and gap, on the level and at 9% down. Only if the slope alone makes it fail do the brakes in `Form` get the slope, for the planning of the way and for the following at once. That would change races on both tracks and end older recordings of races, so it would belong in one release with the opponents' changes of GT3 step 4.
-- **`races`, `net`, `crowd` and `lap check` take a track,** and what they expect of it is written beside each other for both, with the reason.
+- **Following downhill gets a test first:** one car behind another, the same speed and gap, on the level and at 9% down. Only if the slope alone makes it fail do the brakes get the slope, in `Form` and in `Desk::judge`, so that following and choosing a way reckon alike. That would change races on both tracks and end older recordings of races, so it would belong in one release with the opponents' changes of GT3 step 4.
+- **`races`, `net` and `crowd` take a track,** and what they expect of it is written beside each other for both, with the reason.
 
 ### Server
 
-- **The refusal names the server's track as well as its car,** each as a name from the lists and never as a path. GT3 step 4 builds this for the car. If the track's name goes into the same packet right away, `net/wire` changes only once.
+- **The server's first answer, `Proof`, names its track as well as its car,** each as a name from the lists and never as a path. It is there that the player's game finds the difference, before the server refuses anything. GT3 step 4 builds this for the car. If the track's name goes into the same packet right away, `net/wire` changes only once.
 - **The game then begins anew** with that track and car, and joins at once, as `--join` does today. It does so once for each wish to join.
 - **It ends in words** if the player doesn't have the car or track, if the names are the same and the content isn't, if a file can't be read, or if the server refuses a second time.
 - **The player's own choice stays in the settings.** The server's car and track count only until the game is closed or another one is chosen.
@@ -214,14 +216,14 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 
 | Step | Needs | Work | Done when |
 |---|---|---|---|
-| 1. The track | nothing | `tools/track` for several layouts, with the new checks. `rabenkamm.track` with run-off, kerbs, walls, trees, stands and high boards before Absturz. The straight before Schmiede. | The Falkenbruchring's file is the same to the byte. The Rabenkamm meets its targets, and nobody who goes straight on hits a wall across it faster than 60 km/h, in either car. Both cars lap it cleanly, and the cost of cold tyres is understood. Pictures of the ridge, the dip, the pits' exit and from the helicopter show no holes or gaps. |
+| 1. The track | nothing | `tools/track` for several layouts, with the new checks. `rabenkamm.track` with run-off, kerbs, walls, trees, stands and high boards before Absturz. The straight before Schmiede. The land around at the right height. Places for `--measure`, and the cost of cold tyres for each track. | The Falkenbruchring's file is the same to the byte. The Rabenkamm meets its targets, and nobody who goes straight on hits a wall across it faster than 60 km/h, in either car. Both cars lap it cleanly, and `lap check` passes for each. No wheel stays on its bump stop in Talsohle, also with the softest setup. Pictures of the ridge, the dip, the pits' exit and from the helicopter show no holes, gaps or steps in the land. |
 | **First test version** | 1 | Started with `--track`, so it needs no menu | The owner has driven both cars there, and the layout is settled. Steps 2 and 3 needn't wait for it. |
 | 2. Choosing it | 1, and the new trees, which change the same files | The list, setting, start screen and the new beginning in the same window | One changes back and forth ten times without meshes or memory growing. A lap finished just before is on its own track afterwards. A missing file, a wrong one and a failed upload end as in the table. |
 | 3. The grid's side | nothing | `pole` in `sim/track`, `types`, `sim/race` and the painted boxes, with proofs and a small track for the test | The first car stands on the right where the file says so, and `races rules check` finds the Falkenbruchring's races unchanged. |
 | 4. Races | 1 to 3, the owner's yes to the layout, and GT3 step 4 | Two lines. `races` and the others take a track. The test downhill, and its repair if it is needed. | `check_races` keeps its limits on both tracks with both cars, `starts` and `rude` included. A recorded race plays back for each. **Second test version.** |
-| 5. Server | 2 and 4, and GT3 step 4 with its new packet | The track's name in the refusal, and the new beginning that joins | `online.py` joins a server with the other car on the other track, and gets the right words in each of the cases above. |
-| 6. Scenery of its own | 1, and the things beside the track with their `.scene` file | Vines, chapel, banks; the horizon from the helicopter | The owner accepts pictures and a drive. Images stay within the limits of `TRACK-LOOKS.md`. **Third test version.** Then players get the track. |
-| 7. Finish | all | Cameras for replays, `tools/looks`, `TRACK.md`, `CONVENTIONS.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
+| 5. Server | 2 and 4, and GT3 step 4 with its new packet | The track's name in the server's answer, and the new beginning that joins | `online.py` joins a server with the other car on the other track, and gets the right words in each of the cases above. |
+| 6. Scenery of its own | 1, and the things beside the track with their `.scene` file | Vines, chapel, banks | The owner accepts pictures and a drive. Images stay within the limits of `TRACK-LOOKS.md`. **Third test version.** Then players get the track. |
+| 7. Finish | all | Cameras for replays, with `rabenkamm.cameras` in the tests of `game/src/cameras.rs`; `tools/looks`, `TRACK.md`, `CONVENTIONS.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
 
 **Side by side:** 1 with 3, then 2 with 3, and 4 with 6.
 
@@ -232,9 +234,9 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 | Work | The same files | So |
 |---|---|---|
 | GT3 step 4, being built | `ci.sh`, `simlab/race`, `racing.rs`, `server/src/files.rs`, the line files; soon `net/wire`, `game.rs`, `start.rs` | Step 1 leaves `ci.sh laps` alone until it has landed. Step 3 keeps out of `simlab/race`. Steps 4 and 5 wait. In step 2, whoever lands second joins `start.rs` and `game.rs`. |
-| Trees and things beside the track, being built | `game/src/files.rs`, `play.rs`, `loading.rs`, `painter.rs`, `stage.rs`, `looks.rs`, `game/scenery` with `furniture.rs` | Step 2 starts once the trees have landed. Step 3 changes one line of `furniture.rs`. |
+| Trees and things beside the track, being built | `game/src/files.rs`, `play.rs`, `loading.rs`, `painter.rs`, `stage.rs`, `looks.rs`, `game/view/src/all.rs`, `game/scenery` with `furniture.rs` | Step 2 starts once the trees have landed. Step 1 leaves the land around for last, since it changes `game/view` and `game/scenery`. Step 3 changes one line of `furniture.rs`. |
 | Touring car, planned | The start screen, `simlab/race`, `ci.sh`, one line file for each track | Whoever lands second makes the missing lines. |
-| Race rules, being planned | Probably `sim/race`, where step 3 touches the grid, and `server.txt` | Nothing of it was there to read yet. Step 3 is small and should land first. |
+| Race rules, planned on branch `race-rules-plan` | `sim/race`, `simlab/race`, `net/wire`, `racing.rs`, the race page, `server.txt` | Step 3 only touches the grid and should land before the judge does. Its new packets and step 5 come one after the other. |
 
 ## 6. Checks and what they cost
 
@@ -245,7 +247,7 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 | A test of the grid with `pole = right` | The first place, or its painted box, on the wrong side | none to speak of |
 | The test behind a braking car, level and downhill | Following too closely downhill | about 1 s |
 | `check_races` on the new track | Opponents that race badly there | Minutes, so only after changes to them, as now. The four races of `ci.sh` stay on the first track. |
-| A new part `tracks` in `game/check.sh`, as `cars` is | Laps, map or ghost of the wrong track, a lap lost in the change, a bad file | Aim: 10 s, beside other parts. The ten changes back and forth are done once, and not each time. |
+| A new part `tracks` in `game/check.sh`, as `cars` is | Laps, map or ghost of the wrong track, a lap lost in the change, a bad file | Aim: 10 s, beside other parts. It changes the track two or three times and counts the meshes exactly. The ten changes back and forth are done once, and not each time. |
 | Five places in `tools/looks` | Broken scenery | Under 5 s, and 0.6 MB of pictures |
 
 The times are from a busy PC, and what counts is how much longer the whole run takes. If `ci.sh` or `game/check.sh` gets more than 10 s longer, the GT3 car's lap goes to `tools/check_car` alone, or else the owner decides.
@@ -256,7 +258,7 @@ The times are from a busy PC, and what counts is how much longer the whole run t
 
 - **It drives well for the computer and badly for a person.** That is why the first test version comes right after step 1. The layout may still change then, and the lines are only made afterwards.
 - **Run-off on slopes.** In the trial, six places of the walls were still above 60 km/h, the worst at 70 in Talsohle, and that by the kind way of reckoning. If the walls there can't move out far enough, the bend gets slower.
-- **The dip at Talsohle** may press the outer wheels onto their bump stops, in both cars. That is an estimate from springs and loads, since the telemetry has no travel. Step 1 measures it, and eases the dip if a wheel stays there.
+- **The dip at Talsohle** may press the outer wheels onto their bump stops, in both cars. That is an estimate from springs and loads, since the telemetry has no travel. Step 1 measures it, also with the softest setup, and eases the dip if a wheel stays there.
 - **The new beginning in the same window** ends and starts the car's thread, sound and wheel, which today happens once for each run. A steering wheel must not jerk, and the sound must not crack.
 - **Speed of the picture:** from the ridge one sees more of the track at once than anywhere on the Falkenbruchring. `--measure` has to get places of its own there, and tells in step 1.
 
