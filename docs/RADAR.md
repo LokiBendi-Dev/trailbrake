@@ -1,6 +1,6 @@
 # Radar: the cars around the player
 
-Status: the owner approved it on 2026-12-26. It is built, see section 7, and the owner approved the merge on the same day, after the test version. The proofs and `ci.sh` are owed.
+Status: the owner approved it on 2026-12-26. It is built, see section 7, and the owner approved the merge on the same day, after the test version. The proofs and `ci.sh` passed on the Linux PC on 2026-12-26.
 
 ## Overview
 
@@ -101,7 +101,7 @@ One agent, on a branch of its own. Each step ends with `tools/macos/check`.
 
 - **The test version can't join the owner's server.** Game and server need the same version, and any new commit is another one. Racing the computer is enough for step 3. `game/online.py` tries the game with a server on the Mac itself.
 - **It should go out together with the opponents on the server,** which are being built on `server-opponents`. Each release locks players out until the server is updated, so one is better than two. That branch changes none of the files above. It has been in `main` since 2026-12-26, and this one is based on it.
-- **Still owed on the Linux PC,** as for M3 to M5: `ci.sh` and the proofs, here for `canvas`, `hud`, `settings` and `game`, and `menu`, which uses `canvas`. `tools/looks` should show no change, since none of its pictures has both the display and other cars.
+- **Needed the Linux PC,** and done on 2026-12-26, as for M3 to M5: `ci.sh` and the proofs, here for `canvas`, `hud`, `settings` and `game`, and `menu`, which uses `canvas`. `tools/looks` shows no change, since none of its pictures has both the display and other cars.
 
 ## 6. Decisions
 

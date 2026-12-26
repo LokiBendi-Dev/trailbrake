@@ -6,11 +6,11 @@ A sim racing game with its own engine and physics, written in [Rattle](https://g
 
 **Status:** an early test version, with one open sports car and one track, the Falkenbruchring. The first three milestones are done: the test of Rattle (M0), the first drive with the real car, the track and their feel (M1), and ghosts, menus, car setup, tyre heat and a new look (M2). [docs/PLAN.md](docs/PLAN.md) has the plan and what comes next, and [docs/CONVENTIONS.md](docs/CONVENTIONS.md) tells how the code is laid out.
 
-**Races against computer opponents (M4) are in `main`, but not proved yet.** The Linux PC with Rattle was out of reach when they were merged on 2026-12-25, so `ci.sh` hasn't run on them, and nobody has tried them on Windows or judged how they race. They were tested with stock Rust on a Mac. The list "Owed on Linux" in [docs/M4-OPPONENTS.md](docs/M4-OPPONENTS.md) says what is still to be done.
+**Races against computer opponents (M4) are in `main`.** They were made on a Mac, and since 2026-12-26 they are proved and tested on Linux too, and the Windows version is tested under Wine. How they race on a real Windows PC is for the testers to say.
 
-**Steering wheels with force feedback (M3) are in `main` as an experiment, and not proved yet either.** `ci.sh` hasn't run on them. Nobody has tried them on Windows, or with a real wheel: a made-up one stood in for it on the Mac. "Owed on the Linux PC" in [docs/M3-WHEELS.md](docs/M3-WHEELS.md) says what is still to be done. **A strong wheel can hurt your hands, so read [docs/WHEEL-TEST.md](docs/WHEEL-TEST.md) before you connect one.** Without its setup in the game, a wheel gets no force.
+**Steering wheels with force feedback (M3) are in `main` as an experiment.** Nobody has tried them with a real wheel: a made-up one stands in for it in the tests. The memory safety is proved, but not yet that the limiter of the force keeps its limits. "Owed on the Linux PC" in [docs/M3-WHEELS.md](docs/M3-WHEELS.md) says what is still to be done. **A strong wheel can hurt your hands, so read [docs/WHEEL-TEST.md](docs/WHEEL-TEST.md) before you connect one.** Without its setup in the game, a wheel gets no force.
 
-**Driving with others over the internet (M5) is in `main` as an experiment, and not proved yet either.** `ci.sh` hasn't run on it, nobody has tried it on Windows, and so far only scripted players have driven together, on one Mac. The program for a server is part of the repository, so anybody can run one. "Owed" in [docs/M5-MULTIPLAYER.md](docs/M5-MULTIPLAYER.md) says what is still to be done.
+**Driving with others over the internet (M5) is in `main` as an experiment.** In the tests, only scripted players have driven together, on one computer. The program for a server is part of the repository, so anybody can run one. "Owed" in [docs/M5-MULTIPLAYER.md](docs/M5-MULTIPLAYER.md) says what is still to be done.
 
 The code was written, and the car's model made, with the help of AI.
 

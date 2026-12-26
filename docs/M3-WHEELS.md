@@ -218,7 +218,7 @@ Then there are strength, damping (100% is the rule above), the car's range (540,
 
 Steps 1, 2 and 3 are independent of each other, and also of M4. **Step 4 waits for M4's step 5,** since both change the session, and has to serve races too.
 
-**Owed to Linux:** the owner can't reach the Linux PC for now. As in M4, everything is compiled by stock Rust until then. Before a merge into `main`, `ci.sh` has to pass there with the proofs.
+**Owed to Linux:** the owner can't reach the Linux PC for now. As in M4, everything is compiled by stock Rust until then. Before a merge into `main`, `ci.sh` has to pass there with the proofs. That happened on 2026-12-26, after the merge, see "Owed on the Linux PC".
 
 **Limits for step 1,** in the 60 cases of section 1:
 
@@ -302,7 +302,7 @@ New tests and rides are for 17 of the 22 bugs that mattered. **Not covered yet:*
 
 ### Owed on the Linux PC
 
-Nothing of M3 has been compiled by Rattle yet. Until that PC can be reached:
+**Done on the Linux PC on 2026-12-26:** everything below except the limiter's own proofs and `wheel_linux.sh`. The memory safety of all named crates is proved, the made-up wheel gets through `tools/offscreen`, and Windows under Wine gives the same bits. The first look for a wheel takes the backend's thread about 22 ms, since it asks for its priority over D-Bus, so the tests wait for it. The list as it was:
 
 - `ci.sh`, and with it the proofs of memory safety for `game/wheel`, `game/wheel/limit`, `game/wheel/seat`, `game/wheel/file`, `game/wheel/desk`, `simlab/wheel` and everything that changed: `types`, `backend/tb_backend`, `game/input`, `game/session`, `game/settings`, `game/hud`, `game/view`, `game/src`
 - the limiter's own proofs (section 8)

@@ -1,6 +1,6 @@
 # M5: multiplayer
 
-Status: approved by the owner on 2026-12-24. Steps 1 to 8 are built, and section 9 says what each showed and what is still open. Everything was compiled and tested only with stock Rust on a Mac, so `ci.sh` and the proofs are owed. Section 10 lists that. Nobody but programs has played it yet.
+Status: approved by the owner on 2026-12-24. Steps 1 to 8 are built, and section 9 says what each showed and what is still open. Everything was compiled and tested only with stock Rust on a Mac, and since 2026-12-26 it is also proved and tested on Linux. Section 10 lists what is still open. Nobody but programs has played it yet.
 
 ## Overview
 
@@ -387,7 +387,7 @@ All on one Mac that other work kept busy, with stock Rust.
 
 ## 10. Owed
 
-**On Linux, before anything counts as proved:**
+**Done on the Linux PC on 2026-12-26:** all six points, except for playing `game/online.py`'s ways by hand on Windows. `net/link` needed `#[unconfined]` in one more place, `Lookup::take`. The list as it was:
 
 1. `ci.sh`, with its new parts: `net` and `server` in the check of functions, the verdict for `//server`, and "The server" with `server/check.sh`. Whether `net/link` and `game/session` pass with `#[unconfined]` only where it's needed.
 2. `game/check.sh`, with typed text in `game/hands.c` and "On a server".
