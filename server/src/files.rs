@@ -12,7 +12,8 @@ use super::log::say;
 use super::settings::{self, ServerFile};
 
 const SETTINGS: &str = "server.txt";
-const CAR: &str = "cars/roadster.car";
+/// Without its ending.
+const CAR: &str = "roadster";
 
 /// Where the program is, by the word that started it.
 pub fn folder_of(program: &str) -> String {
@@ -50,7 +51,7 @@ pub fn read_settings(folder: &str, asked: Option<&str>) -> Result<ServerFile, St
 /// The version is in a file beside the program, as with the game. Only the computer's drivers need the practised line,
 /// which is beside the track.
 pub fn read_world(folder: &str, content: &str, track: &str, has_opponents: bool) -> Result<World, String> {
-    let (car_path, track_path) = (format!("{content}/{CAR}"), format!("{content}/tracks/{track}"));
+    let (car_path, track_path) = (format!("{content}/cars/{CAR}.car"), format!("{content}/tracks/{track}"));
     let (car, track) = (read(&car_path)?, read(&track_path)?);
     let origin = Origin::of(&track, &car);
     let version = std::fs::read_to_string(beside(folder, "version")).unwrap_or(String::from("development"));
@@ -58,7 +59,7 @@ pub fn read_world(folder: &str, content: &str, track: &str, has_opponents: bool)
     let garage = car_file::parse_garage(&car).map_err(|error| format!("{car_path}: {error}"))?;
     let track = Arc::new(track::parse_track(&track).map_err(|error| format!("{track_path}: {error}"))?);
     let circuit = if has_opponents {
-        let path = Path::new(&track_path).with_extension("line").display().to_string();
+        let path = Path::new(&track_path).with_extension(format!("{CAR}.line")).display().to_string();
         let line = read(&path).map_err(|error| format!("{error}. Without this file there can't be `opponents` on this track"))?;
         let circuit = Circuit::read(Arc::clone(&track), garage.car(), &line, &origin);
         Some(circuit.map_err(|error| format!("{path}: {error}"))?)

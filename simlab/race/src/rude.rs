@@ -9,9 +9,9 @@ use crate::limits::{follow, side_by_side, Contact};
 use crate::whole::{course_of, Ring};
 
 /// `races chase RACES`: a car whose own lap is 3% quicker starts right behind another one, and has three laps to get past.
-pub fn chase(words: &[String]) -> Result<(), String> {
+pub fn chase(car: &str, words: &[String]) -> Result<(), String> {
     let count = words.first().and_then(|word| word.parse::<u64>().ok()).ok_or("see src/main.rs")?;
-    let ring = Ring::real()?;
+    let ring = Ring::real(car)?;
     let length = ring.car_length();
     let results = side_by_side(count, |i| -> Result<_, String> {
         let slow = 0.60 + 0.30 * i as f64 / count as f64;
@@ -192,8 +192,8 @@ fn trial(ring: &Ring, kind: Kind, turn: u64) -> Result<(f64, bool, f64), String>
 }
 
 /// `races rude`: nobody may be hit, only the one that weaves at up to 2 m/s.
-pub fn rude() -> Result<(), String> {
-    let ring = Ring::real()?;
+pub fn rude(car: &str) -> Result<(), String> {
+    let ring = Ring::real(car)?;
     let kinds = [Kind::Brakes, Kind::Stands, Kind::WrongWay, Kind::Weaves];
     let results = side_by_side(32, |i| trial(&ring, kinds[i as usize / 8], i % 8));
     let mut is_good = true;

@@ -102,7 +102,7 @@ fn world() -> Result<World, String> {
         let Centre { position, forward, left, width_left, width_right, .. } = track.centre(distance);
         Station { distance, position, forward, left, width_left, width_right }
     });
-    let line = PractisedLine::read(&read("content/tracks/falkenbruch.line")?, &origin, &course, limits.width)
+    let line = PractisedLine::read(&read("content/tracks/falkenbruch.roadster.line")?, &origin, &course, limits.width)
         .map_err(|error| error.to_string())?;
     Ok(World { content, garage, track: Arc::new(track), course, limits, line })
 }

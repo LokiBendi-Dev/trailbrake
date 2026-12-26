@@ -1,5 +1,6 @@
 //! Races without a picture. Run it at the top of the repository.
 //!
+//!     races car NAME ...                  any of the following with the car `content/cars/NAME.car`, for all
 //!     races whole CARS LAPS SEED [FILE]   a race from the grid to the end, with a person who doesn't look out for others.
 //!                                         It is recorded, into the file if there is one, and has to play back.
 //!     races play FILE                     such a file, or one of the game's
@@ -24,16 +25,21 @@ mod starts;
 mod whole;
 
 fn main() -> std::process::ExitCode {
-    let words: Vec<String> = std::env::args().skip(1).collect();
+    let mut words: Vec<String> = std::env::args().skip(1).collect();
+    let mut car = String::from("roadster");
+    if words.first().is_some_and(|word| word == "car") && words.len() > 1 {
+        car = words[1].clone();
+        words.drain(..2);
+    }
     let done = match words.first().map(|word| word.as_str()) {
-        Some("whole") => whole::whole(&words[1..]),
-        Some("play") => whole::play(&words[1..]),
-        Some("chase") => rude::chase(&words[1..]),
-        Some("starts") => starts::starts(&words[1..]),
-        Some("rude") => rude::rude(),
-        Some("ticks") => limits::ticks(),
-        Some("limits") => limits::limits(&words[1..]),
-        Some("check") => whole::check(),
+        Some("whole") => whole::whole(&car, &words[1..]),
+        Some("play") => whole::play(&car, &words[1..]),
+        Some("chase") => rude::chase(&car, &words[1..]),
+        Some("starts") => starts::starts(&car, &words[1..]),
+        Some("rude") => rude::rude(&car),
+        Some("ticks") => limits::ticks(&car),
+        Some("limits") => limits::limits(&car, &words[1..]),
+        Some("check") => whole::check(&car),
         Some("hashes") => rules::hashes(),
         Some("rules") => rules::rules(&words[1..]),
         _ => Err(String::from("see src/main.rs")),

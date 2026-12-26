@@ -324,11 +324,11 @@ struct Limit {
 }
 
 /// `races limits RACES LAPS SEED [trace]`
-pub fn limits(words: &[String]) -> Result<(), String> {
+pub fn limits(car: &str, words: &[String]) -> Result<(), String> {
     let number = |i: usize| words.get(i).and_then(|word| word.parse::<u64>().ok()).ok_or("see src/main.rs");
     let (count, laps, seed) = (number(0)?, number(1)? as u32, number(2)?);
     let traces = words.iter().any(|word| word == "trace");
-    let ring = Ring::real()?;
+    let ring = Ring::real(car)?;
     let mut all = Findings::default();
     let is_run_into = |contact: &&Contact| {
         contact.ahead == STRANGER && contact.is_from_behind && !contact.was_beside && contact.speed > 0.5
@@ -426,8 +426,8 @@ pub fn limits(words: &[String]) -> Result<(), String> {
 
 /// `races ticks`: how long the ticks of one race take, with nothing beside it. The race runs three times. It is the same
 /// each time, so what is slow in only one of them is the computer's other work, and the second line leaves that out.
-pub fn ticks() -> Result<(), String> {
-    let ring = Ring::real()?;
+pub fn ticks(car: &str) -> Result<(), String> {
+    let ring = Ring::real(car)?;
     let (mut all, mut fastest) = (Vec::new(), Vec::new());
     for _ in 0..3 {
         let times = race_times(&ring)?;

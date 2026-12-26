@@ -14,8 +14,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tape::{CircuitFiles, Header, Place};
 use track::Track;
 
-/// In the content's folder for cars.
-const OPPONENTS_CAR: &str = "roadster.car";
+/// Without its ending. Its file is in the content's folder for cars.
+const OPPONENTS_CAR: &str = "roadster";
 
 /// What a race is like.
 pub struct RaceOptions {
@@ -49,13 +49,13 @@ pub struct Prepared {
 
 /// The path of the opponents' car.
 pub fn opponents_car(cars: &str) -> String {
-    format!("{cars}/{OPPONENTS_CAR}")
+    format!("{cars}/{OPPONENTS_CAR}.car")
 }
 
 impl Ring {
-    /// `path` is the track's file, and its line is beside it.
+    /// `path` is the track's file, and the car's line on it is beside it.
     pub fn read(track: Arc<Track>, path: &str, cars: &str) -> Result<Ring, String> {
-        let line_path = format!("{}.line", path.strip_suffix(".track").unwrap_or(path));
+        let line_path = format!("{}.{OPPONENTS_CAR}.line", path.strip_suffix(".track").unwrap_or(path));
         let (track_text, line) = (read(path)?, read(&line_path)?);
         let car_path = opponents_car(cars);
         let car_text = read(&car_path)?;
