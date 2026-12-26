@@ -21,4 +21,16 @@
 #define TB_MATERIAL_SKY 15 // the sky in the direction where it is, whatever its colour
 #define TB_MATERIAL_COUNT 16
 
+// The kinds of tb_images_set.
+#define TB_IMAGES_COLOUR 0 // of surfaces
+#define TB_IMAGES_NORMAL 1 // of the same surfaces
+#define TB_IMAGES_SHEET 2  // of leaves, and whatever else is flat and has holes
+#define TB_IMAGE_KINDS 3
+
+// The layers of the first two. A material without one has a plain colour, as all do whose layer isn't there.
+#define TB_LAYER_ASPHALT 0
+#define TB_LAYER_CONCRETE 1
+#define TB_LAYER_GRAVEL 2
+#define TB_LAYER_GRASS 3
+
 #endif

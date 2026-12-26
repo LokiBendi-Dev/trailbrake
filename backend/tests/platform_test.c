@@ -480,6 +480,19 @@ static void test_arguments(void) {
     CHECK(tb_mesh_create(garbage(), TB_MAX_VERTICES + 1u, indices, 3) == TB_ERR_ARGUMENT);
     CHECK(tb_mesh_create(garbage(), SIZE_MAX / sizeof(TbVertex) + 2, indices, 3) == TB_ERR_ARGUMENT);
     CHECK(tb_mesh_create(garbage(), 3, indices, SIZE_MAX) == TB_ERR_ARGUMENT);
+    static uint8_t blocks[2 * 3 * 16]; // two layers of 4, 2 and 1 pixels
+    CHECK(tb_images_set(TB_IMAGES_SHEET, 4, 2, blocks, sizeof blocks) == TB_OK);
+    CHECK(tb_images_set(TB_IMAGES_SHEET, 0, 0, NULL, 0) == TB_OK);
+    CHECK(tb_images_set(TB_IMAGE_KINDS, 4, 2, blocks, sizeof blocks) == TB_ERR_ARGUMENT);
+    CHECK(tb_images_set(TB_IMAGES_SHEET, 4, 2, blocks, sizeof blocks - 1) == TB_ERR_ARGUMENT);
+    CHECK(tb_images_set(TB_IMAGES_SHEET, 4, 2, NULL, sizeof blocks) == TB_ERR_ARGUMENT);
+    CHECK(tb_images_set(TB_IMAGES_SHEET, 4, 0, blocks, sizeof blocks) == TB_ERR_ARGUMENT);
+    const uint32_t bad_sides[] = { 0, 1, 2, 3, 5, 6, 8192, 0x80000000u, UINT32_MAX };
+    for (size_t i = 0; i < COUNT(bad_sides); i++) {
+        CHECK(tb_images_set(TB_IMAGES_SHEET, bad_sides[i], 2, blocks, sizeof blocks) == TB_ERR_ARGUMENT);
+    }
+    CHECK(tb_images_set(TB_IMAGES_SHEET, 4, 65, garbage(), 65 * 3 * 16) == TB_ERR_ARGUMENT);
+    CHECK(tb_images_set(TB_IMAGES_SHEET, 4, UINT32_MAX, garbage(), SIZE_MAX) == TB_ERR_ARGUMENT);
     vertices[2].colour[2] = INFINITY;
     CHECK(tb_mesh_create(vertices, 3, indices, 3) == TB_ERR_ARGUMENT);
     vertices[2].colour[2] = FLT_MAX;
@@ -540,7 +553,7 @@ static void test_arguments(void) {
         draw.flags = flags; // a ghost can't be glass too
         CHECK(FRAME() == ((flags & TB_DRAW_GHOST) != 0 && (flags & TB_DRAW_GLASS) != 0 ? TB_ERR_ARGUMENT : TB_OK));
     }
-    for (int bit = 7; bit < 32; bit++) {
+    for (int bit = 8; bit < 32; bit++) {
         draw.flags = 1u << bit | TB_DRAW_MAP_NEAR;
         CHECK(FRAME() == TB_ERR_ARGUMENT);
     }
@@ -1338,7 +1351,7 @@ static void fuzz_scene(void) {
         fill_floats(&draw[i], 20, hostile);
         draw[i].mesh = pick(fuzz_meshes, hostile, &valid);
         draw[i].flags = hostile && one_in(50) ? hostile_u32() : below(one_in(200) ? TB_DRAW_ALL_FLAGS + 1 : TB_DRAW_GLASS + 16);
-        valid = valid && draw[i].flags <= TB_DRAW_ALL_FLAGS && draw[i].flags / TB_DRAW_GHOST != 3 && floats_finite(&draw[i], 20) && draw[i].mesh >= 0;
+        valid = valid && draw[i].flags <= TB_DRAW_ALL_FLAGS && (draw[i].flags & TB_DRAW_SEE_THROUGH) != TB_DRAW_SEE_THROUGH && floats_finite(&draw[i], 20) && draw[i].mesh >= 0;
     }
     Slice lines = make_slice(sizeof(TbLineVertex), 60, TB_MAX_LINE_VERTICES, hostile);
     if (lines.memory != NULL) {

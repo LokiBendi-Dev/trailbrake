@@ -21,9 +21,13 @@ layout(set = 1, binding = 0) uniform Frame {
     mat4 cars[4];     // from a place to each car's axes, from the middle of its underside
     vec4 car_sizes[4]; // half its length, half its width, how much of the sky it hides. One that hides none ends the list
     vec4 texels;      // the size of a texel of each map in m
-    vec4 detail;      // samples in a row for a shadow's edge; 1 if there is grain; bit i says whether map i is there
+    // Samples in a row for a shadow's edge; 1 if there is grain; bit i says whether map i is there; and images of kind i.
+    vec4 detail;
 } frame;
 layout(set = 1, binding = 1) uniform sampler2DArrayShadow shadow_maps;
+layout(set = 1, binding = 2) uniform sampler2DArray colours; // see tb_images_set
+layout(set = 1, binding = 3) uniform sampler2DArray leanings;
+layout(set = 1, binding = 4) uniform sampler2DArray sheets;
 
 float square(float x) {
     return x * x;
@@ -301,6 +305,54 @@ float speckle(uint material, vec3 at, float pixel) {
         default:
             return 1.0;
     }
+}
+
+// ---- Images ----------------------------------------------------------------------------------
+
+// What an image has where it leaves a surface's own colour as it is.
+const float AS_IT_IS = 0.2;
+
+struct Weave {
+    int layer;  // TB_LAYER_*, or -1
+    float size; // how many m an image covers, a power of 2, so that it fits into GRAIN_WORLD
+    float bump; // how much of its slopes counts
+};
+
+const Weave NONE = Weave(-1, 1.0, 0.0);
+const Weave WEAVES[TB_MATERIAL_COUNT] = Weave[](
+    NONE, NONE, NONE, NONE, NONE, NONE, NONE,
+    Weave(TB_LAYER_ASPHALT, 4.0, 0.8),  // asphalt
+    Weave(TB_LAYER_ASPHALT, 4.0, 0.5),  // line, which has the stones below it
+    Weave(TB_LAYER_CONCRETE, 4.0, 0.3), // kerb
+    Weave(TB_LAYER_CONCRETE, 4.0, 1.0), // concrete
+    Weave(TB_LAYER_GRAVEL, 2.0, 1.0),   // gravel
+    Weave(TB_LAYER_GRASS, 4.0, 1.0),    // grass
+    NONE, NONE, NONE
+);
+
+// Puts the material's image onto a surface, along the world's axes: straight from above, or from the side onto what
+// stands. `at` is the place in the world, and the next two its change from pixel to pixel. False if there is no image.
+bool woven(uint material, vec3 at, vec3 to_right, vec3 to_below, inout vec3 colour, inout vec3 normal, inout float rough) {
+    Weave weave = WEAVES[material];
+    if ((int(frame.detail.w) >> TB_IMAGES_COLOUR & 1) == 0 || weave.layer < 0 || weave.layer >= textureSize(colours, 0).z) {
+        return false;
+    }
+    vec3 size = abs(normal);
+    int x = size.z < 0.5 && size.x > size.y ? 1 : 0, y = size.z < 0.5 ? 2 : 1;
+    vec2 on = vec2(at[x], at[y]) / weave.size;
+    vec2 right = vec2(to_right[x], to_right[y]) / weave.size, below = vec2(to_below[x], to_below[y]) / weave.size;
+    vec4 near = textureGrad(colours, vec3(on, weave.layer), right, below);
+    // The same image eight times as large lies over it, or one would see it repeat.
+    vec3 wide = textureGrad(colours, vec3(on.yx / 8.0, weave.layer), right.yx / 8.0, below.yx / 8.0).rgb;
+    colour *= near.rgb / AS_IT_IS * mix(vec3(1.0), wide / AS_IT_IS, 0.5);
+    rough = near.a;
+    if ((int(frame.detail.w) >> TB_IMAGES_NORMAL & 1) != 0 && weave.layer < textureSize(leanings, 0).z) {
+        vec2 lean = (textureGrad(leanings, vec3(on, weave.layer), right, below).rg * 255.0 - 128.0) / 127.0 * weave.bump;
+        normal[x] += lean.x;
+        normal[y] += lean.y;
+        normal = normalize(normal);
+    }
+    return true;
 }
 
 // ---- The screen ------------------------------------------------------------------------------

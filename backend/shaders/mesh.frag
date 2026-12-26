@@ -7,9 +7,11 @@ layout(location = 1) in vec4 colour;
 layout(location = 2) in vec3 place;
 layout(location = 3) flat in uint material;
 layout(location = 4) flat in float solid;
+layout(location = 5) in vec2 on_sheet;
+layout(location = 6) flat in uint sheet;
 layout(location = 0) out vec4 out_colour;
 
-layout(constant_id = 0) const int KIND = 0; // 0 is solid, 1 a ghost, 2 glass
+layout(constant_id = 0) const int KIND = 0; // 0 is solid, 1 a ghost, 2 glass, 3 leaves
 
 void main() {
     float far = length(place);
@@ -33,20 +35,31 @@ void main() {
         out_colour = vec4(display(mix(hazy(direction) * seen.a, seen.rgb, clear)), seen.a);
         return;
     }
+    vec3 own = colour.rgb;
+    float cover = 1.0;
+    if (KIND == 3) {
+        vec4 seen = texture(sheets, vec3(on_sheet, sheet));
+        own *= seen.rgb / AS_IT_IS;
+        // An edge is about a pixel wide, however large the hole is on the screen.
+        cover = clamp((seen.a - 0.5) / max(fwidth(seen.a), 1e-3) + 0.5, 0.0, 1.0);
+    }
     vec3 light;
     if (material == TB_MATERIAL_SKY) {
         light = clouded(sky(direction), direction, 5) + sun_disc(direction);
     } else if (material == TB_MATERIAL_GLOW) {
-        light = colour.rgb;
+        light = own;
     } else {
         // An unknown number looks like the last material.
         uint kind = min(material, uint(TB_MATERIAL_COUNT - 1));
-        vec3 speckled = colour.rgb * speckle(kind, place + frame.eye.xyz, pixel);
+        Look look = LOOKS[kind];
+        if (!woven(kind, place + frame.eye.xyz, to_right, to_below, own, normal, look.rough)) {
+            own *= speckle(kind, place + frame.eye.xyz, pixel);
+        }
         float open = clamp(colour.a, 0.0, 1.0) * beside_cars(place, normal);
         float sun = sunny(place, normal, dot(normal, frame.sun.xyz));
-        light = lit(Surface(normal, -direction, speckled, open, sun, LOOKS[kind], dot(across, across) + dot(down, down)));
+        light = lit(Surface(normal, -direction, own, open, sun, look, dot(across, across) + dot(down, down)));
         light = mix(hazy(direction), light, exp(-far * frame.sun.w));
     }
     float share = KIND == 1 ? clamp(solid, 0.0, 1.0) : 1.0;
-    out_colour = vec4(dithered(display(light), gl_FragCoord.xy) * share, share);
+    out_colour = vec4(dithered(display(light), gl_FragCoord.xy) * share, KIND == 3 ? cover : share);
 }

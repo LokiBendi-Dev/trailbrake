@@ -17,7 +17,7 @@ pub use wheel::{WheelAbout, WheelForce, WheelPort, WheelStats};
 use event::event_of;
 use ffi::{RawConfig, RawEvent};
 use std::marker::PhantomData;
-use tb_types::{Event, Graphics, Mesh, PadId, Scene, Texture, Vertex};
+use tb_types::{Event, Graphics, Images, Mesh, PadId, Scene, Texture, Vertex};
 
 /// How many events cross at a time.
 const EVENT_BATCH: usize = 64;
@@ -236,6 +236,13 @@ impl Backend {
 
     pub fn destroy_texture(&mut self, texture: Texture) -> Result<(), Error> {
         done(ffi::tb_texture_destroy(texture.0))
+    }
+
+    /// Puts these images in place of all of their kind, or takes them away with no layers and no blocks. `tb_backend.h` has
+    /// their form. It waits for the graphics card, so call it while nothing moves. A `Limit` error means that the card can't
+    /// read such images, and `Graphics` that it has no memory for them. Then all stays as it was.
+    pub fn set_images(&mut self, kind: Images, side: u32, layers: u32, blocks: &[u8]) -> Result<(), Error> {
+        done(ffi::tb_images_set(kind as u32, side, layers, blocks))
     }
 
     /// Waits for the moment to begin the next frame, so that `draw` needn't. Call it before `poll`, and the picture shows

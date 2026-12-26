@@ -67,6 +67,7 @@ static void block_fill(TbContext *context, const TbLight *light) {
     block.detail[0] = (float)level->map_samples;
     block.detail[1] = level->grain ? 1.0f : 0.0f;
     block.detail[2] = (float)tb_gfx_map_mask(light);
+    block.detail[3] = (float)tb_gfx_images_mask();
     memcpy(context->block.alloc.mapped, &block, sizeof block);
 }
 
@@ -266,8 +267,12 @@ static void record_world(const TbContext *context, const TbScene *scene, const T
                        sizeof scene->camera->view_projection, scene->camera->view_projection);
     vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipeline_layout, 1, 1, &context->block_set, 0,
                             NULL);
-    tb_gfx_record_draws(cmd, stream, scene, TB_PIPELINE_MESH,
-                        (TbWhich){0, scene->draw_count, TB_DRAW_UNSEEN | TB_DRAW_SEE_THROUGH, 0});
+    const bool have_sheets = tb_gfx.images[TB_IMAGES_SHEET].handle != VK_NULL_HANDLE;
+    const uint32_t others = TB_DRAW_UNSEEN | TB_DRAW_SEE_THROUGH | (have_sheets ? TB_DRAW_LEAVES : 0);
+    tb_gfx_record_draws(cmd, stream, scene, TB_PIPELINE_MESH, (TbWhich){0, scene->draw_count, others, 0});
+    if (have_sheets) { // after what hides many of them
+        tb_gfx_record_draws(cmd, stream, scene, TB_PIPELINE_LEAVES, (TbWhich){0, scene->draw_count, others, TB_DRAW_LEAVES});
+    }
     record_lines(cmd, stream, scene->draw_count * sizeof *scene->draws, scene);
     record_see_through(cmd, stream, scene);
     vkCmdEndRendering(cmd);
@@ -281,7 +286,7 @@ static void record_scene(const TbContext *context, const TbScene *scene, const T
     const bool is_smaller = attachments->world.handle != VK_NULL_HANDLE;
 
     tb_gfx_context_mark(context, TB_MARK_START);
-    tb_gfx_maps_record(cmd, context->stream.handle, scene);
+    tb_gfx_maps_record(context, scene);
     tb_gfx_context_mark(context, TB_MARK_SHADOWS);
 
     // The semaphore or fence of the target's last use has made it free.

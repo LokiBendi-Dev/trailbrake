@@ -9,7 +9,8 @@ layout(location = 1) in vec2 packed_normal; // see TbVertex
 layout(location = 2) in vec3 colour;
 layout(location = 3) in mat4 transform; // locations 3 to 6
 layout(location = 7) in vec4 tint;
-layout(location = 9) in uvec4 surface; // the material, and how much of the sky it sees, 0 to 255
+layout(location = 8) in vec2 along;
+layout(location = 9) in uvec4 surface; // the material, how much of the sky it sees, 0 to 255, and the sheet
 
 layout(location = 0) out vec3 world_normal;
 // The ghost's two passes have to agree on each depth to the last bit.
@@ -18,6 +19,8 @@ layout(location = 1) out vec4 out_colour; // alpha: how much of the sky it sees
 layout(location = 2) out vec3 place; // from the camera, in m
 layout(location = 3) flat out uint material;
 layout(location = 4) flat out float solid;
+layout(location = 5) out vec2 on_sheet;
+layout(location = 6) flat out uint sheet;
 
 vec3 unpacked(vec2 at) {
     float z = 1.0 - abs(at.x) - abs(at.y), folded = max(-z, 0.0);
@@ -36,4 +39,6 @@ void main() {
     solid = tint.a;
     place = world.xyz;
     material = surface.x;
+    on_sheet = along;
+    sheet = surface.z;
 }

@@ -240,7 +240,6 @@ static void test_shadows(const char *out_dir) {
         brightest = image.rgba[(y * WIDTH + 320) * 4] > brightest ? image.rgba[(y * WIDTH + 320) * 4] : brightest;
     }
     CHECK(brightest > 100 && brightest <= srgb(0.6f) + 1);
-#undef EXPECT_AT
     free(image.rgba);
     CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(grey));
     CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(small));
@@ -669,6 +668,142 @@ static void test_scales(const char *out_dir) {
     CHECK(validation_errors() == 0);
 }
 
+// Sixteen pixels of one colour: BC7's mode 6, whose colours have 7 bits and share the last one. So all have to be even.
+static void block_of(uint8_t out[16], int r, int g, int b, int a) {
+    const int parts[4] = {r, g, b, a};
+    uint64_t bits = 1u << 6;
+    for (int i = 0; i < 4; i++) {
+        bits |= (uint64_t)(parts[i] / 2) << (7 + 14 * i) | (uint64_t)(parts[i] / 2) << (14 + 14 * i);
+    }
+    memset(out, 0, 16);
+    for (int i = 0; i < 8; i++) {
+        out[i] = (uint8_t)(bits >> (8 * i));
+    }
+}
+
+static uint8_t level_at(const Image *image, uint32_t x, uint32_t y) {
+    return image->rgba[(y * image->width + x) * 4];
+}
+
+// A plate that is seen from the front, with an image and without one. Without grain, which is only there without one.
+static void test_images(void) {
+    CHECK_CODE(TB_OK, tb_gfx_graphics_set(TB_QUALITY_LOW, 100));
+    TbCamera camera = camera_create(64, 64);
+    Image image = image_create(64, 64);
+    const float at[3] = {0.5f, 0, 0}, half[3] = {0.5f, 0.5f, 0.5f};
+    // A linear 0.1022, which is 0.511 of what leaves a colour as it is, and half as much again from the wide one.
+    const float darker = 0.5f * 0.511f * (0.5f + 0.5f * 0.511f);
+    int32_t plate = plate_create(half, TB_MATERIAL_ASPHALT), dark = plate_create((float[]){darker, darker, darker}, TB_MATERIAL_ASPHALT);
+    int32_t plain = plate_create(half, TB_MATERIAL_PLAIN);
+    TbDraw draws[] = {draw_at(plate, ONE, at, WHITE), draw_at(dark, ONE, at, WHITE), draw_at(plain, ONE, at, WHITE)};
+    TbScene scene = {&camera, draws, 1, NULL, 0, NULL, 0};
+    CHECK_CODE(TB_OK, draw(&scene, &image));
+    const uint8_t without = level_at(&image, 32, 32);
+    scene.draws = &draws[1];
+    CHECK_CODE(TB_OK, draw(&scene, &image));
+    const uint8_t expected = level_at(&image, 32, 32);
+    CHECK(expected + 20 < without);
+
+    uint8_t blocks[4 * 3][16]; // four layers of 4, 2 and 1 pixels
+    for (int i = 0; i < 12; i++) {
+        block_of(blocks[i], 90, 90, 90, 216);
+    }
+    CHECK_CODE(TB_OK, tb_gfx_images_set(TB_IMAGES_COLOUR, 4, 4, blocks[0], sizeof blocks));
+    scene.draws = &draws[0];
+    CHECK_CODE(TB_OK, draw(&scene, &image));
+    CHECK(abs(level_at(&image, 32, 32) - expected) <= 1);
+    scene.draws = &draws[2]; // a material without a layer
+    CHECK_CODE(TB_OK, draw(&scene, &image));
+    image_expect_light(&image, 32, 32, 0.5f, 0.5f, 0.5f, 1);
+
+    // Normals that don't lean change nothing. Others turn it from the sun.
+    scene.draws = &draws[0];
+    for (int lean = 0; lean < 2; lean++) {
+        for (int i = 0; i < 12; i++) {
+            memset(blocks[i], 0, 16);
+            blocks[i][0] = blocks[i][1] = lean ? 255 : 128;
+            blocks[i][8] = blocks[i][9] = 128;
+        }
+        CHECK_CODE(TB_OK, tb_gfx_images_set(TB_IMAGES_NORMAL, 4, 4, blocks[0], sizeof blocks));
+        CHECK_CODE(TB_OK, draw(&scene, &image));
+        const int level = level_at(&image, 32, 32);
+        CHECK(lean ? level + 5 < expected && level > expected / 2 : abs(level - expected) <= 1);
+    }
+    // Every level of quality reads them, and with fewer layers than materials the others are plain.
+    CHECK_CODE(TB_OK, tb_gfx_images_set(TB_IMAGES_NORMAL, 0, 0, NULL, 0));
+    for (uint32_t quality = TB_QUALITY_MEDIUM; quality <= TB_QUALITY_HIGH; quality++) {
+        CHECK_CODE(TB_OK, tb_gfx_graphics_set(quality, 100));
+        CHECK_CODE(TB_OK, draw(&scene, &image));
+        CHECK(abs(level_at(&image, 32, 32) - expected) <= 1);
+    }
+    CHECK_CODE(TB_OK, tb_gfx_graphics_set(TB_QUALITY_LOW, 100));
+    CHECK_CODE(TB_OK, tb_gfx_images_set(TB_IMAGES_COLOUR, 0, 0, NULL, 0));
+    CHECK_CODE(TB_OK, draw(&scene, &image));
+    CHECK(level_at(&image, 32, 32) == without);
+    CHECK_CODE(TB_OK, tb_gfx_graphics_set(0, 0));
+    free(image.rgba);
+    CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(plate));
+    CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(dark));
+    CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(plain));
+    CHECK(validation_errors() == 0);
+}
+
+// As test_shadows, but the small square is a sheet whose half with y below 0 is a hole.
+static void test_leaves(const char *out_dir) {
+    const float half[4] = {0.5f, 0.5f, 0.5f, 1}, wide[3] = {1, 9, 9}, wall_at[3] = {8, 0, 0};
+    TbVertex vertices[4];
+    for (int i = 0; i < 4; i++) {
+        vertices[i] = (TbVertex){
+            .position = {0, i & 1 ? 1.0f : -1.0f, i & 2 ? 1.0f : -1.0f},
+            .colour = {0.5f, 0.5f, 0.5f},
+            .place = {i & 1 ? 1.0f : 0.0f, i & 2 ? 1.0f : 0.0f},
+            .packed_normal = {-32767, 0},
+            .surface = 1u << 16 | 255u << 8 | TB_MATERIAL_PLAIN,
+        };
+    }
+    int32_t grey = square_create(half), leaf = tb_gfx_mesh_create(vertices, 4, (uint32_t[]){0, 1, 2, 2, 1, 3}, 6);
+    CHECK(grey >= 0 && leaf >= 0);
+    TbCamera camera = camera_create(WIDTH, HEIGHT);
+    memcpy(camera.light.sun_direction, (float[]){-0.6f, 0.8f, 0}, 12);
+    map_place(&camera.light, 0, (float[]){8, -2, 0}, 4, 20);
+    TbDraw draws[] = {draw_at(leaf, ONE, (float[]){5, 2, 0}, WHITE), draw_at(grey, wide, wall_at, WHITE)};
+    draws[0].flags = TB_DRAW_LEAVES | TB_DRAW_MAP_NEAR;
+    TbScene scene = {&camera, draws, 2, NULL, 0, NULL, 0};
+    Image image = image_create(WIDTH, HEIGHT);
+    const float shade = 0.5f * 0.25f, sunny = 0.5f * (0.25f + 0.75f * 0.6f);
+    // Without sheets it is as solid as anything.
+    CHECK_CODE(TB_OK, draw(&scene, &image));
+    EXPECT_AT(353, 180, shade);
+    EXPECT_AT(377, 180, shade);
+
+    uint8_t blocks[2 * 7][16]; // two layers of 8, 4, 2 and 1 pixels, and only the second is right
+    for (int i = 0; i < 14; i++) {
+        const bool is_hole = i >= 7 && i < 11 && (i - 7) % 2 == 0;
+        block_of(blocks[i], i < 7 ? 254 : 90, i < 7 ? 0 : 90, i < 7 ? 0 : 90, is_hole ? 0 : 254);
+    }
+    CHECK_CODE(TB_OK, tb_gfx_images_set(TB_IMAGES_SHEET, 8, 2, blocks[0], sizeof blocks));
+    CHECK_CODE(TB_OK, draw(&scene, &image));
+    image_save(&image, out_dir, "leaves");
+    // The leaf goes from x 212 to 284. Its solid half is the left one, in the image's colours, and the wall is behind the other.
+    const float leaf_level = sunny * 0.511f;
+    EXPECT_AT(225, 180, leaf_level);
+    EXPECT_AT(240, 150, leaf_level);
+    EXPECT_AT(256, 180, sunny);
+    EXPECT_AT(275, 210, sunny);
+    // Its shadow has the same hole.
+    EXPECT_AT(350, 180, shade);
+    EXPECT_AT(358, 180, shade);
+    EXPECT_AT(372, 180, sunny);
+    EXPECT_AT(380, 180, sunny);
+    CHECK_CODE(TB_OK, tb_gfx_images_set(TB_IMAGES_SHEET, 0, 0, NULL, 0));
+    free(image.rgba);
+    CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(grey));
+    CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(leaf));
+    CHECK(validation_errors() == 0);
+}
+
+#undef EXPECT_AT
+
 static void test_arguments(void) {
     TbCamera camera = camera_create(16, 16);
     Image image = image_create(16, 16);
@@ -688,7 +823,7 @@ static void test_arguments(void) {
         CHECK_CODE(TB_ERR_ARGUMENT, tb_gfx_mesh_destroy(bad[i]));
     }
     TbDraw flagged = draw_at(mesh, ONE, (float[]){4, 0, 0}, WHITE);
-    for (int bit = 7; bit < 32; bit++) {
+    for (int bit = 8; bit < 32; bit++) {
         flagged.flags = 1u << bit;
         CHECK_CODE(TB_ERR_ARGUMENT, draw(&(TbScene){&camera, &flagged, 1, NULL, 0, NULL, 0}, &image));
     }
@@ -858,9 +993,10 @@ static void write_file(const char *path, const void *data, size_t size) {
 }
 
 static void test_shader_files(const char *shader_dir, const char *out_dir) {
-    enum { FILES = 8 };
+    enum { FILES = 10 };
     static const char *const names[FILES] = {"mesh.vert", "mesh.frag", "map.vert", "line.vert",
-                                             "line.frag", "screen.vert", "quad.vert", "quad.frag"};
+                                             "line.frag", "screen.vert", "quad.vert", "quad.frag",
+                                             "leaf.vert", "leaf.frag"};
     char dir[3000], path[4096];
     snprintf(dir, sizeof dir, "%s/shaders", out_dir);
     CHECK(SDL_CreateDirectory(dir));
@@ -883,7 +1019,7 @@ static void test_shader_files(const char *shader_dir, const char *out_dir) {
     long_path[5000] = 0;
     CHECK_CODE(TB_ERR_FILE, tb_gfx_init(NULL, &CONFIG, long_path));
     free(long_path);
-    // `path` is the last one now, quad.frag.
+    // `path` is the last one now, leaf.frag.
     write_file(path, data[FILES - 1], size[FILES - 1] - 4);
     CHECK_CODE(TB_ERR_FILE, tb_gfx_init(NULL, &CONFIG, dir));
     write_file(path, data[FILES - 1], size[FILES - 1] - 1);
@@ -997,6 +1133,8 @@ int main(int argc, char **argv) {
     test_see_through(argv[2]);
     test_materials();
     test_haze(argv[2]);
+    test_images();
+    test_leaves(argv[2]);
     test_levels();
     test_scales(argv[2]);
     test_arguments();

@@ -23,6 +23,8 @@
 #define TB_MAX_LINE_VERTICES (1u << 20)
 #define TB_MAX_QUADS (1u << 16)
 #define TB_MAX_TEXTURE_SIDE 8192u
+#define TB_MAX_IMAGE_SIDE 4096u
+#define TB_MAX_IMAGE_LAYERS 64u
 #define TB_MAX_OFFSCREEN_SIDE 8192u
 
 typedef struct TbScene {
@@ -70,6 +72,7 @@ int32_t tb_gfx_mesh_create(const TbVertex *vertices, size_t vertex_count, const 
 int32_t tb_gfx_mesh_destroy(int32_t mesh);
 int32_t tb_gfx_texture_create(uint32_t width, uint32_t height, const uint8_t *rgba);
 int32_t tb_gfx_texture_destroy(int32_t texture);
+int32_t tb_gfx_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8_t *data, size_t length);
 int32_t tb_gfx_frame(const TbScene *scene);
 int32_t tb_gfx_frame_wait(void);
 int32_t tb_gfx_offscreen(uint32_t width, uint32_t height, const TbScene *scene, uint8_t *rgba);

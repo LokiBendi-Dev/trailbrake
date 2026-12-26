@@ -114,6 +114,15 @@ int32_t tb_gfx_texture_destroy(int32_t texture) {
     return TB_OK;
 }
 
+int32_t tb_gfx_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8_t *data, size_t length) {
+    check_owner();
+    CHECK(kind < TB_IMAGE_KINDS && side <= TB_MAX_IMAGE_SIDE && layers <= TB_MAX_IMAGE_LAYERS);
+    CHECK((layers == 0) == (length == 0));
+    volatile uint32_t sum = 0; // reads all of it, for the address sanitizer
+    for (size_t i = 0; i < length; i++) sum = sum + data[i];
+    return TB_OK;
+}
+
 static int32_t check_scene(const TbScene *scene) {
     check_owner();
     CHECK(scene->camera != NULL);
@@ -134,7 +143,7 @@ static int32_t check_scene(const TbScene *scene) {
         const TbDraw *draw = &scene->draws[i];
         check_floats(draw->transform, 16);
         check_floats(draw->tint, 4);
-        CHECK((draw->flags & ~TB_DRAW_ALL_FLAGS) == 0 && draw->flags / TB_DRAW_GHOST != 3);
+        CHECK((draw->flags & ~TB_DRAW_ALL_FLAGS) == 0 && (draw->flags & TB_DRAW_SEE_THROUGH) != TB_DRAW_SEE_THROUGH);
         handles_good = handles_good && known(meshes, draw->mesh);
     }
     for (size_t i = 0; i < scene->quad_count; i++) {

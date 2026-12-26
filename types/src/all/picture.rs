@@ -34,7 +34,8 @@ pub struct Vertex {
     /// Out of the surface, as `packed` gives it. `normal` unpacks it.
     pub packed_normal: [i16; 2],
     /// Bits 0 to 7 are the `Material`, which is the same at all corners of a triangle. Bits 8 to 15 say how much of the
-    /// sky the surface sees: 255 is all of it. The rest is 0. `Finish::vertex` fills it in.
+    /// sky the surface sees: 255 is all of it. `Finish::vertex` fills these in. Bits 16 to 23 are the sheet of leaves, and
+    /// the rest is 0.
     pub surface: u32,
 }
 
@@ -100,6 +101,21 @@ pub enum Material {
     Steel = 14,
     /// The sky in the direction where it is, whatever its colour.
     Sky = 15,
+}
+
+/// The images that surfaces are made of, in `Backend::set_images`. `tb_backend.h` says what is in them. The numbers are
+/// those of `backend/include/tb_material.h`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u32)]
+pub enum Images {
+    Colour = 0,
+    Normal = 1,
+    /// Leaves, and whatever else is flat and has holes.
+    Sheet = 2,
+}
+
+impl Images {
+    pub const ALL: [Images; 3] = [Images::Colour, Images::Normal, Images::Sheet];
 }
 
 /// How a surface looks.
@@ -172,7 +188,7 @@ pub struct Draw {
     /// Multiplies the vertices' colour. Its alpha says how solid a ghost is, from 0 to 1, and else nothing.
     pub tint: [f32; 4],
     pub mesh: Mesh,
-    /// Any of `MAPS`, `UNSEEN`, and one of `GHOST` and `GLASS`.
+    /// Any of `MAPS`, `UNSEEN`, and one of `GHOST`, `GLASS` and `LEAVES`.
     pub flags: u32,
 }
 
@@ -186,6 +202,9 @@ impl Draw {
     pub const GHOST: u32 = 16;
     /// The same, with the look of glass.
     pub const GLASS: u32 = 32;
+    /// It has the holes of a sheet of `Images::Sheet`, and its colours times its own. `place` goes from 0 at the sheet's top
+    /// left corner to 1. Without sheets it is solid.
+    pub const LEAVES: u32 = 128;
 
     pub fn new(mesh: Mesh, transform: [f32; 16], tint: [f32; 4]) -> Draw {
         Draw { transform, tint, mesh, flags: 0 }

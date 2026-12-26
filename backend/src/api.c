@@ -481,6 +481,28 @@ int32_t tb_texture_destroy(int32_t texture) {
     return tb_gfx_texture_destroy(texture);
 }
 
+// How many bytes a layer of tb_images_set has. For a power of 2 up to TB_MAX_IMAGE_SIDE it is below 2^25.
+static size_t layer_bytes(uint32_t side) {
+    size_t bytes = 0;
+    for (uint32_t pixels = side; pixels > 0; pixels /= 2) {
+        const size_t across = (pixels + 3) / 4;
+        bytes += across * across * 16;
+    }
+    return bytes;
+}
+
+// Any thread: `admit`. Any arguments: the side and the layers are limited before they are multiplied, to less than 2^31,
+// and tie the length of the slice, so the graphics part reads exactly the slice. Any bytes are valid blocks.
+int32_t tb_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8_t *blocks, size_t blocks_len) {
+    int32_t refused = admit();
+    if (refused != TB_OK) return refused;
+    if (kind >= TB_IMAGE_KINDS || layers > TB_MAX_IMAGE_LAYERS) return TB_ERR_ARGUMENT;
+    if (layers == 0) return blocks_len == 0 ? tb_gfx_images_set(kind, 0, 0, NULL, 0) : TB_ERR_ARGUMENT;
+    if (side < 4 || side > TB_MAX_IMAGE_SIDE || (side & (side - 1)) != 0
+        || blocks == NULL || blocks_len != layers * layer_bytes(side)) return TB_ERR_ARGUMENT;
+    return tb_gfx_images_set(kind, side, layers, blocks, blocks_len);
+}
+
 // Any thread: `admit`. Any arguments: `valid_scene` limits every count and checks every pointer,
 // float and flag; the graphics part checks the handles. TB_ERR_STATE without a window.
 int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_count,

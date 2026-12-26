@@ -220,7 +220,7 @@ typedef struct TbVertex {
     // into the corners of the square, so (0, 0) is up and (32767, 32767) down. Any numbers are safe.
     int16_t packed_normal[2];
     // Bits 0 to 7: TB_MATERIAL_*, the same at all corners of a triangle. Bits 8 to 15: how much of the sky the surface
-    // sees, where 255 is all of it. Any number is safe.
+    // sees, where 255 is all of it. Bits 16 to 23, for TB_DRAW_LEAVES: the layer of TB_IMAGES_SHEET. Any number is safe.
     uint32_t surface;
 } TbVertex;
 
@@ -240,7 +240,10 @@ typedef struct TbLineVertex {
 #define TB_DRAW_GLASS 32u     // it has the look of TB_MATERIAL_GLASS, whatever its vertices say
 #define TB_DRAW_MAP_CABIN 64u // [3]
 #define TB_DRAW_SEE_THROUGH (TB_DRAW_GHOST | TB_DRAW_GLASS)
-#define TB_DRAW_ALL_FLAGS 127u
+// It has the holes of a sheet, and its colours times its own. `place` of a vertex goes from (0, 0) at the sheet's top left
+// corner to (1, 1). Without sheets it is solid. It counts for nothing together with the two before.
+#define TB_DRAW_LEAVES 128u
+#define TB_DRAW_ALL_FLAGS 255u
 
 typedef struct TbDraw {
     float transform[16]; // model to camera-relative world
@@ -307,6 +310,15 @@ int32_t tb_mesh_destroy(int32_t mesh);
 // `rgba` has width * height * 4 bytes, sRGB. Returns a handle above 0.
 int32_t tb_texture_create(uint32_t width, uint32_t height, const uint8_t *rgba, size_t rgba_len);
 int32_t tb_texture_destroy(int32_t texture);
+// The images that surfaces are made of, in place of all before of this kind (TB_IMAGES_*): squares of `side` pixels, a
+// power of 2 from 4 to 4096, and up to 64 layers of them. `blocks` has one layer after another, each from its full size
+// down to one pixel, as blocks of 16 bytes for 4 x 4 pixels. Any bytes are safe. No layers and no bytes take a kind away.
+//   COLOUR  BC7, sRGB. It multiplies a surface's colour, where a linear 0.2 leaves it as it is. Alpha: how rough it is.
+//   NORMAL  BC5: how far the surface leans along the image's x and y, where 128 is not at all.
+//   SHEET   BC7, sRGB, as COLOUR. Alpha: whether there is something, from 0.5 on.
+// It waits for the GPU, so call it while nothing moves. TB_ERR_LIMIT if the graphics card can't read such images, and
+// TB_ERR_GRAPHICS without memory for them; then all stays as it was.
+int32_t tb_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8_t *blocks, size_t blocks_len);
 
 // Draws and presents one frame: the meshes, then the lines and the quads. Returns TB_OK, TB_SKIPPED or an error.
 // Recreates the swapchain itself.

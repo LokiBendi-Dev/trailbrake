@@ -4,8 +4,7 @@
 
 // ---- Uploads ---------------------------------------------------------------------------------
 
-// Starts recording an upload with a mapped staging buffer of the given size.
-static int32_t upload_begin(VkDeviceSize size, TbContext **out) {
+int32_t tb_gfx_upload_begin(VkDeviceSize size, TbContext **out) {
     TbContext *upload = &tb_gfx.uploads[tb_gfx.upload];
     int32_t code = tb_gfx_context_begin(upload, TB_GPU_TIMEOUT);
     if (code == TB_SKIPPED) {
@@ -20,7 +19,7 @@ static int32_t upload_begin(VkDeviceSize size, TbContext **out) {
     return tb_gfx_buffer_create(size, VK_BUFFER_USAGE_TRANSFER_SRC_BIT, TB_MEMORY_UPLOAD, &upload->stream);
 }
 
-static int32_t upload_submit(TbContext *upload) {
+int32_t tb_gfx_upload_submit(TbContext *upload) {
     int32_t code = tb_gfx_context_submit(upload, VK_NULL_HANDLE);
     if (code == TB_OK) {
         tb_gfx.upload = (tb_gfx.upload + 1) % TB_UPLOADS_IN_FLIGHT;
@@ -117,7 +116,7 @@ static int32_t mesh_upload(TbMesh *mesh, const TbVertex *vertices, size_t vertex
                                             VK_BUFFER_USAGE_INDEX_BUFFER_BIT,
                                         TB_MEMORY_GPU, &mesh->buffer);
     if (code == TB_OK) {
-        code = upload_begin(vertex_size + index_size, &upload);
+        code = tb_gfx_upload_begin(vertex_size + index_size, &upload);
     }
     if (code != TB_OK) {
         return code;
@@ -144,7 +143,7 @@ static int32_t mesh_upload(TbMesh *mesh, const TbVertex *vertices, size_t vertex
         .pBufferMemoryBarriers = &barrier,
     };
     vkCmdPipelineBarrier2(upload->cmd, &dependency);
-    return upload_submit(upload);
+    return tb_gfx_upload_submit(upload);
 }
 
 int32_t tb_gfx_mesh_create(const TbVertex *vertices, size_t vertex_count, const uint32_t *indices,
@@ -225,7 +224,7 @@ static int32_t texture_upload(TbTexture *texture, VkExtent2D extent, const uint8
         }
     }
     if (code == TB_OK) {
-        code = upload_begin(size, &upload);
+        code = tb_gfx_upload_begin(size, &upload);
     }
     if (code != TB_OK) {
         return code;
@@ -268,7 +267,7 @@ static int32_t texture_upload(TbTexture *texture, VkExtent2D extent, const uint8
                                           .after = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
                                           .after_access = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
                                       });
-    return upload_submit(upload);
+    return tb_gfx_upload_submit(upload);
 }
 
 int32_t tb_gfx_texture_create(uint32_t width, uint32_t height, const uint8_t *rgba) {
