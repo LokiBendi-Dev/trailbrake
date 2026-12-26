@@ -307,7 +307,15 @@ It also planted 22 bugs, and 14 of them went unnoticed. Each of these was plante
 
 **What stays as it is:** somebody behind the same internet address can keep a new broadcaster out by sending wrong codes all the time. And with `--code`, other programs on the same computer can read the code, which the page "Multiplayer" avoids.
 
-NUMBERS
+**What it costs the server:** 12 scripted drivers for a minute, twice, on the Linux PC. The server from before, the new one and the new one with 4 broadcasters ran at the same time, so that other work on the PC hit all three alike.
+
+| Server | Processor time in a minute | Longest at once | Inputs too late |
+|---|---|---|---|
+| Before | 4.9 to 5.0 s | 3.9 ms | 0 |
+| New, nobody broadcasts | 4.8 to 5.0 s | 1.8 ms | 0 |
+| New, 4 broadcast | 5.0 to 5.3 s | 1.1 ms | 0 |
+
+Each broadcaster gets 34 kB/s and sends 0.22 kB/s. While all were on the track, each broadcaster had every car all the time.
 
 ## 11. How to go on
 
