@@ -115,7 +115,8 @@ void tb_gfx_maps_record(const TbContext *context, const TbScene *scene) {
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &area);
     // For the sheets. No pipeline here looks at the maps, which are in the same set.
-    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipeline_layout, 1, 1, &context->block_set, 0, NULL);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipeline_layout, 1, 1, &context->block_sets[TB_VIEW_MAIN], 0,
+                            NULL);
     for (uint32_t i = 0; i < TB_SHADOW_MAPS; i++) {
         if ((mask >> i & 1) == 0) {
             continue;
@@ -139,9 +140,10 @@ void tb_gfx_maps_record(const TbContext *context, const TbScene *scene) {
         vkCmdPushConstants(cmd, tb_gfx.pipeline_layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof scene->camera->light.maps[i],
                            scene->camera->light.maps[i]);
         const uint32_t solid = have_sheets ? flag | TB_DRAW_LEAVES : flag;
-        tb_gfx_record_draws(cmd, stream, scene, TB_PIPELINE_MAP, (TbWhich){0, scene->draw_count, solid, flag});
+        tb_gfx_record_draws(cmd, stream, 0, scene->draws, TB_PIPELINE_MAP, (TbWhich){0, scene->draw_count, solid, flag});
         if (have_sheets) {
-            tb_gfx_record_draws(cmd, stream, scene, TB_PIPELINE_MAP_LEAVES, (TbWhich){0, scene->draw_count, solid, solid});
+            tb_gfx_record_draws(cmd, stream, 0, scene->draws, TB_PIPELINE_MAP_LEAVES,
+                                (TbWhich){0, scene->draw_count, solid, solid});
         }
         vkCmdEndRendering(cmd);
     }
