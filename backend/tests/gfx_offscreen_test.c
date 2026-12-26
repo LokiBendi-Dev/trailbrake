@@ -711,8 +711,8 @@ static void test_images(void) {
     TbCamera camera = camera_create(64, 64);
     Image image = image_create(64, 64);
     const float at[3] = {0.5f, 0, 0}, half[3] = {0.5f, 0.5f, 0.5f};
-    // A linear 0.1022, which is 0.511 of what leaves a colour as it is, and half as much again from the wide one.
-    const float darker = 0.5f * 0.511f * (0.5f + 0.5f * 0.511f);
+    // A linear 0.1022, which is 0.511 of what leaves a colour as it is, and three quarters as much again from the wide one.
+    const float darker = 0.5f * 0.511f * (0.25f + 0.75f * 0.511f);
     int32_t plate = plate_create(half, TB_MATERIAL_ASPHALT), dark = plate_create((float[]){darker, darker, darker}, TB_MATERIAL_ASPHALT);
     int32_t plain = plate_create(half, TB_MATERIAL_PLAIN);
     TbDraw draws[] = {draw_at(plate, ONE, at, WHITE), draw_at(dark, ONE, at, WHITE), draw_at(plain, ONE, at, WHITE)};

@@ -349,10 +349,13 @@ bool woven(uint material, vec3 at, vec3 to_right, vec3 to_below, inout vec3 colo
     vec2 on = vec2(at[x], at[y]) / weave.size;
     vec2 right = vec2(to_right[x], to_right[y]) / weave.size, below = vec2(to_below[x], to_below[y]) / weave.size;
     vec4 near = textureGrad(colours, vec3(on, weave.layer), right, below);
-    // The same image eight times as large lies over it, or one would see it repeat.
-    vec3 wide = textureGrad(colours, vec3(on.yx / 8.0, weave.layer), right.yx / 8.0, below.yx / 8.0).rgb;
-    colour *= mix(vec3(1.0), near.rgb / AS_IT_IS * mix(vec3(1.0), wide / AS_IT_IS, 0.5), weave.show);
-    rough = near.a;
+    // The same image eight times as large lies over it, or one would see it repeat. It is blurred, so that no stone is
+    // eight times as large.
+    float blur = log2(max(float(textureSize(colours, 0).x) / 8.0 * max(length(right), length(below)), 1e-6));
+    vec3 wide = textureLod(colours, vec3(on.yx / 8.0, weave.layer), max(blur, 4.0)).rgb;
+    colour *= mix(vec3(1.0), near.rgb / AS_IT_IS * mix(vec3(1.0), wide / AS_IT_IS, 0.75), weave.show);
+    // Some scans are far smoother than what they show, as if it were wet.
+    rough = max(near.a, rough - 0.1);
     if ((int(frame.detail.w) >> TB_IMAGES_NORMAL & 1) != 0 && weave.layer < textureSize(leanings, 0).z) {
         vec2 lean = (textureGrad(leanings, vec3(on, weave.layer), right, below).rg * 255.0 - 128.0) / 127.0 * weave.bump;
         normal[x] += lean.x;
@@ -438,7 +441,8 @@ vec3 colour_over(uint material) {
 
 // Where so much of it lies here, ragged instead of evenly thin: 0 is none, 1 is all.
 float ragged(float share, vec3 at, float pixel) {
-    float rough = 0.9 * grain(at.xy, 1.0 / 2.0, pixel) + 0.7 * grain(at.xy, 1.0 / 8.0, pixel) + 0.5 * grain(at.xy, 1.0 / 32.0, pixel);
+    float rough = 1.0 * grain(at.xy, 2.0, pixel) + 0.5 * grain(at.xy + 0.37, 1.0 / 2.0, pixel)
+        + 0.7 * grain(at.xy, 1.0 / 8.0, pixel) + 0.5 * grain(at.xy, 1.0 / 32.0, pixel);
     // Never beyond the ends, where the next triangle has none.
     float room = min(1.0, 4.0 * min(share, 1.0 - share));
     return smoothstep(0.28, 0.72, share + 0.62 * room * rough);
