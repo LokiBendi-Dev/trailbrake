@@ -16,5 +16,5 @@ The licence was read on the page of each scan on 2026-12-26. [CC0](https://creat
 
 1. Choose an even scan, square and at least 1024 pixels wide. One with cracks, stains or single stones shows at once that it repeats.
 2. Read the licence on its own page. Only CC0 is allowed here.
-3. Change `list.txt` and the table above, and run `tools/images/pack`, which takes about 20 seconds.
+3. Change `list.txt` and the table above, and run `tools/images/pack`, which takes about half a minute.
 4. Look at `tools/looks`. The colour of a surface is that in `game/scenery`, whatever the scan's own: the packer gives each one the same mean.

@@ -5,7 +5,7 @@ use track::parts::{Frame, SIGNS, side_of};
 use track::parts::KERB_RAMP;
 use super::Piece;
 use track::parts::Parts;
-use super::build::{Builder, Coat, chance, noise};
+use super::build::{Builder, Coat, noise};
 use super::CHUNK;
 use super::speed::Pace;
 use math::{UP, Vec3, blend, clamp, smooth_step, vec3};

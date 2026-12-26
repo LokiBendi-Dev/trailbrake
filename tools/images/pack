@@ -8,7 +8,7 @@
 #   normal NAME DIRECTIONS SHA                in the same order, with green up ("OpenGL")
 #   sheet NAME COLOUR_WITH_ALPHA SHA
 # In a ZIP file, FILE is what the address has after a #, and the SHA-256 is that of the file itself.
-# What it fetches stays in target/images. It needs curl, unzip, FFmpeg and stock Rust, and takes about a minute.
+# What it fetches stays in target/images. It needs curl, unzip, FFmpeg and stock Rust, and takes about half a minute.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 [ $# -le 2 ] && [[ ${1:-} != -* ]] || { sed -n '2,11s/^# \{0,1\}//p' "$0" >&2; exit 2; }
@@ -47,13 +47,14 @@ raw_of() { # ADDRESS SHA: prints SIDE:FILE
 }
 pack_kind() {
     local kind=$1 layers=() is name first sha second other layer
-    while read -r is name first sha second other; do
+    # Not from the standard input, of which FFmpeg would read some.
+    while read -r -u 3 is name first sha second other; do
         [ "$is" = "$kind" ] || continue
         layer=$(raw_of "$first" "$sha")
         [ "$kind" != colour ] || layer=$layer+$(raw_of "$second" "$other")
         layers+=("$layer")
         echo "$kind $((${#layers[@]} - 1)): $name"
-    done < "$list"
+    done 3< "$list"
     [ ${#layers[@]} = 0 ] || "$out/crates/pack" "$kind" "$(side_of "$kind")" "$result/$kind.images" "${layers[@]}"
 }
 # Side by side, since each takes one core for a while.
