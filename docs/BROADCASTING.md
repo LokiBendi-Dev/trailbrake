@@ -1,6 +1,6 @@
 # Broadcasting: showing a race to others
 
-Status: the owner decided the open questions on 2026-12-26, see section 7. Steps 1 to 3 come first, and then the owner looks again. Nothing is built yet, and nothing was measured for it.
+Status: the owner decided the open questions on 2026-12-26, see section 7. Steps 1 to 3 come first, and then the owner looks again. Step 1 is built, and what it showed stands in section 8. The rest isn't.
 
 ## Overview
 
@@ -264,3 +264,12 @@ By the owner, on 2026-12-26:
 Taken from the plan's own reasons, unless the owner says otherwise: the delay is 5 s at first and can be 0 to 60 s, the automatic director is on when one watches a race alone and off on a server, and race control isn't part of this.
 
 None are open for the first part.
+
+## 8. What step 1 showed
+
+Built on 2026-12-26 on a Mac.
+
+- **All cameras are there,** on a race of the computer's drivers and while watching on a server. A test drives two cars round the Falkenbruchring and sees each of them whole from every camera that follows cars, and both from those for two. It leaves out cockpit, bonnet and the free camera. Another test sees to the ten fixed cameras.
+- **The time for the graphics card isn't settled.** The Mac was busy whenever it was measured, and "pack", the twelve close cars of today, took 7.9 to 10.0 ms in place of 7.1. The new cameras took from 8% less than "pack" to 16% more in the same runs. So some may lie a little over the limit. `--measure` has them by name, and a quiet Mac has to tell.
+- **Seen on the way:** on the long straight, the camera beside the track is so far away that the haze makes the cars pale.
+- **Still to do:** filming the window with OBS, by the owner. `ci.sh` and the proofs, for `game/moment`, `game/session`, `game/view`, `game/hud` and `sim/track`.
