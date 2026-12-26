@@ -197,7 +197,7 @@ fn a_race_without_contact_has_none() {
     net.run(500);
     // The one in front stands beside the middle.
     net.seats[1].hands.aside = net.guest(0).own().place.unwrap().offset;
-    let at = |net: &Net, seat: usize| net.host.state(net.guest(seat).place()).unwrap().chassis.position;
+    let at = |net: &Net, seat: usize| net.host.state(net.place(seat)).unwrap().chassis.position;
     let before = at(&net, 0);
     let mut nearest = f64::INFINITY;
     for _ in 0..12 * SECOND {
@@ -225,7 +225,7 @@ fn a_gear_that_is_wanted_too_early_stays_out() {
     assert!(net.exacts == exacts);
     net.run(600);
     assert!(net.host.tick() > net.host.go_at());
-    let gear = net.host.state(net.guest(0).place()).unwrap().powertrain.gear;
+    let gear = net.host.state(net.place(0)).unwrap().powertrain.gear;
     assert!(net.guest(0).own().gear == gear && net.guest(0).counts().corrections == corrections, "{gear}");
 }
 

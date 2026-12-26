@@ -59,8 +59,8 @@ pub enum Kind {
     Choice { options: Vec<String>, at: usize },
     Slider { value: f64, least: f64, most: f64, step: f64, unit: String },
     /// Something that the player writes, at most `most` characters of printable ASCII. `empty` stands there while it is
-    /// empty, such as an example.
-    Field { text: String, most: usize, empty: String },
+    /// empty, such as an example. If it is hidden, nobody can read it in the picture.
+    Field { text: String, most: usize, empty: String, is_hidden: bool },
     /// A line of a table. Its label is the first column, and these are the others.
     Row(Vec<String>),
     /// The same, but each of these can have the focus and be chosen by itself, such as the keys of a control.

@@ -83,10 +83,94 @@ fn a_setup_has_only_finite_numbers() {
     for (number, is_fine) in [(1e300, true), (f64::NAN, false), (f64::INFINITY, false), (f64::NEG_INFINITY, false)] {
         let mut setup = [None; 8];
         setup[5] = Some(number);
-        let join = ToServer::Join { number: 1, proof: 2, old: 3, name: String::from("Anna"), setup };
+        let join = ToServer::Join { number: 1, proof: 2, old: 3, name: String::from("Anna"), role: Role::Driver(setup) };
         assert!(ToServer::read(&join.write()).is_some() == is_fine);
         let mut board = board(&mut random, 1);
         board.players[0].setup = setup;
         assert!(Board::read(&board.write()).is_some() == is_fine);
+    }
+}
+
+/// What a caster sends for a code, and a server for a place.
+#[test]
+fn a_code_and_a_place_have_an_end() {
+    let role = Role::Caster("x".repeat(MOST_CODE));
+    let mut bytes = ToServer::Join { number: 1, proof: 2, old: 3, name: String::from("Anna"), role }.write();
+    assert!(ToServer::read(&bytes).is_some());
+    let at = bytes.windows(MOST_CODE).position(|part| part.iter().all(|byte| *byte == b'x')).unwrap();
+    // Its length comes before it, the lowest byte first.
+    assert!(bytes[at - 4] as usize == MOST_CODE);
+    bytes[at - 4] += 1;
+    bytes.insert(at, b'x');
+    assert!(ToServer::read(&bytes).is_none());
+    for (place, is_fine) in [(None, true), (Some(11), true), (Some(12), false), (Some(254), false)] {
+        let accepted = ToPlayer::Accepted { number: 1, connection: 2, place, tick: 3 };
+        assert!(ToPlayer::read(&accepted.write()).is_some() == is_fine);
+    }
+}
+
+/// Each count and number at its end, and one beyond it.
+#[test]
+fn a_board_has_so_many_casters_and_sectors() {
+    let mut random = Random(25);
+    for (casters, is_fine) in [(MOST_CASTERS as u8, true), (MOST_CASTERS as u8 + 1, false), (255, false)] {
+        let board = Board { casters, ..board(&mut random, 1) };
+        assert!(Board::read(&board.write()).is_some() == is_fine);
+    }
+    for (ticks, is_fine) in [(u64::MAX / 64, true), (u64::MAX / 64 + 1, false), (u64::MAX, false)] {
+        let mut board = board(&mut random, 1);
+        board.players[0].best_sectors = Splits::of(&[ticks; 8]);
+        assert!(Board::read(&board.write()).is_some() == is_fine);
+    }
+    // Nine sectors, which no writer writes. They are the last but for the count of laps.
+    let mut one = board(&mut random, 1);
+    let entry = &mut one.players[0];
+    (entry.fate, entry.timed, entry.best_sectors) = (Fate::None, 0, Splits::of(&[7; 8]));
+    let mut bytes = one.write();
+    let at = bytes.len() - 10;
+    assert!(bytes[at] == 8 && Board::read(&bytes).is_some());
+    bytes[at] = 9;
+    bytes.insert(at + 1, 7);
+    assert!(Board::read(&bytes).is_none());
+}
+
+/// Or else nobody would ever have it. Twelve with all values and eight sectors, on a server that has run for a year.
+#[test]
+fn the_longest_board_fits_into_its_parts() {
+    let mut random = Random(26);
+    let year = 365 * 24 * 3600 * 1000;
+    let mut board = board(&mut random, MOST_PLAYERS);
+    board.name = "n".repeat(MOST_TEXT);
+    (board.ends, board.go_at, board.laps) = (Some(year), year, 1000);
+    for entry in &mut board.players {
+        entry.name = String::from("sixteen letters!");
+        entry.setup = [Some(1.0); 8];
+        (entry.setup_number, entry.timed) = (u32::MAX, u32::MAX);
+        (entry.best, entry.last) = (Some(year), Some(LapTime { ticks: year, is_valid: true }));
+        entry.drive = Drive::Timed { since: year, sector: 7, is_valid: true, is_whole: true };
+        (entry.sectors, entry.last_sectors, entry.best_sectors) =
+            (Splits::of(&[year; 8]), Splits::of(&[year; 8]), Splits::of(&[year; 8]));
+        entry.fate = Fate::Finished { ticks: year, laps: 1000 };
+    }
+    let bytes = board.write();
+    let parts = Parts::cut(&bytes);
+    let mut found = Parts::new();
+    let mut whole = None;
+    for (i, part) in parts.iter().enumerate() {
+        whole = found.add(1, i as u8, parts.len() as u8, part);
+    }
+    assert!(whole.is_some_and(|whole| Board::read(&whole) == Some(board)));
+}
+
+/// So that nobody can have the server send more than they do, with somebody else's address on it.
+#[test]
+fn no_answer_is_longer_than_its_question() {
+    let unknown = ToPlayer::Unknown { connection: u64::MAX }.write();
+    assert!(ToServer::Watch { connection: 0, board: 0 }.write().len() >= unknown.len());
+    let refused = ToPlayer::Refused { number: u64::MAX, why: Refusal::TooManyCodes }.write();
+    let accepted = ToPlayer::Accepted { number: u64::MAX, connection: u64::MAX, place: None, tick: u64::MAX }.write();
+    for role in [Role::Driver([None; 8]), Role::Caster(String::new())] {
+        let join = ToServer::Join { number: 0, proof: 0, old: 0, name: String::new(), role }.write();
+        assert!(join.len() >= refused.len() && join.len() >= accepted.len());
     }
 }

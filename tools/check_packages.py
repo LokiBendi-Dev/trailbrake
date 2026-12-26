@@ -54,7 +54,7 @@ RULES = [
     ("simlab/wheel", ("sim", "simlab", "game/wheel", *PLAIN)),
     ("simlab", ("sim", "simlab", *PLAIN)),
     # The packets, which know no socket and no clock. Only their tests need a car and a track.
-    ("net/wire", ("sim/codec", "sim/fields", "sim/car_file", "sim/track", *CAR, *PLAIN)),
+    ("net/wire", ("sim/codec", "sim/fields", "sim/car_file", "sim/timing", "sim/track", *CAR, *PLAIN)),
     # Both sides of a connection, which get the bytes and the time from outside.
     ("net/guest", ("net/wire", "sim/car_file", "sim/track", *CAR, *PLAIN)),
     ("net/host", ("net/wire", "net/guest", "sim/car_file", "sim/race", "sim/racecraft", "sim/timing", "sim/track", *CAR, *PLAIN)),

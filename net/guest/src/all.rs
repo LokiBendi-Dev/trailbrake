@@ -12,6 +12,9 @@
 //! as they were then and drives all of them up to the present, each with its last known input. That happens beside the
 //! `Scene` that is shown, a few steps at a time, and then takes its place. What is off then goes in 200 ms.
 //!
+//! **Whoever broadcasts** has no car and drives nothing. Each tick then only shows the others, and the clock goes by when
+//! news arrive.
+//!
 //! **It doesn't trust the server either.** Any bytes are fine, and the physics refuses states that make no sense.
 //!
 //! The tests are those of `net/host`, which run both sides on a made-up net.
@@ -27,7 +30,7 @@ use car_file::{Garage, Setup};
 use sim::Car;
 use tb_types::{ControlInput, Lap, LapTimes, Snapshot};
 use track::Track;
-use wire::{hands_off, is_newer, rounded, Board, Inputs, Kept, News, Parts, Phase, Play, Refusal, ToPlayer, ToServer, Values};
+use wire::{hands_off, is_newer, rounded, Board, Inputs, Kept, News, Parts, Phase, Play, Refusal, Role, ToPlayer, ToServer, Values};
 use wire::{Wish, BLOCK, BLOCKS, MOST_PLAYERS};
 
 use asking::Asking;
@@ -43,7 +46,7 @@ pub struct Request {
     pub version: String,
     /// By `wire::content_of`.
     pub content: u64,
-    pub setup: Values,
+    pub role: Role,
 }
 
 #[derive(Clone, Debug)]
@@ -106,6 +109,10 @@ pub struct OtherCar<'a> {
 /// In microseconds. Nothing has come for so long, and what follows from it.
 const LOST: u64 = 2_000_000;
 const ASKS_ANEW: u64 = 5_000_000;
+/// The same while the server rests, for then a caster hears of it once a second.
+const LOST_AT_REST: u64 = 3_500_000;
+/// How often a caster says that they are there.
+const WATCHES: u64 = 64_000;
 /// Inputs and own states are kept for so many ticks.
 const ROOM: usize = 2048;
 /// Whoever is further behind than this, in ticks, leaves them out.
@@ -120,8 +127,8 @@ pub struct Guest {
     /// The last packet of this server.
     heard: u64,
     connection: u64,
-    /// The own one.
-    place: usize,
+    /// The own one. Casters have none.
+    place: Option<usize>,
     address: usize,
 
     clock: Clock,
@@ -154,6 +161,9 @@ pub struct Guest {
     board_version: u32,
     parts: Parts,
 
+    /// When a caster last said that they are there.
+    said_at: u64,
+
     wants_back: Wish,
     /// Wanted by the player, with the number that the server will know it by.
     next_setup: Option<(u32, Values)>,
@@ -175,9 +185,9 @@ impl Guest {
             now,
             heard: now,
             connection: 0,
-            place: 0,
+            place: None,
             address: 0,
-            clock: Clock::new(),
+            clock: Clock::new(clock::EARLY),
             tick: 0,
             epoch: 0,
             inputs: vec![ControlInput::NONE; ROOM],
@@ -196,6 +206,7 @@ impl Guest {
             board: None,
             board_version: 0,
             parts: Parts::new(),
+            said_at: now,
             wants_back: Wish::None,
             next_setup: None,
             is_ready: false,
@@ -213,8 +224,13 @@ impl Guest {
         &self.stage
     }
 
-    /// The own place on the server.
-    pub fn place(&self) -> usize {
+    /// Whether they broadcast, and never have a car.
+    pub fn is_caster(&self) -> bool {
+        matches!(self.request.role, Role::Caster(_))
+    }
+
+    /// The own place on the server, if they drive there.
+    pub fn place(&self) -> Option<usize> {
         self.place
     }
 
@@ -245,13 +261,13 @@ impl Guest {
         self.counts
     }
 
-    /// The own car. It is from before if `has_car` says that there is none now.
+    /// The own car. It is from before, or any car at all, if `has_car` says that there is none now.
     pub fn own(&self) -> &Snapshot {
-        &self.shown.of(self.place).snapshot
+        &self.shown.of(self.place.unwrap_or(0)).snapshot
     }
 
     pub fn has_car(&self) -> bool {
-        self.present.is_there(self.place)
+        self.place.is_some_and(|place| self.present.is_there(place))
     }
 
     /// As the physics has it, without what is still to be corrected in the picture.
@@ -268,9 +284,10 @@ impl Guest {
         let has_contact = self.board.as_ref().is_some_and(|board| board.has_contact);
         let own = if self.has_car() { Some(self.own().body.position) } else { None };
         let fresh = show::freshness(self.now - self.latest_at.min(self.now));
-        (0..MOST_PLAYERS).filter(|place| *place != self.place && self.present.is_there(*place)).map(move |place| {
+        let is_own_apart = self.place.is_some_and(|place| self.present.is_apart(place));
+        (0..MOST_PLAYERS).filter(|place| Some(*place) != self.place && self.present.is_there(*place)).map(move |place| {
             let snapshot = &self.shown.of(place).snapshot;
-            let is_apart = !has_contact || self.present.is_apart(place) || self.present.is_apart(self.place);
+            let is_apart = !has_contact || self.present.is_apart(place) || is_own_apart;
             let distance = own.map(|own| (snapshot.body.position - own).length()).filter(|_| is_apart);
             OtherCar { place, snapshot, visibility: fresh * distance.map_or(1.0, show::nearness) }
         })
@@ -278,7 +295,7 @@ impl Guest {
 
     /// The server's clock for laps, carried on to now.
     pub fn laps(&self) -> LapTimes {
-        let entry = self.board.as_ref().and_then(|board| board.player(self.place));
+        let entry = self.board.as_ref().and_then(|board| board.player(self.place?));
         let (last, best) = entry.map_or((None, None), |entry| (entry.last, entry.best));
         let lap = match &self.latest {
             Some(News { lap: Lap::Timed { ticks, sector, is_valid }, tick, .. }) => {
@@ -315,8 +332,11 @@ impl Guest {
 
     /// The server takes it up in practice, and puts the car at the start then.
     pub fn change_setup(&mut self, setup: Values) {
-        self.request.setup = setup;
-        let dealt = self.board.as_ref().and_then(|board| board.player(self.place)).map_or(0, |entry| entry.setup_number);
+        if self.is_caster() {
+            return;
+        }
+        self.request.role = Role::Driver(setup);
+        let dealt = self.board.as_ref().and_then(|board| board.player(self.place?)).map_or(0, |entry| entry.setup_number);
         // One that is on its way already has a number, and this one comes after it.
         let last = self.next_setup.map_or(dealt, |(number, _)| if is_newer(number, dealt) { number } else { dealt });
         self.next_setup = Some((last.wrapping_add(1), setup));
@@ -370,20 +390,33 @@ impl Guest {
         match self.stage {
             Stage::Offline(_) => return 0,
             Stage::Asking => self.ask(),
-            Stage::Online if silent >= LOST => self.stage = Stage::Lost,
+            Stage::Online if silent >= if self.is_at_rest() { LOST_AT_REST } else { LOST } => self.stage = Stage::Lost,
             Stage::Lost if silent >= ASKS_ANEW => self.ask_anew(),
             _ => {}
         }
         if self.connection == 0 {
             return 0;
         }
+        if self.is_caster() && self.now - self.said_at >= WATCHES {
+            self.said_at = self.now;
+            self.send(To::One(self.address), &ToServer::Watch { connection: self.connection, board: self.board_version });
+        }
         let due = self.clock.due();
+        if self.is_at_rest() {
+            self.clock.take(due);
+            return 0;
+        }
         if due > MOST_BEHIND {
             self.clock.take(due - 1);
             self.leave_out(due - 1);
             return 1;
         }
         due
+    }
+
+    /// Whether no tick runs on the server, since nobody drives there. A driver is somebody.
+    pub fn is_at_rest(&self) -> bool {
+        self.is_caster() && self.board.as_ref().is_some_and(|board| board.phase == Phase::Empty)
     }
 
     /// Ticks that nobody drives. The server says afterwards where the car is.
@@ -407,7 +440,8 @@ impl Guest {
         self.board.as_ref().map_or(0, |board| board.go_at)
     }
 
-    /// The next tick. While the connection is lost, the car is hands off, whatever the input says.
+    /// The next tick. While the connection is lost, the car is hands off, whatever the input says. A caster's input says
+    /// nothing.
     pub fn drive(&mut self, input: &ControlInput) {
         if self.connection == 0 {
             return;
@@ -420,10 +454,12 @@ impl Guest {
         self.inputs[tick as usize % ROOM] = input;
         self.present.step(&self.cars, &self.world.track, self.place, &input, self.go_at());
         self.shown.after(&self.present, &self.cars, &self.world.track);
-        self.present.keep_own(self.place);
+        if let Some(place) = self.place {
+            self.present.keep_own(place);
+        }
         self.tick += 1;
         self.clock.take(1);
-        if self.tick % BLOCK as u64 == 0 {
+        if self.place.is_some() && self.tick % BLOCK as u64 == 0 {
             self.play();
         }
     }
@@ -472,7 +508,8 @@ impl Guest {
                 self.is_heard();
                 self.hear_news(news);
             }
-            ToPlayer::Exact(kept) if kept.connection == self.connection => {
+            // A caster has no use for one, and a good server sends them none.
+            ToPlayer::Exact(kept) if kept.connection == self.connection && self.place.is_some() => {
                 self.is_heard();
                 // A good server never sends one that no car could be in.
                 if kept.state.is_in_range() && self.exact.as_ref().is_none_or(|exact| exact.tick < kept.tick) {
@@ -510,7 +547,7 @@ impl Guest {
                 self.cars[place] = garage.car_with(&garage.fit(&Setup { values: entry.setup, ..Setup::new("") }));
                 self.shown.change_car(place, &self.cars[place]);
             }
-            if place == self.place {
+            if Some(place) == self.place {
                 let dealt = entry.setup_number;
                 self.next_setup = self.next_setup.filter(|(number, _)| *number != dealt);
                 if let Some((number, _)) = self.next_setup.as_mut().filter(|(number, _)| !is_newer(*number, dealt)) {
@@ -522,6 +559,21 @@ impl Guest {
             self.is_ready = false;
         }
         self.board = Some(board);
+        if self.is_at_rest() {
+            self.forget_cars();
+        }
+    }
+
+    /// Nobody drives any more, and maybe no later tick says so.
+    fn forget_cars(&mut self) {
+        self.news = None;
+        self.present.clear();
+        if let Some(next) = self.next.take() {
+            self.spare = Some(next);
+        }
+        if let Some(latest) = &mut self.latest {
+            (latest.others, latest.standings) = (Vec::new(), Vec::new());
+        }
     }
 
     fn hear_news(&mut self, mut news: News) {
@@ -529,12 +581,24 @@ impl Guest {
             return;
         }
         self.counts.news += 1;
+        if self.is_at_rest() {
+            // Some may have been under way for longer than the board.
+            (news.others, news.standings) = (Vec::new(), Vec::new());
+        }
         if let Some(margin) = news.margin {
             self.clock.heard(margin.ticks, margin.first);
         }
         // What is due and hasn't been driven yet is no reason: the computer may just have stood still.
         let now = self.tick + self.clock.due();
-        if news.tick > now {
+        if self.place.is_none() {
+            // Whatever a bad server says.
+            news.own = None;
+            if now.abs_diff(news.tick) > MOST_BEHIND {
+                // The server has rested or stood still.
+                self.start_clock(news.tick);
+            }
+            self.clock.arrived(self.tick + self.clock.due(), news.tick);
+        } else if news.tick > now {
             let ticks = news.tick - now + 2 * BLOCK as u64;
             self.clock.skip(ticks);
             self.leave_out(ticks);
@@ -575,7 +639,9 @@ impl Guest {
             let go_at = self.board.as_ref().map_or(0, |board| board.go_at);
             next.step(&self.cars, &self.world.track, self.place, &input, go_at);
             // It is right, and what the present one kept for this tick may not be.
-            self.present.keep_own_of(next, self.place);
+            if let Some(place) = self.place {
+                self.present.keep_own_of(next, place);
+            }
         }
         if next.tick >= self.tick {
             self.take_next();
@@ -593,17 +659,17 @@ impl Guest {
         let has_contact = self.board.as_ref().is_some_and(|board| board.has_contact);
         let Some(mut next) = self.spare.take() else { return };
         next.set(&news, &self.cars, self.place, has_contact);
-        if let Some(own) = news.own {
+        if let (Some(own), Some(place)) = (news.own, self.place) {
             let exact = self.exact.as_ref().filter(|exact| exact.tick == news.tick && exact.epoch == own.epoch);
             if let Some(exact) = exact {
-                next.set_own(self.place, &exact.state);
+                next.set_own(place, &exact.state);
                 if own.epoch != self.epoch {
                     let input = hands_off(&exact.input);
                     self.epoch = own.epoch;
-                    self.jump(news.tick, &input);
+                    self.jump(place, news.tick, &input);
                 }
             } else if let Some(state) = self.present.own(news.tick).filter(|_| own.epoch == self.epoch).copied() {
-                next.set_own(self.place, &state);
+                next.set_own(place, &state);
             }
         }
         self.counts.carried = self.tick - news.tick;
@@ -611,31 +677,32 @@ impl Guest {
     }
 
     /// The own car has been put somewhere at this tick, and has been hands off since then.
-    fn jump(&mut self, tick: u64, input: &ControlInput) {
+    fn jump(&mut self, place: usize, tick: u64, input: &ControlInput) {
         for tick in tick.saturating_sub(BLOCK as u64 * BLOCKS as u64)..self.tick {
             self.inputs[tick as usize % ROOM] = *input;
         }
         self.shifts = [input.shift_up, input.shift_down];
         self.has_jumped = true;
         self.wants_back = Wish::None;
-        self.present.remove(self.place);
+        self.present.remove(place);
     }
 
     fn take_next(&mut self) {
         let Some(mut next) = self.next.take() else { return };
-        let place = self.place;
-        if self.present.is_there(place) && next.is_there(place) {
-            let off = (self.present.states[place].chassis.position - next.states[place].chassis.position).length();
-            if off > 0.0 {
-                self.counts.corrections += 1;
-                self.counts.largest = self.counts.largest.max(off);
+        if let Some(place) = self.place.filter(|place| self.present.is_there(*place)) {
+            if next.is_there(place) {
+                let off = (self.present.states[place].chassis.position - next.states[place].chassis.position).length();
+                if off > 0.0 {
+                    self.counts.corrections += 1;
+                    self.counts.largest = self.counts.largest.max(off);
+                }
+            } else if !next.has_known_own {
+                // The exact state is on its way, and until then the car is where it was.
+                next.set_own(place, &self.present.states[place]);
             }
-        } else if self.present.is_there(place) && !next.has_known_own {
-            // The exact state is on its way, and until then the car is where it was.
-            next.set_own(place, &self.present.states[place]);
         }
         next.take_kept(&mut self.present);
-        self.shown.jump_to(&next, place, self.epoch, &self.cars, &self.world.track);
+        self.shown.jump_to(&next, self.place, self.epoch, &self.cars, &self.world.track);
         self.spare = Some(std::mem::replace(&mut self.present, next));
     }
 }

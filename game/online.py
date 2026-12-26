@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plays on a server with the whole game: by its pages, in a race, as one who comes late, and as one who may not.
+"""Plays on a server with the whole game: by its pages, in a race, as one who comes late, broadcasts, or may not.
 
     game/online.py GAME SHADERS HANDS SERVER CROWD FOLDER
 
@@ -16,8 +16,9 @@ import time
 
 from ride import DOWN, ENTER, ESCAPE, KEY_W, UP, List
 
-BACKSPACE, KEY_T = 42, 23
+BACKSPACE, KEY_T, KEY_V, RIGHT = 42, 23, 25, 79
 VERSION = "a check"
+CODE = "seen by nobody"
 
 failures = []
 
@@ -57,6 +58,14 @@ def racing():
     """Presses "Ready" on the pause page, which closes it, and drives off when the race begins."""
     acts = List(6000).keys(ESCAPE, DOWN, ENTER, gap=300)
     return acts.do("key", KEY_W, 1, 19000).do("quit")
+
+
+def watching():
+    """Presses what broadcasters press, and what drivers do."""
+    acts = List(6000).keys(ESCAPE, ESCAPE, gap=300)
+    acts.do("key", KEY_W, 1, 1000).do("key", KEY_W, 0).keys(KEY_T, KEY_V, RIGHT, KEY_T, gap=500)
+    acts.time += 15500
+    return acts.do("quit")
 
 
 class Program:
@@ -108,7 +117,7 @@ def main():
         return Program(folder, name, command, CROWD_VERSION=VERSION)
 
     quiet_port, quiet = serve("quiet")
-    race_port, race = serve("race", "race_laps = 1", "practice_minutes = 5")
+    race_port, race = serve("race", "race_laps = 1", "practice_minutes = 5", f"caster_code = {CODE}")
     solo_port, solo = serve("solo", "race_laps = 1", "practice_minutes = 5", "opponents = yes")
     time.sleep(0.5)
     paula = play("pages", by_the_pages(quiet_port))
@@ -118,6 +127,10 @@ def main():
     nowhere = play("nowhere", List(6000).do("quit"), "--join", "nowhere.invalid")
     anna = play("anna", racing(), "--join", f"localhost:{race_port}", "--player", "Anna")
     alone = play("alone", racing(), "--join", f"localhost:{solo_port}", "--player", "Solo")
+    casts = ("--join", f"localhost:{race_port}", "--broadcast", "--player", "Tilda", "--code")
+    # It is there before the others and sees all of the race. What drivers press does nothing.
+    tilda = play("tilda", watching(), *casts, CODE)
+    guesser = play("guesser", List(6000).do("quit"), *casts, "not the code")
     time.sleep(3)
     others = robots("crowd", race_port, 3, 24)
     # The race runs by then.
@@ -135,7 +148,8 @@ def main():
     check("pages", not os.path.exists(f"{folder}/pages/laps"), "nothing of it counts as a lap of a drive alone")
 
     print("== who can't play")
-    for name, game, words in (("refused", refused, "OtherVersion"), ("nowhere", nowhere, "NotFound")):
+    refusals = (("refused", refused, "OtherVersion"), ("nowhere", nowhere, "NotFound"), ("guesser", guesser, "Refused(Code)"))
+    for name, game, words in refusals:
         code = game.end(20)
         out = game.text()
         check(name, code == 0 and words in out and "Server: Online" not in out, f"the game says why, and goes on: {words}")
@@ -146,6 +160,13 @@ def main():
     check("race", code == 0 and " 0 faults," in out, f"the game ends well: {code}")
     phases = [phase for phase in ("Practice", "Countdown", "Race") if f"Server: {phase} at tick" in out]
     check("race", phases == ["Practice", "Countdown", "Race"], f"it goes through {', '.join(phases)}")
+    code = tilda.end(30)
+    out = tilda.text()
+    check("broadcast", code == 0 and " 0 faults," in out, f"the game ends well: {code}")
+    phases = [phase for phase in ("Practice", "Countdown", "Race") if f"Server: {phase} at tick" in out]
+    check("broadcast", phases == ["Practice", "Countdown", "Race"], f"viewers see {', '.join(phases)}")
+    check("broadcast", "Tilda joined to broadcast" in race.text(), "the server knows who broadcasts")
+    check("broadcast", CODE not in out + race.text(), "the code is in no log")
     code = late.end(30)
     check("late", code == 0 and "Server: Race at tick" in late.text(), "one who comes late sees the race")
     code = others.end(30)

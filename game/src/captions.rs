@@ -9,7 +9,7 @@ use race::{Fate, Finish, Phase};
 use session::{OnlineNow, OtherCar, RaceNow, Standing};
 use tb_types::{CarInfo, Lap, LapTimes, Snapshot};
 use timing::{Details, SPLITS};
-use wire::{Entry, Phase as OnlinePhase, Stage};
+use wire::{Board, Entry, Phase as OnlinePhase, Stage};
 
 /// The sectors of the last lap stay as they are for so long on the next one, in ticks. Then they are old.
 const LAST_LAP: u64 = 8000;
@@ -184,10 +184,14 @@ pub struct Sectors {
     cars: Vec<CarSectors>,
     /// The quickest of all cars.
     best: [Option<u64>; SPLITS],
+    /// Of the server, at the last look.
+    phase: Option<OnlinePhase>,
 }
 
 struct CarSectors {
     number: usize,
+    /// On a server, whose it is.
+    name: String,
     /// How many laps got a time so far.
     laps: u64,
     /// Of the lap that the car is on, and of the one before it.
@@ -200,6 +204,31 @@ impl Sectors {
     /// Another race.
     pub fn forget(&mut self) {
         *self = Sectors::default();
+    }
+
+    /// On a server, before `look`. What was driven before there were pictures of it counts too, as far as the server says.
+    pub fn learn(&mut self, board: &Board) {
+        // Each practice and each race has bests of its own.
+        let has_begun = Some(board.phase) != self.phase && matches!(board.phase, OnlinePhase::Practice | OnlinePhase::Race);
+        if has_begun {
+            self.forget();
+        }
+        self.phase = Some(board.phase);
+        // Another player may get the place of one who has left.
+        let is_same = |car: &CarSectors, entry: &Entry| entry.name == car.name && entry.timed as u64 >= car.laps;
+        self.cars.retain(|car| board.player(car.number).is_some_and(|entry| is_same(car, entry)));
+        for entry in &board.players {
+            let number = entry.place as usize;
+            if self.cars.iter().any(|car| car.number == number) {
+                continue;
+            }
+            let mut car = CarSectors::new(number, entry.name.clone(), entry.timed as u64);
+            for (i, &ticks) in entry.best_sectors.as_slice().iter().enumerate() {
+                car.best[i] = Some(ticks);
+                self.best[i] = Some(self.best[i].map_or(ticks, |best| best.min(ticks)));
+            }
+            self.cars.push(car);
+        }
     }
 
     /// Once a frame, with all cars.
@@ -218,8 +247,7 @@ impl Sectors {
 
     fn hear(&mut self, number: usize, details: &Details, counts: bool, did_count: bool) {
         let index = self.cars.iter().position(|car| car.number == number).unwrap_or_else(|| {
-            let (now, last) = (Vec::new(), Vec::new());
-            self.cars.push(CarSectors { number, laps: details.laps, now, last, best: [None; SPLITS] });
+            self.cars.push(CarSectors::new(number, String::new(), details.laps));
             self.cars.len() - 1
         });
         let car = &mut self.cars[index];
@@ -245,6 +273,10 @@ impl Sectors {
 }
 
 impl CarSectors {
+    fn new(number: usize, name: String, laps: u64) -> CarSectors {
+        CarSectors { number, name, laps, now: Vec::new(), last: Vec::new(), best: [None; SPLITS] }
+    }
+
     /// The times of a lap, of which the first ones are known already.
     fn add(&mut self, times: &[u64], best: &mut [Option<u64>; SPLITS], counts: bool) {
         for (i, &ticks) in times.iter().enumerate().take(SPLITS).skip(self.now.len()) {
@@ -275,7 +307,7 @@ mod tests {
     use std::sync::Arc;
     use tb_types::{AidsReport, Body, ControlInput, LapTime, Ribs, SurfaceKind, Wheel, DT};
     use timing::Splits;
-    use wire::Board;
+    use wire::Drive;
 
     const LENGTH: f64 = 1000.0;
 
@@ -435,9 +467,8 @@ mod tests {
         assert!(matches!(part(Phase::Over, Lights::None), Part::Race { .. }));
     }
 
-    #[test]
-    fn a_server_has_practice_and_results() {
-        let entry = |place: u8, stage: Stage, best: Option<u64>| Entry {
+    fn entry(place: u8, stage: Stage, best: Option<u64>) -> Entry {
+        Entry {
             place,
             stage,
             name: format!("P{place}"),
@@ -446,8 +477,17 @@ mod tests {
             is_ready: false,
             best,
             last: best.map(|ticks| LapTime { ticks, is_valid: true }),
+            drive: Drive::None,
+            sectors: Splits::NONE,
+            last_sectors: Splits::NONE,
+            best_sectors: Splits::NONE,
+            timed: 0,
             fate: wire::Fate::None,
-        };
+        }
+    }
+
+    #[test]
+    fn a_server_has_practice_and_results() {
         let players = vec![
             entry(0, Stage::Present, None),
             entry(2, Stage::Away, Some(90_500)),
@@ -456,9 +496,9 @@ mod tests {
         ];
         let now = |phase: OnlinePhase| {
             let (name, players) = (String::from("Home"), players.clone());
-            let board = Board { name, phase, ends: Some(64_000), go_at: 0, laps: 3, has_contact: false, players };
+            let board = Board { name, phase, ends: Some(64_000), go_at: 0, laps: 3, has_contact: false, casters: 1, players };
             let (connection, board) = (Connection::Online, Some(Arc::new(board)));
-            OnlineNow { connection, place: 3, board, tick: 1000, followed: Some(5), standings: Vec::new() }
+            OnlineNow { connection, place: Some(3), is_caster: false, board, tick: 1000, followed: Some(5), standings: Vec::new() }
         };
         let race = in_phase(race(5000, |_| Fate::Out), Phase::Over);
         let told = |phase: OnlinePhase| story(&race, &Gaps::new(), Lights::None, Some(&now(phase)), &moment(&[]));
@@ -496,5 +536,52 @@ mod tests {
         sectors.hear(2, &details(0, &[], &[]), true, true);
         sectors.hear(2, &details(0, &[], &[20_000]), false, true);
         assert!(seen(&sectors, 2) == [(20_000, Rank::None, false)] && sectors.best[0] == Some(30_000));
+    }
+
+    #[test]
+    fn a_server_says_what_was_driven_before_somebody_watched() {
+        let mut sectors = Sectors::default();
+        let mut board = Board {
+            name: String::from("Home"),
+            phase: OnlinePhase::Race,
+            ends: None,
+            go_at: 0,
+            laps: 9,
+            has_contact: true,
+            casters: 1,
+            players: vec![entry(1, Stage::Present, Some(70_000)), entry(2, Stage::Present, None)],
+        };
+        (board.players[0].best_sectors, board.players[0].timed) = (Splits::of(&[30_000, 40_000]), 3);
+        let rank = |sectors: &Sectors, number: usize| sectors.of(number, None)[0].rank;
+        sectors.learn(&board);
+        sectors.hear(1, &details(3, &[31_000, 41_000], &[30_500]), true, true);
+        sectors.hear(2, &details(0, &[], &[30_200]), true, true);
+        assert!(rank(&sectors, 1) == Rank::None && rank(&sectors, 2) == Rank::Own);
+        // A second look at the same board changes nothing.
+        sectors.learn(&board);
+        sectors.hear(2, &details(0, &[], &[30_200, 39_000]), true, true);
+        assert!(sectors.of(2, None)[1].rank == Rank::Best && sectors.best[..3] == [Some(30_000), Some(39_000), None]);
+        // Whoever gets the place of another one begins with nothing, but the bests stay.
+        (board.players[0].best_sectors, board.players[0].timed) = (Splits::NONE, 0);
+        board.players.pop();
+        sectors.learn(&board);
+        assert!(sectors.of(1, None).is_empty() && sectors.of(2, None).is_empty() && sectors.best[0] == Some(30_000));
+        board.phase = OnlinePhase::Results;
+        sectors.learn(&board);
+        assert!(sectors.best[0] == Some(30_000));
+        // So does everybody in the next practice.
+        board.phase = OnlinePhase::Practice;
+        sectors.learn(&board);
+        assert!(sectors.best == [None; SPLITS] && sectors.cars.len() == 1);
+        // Another player at once in the place of one who has left, and a new practice after all have left.
+        sectors.hear(1, &details(0, &[], &[30_000]), true, true);
+        board.players[0].name = String::from("Berta");
+        sectors.learn(&board);
+        assert!(sectors.of(1, None).is_empty() && sectors.best[0] == Some(30_000));
+        for phase in [OnlinePhase::Empty, OnlinePhase::Practice] {
+            board.phase = phase;
+            sectors.learn(&board);
+        }
+        assert!(sectors.best == [None; SPLITS]);
     }
 }

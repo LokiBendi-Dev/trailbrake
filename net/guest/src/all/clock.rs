@@ -1,9 +1,12 @@
 //! The clock of a player's game. It runs ahead of the server's, just so far that inputs come before their turn.
+//! Whoever only watches sends none. Their clock runs just so far ahead that the news aren't from the future.
 
 use wire::BLOCK;
 
 /// How early a block should come at the least, so that the next packet may bring it as well.
-const EARLY: f64 = BLOCK as f64 + 2.0;
+pub(super) const EARLY: f64 = BLOCK as f64 + 2.0;
+/// How far a caster's clock is ahead of the quickest news.
+pub(super) const AHEAD: f64 = 4.0;
 /// How much faster or slower the clock runs to get there, and above how many ticks it jumps.
 const SLEW: f64 = 0.01;
 const JUMP: f64 = 40.0;
@@ -15,6 +18,8 @@ const REMEMBERS: usize = 64;
 const BLOCKS: usize = 256;
 
 pub(super) struct Clock {
+    /// `EARLY` or `AHEAD`.
+    early: f64,
     /// Ticks that are due.
     ahead: f64,
     /// How much the clock has been moved so far, how much it had been when each block was sent, and the last margins as
@@ -27,15 +32,15 @@ pub(super) struct Clock {
 }
 
 impl Clock {
-    pub(super) fn new() -> Clock {
-        Clock { ahead: 0.0, moved: 0.0, moved_at: vec![0.0; BLOCKS], margins: Vec::with_capacity(REMEMBERS), least: None }
+    pub(super) fn new(early: f64) -> Clock {
+        Clock { early, ahead: 0.0, moved: 0.0, moved_at: vec![0.0; BLOCKS], margins: Vec::with_capacity(REMEMBERS), least: None }
     }
 
     /// So many milliseconds have gone by. After a long time it only jumps forward.
     pub(super) fn pass(&mut self, time: f64) {
         self.ahead += time;
         let Some(least) = self.least else { return };
-        let missing = EARLY - (least + self.moved).trunc();
+        let missing = self.early - (least + self.moved).trunc();
         let change = if missing > JUMP {
             missing
         } else if missing > 0.0 {
@@ -77,11 +82,22 @@ impl Clock {
 
     /// The server says how early that block came. Its numbers can be anything.
     pub(super) fn heard(&mut self, margin: i32, first: u64) {
+        let moved = self.moved_at[(first / BLOCK as u64) as usize % BLOCKS];
+        self.remember(margin.clamp(-5000, 5000) as f64 - moved);
+    }
+
+    /// News of this tick have come, and here it is `now`.
+    pub(super) fn arrived(&mut self, now: u64, tick: u64) {
+        let margin = now as f64 - tick as f64;
+        self.remember(margin.clamp(-5000.0, 5000.0) - self.moved);
+    }
+
+    /// A margin as it would be if the clock hadn't been moved.
+    fn remember(&mut self, margin: f64) {
         if self.margins.len() == REMEMBERS {
             self.margins.remove(0);
         }
-        let margin = margin.clamp(-5000, 5000) as f64;
-        self.margins.push(margin - self.moved_at[(first / BLOCK as u64) as usize % BLOCKS]);
+        self.margins.push(margin);
         let mut sorted = [0.0; REMEMBERS];
         let count = self.margins.len();
         sorted[..count].copy_from_slice(&self.margins);

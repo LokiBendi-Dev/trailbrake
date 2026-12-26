@@ -2,7 +2,7 @@
 
 use host::Settings;
 use tb_text::TextError;
-use wire::{clean_name, MOST_PLAYERS, MOST_TEXT};
+use wire::{clean_name, MOST_CASTERS, MOST_CODE, MOST_PLAYERS, MOST_TEXT};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct ServerFile {
@@ -15,6 +15,8 @@ pub struct ServerFile {
 const SECTION: &str = "server";
 /// A day.
 const MOST_MINUTES: f64 = 1440.0;
+/// Of a code, in characters. A shorter one could be found by trying.
+const LEAST_CODE: usize = 8;
 
 /// An empty text gives the usual values.
 pub fn parse(text: &str) -> Result<ServerFile, TextError> {
@@ -32,6 +34,7 @@ pub fn parse(text: &str) -> Result<ServerFile, TextError> {
         let most_per_address = whole("most_per_address", 4.0, 1.0, MOST_PLAYERS as f64) as usize;
         let practice_minutes = whole("practice_minutes", 10.0, 0.0, MOST_MINUTES);
         let race_laps = whole("race_laps", 5.0, 1.0, host::MOST_LAPS as f64);
+        let most_casters = whole("most_casters", 2.0, 0.0, MOST_CASTERS as f64) as usize;
         let strength = whole("strength", 70.0, 0.0, 100.0) as f64;
         let has_contact = reader.choice_or(SECTION, "contact", &["yes", "no"], 0) == 0;
 
@@ -48,8 +51,25 @@ pub fn parse(text: &str) -> Result<ServerFile, TextError> {
             let line = reader.line_of(SECTION, "track");
             reader.refuse(line, String::from("`track` needs the name of a file in content/tracks"));
         }
-        let opponents = has_opponents.then_some(strength);
-        let host = Settings { name, most_players, most_per_address, practice_minutes, race_laps, has_contact, opponents };
+        // One that is empty or can't be typed is a mistake. If it counted as none, anybody could come.
+        let caster_code = reader.words_if(SECTION, "caster_code");
+        let is_fine = |code: &String| code.len() >= LEAST_CODE && clean_name(code, MOST_CODE) == *code;
+        if !caster_code.as_ref().is_none_or(is_fine) {
+            let line = reader.line_of(SECTION, "caster_code");
+            let rule = format!("`caster_code` needs {LEAST_CODE} to {MOST_CODE} letters, digits and signs, without accents and `#`");
+            reader.refuse(line, rule);
+        }
+        let host = Settings {
+            name,
+            most_players,
+            most_per_address,
+            practice_minutes,
+            race_laps,
+            has_contact,
+            opponents: has_opponents.then_some(strength),
+            most_casters,
+            caster_code,
+        };
         ServerFile { port, track, host }
     })
 }
@@ -66,6 +86,7 @@ mod tests {
         assert_eq!((shipped.host.most_players, shipped.host.most_per_address), (12, 4));
         assert_eq!((shipped.host.practice_minutes, shipped.host.race_laps, shipped.host.has_contact), (10, 5, true));
         assert_eq!(shipped.host.opponents, None);
+        assert_eq!((shipped.host.most_casters, shipped.host.caster_code), (2, None));
     }
 
     #[test]
@@ -79,6 +100,8 @@ mod tests {
         assert_eq!(opponents("[server]\nopponents = yes"), Some(70.0));
         assert_eq!(opponents("[server]\nopponents = yes\nstrength = 0"), Some(0.0));
         assert_eq!(opponents("[server]\nstrength = 40"), None);
+        let casters = parse("[server]\nmost_casters = 0\ncaster_code = the league 2026").unwrap().host;
+        assert_eq!((casters.most_casters, casters.caster_code.as_deref()), (0, Some("the league 2026")));
     }
 
     #[test]
@@ -88,6 +111,8 @@ mod tests {
             "most_per_address = 0", "practice_minutes = -1", "race_laps = 0", "race_laps = 1e9", "contact = perhaps",
             "opponents = 5", "strength = 101", "strength = -1", "strength = 1.5",
             "name =", "name = K\u{e4}the", "track = ../secret", "track =", "password = x",
+            "most_casters = 5", "most_casters = -1", "caster_code =", "caster_code = seven77", "caster_code = K\u{e4}the 2026",
+            "caster_code = short#but not after this", "caster_code = this one is longer than 32 signs, by one",
         ] {
             let error = parse(&format!("[server]\n{line}")).err().unwrap_or_else(|| panic!("{line}"));
             assert_eq!(error.line, 2, "{line}: {error}");

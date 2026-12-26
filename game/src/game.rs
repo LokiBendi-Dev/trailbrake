@@ -29,7 +29,7 @@ use moment::{Car as Seat, Moment};
 use race::{Fate, Phase as RacePhase};
 use racecraft::Contest;
 use session::{
-    Connection, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, Session, Timing, WheelNow,
+    Connection, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, Session, Timing, WheelNow, NOBODY,
 };
 use settings::{Keeper, Names, Opened, Setting, Settings, Values};
 use setups::{Dressed, Outcome, Setups};
@@ -312,24 +312,42 @@ impl<'a> Game<'a> {
     /// its place. Once a frame, after `read` and `follow`.
     pub fn watch(&mut self, reading: &Reading, frame_time: f64) -> Reading {
         let followed = self.online.as_ref().and_then(|now| now.followed);
+        let is_caster = self.is_caster();
+        let was_waiting = self.sight.as_ref().is_some_and(|sight| sight.number == NOBODY);
         self.sight = None;
         self.moment = None;
-        if !self.is_show && followed.is_none() {
+        if !self.is_show && !is_caster && followed.is_none() {
             self.watching.forget_cars();
             return *reading;
         }
-        self.sectors.look(&self.others);
-        let mut cars: Vec<Seat> = self.others.iter().map(seat).collect();
         // On a server, the session has already put one in the player's place.
-        if let Some(number) = followed.filter(|number| !cars.iter().any(|car| car.number == *number)) {
-            cars.push(Seat { number, previous: reading.previous, latest: reading.latest, solid: 1.0, laps: None });
+        if let Some(number) = followed.filter(|number| !self.others.iter().any(|car| car.number == *number)) {
+            let Reading { previous, latest, .. } = *reading;
+            self.others.push(OtherCar { number, previous, latest, solid: 1.0, laps: None, details: None });
         }
+        if let Some(board) = self.online.as_ref().and_then(|now| now.board.as_deref()) {
+            // The server has the clock.
+            for car in &mut self.others {
+                if let Some(entry) = board.player(car.number) {
+                    let (laps, details) = online::laps_of(entry, car.latest.tick);
+                    (car.laps, car.details) = (Some(laps), Some(details));
+                }
+            }
+            self.sectors.learn(board);
+            if board.phase == OnlinePhase::Empty && self.others.is_empty() && !was_waiting {
+                self.watching.forget_cars();
+            }
+        }
+        self.sectors.look(&self.others);
+        let cars: Vec<Seat> = self.others.iter().map(seat).collect();
         let in_race = |race: &RaceNow| race.standings().filter(|car| car.fate != Fate::Empty).map(|car| car.number).collect();
         let order = reading.race.as_ref().map_or(Vec::new(), in_race);
         let moment = Moment { cars, order, share: reading.share };
         let places = Places { posts: self.painter.posts(), fixed: &self.fixed_cameras, eye: self.painter.eye() };
         let seconds = if reading.phase == Phase::Running { frame_time } else { 0.0 };
-        let Some(sight) = self.watching.look(&moment, &places, seconds) else { return *reading };
+        let sight = self.watching.look(&moment, &places, seconds);
+        let sight = sight.or_else(|| is_caster.then(|| self.watching.wait(&reading.latest, &places, seconds)));
+        let Some(sight) = sight else { return *reading };
         self.others.clone_from(&sight.others);
         let shown = Reading { previous: sight.previous, latest: sight.latest, laps: sight.laps, has_rolled_over: false, ..*reading };
         self.sight = Some(sight);
@@ -341,7 +359,11 @@ impl<'a> Game<'a> {
     fn watch_of_picture(&self, race: Option<&RaceNow>, lights: Lights, length: f64) -> Option<Watch> {
         let sight = self.sight.as_ref()?;
         let name = self.players.iter().find(|(number, _)| *number == sight.number);
-        let name = name.map_or(racing::name_of(sight.number, session::NOBODY), |(_, name)| name.clone());
+        let name = match name {
+            Some((_, name)) => name.clone(),
+            None if sight.number == NOBODY => String::from("No car"),
+            None => racing::name_of(sight.number, NOBODY),
+        };
         let letter = |key: u32| self.letters.iter().find(|(known, _)| *known == key).map_or(String::new(), |(_, name)| name.clone());
         let story = race.zip(self.moment.as_ref()).map(|(race, moment)| {
             Facts {
@@ -365,7 +387,12 @@ impl<'a> Game<'a> {
         let told = story.map(|story| Told {
             story,
             choice: self.watching.graphics,
-            corner: if self.watching.extent() == Extent::All { Some(self.watching.corner(&name, is_pad, letter)) } else { None },
+            corner: if self.watching.extent() == Extent::All {
+                let news = self.online.as_ref().and_then(|now| online::news_for_caster(now));
+                Some(news.into_iter().chain(self.watching.corner(&name, is_pad, letter)).collect())
+            } else {
+                None
+            },
         });
         Some(Watch { shot: sight.shot, is_missing: sight.is_missing, told })
     }
@@ -390,7 +417,12 @@ impl<'a> Game<'a> {
 
     /// Whether the picture shows somebody else's car, whom the player has chosen.
     pub fn is_watching(&self) -> bool {
-        self.sight.is_some()
+        self.sight.is_some() || self.is_caster()
+    }
+
+    /// Whether the player broadcasts from a server, and so has no car there.
+    pub fn is_caster(&self) -> bool {
+        self.online.as_ref().is_some_and(|now| now.is_caster)
     }
 
     /// Whether the mouse turns a camera.
@@ -550,7 +582,7 @@ impl<'a> Game<'a> {
             // Nobody could watch its recording, since that holds only what people did.
             Next::Show(contest) => {
                 self.dress_opponents(backend);
-                self.players = (0..contest.race().count()).map(|number| (number, racing::name_of(number, session::NOBODY))).collect();
+                self.players = (0..contest.race().count()).map(|number| (number, racing::name_of(number, NOBODY))).collect();
                 (Session::start_show(*contest, self.wheel.way(), true), None)
             }
             // Nothing of it is recorded, and its laps stay on the server.
@@ -633,6 +665,9 @@ impl<'a> Game<'a> {
         };
         // The next drive gets it. No page changes the car of a race, but the setup of the last game may come late.
         if self.is_race || self.is_show {
+            return;
+        }
+        if self.is_caster() {
             return;
         }
         if self.is_online {
@@ -1159,7 +1194,10 @@ impl<'a> Game<'a> {
         let phase = if self.is_watching() { Phase::Paused } else { own.phase };
         self.rumble.feed(backend, pad, &own.latest, phase, frame_time);
         let others: &[OtherCar] = if self.has_guest { &[] } else { &self.others };
-        self.sound.as_mut().and_then(|sound| sound.feed(backend, shown, others, frame_time))
+        // The car that stands in for all others isn't heard.
+        let is_nobody = self.sight.as_ref().is_some_and(|sight| sight.number == NOBODY) && !self.has_guest;
+        let heard = Reading { phase: if is_nobody { Phase::Paused } else { shown.phase }, ..*shown };
+        self.sound.as_mut().and_then(|sound| sound.feed(backend, &heard, others, frame_time))
     }
 
     /// The car of this frame, with its display unless that is hidden.

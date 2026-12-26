@@ -2,8 +2,8 @@
 
 use sim::{Observer, State};
 use tb_types::{Lap, LapTime, LapTimes, Snapshot, TrackPoint};
-use timing::Timer;
-use wire::{Fate, Stage, Values, Wish};
+use timing::{Splits, Timer};
+use wire::{Drive, Fate, Stage, Values, Wish};
 
 use super::inbox::Inbox;
 use super::{Address, World};
@@ -68,8 +68,11 @@ pub(super) struct Player {
     pub(super) snapshot: Snapshot,
     pub(super) timer: Timer,
     pub(super) laps: LapTimes,
+    /// The tick in which the present lap began, if it is timed.
+    pub(super) lap_since: u64,
     /// Of this practice or race, also with another setup before.
     pub(super) best: Option<u64>,
+    pub(super) best_sectors: Splits,
     pub(super) last: Option<LapTime>,
     /// Where it last was on the road with all wheels.
     pub(super) on_road: Option<TrackPoint>,
@@ -113,7 +116,9 @@ impl Player {
             snapshot,
             timer,
             laps,
+            lap_since: 0,
             best: None,
+            best_sectors: Splits::NONE,
             last: None,
             on_road: None,
             recent_faults: [None; 2],
@@ -132,13 +137,17 @@ impl Player {
     pub(super) fn forget_laps(&mut self, world: &World) {
         self.timer = Timer::new(world.track.info());
         self.laps = self.timer.times();
-        (self.best, self.last) = (None, None);
+        (self.best, self.last, self.best_sectors) = (None, None, Splits::NONE);
     }
 
-    /// The clock hears of the present snapshot. It gives the lap that has just ended with a time.
-    pub(super) fn time(&mut self) -> Option<LapTime> {
+    /// The clock hears of the present snapshot, at the end of this tick. It gives the lap that has just ended with a time.
+    pub(super) fn time(&mut self, tick: u64) -> Option<LapTime> {
         let before = self.laps.lap;
         self.laps = self.timer.after(&self.snapshot);
+        if let Lap::Timed { ticks: 0, .. } = self.laps.lap {
+            // So many ticks have been driven by then.
+            self.lap_since = tick + 1;
+        }
         let (Lap::Timed { ticks, .. }, Some(last)) = (before, self.laps.last) else { return None };
         let has_begun = matches!(self.laps.lap, Lap::Timed { ticks: 0, .. });
         // A lap that ends without a time leaves the last one as it was.
@@ -147,8 +156,22 @@ impl Player {
         }
         self.last = Some(last);
         if last.is_valid && self.best.is_none_or(|best| last.ticks < best) {
-            self.best = Some(last.ticks);
+            (self.best, self.best_sectors) = (Some(last.ticks), self.timer.details().last);
         }
         Some(last)
+    }
+
+    /// The lap for the board.
+    pub(super) fn drive(&self) -> Drive {
+        match self.laps.lap {
+            Lap::None => Drive::None,
+            Lap::Out => Drive::Out,
+            Lap::Timed { sector, is_valid, .. } => Drive::Timed {
+                since: self.lap_since,
+                sector: sector.min(255) as u8,
+                is_valid,
+                is_whole: self.timer.details().is_whole,
+            },
+        }
     }
 }

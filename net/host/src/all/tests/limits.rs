@@ -22,7 +22,7 @@ fn enter(host: &mut Host, now: u64, from: Address, number: u64, old: u64) -> Opt
         Some(ToPlayer::Proof(Proof { proof, .. })) => Some(proof),
         _ => None,
     });
-    let join = ToServer::Join { number, proof: proof?, old, name: String::from("Eve"), setup: [None; 8] };
+    let join = ToServer::Join { number, proof: proof?, old, name: String::from("Eve"), role: Role::Driver([None; 8]) };
     host.hear(now, from, &join.write());
     host.take_packets().iter().find_map(|(_, bytes)| match ToPlayer::read(bytes) {
         Some(ToPlayer::Accepted { connection, .. }) => Some(connection),
@@ -41,7 +41,7 @@ fn a_flood_keeps_nobody_out() {
                 0 | 1 => vec![0],
                 2 => hello(5),
                 3 => ToServer::Leave { connection: 9 }.write(),
-                4 => ToServer::Join { number: 5, proof: 6, old: 7, name: String::from("Eve"), setup: [None; 8] }.write(),
+                4 => ToServer::Join { number: 5, proof: 6, old: 7, name: String::from("Eve"), role: Role::Driver([None; 8]) }.write(),
                 _ => play(9, 0),
             };
             // All from the same two homes.

@@ -40,7 +40,14 @@ impl Log {
         let is_refusal = matches!(note, Note::Refused { .. });
         let is_coming = matches!(
             note,
-            Note::Joined { .. } | Note::CameBack { .. } | Note::Away { .. } | Note::Left { .. } | Note::Fault { .. }
+            Note::Joined { .. }
+                | Note::CameBack { .. }
+                | Note::Away { .. }
+                | Note::Left { .. }
+                | Note::CasterJoined { .. }
+                | Note::CasterBack { .. }
+                | Note::CasterLeft { .. }
+                | Note::Fault { .. }
         );
         let is_full = (is_refusal && self.refusals >= MOST_REFUSALS) || (is_coming && self.comings >= MOST_COMINGS);
         if self.lines >= MOST_LINES || is_full {
@@ -78,9 +85,16 @@ fn words_of(note: &Note) -> String {
                 Refusal::Full => "the server is full",
                 Refusal::TooManyFromHere => "too many come from there",
                 Refusal::Name => "the name can't be shown",
+                Refusal::CastersFull => "there is no free place to broadcast",
+                Refusal::Code => "the code to broadcast is wrong",
+                Refusal::TooManyCodes => "too many wrong codes come from there",
             };
             format!("refused {}: {why}", written(from))
         }
+        Note::CasterJoined { name, from } => format!("{name} joined to broadcast, from {}", written(from)),
+        Note::CasterBack { name } => format!("{name} is back to broadcast"),
+        Note::CasterLeft { name, why: Leaving::Goodbye } => format!("{name} broadcasts no more"),
+        Note::CasterLeft { name, why: Leaving::Silent } => format!("{name} wasn't heard any more, and broadcasts no more"),
         Note::Lap { name, ticks, is_valid } => {
             format!("{name} drove a lap in {}{}", lap_time(*ticks), if *is_valid { "" } else { ", which doesn't count" })
         }
@@ -160,12 +174,15 @@ mod tests {
         for _ in 0..500 {
             log.note(&Note::Joined { place: 1, name: String::from("Eve"), from });
             log.note(&Note::Left { place: 1, name: String::from("Eve"), why: Leaving::Goodbye });
+            log.note(&Note::CasterJoined { name: String::from("Eve"), from });
+            log.note(&Note::CasterLeft { name: String::from("Eve"), why: Leaving::Goodbye });
+            log.note(&Note::CasterBack { name: String::from("Eve") });
         }
-        assert_eq!((log.lines, log.left_out), (70, 990 + 940));
+        assert_eq!((log.lines, log.left_out), (70, 990 + 2440));
         for _ in 0..1000 {
             log.note(&Note::Phase(Phase::Practice));
         }
-        assert_eq!((log.lines, log.left_out), (200, 990 + 940 + 870));
+        assert_eq!((log.lines, log.left_out), (200, 990 + 2440 + 870));
         log.begin_minute();
         assert_eq!((log.lines, log.left_out), (0, 0));
     }

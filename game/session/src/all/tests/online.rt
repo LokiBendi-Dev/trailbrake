@@ -2,11 +2,11 @@
 
 use super::*;
 use super::super::online::{Connection, End, Online};
-use super::super::{Invitation, OtherCar};
+use super::super::{Invitation, OtherCar, NOBODY};
 use guest::{Request, World};
 use host::{Address, Host, Settings};
 use std::sync::Arc;
-use wire::{Proof, ToPlayer, ToServer};
+use wire::{Proof, Role, ToPlayer, ToServer};
 
 const CAR: &str = include_str!("roadster.car");
 const TRACK: &str = include_str!("reference.track");
@@ -20,6 +20,8 @@ fn settings() -> Settings {
         race_laps: 1,
         has_contact: true,
         opponents: None,
+        most_casters: 4,
+        caster_code: None,
     }
 }
 
@@ -35,7 +37,7 @@ fn hosts_world() -> host::World {
 
 fn joining(name: &str, version: &str) -> (Request, World) {
     let host::World { content, garage, track, .. } = hosts_world();
-    let request = Request { name: String::from(name), version: String::from(version), content, setup: [None; 8] };
+    let request = Request { name: String::from(name), version: String::from(version), content, role: Role::Driver([None; 8]) };
     (request, World { garage, track })
 }
 
@@ -72,7 +74,15 @@ impl Party {
     }
 
     fn join_as(&mut self, name: &str, version: &str) {
-        let (request, world) = joining(name, version);
+        self.enter(joining(name, version));
+    }
+
+    fn cast(&mut self, name: &str) {
+        let (request, world) = joining(name, "v");
+        self.enter((Request { role: Role::Caster(String::new()), ..request }, world));
+    }
+
+    fn enter(&mut self, (request, world): (Request, World)) {
         let mut online = Online::new(request, world);
         let shared = Shared::new(online.news(0), &online);
         online.connect(self.now, 77 + self.seats.len() as u64);
@@ -226,7 +236,7 @@ impl Fake {
         let (version, name) = (String::from("v"), String::new());
         let proof = Proof { number, version, content, name, players: 0, most_players: 12, proof: 1 };
         online.hear(1000, 0, &ToPlayer::Proof(proof).write());
-        online.hear(2000, 0, &ToPlayer::Accepted { number, connection: 9, place: 0, tick: 1000 }.write());
+        online.hear(2000, 0, &ToPlayer::Accepted { number, connection: 9, place: Some(0), tick: 1000 }.write());
         Fake { online, version: 0, now: 2000 }
     }
 
@@ -255,10 +265,15 @@ fn board(phase: wire::Phase, fates: &[wire::Fate]) -> wire::Board {
         is_ready: false,
         best: None,
         last: None,
+        drive: wire::Drive::None,
+        sectors: timing::Splits::NONE,
+        last_sectors: timing::Splits::NONE,
+        best_sectors: timing::Splits::NONE,
+        timed: 0,
         fate: *fate,
     };
     let players = fates.iter().enumerate().map(entry).collect();
-    wire::Board { name: String::from("Fake"), phase, ends: None, go_at: 0, laps: 3, has_contact: true, players }
+    wire::Board { name: String::from("Fake"), phase, ends: None, go_at: 0, laps: 3, has_contact: true, casters: 0, players }
 }
 
 /// Without places from the server: those with more laps, then those who were quicker, then who didn't finish.
@@ -408,6 +423,47 @@ fn a_race_is_told_as_one_against_the_computer() {
     party.run(200);
     let next = party.seats[2].shared.online.clone().unwrap().followed.unwrap();
     assert_ne!(followed, next);
+}
+
+/// From an empty server to a race and back. All cars are others to them, and nothing of the game is ever a car of theirs.
+#[test]
+fn whoever_broadcasts_sees_all_cars_and_has_none() {
+    let mut party = Party::new(Settings { practice_minutes: 1, ..settings() });
+    party.cast("Cleo");
+    party.run(1000);
+    let race = |party: &Party| party.reading(0).race.unwrap();
+    let online = |party: &Party| party.seats[0].shared.online.clone().unwrap();
+    assert!(party.connection(0) == Connection::Online && online(&party).is_caster && online(&party).own().is_none());
+    assert!(party.others(0).is_empty() && race(&party).phase == race::Phase::Ready && race(&party).player == NOBODY);
+    let start = party.reading(0).latest;
+    for name in ["Anna", "Ben"] {
+        party.join(name);
+    }
+    party.run(1000);
+    party.seats[1].raw.throttle = 1.0;
+    party.seats[0].raw.throttle = 1.0;
+    party.seats[0].shared.orders.wants_recovery = true;
+    party.run(2000);
+    let cars = party.others(0);
+    assert!(cars.len() == 2 && online(&party).followed.is_none() && race(&party).standings().count() == 0);
+    assert!((cars[0].latest.body.velocity.length() - party.speed(1)).abs() < 1.0);
+    // They move, and at the server's tick.
+    assert!(cars[0].latest.tick == cars[0].previous.tick + 1 && cars[0].latest.tick <= party.host.tick());
+    let now = party.reading(0);
+    assert!(now.latest.body == start.body && now.latest.epoch == start.epoch && now.phase == Phase::Running);
+    assert!(party.seats[0].online.car().feel.is_none());
+    for seat in &mut party.seats {
+        seat.shared.orders.is_ready = true;
+    }
+    party.run(20_000);
+    assert!(race(&party).phase == race::Phase::Racing && race(&party).standings().count() == 2);
+    // All leave, and the server rests.
+    for seat in &mut party.seats[1..] {
+        seat.online.finish();
+    }
+    party.run(1500);
+    assert!(party.others(0).is_empty() && party.connection(0) == Connection::Online);
+    assert!(online(&party).phase() == wire::Phase::Empty && race(&party).standings().count() == 0);
 }
 
 #[test]

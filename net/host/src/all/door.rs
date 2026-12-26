@@ -3,19 +3,15 @@
 //! A hello gets a number that only the server can make, from the sender's address and the time. Whoever sends it back
 //! gets a place, since they hear what is sent to that address. Until then the server keeps nothing of them.
 
-use std::collections::VecDeque;
-
 use car_file::Setup;
-use wire::{clean_name, is_newer, Phase, Play, Proof, Refusal, Stage, ToPlayer, ToServer, Values, Wish, MOST_NAME, MOST_PLAYERS};
+use wire::{clean_name, is_newer, Phase, Play, Proof, Refusal, Role, Stage, ToPlayer, ToServer, Values, Wish, MOST_NAME, MOST_PLAYERS};
 
-use super::gate::Gate;
+use super::gate::{Gate, Recent};
 use super::player::Player;
 use super::{Address, Host, Note, TICK};
 
 /// Packets in a second of a player, who sends 62.
-const MOST_OF_PLAYER: u32 = 200;
-/// In microseconds: in this time, a household may get into places twice as often as it may have places.
-const PAUSE: u64 = 10_000_000;
+pub(super) const MOST_OF_PLAYER: u32 = 200;
 /// A proof is good for this time in microseconds, and up to twice as long.
 const WINDOW: u64 = 10_000_000;
 
@@ -25,7 +21,7 @@ impl Address {
     }
 
     /// What one household has: an IPv4 address, or the first half of an IPv6 one.
-    fn home(&self) -> [u8; 16] {
+    pub(super) fn home(&self) -> [u8; 16] {
         let mut home = self.ip;
         if !self.is_ipv4() {
             home[8..].fill(0);
@@ -33,7 +29,7 @@ impl Address {
         home
     }
 
-    fn words(&self) -> [u64; 3] {
+    pub(super) fn words(&self) -> [u64; 3] {
         let word = |from: usize| self.ip[from..from + 8].iter().fold(0, |word, byte| word << 8 | *byte as u64);
         [word(0), word(8), self.port as u64]
     }
@@ -44,8 +40,8 @@ pub(super) struct Gates {
     hellos: Gate,
     joins: Gate,
     lost: Gate,
-    /// The last times that somebody got into a place, with their home, the oldest first.
-    entries: VecDeque<(u64, [u8; 16])>,
+    /// Who got into a driver's place.
+    entries: Recent,
 }
 
 /// More entries aren't remembered. All places can be filled five times over.
@@ -53,7 +49,7 @@ const MOST_ENTRIES: usize = 5 * MOST_PLAYERS;
 
 impl Gates {
     pub(super) fn new() -> Gates {
-        Gates { hellos: Gate::new(), joins: Gate::new(), lost: Gate::new(), entries: VecDeque::new() }
+        Gates { hellos: Gate::new(), joins: Gate::new(), lost: Gate::new(), entries: Recent::new(MOST_ENTRIES) }
     }
 }
 
@@ -70,13 +66,16 @@ impl Host {
             Some(ToServer::Hello { number, .. }) => {
                 if self.gates.hellos.allows(self.now, home) { self.welcome(from, number) } else { self.counts.too_many += 1 }
             }
-            Some(ToServer::Join { number, proof, old, name, setup }) => {
+            Some(ToServer::Join { number, proof, old, name, role }) => {
                 if !self.is_proof(&from, proof) {
                     self.counts.strange += 1;
                 } else if !self.gates.joins.allows(self.now, home) {
                     self.counts.too_many += 1;
                 } else {
-                    self.join(from, number, old, &name, &setup);
+                    match role {
+                        Role::Driver(setup) => self.join(from, number, old, &name, &setup),
+                        Role::Caster(code) => self.join_caster(from, number, old, &name, &code),
+                    }
                 }
             }
             Some(ToServer::Play(play)) => match self.place_from(&from, play.connection) {
@@ -85,12 +84,11 @@ impl Host {
                         self.play(place, play);
                     }
                 }
-                None if self.gates.lost.allows(self.now, home) => {
-                    // Shorter than any such packet.
-                    self.send(from, &ToPlayer::Unknown { connection: play.connection });
-                    self.counts.strange += 1;
-                }
-                None => self.counts.too_many += 1,
+                None => self.hear_unknown(from, home, play.connection),
+            },
+            Some(ToServer::Watch { connection, board }) => match self.caster_from(&from, connection) {
+                Some(seat) => self.hear_caster(seat, board),
+                None => self.hear_unknown(from, home, connection),
             },
             Some(ToServer::Leave { connection }) => match self.place_from(&from, connection) {
                 Some(place) => {
@@ -98,9 +96,27 @@ impl Host {
                         player.wants_to_leave = true;
                     }
                 }
-                None => self.counts.strange += 1,
+                None => match self.caster_from(&from, connection) {
+                    Some(seat) => self.dismiss(seat, super::Leaving::Goodbye),
+                    None => self.counts.strange += 1,
+                },
             },
             None => self.counts.damaged += 1,
+        }
+    }
+
+    /// A packet that only somebody with a connection sends, and this isn't one of that kind. Whoever has no connection at
+    /// all hears so.
+    fn hear_unknown(&mut self, from: Address, home: usize, connection: u64) {
+        // A driver who only watches, or a caster who drives. Nothing of it counts, not even as a sign of life.
+        if self.place_from(&from, connection).is_some() || self.caster_from(&from, connection).is_some() {
+            self.counts.strange += 1;
+        } else if self.gates.lost.allows(self.now, home) {
+            // Shorter than any such packet.
+            self.send(from, &ToPlayer::Unknown { connection });
+            self.counts.strange += 1;
+        } else {
+            self.counts.too_many += 1;
         }
     }
 
@@ -139,23 +155,17 @@ impl Host {
         is_good(window) || (window > 0 && is_good(window - 1))
     }
 
-    /// Whether this household may have another go at a place. Who comes and goes all the time would cost a lot of time
+    /// Whether this household may have another go at a place: twice as often within `gate::PAUSE` as it may have places. Who comes and goes all the time would cost a lot of time
     /// otherwise, and each time would have a new limit for their packets.
     fn may_enter(&mut self, from: &Address) -> bool {
-        let (now, home) = (self.now, from.home());
-        self.gates.entries.retain(|(time, _)| now - time < PAUSE);
-        let count = self.gates.entries.iter().filter(|(_, of)| *of == home).count();
-        let is_allowed = count < 2 * self.settings.most_per_address;
+        let is_allowed = self.gates.entries.count(self.now, from.home()) < 2 * self.settings.most_per_address;
         self.counts.too_many += !is_allowed as u64;
         is_allowed
     }
 
     /// Only who got in counts, since who comes back to a full server has to ask many times.
     fn has_entered(&mut self, from: &Address) {
-        if self.gates.entries.len() == MOST_ENTRIES {
-            self.gates.entries.pop_front();
-        }
-        self.gates.entries.push_back((self.now, from.home()));
+        self.gates.entries.add(self.now, from.home());
     }
 
     /// From somebody with a proof.
@@ -185,6 +195,9 @@ impl Host {
         };
         let Some(name) = self.free_name(name) else { return self.refuse(from, number, Refusal::Name) };
         // Only now is it sure that they get in.
+        if let Some(seat) = self.caster_of(|caster| caster.address == from) {
+            self.dismiss(seat, super::Leaving::Goodbye);
+        }
         if self.players[place].is_some() {
             self.send_home(place);
         }
@@ -203,17 +216,17 @@ impl Host {
         self.accept(place);
     }
 
-    fn place_of(&self, is_it: impl Fn(&Player) -> bool) -> Option<usize> {
+    pub(super) fn place_of(&self, is_it: impl Fn(&Player) -> bool) -> Option<usize> {
         self.players.iter().position(|player| player.as_ref().is_some_and(|player| !player.is_computer && is_it(player)))
     }
 
     fn accept(&mut self, place: usize) {
         let Some(player) = &self.players[place] else { return };
         let (to, number, connection) = (player.address, player.number, player.connection);
-        self.send(to, &ToPlayer::Accepted { number, connection, place: place as u8, tick: self.tick });
+        self.send(to, &ToPlayer::Accepted { number, connection, place: Some(place as u8), tick: self.tick });
     }
 
-    fn refuse(&mut self, to: Address, number: u64, why: Refusal) {
+    pub(super) fn refuse(&mut self, to: Address, number: u64, why: Refusal) {
         self.send(to, &ToPlayer::Refused { number, why });
         self.notes.push(Note::Refused { why, from: to });
     }

@@ -67,6 +67,9 @@ pub(super) fn answer_connecting(answer: &Answer, game: &mut Game) -> Step {
 }
 
 pub(super) fn pause(game: &Game, is_sudden: bool) -> Page {
+    if game.is_caster() {
+        return pause_of_caster(game, is_sudden);
+    }
     let phase = game.online().map_or(Phase::Empty, |now| now.phase());
     let watches = game.online().and_then(|now| now.own()).is_some_and(|own| own.stage == Stage::Watching);
     let of_practice = if phase == Phase::Practice { None } else { Some(String::from("Only in practice.")) };
@@ -108,6 +111,23 @@ pub(super) fn pause(game: &Game, is_sudden: bool) -> Page {
         is_sudden,
         back: Some(String::from("Continue")),
         ..side("On a server", items)
+    }
+}
+
+fn pause_of_caster(game: &Game, is_sudden: bool) -> Page {
+    let items = vec![
+        Item::button(CONTINUE, "Continue"),
+        graphics::entry(GRAPHICS),
+        Item::button(SETTINGS, "Settings"),
+        Item::button(LEAVE, "Leave the server"),
+        Item::button(QUIT, "Quit"),
+    ];
+    Page {
+        subtitle: game.wish().map_or(String::new(), |wish| wish.address.clone()),
+        text: String::from("Viewers of this window see this page too."),
+        is_sudden,
+        back: Some(String::from("Continue")),
+        ..side("Broadcasting", items)
     }
 }
 

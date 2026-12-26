@@ -133,8 +133,16 @@ impl Net {
     }
 
     pub(super) fn join_with(&mut self, name: &str, weather: Weather, address: Address, setup: Values) -> usize {
+        self.ask(name, weather, address, Role::Driver(setup))
+    }
+
+    pub(super) fn cast(&mut self, name: &str, weather: Weather, code: &str) -> usize {
+        self.ask(name, weather, home(self.seats.len()), Role::Caster(String::from(code)))
+    }
+
+    pub(super) fn ask(&mut self, name: &str, weather: Weather, address: Address, role: Role) -> usize {
         let World { version, content, garage, track, .. } = self.world.clone();
-        let request = Request { name: String::from(name), version, content, setup };
+        let request = Request { name: String::from(name), version, content, role };
         let guest = Guest::new(request, guest::World { garage, track }, self.random.next(), self.now);
         let hands = Hands::new(20.0, 1.5 - (self.seats.len() % 3) as f64 * 1.5);
         self.seats.push(Seat { guest, hands, address, is_cut: false, is_mute: false, is_frozen: false, weather });
@@ -249,9 +257,15 @@ impl Net {
         self.is_online(seat) && self.guest(seat).has_car()
     }
 
+    /// Of a driver.
+    #[track_caller]
+    pub(super) fn place(&self, seat: usize) -> usize {
+        self.guest(seat).place().unwrap()
+    }
+
     /// What the server has at this player's place.
     pub(super) fn player(&self, seat: usize) -> Option<&Player> {
-        self.host.players[self.guest(seat).place()].as_ref()
+        self.host.players[self.guest(seat).place()?].as_ref()
     }
 
     pub(super) fn stage(&self, seat: usize) -> Option<Stage> {
@@ -265,7 +279,7 @@ impl Net {
     /// How far a player has another one's car from where it was at that tick, by the server's own record.
     pub(super) fn other<'a>(&'a self, seat: usize, other: usize) -> Option<OtherCar<'a>> {
         let place = self.guest(other).place();
-        self.guest(seat).others().find(|car| car.place == place)
+        self.guest(seat).others().find(|car| Some(car.place) == place)
     }
 
     pub(super) fn is_timed(&self, seat: usize) -> bool {

@@ -20,7 +20,7 @@ fn watch(net: &mut Net, time: u64) -> f64 {
             if guest.has_car() {
                 past[seat].push((guest.tick(), guest.own().body.position));
             }
-            let Some(truth) = net.host.state(guest.place()) else { continue };
+            let Some(truth) = net.host.state(net.place(seat)) else { continue };
             if let Some((_, at)) = past[seat].iter().rev().find(|(tick, _)| *tick == net.host.tick()) {
                 worst = worst.max(far(*at, truth.chassis.position));
             }
@@ -77,7 +77,7 @@ fn others_are_where_the_server_has_them() {
         for _ in 0..15 * SECOND {
             net.pass();
             past.push((net.guest(0).tick(), net.other(0, 1).unwrap().snapshot.body.position));
-            let truth = net.host.state(net.guest(1).place()).unwrap().chassis.position;
+            let truth = net.host.state(net.place(1)).unwrap().chassis.position;
             if let Some((_, at)) = past.iter().rev().take(400).find(|(tick, _)| *tick == net.host.tick()) {
                 off.push(far(*at, truth));
             }
@@ -187,7 +187,7 @@ fn contact_is_the_same_for_all() {
     net.run_until(3000, |net| net.drives(1) && !net.player(1).unwrap().is_apart);
     net.seats[1].hands.speed = 16.0;
     let gap = |net: &Net| {
-        let at = |seat: usize| net.host.state(net.guest(seat).place()).unwrap().chassis.position;
+        let at = |seat: usize| net.host.state(net.place(seat)).unwrap().chassis.position;
         far(at(0), at(1))
     };
     net.run_until(30 * SECOND, |net| gap(net) < 4.2);

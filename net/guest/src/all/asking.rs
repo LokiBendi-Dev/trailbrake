@@ -2,7 +2,7 @@
 
 use wire::{Refusal, ToPlayer, ToServer};
 
-use super::clock::Clock;
+use super::clock::{Clock, AHEAD, EARLY};
 use super::{Guest, Stage, To, Why};
 use wire::Parts;
 
@@ -65,8 +65,8 @@ impl Guest {
             return self.send(to, &ToServer::Hello { number, version: self.request.version.clone() });
         };
         self.asking.joins += 1;
-        let (name, setup) = (self.request.name.clone(), self.request.setup);
-        self.send(To::One(address), &ToServer::Join { number, proof, old: self.connection, name, setup });
+        let (name, role) = (self.request.name.clone(), self.request.role.clone());
+        self.send(To::One(address), &ToServer::Join { number, proof, old: self.connection, name, role });
     }
 
     /// The connection is gone, but maybe not the place.
@@ -100,7 +100,11 @@ impl Guest {
             ToPlayer::Refused { number, why } => {
                 let is_known = self.asking.proof.is_some_and(|(address, _)| address == from);
                 // To be back before the old place counts as free is a matter of seconds.
-                let may_pass = self.connection != 0 && matches!(why, Refusal::Full | Refusal::TooManyFromHere);
+                let is_matter_of_time = matches!(
+                    why,
+                    Refusal::Full | Refusal::TooManyFromHere | Refusal::CastersFull | Refusal::TooManyCodes
+                );
+                let may_pass = self.connection != 0 && is_matter_of_time;
                 if is_asking && is_known && *number == own && !may_pass {
                     self.stage = Stage::Offline(Why::Refused(*why));
                 }
@@ -108,8 +112,9 @@ impl Guest {
             }
             ToPlayer::Accepted { number, connection, place, tick } => {
                 let is_known = self.asking.proof.is_some_and(|(address, _)| address == from);
-                if is_asking && is_known && *number == own && *connection != 0 && *tick < u64::MAX / 4 {
-                    self.begin(from, *connection, *place as usize, *tick);
+                let is_fitting = place.is_none() == self.is_caster();
+                if is_asking && is_known && is_fitting && *number == own && *connection != 0 && *tick < u64::MAX / 4 {
+                    self.begin(from, *connection, place.map(usize::from), *tick);
                 }
                 true
             }
@@ -118,19 +123,25 @@ impl Guest {
     }
 
     /// Online, and without a car until the server says where it is.
-    fn begin(&mut self, address: usize, connection: u64, place: usize, tick: u64) {
+    fn begin(&mut self, address: usize, connection: u64, place: Option<usize>, tick: u64) {
         let way = self.now - self.asking.tried.unwrap_or(self.now);
         self.stage = Stage::Online;
         self.heard = self.now;
         (self.address, self.connection, self.place) = (address, connection, place);
-        self.clock = Clock::new();
-        self.tick = tick + way / 1000 + LEAD;
+        // The first news say where a caster's clock belongs.
+        self.start_clock(if place.is_some() { tick + way / 1000 + LEAD } else { tick });
         self.epoch = 0;
+        (self.news, self.exact, self.latest) = (None, None, None);
+        (self.board_version, self.parts) = (0, Parts::new());
+    }
+
+    /// It is this tick now, and no car is there yet.
+    pub(super) fn start_clock(&mut self, tick: u64) {
+        self.clock = Clock::new(if self.is_caster() { AHEAD } else { EARLY });
+        self.tick = tick;
         self.present.clear();
         if let Some(next) = self.next.take() {
             self.spare = Some(next);
         }
-        (self.news, self.exact, self.latest) = (None, None, None);
-        (self.board_version, self.parts) = (0, Parts::new());
     }
 }

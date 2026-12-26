@@ -11,7 +11,7 @@ use guest::{Guest, Request, Stage, To};
 use link::{Line, Place};
 use tb_types::{Aids, DT};
 use track::Track;
-use wire::{Phase, MOST_BYTES};
+use wire::{Phase, Role, MOST_BYTES};
 
 pub struct World {
     pub content: u64,
@@ -23,9 +23,9 @@ pub struct World {
 }
 
 /// Steps of the other cars between two looks at the socket.
-const WORK: usize = 40;
+pub const WORK: usize = 40;
 /// And for each tick, as in the game. With less, a busy computer never catches up, and no correction arrives.
-const WORK_A_TICK: usize = 6;
+pub const WORK_A_TICK: usize = 6;
 /// Whoever is slower than this in m/s for so many ticks is put back.
 const CRAWL: f64 = 2.0;
 const PATIENCE: u32 = 5000;
@@ -92,7 +92,12 @@ fn plan_of(world: &World, number: usize) -> Plan {
     plan
 }
 
-fn work(guest: &mut Guest, most: usize) {
+/// Of the server that is there.
+pub fn version() -> String {
+    std::env::var("CROWD_VERSION").unwrap_or(String::from("development"))
+}
+
+pub fn work(guest: &mut Guest, most: usize) {
     for _ in 0..most {
         if !guest.work() {
             break;
@@ -102,9 +107,9 @@ fn work(guest: &mut Guest, most: usize) {
 
 pub fn play(world: &World, place: &Place, number: usize, time: Duration, is_ready: bool, sees_others: bool) -> Result<Report, String> {
     let line = Line::open(place)?;
-    let version = std::env::var("CROWD_VERSION").unwrap_or(String::from("development"));
+    let version = version();
     let name = format!("Robot {}", number + 1);
-    let request = Request { name: name.clone(), version, content: world.content, setup: [None; 8] };
+    let request = Request { name: name.clone(), version, content: world.content, role: Role::Driver([None; 8]) };
     let start = Instant::now();
     let micros = || start.elapsed().as_micros() as u64;
     let common = guest::World { garage: world.garage.clone(), track: Arc::clone(&world.track) };

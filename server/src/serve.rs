@@ -12,7 +12,7 @@ use super::log::Log;
 
 /// So many packets at once, and then the cars have to go on, however many there are.
 const MOST_AT_ONCE: usize = 4000;
-/// In microseconds. While nobody is there, it only looks now and then whether somebody comes.
+/// In microseconds. While nobody drives, it only looks now and then whether somebody comes.
 const IDLE: u64 = 20_000;
 const MOST_SLEEP: u64 = 1000;
 const MINUTE: u64 = 60_000_000;
@@ -69,8 +69,9 @@ impl Minute {
         let counts = host.take_counts();
         if counts.ticks > 0 {
             log.write(&format!(
-                "the last minute: {} players, {} ticks, {:.0}% of the time busy, at most {:.1} ms at once, {} inputs too late",
+                "the last minute: {} players, {} broadcasting, {} ticks, {:.0}% of the time busy, at most {:.1} ms at once, {} inputs too late",
                 host.player_count(),
+                host.caster_count(),
                 counts.ticks,
                 self.busy as f64 / time as f64 * 100.0,
                 self.longest as f64 / 1000.0,

@@ -8,8 +8,10 @@
 //! strangers only get so many answers. Nobody gets a longer answer than their question before they have shown that they hear it.
 //!
 //! **Within a tick** come: who leaves, who joins, setups, putting back, each by the number of the place, then the inputs,
-//! the step, and the change of phase. `phases.rs` has the phases, and `door.rs` how one gets in.
+//! the step, and the change of phase. `phases.rs` has the phases, `door.rs` how one gets in, and `casters.rs` those who
+//! broadcast.
 
+mod casters;
 mod door;
 mod free;
 mod gate;
@@ -29,10 +31,11 @@ use racecraft::Circuit;
 use sim::{Car, Presence, State, Together};
 use tb_types::ControlInput;
 use track::Track;
-use wire::{Phase, Refusal, MOST_PLAYERS};
+use wire::{Phase, Refusal, MOST_CASTERS, MOST_PLAYERS};
 
 pub use race::MOST_LAPS;
 
+use casters::Caster;
 use keys::Keys;
 use player::Player;
 use running::Running;
@@ -54,6 +57,10 @@ pub struct Settings {
     /// The strength from 0 to 100 of the computer's drivers, who take the places in a race that no player has, up to
     /// `most_players`. `None` is a race of people alone. It needs a `circuit` in the `World`.
     pub opponents: Option<f64>,
+    /// So many may broadcast, 0 to `MOST_CASTERS`, besides the players and whatever household they are of.
+    pub most_casters: usize,
+    /// Only who knows it may, if there is one. It has at most `wire::MOST_CODE` characters, without spaces at its ends.
+    pub caster_code: Option<String>,
 }
 
 /// What everybody drives with. The game has to have the same.
@@ -85,6 +92,9 @@ pub enum Note {
     Away { place: usize, name: String },
     Left { place: usize, name: String, why: Leaving },
     Refused { why: Refusal, from: Address },
+    CasterJoined { name: String, from: Address },
+    CasterBack { name: String },
+    CasterLeft { name: String, why: Leaving },
     Lap { name: String, ticks: u64, is_valid: bool },
     Fault { name: String, tick: u64 },
     Phase(Phase),
@@ -129,6 +139,9 @@ pub struct Host {
     since: u64,
     /// By place, as all that follow. In a race and its results, the computer's drivers have places too.
     players: Vec<Option<Player>>,
+    casters: Vec<Option<Caster>>,
+    /// When they get the next sign of life if the server rests.
+    signs_at: u64,
     cars: Vec<Car>,
     states: Vec<State>,
     /// What the cars were driven with in the last tick.
@@ -138,6 +151,7 @@ pub struct Host {
     running: Option<Running>,
     board: news::Posted,
     gates: door::Gates,
+    door: casters::Door,
     packets: Vec<(Address, Vec<u8>)>,
     notes: Vec<Note>,
     counts: Counts,
@@ -154,6 +168,7 @@ impl Host {
         let settings = Settings {
             most_players: settings.most_players.clamp(1, MOST_PLAYERS),
             most_per_address: settings.most_per_address.clamp(1, MOST_PLAYERS),
+            most_casters: settings.most_casters.min(MOST_CASTERS),
             race_laps: settings.race_laps.clamp(1, race::MOST_LAPS),
             ..settings
         };
@@ -168,6 +183,8 @@ impl Host {
             phase: Phase::Empty,
             since: 0,
             players: (0..MOST_PLAYERS).map(|_| None).collect(),
+            casters: (0..MOST_CASTERS).map(|_| None).collect(),
+            signs_at: now,
             cars: vec![car; MOST_PLAYERS],
             states: vec![state; MOST_PLAYERS],
             inputs: vec![ControlInput::NONE; MOST_PLAYERS],
@@ -176,6 +193,7 @@ impl Host {
             running: None,
             board: news::Posted::new(),
             gates: door::Gates::new(),
+            door: casters::Door::new(),
             packets: Vec::new(),
             notes: Vec::new(),
             counts: Counts::default(),
@@ -209,7 +227,8 @@ impl Host {
         if self.is_on_road(place) { Some(&self.states()[place]) } else { None }
     }
 
-    /// When the next tick is due, or `None` while nobody is there.
+    /// When the next tick is due, or `None` while nobody drives. `advance` is still to be called then, a few times a
+    /// second.
     pub fn due(&self) -> Option<u64> {
         if self.phase == Phase::Empty { None } else { Some(self.zero + (self.tick + 1) * TICK) }
     }
@@ -229,6 +248,9 @@ impl Host {
             }
             // What would be old news on arrival isn't sent.
             self.step(behind < wire::PERIOD);
+        }
+        if self.phase == Phase::Empty {
+            self.show_life();
         }
     }
 

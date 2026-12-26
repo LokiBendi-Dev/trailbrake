@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use link::{Line, Place};
 use tb_types::ControlInput;
-use wire::{Inputs, Play, ToServer, Wish, BLOCK, MOST_BYTES};
+use wire::{Inputs, Play, Role, ToServer, Wish, BLOCK, MOST_BYTES};
 
 /// Rows of numbers that look random.
 struct Dice(u64);
@@ -35,10 +35,15 @@ fn packet(dice: &mut Dice) -> Vec<u8> {
         }
         bytes
     };
-    match dice.next() % 6 {
+    match dice.next() % 8 {
         0 => hello(),
         1 => play(dice),
         2 => ToServer::Leave { connection: number }.write(),
+        6 => ToServer::Watch { connection: number, board: 1 }.write(),
+        7 => {
+            let role = Role::Caster(String::from("a wrong code"));
+            ToServer::Join { number, proof: dice.next(), old: dice.next(), name: String::from("Eve"), role }.write()
+        }
         3 => damaged(dice, hello()),
         4 => {
             let whole = play(dice);

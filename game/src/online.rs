@@ -6,9 +6,10 @@ use race::Fate;
 use session::{Connection, End, Invitation, OnlineNow, OtherCar, RaceNow};
 use std::path::Path;
 use std::sync::Arc;
-use tb_types::Camera;
+use tb_types::{Camera, Lap, LapTimes};
+use timing::Details;
 use track::Track;
-use wire::{clean_name, content_of, Board, Entry, Phase, Refusal, Stage, MOST_NAME, MOST_TEXT};
+use wire::{clean_name, content_of, Board, Drive, Entry, Phase, Refusal, Role, Stage, MOST_CODE, MOST_NAME, MOST_TEXT};
 
 use crate::options::Options;
 use crate::racing::{opponents_car, read};
@@ -18,6 +19,8 @@ use crate::racing::{opponents_car, read};
 pub struct Wish {
     pub address: String,
     pub name: String,
+    /// To broadcast and not to drive, with the server's code for that. It is empty for a server without one.
+    pub casts: Option<String>,
 }
 
 /// Of a build that has no name of its own.
@@ -40,7 +43,7 @@ pub fn invitation(wish: &Wish, options: &Options, track: &Option<Track>, setup: 
         name,
         version: version(&options.cars),
         content: content_of(&car, &track_text),
-        setup: values(setup),
+        role: wish.casts.as_ref().map_or(Role::Driver(values(setup)), |code| Role::Caster(clean_name(code, MOST_CODE))),
     };
     Ok(Invitation { request, world: guest::World { garage, track: Arc::new(track.clone()) }, place })
 }
@@ -72,6 +75,15 @@ pub fn reason(end: &End) -> String {
                 String::from("There are as many players from your network as the server allows.")
             }
             guest::Why::Refused(Refusal::Name) => String::from("The server can't show your name. Choose another one."),
+            guest::Why::Refused(Refusal::CastersFull) => {
+                String::from("All of the server's places for broadcasters are taken, or it has none.")
+            }
+            guest::Why::Refused(Refusal::Code) => {
+                String::from("The server wants another code from whoever broadcasts. Whoever runs it knows the code.")
+            }
+            guest::Why::Refused(Refusal::TooManyCodes) => {
+                String::from("There were too many wrong codes from your network. Wait ten seconds before the next one.")
+            }
             guest::Why::OtherVersion(version) => {
                 format!("The server has another version of the game: {version}. Both need the same one.")
             }
@@ -83,8 +95,11 @@ pub fn reason(end: &End) -> String {
 }
 
 /// What the driver is told as long as it holds. `followed` is whose car they watch, and `next` the key that shows another
-/// one.
+/// one. Whoever broadcasts reads it in the corner, by `news_for_caster`, since viewers see what stands here.
 pub fn lasting(now: &OnlineNow, followed: Option<usize>, next: &str) -> Option<String> {
+    if now.is_caster {
+        return None;
+    }
     if now.connection == Connection::Lost {
         return Some(String::from("Nothing comes from the server. Your car rolls until it is back"));
     }
@@ -103,6 +118,29 @@ pub fn lasting(now: &OnlineNow, followed: Option<usize>, next: &str) -> Option<S
     None
 }
 
+/// What only the one who broadcasts has to know.
+pub fn news_for_caster(now: &OnlineNow) -> Option<String> {
+    if now.connection == Connection::Lost {
+        return Some(String::from("Nothing comes from the server. The cars are back as soon as it is"));
+    }
+    let is_empty = now.is_caster && now.board.as_ref().is_some_and(|board| board.players.is_empty());
+    is_empty.then(|| String::from("Nobody is on the server but broadcasters"))
+}
+
+/// The laps of a car by the server's clock. `tick` is the car's.
+pub fn laps_of(entry: &Entry, tick: u64) -> (LapTimes, Details) {
+    let (lap, is_whole) = match entry.drive {
+        Drive::None => (Lap::None, false),
+        Drive::Out => (Lap::Out, false),
+        Drive::Timed { since, sector, is_valid, is_whole } => {
+            // News of the lap may be ahead of the car.
+            (Lap::Timed { ticks: tick.saturating_sub(since), sector: sector as u32, is_valid }, is_whole)
+        }
+    };
+    let laps = LapTimes { lap, last: entry.last, best: entry.best };
+    (laps, Details { is_whole, current: entry.sectors, last: entry.last_sectors, laps: entry.timed as u64 })
+}
+
 fn seconds_left(board: &Board, tick: u64) -> Option<u64> {
     board.ends.map(|ends| ends.saturating_sub(tick).div_ceil(1000))
 }
@@ -114,7 +152,12 @@ pub fn table(now: &OnlineNow, race: &Option<RaceNow>) -> Option<Table> {
         Some(race) if matches!(board.phase, Phase::Race | Phase::Results) => race_rows(board, race),
         _ => practice_rows(board, now.place),
     };
-    Some(Table { title: board.name.clone(), note: note(board, now.tick), rows })
+    let foot = match board.casters {
+        0 => String::new(),
+        1 => String::from("1 broadcasts"),
+        casters => format!("{casters} broadcast"),
+    };
+    Some(Table { title: board.name.clone(), note: note(board, now.tick), rows, foot })
 }
 
 /// What goes on or comes next.
@@ -133,7 +176,7 @@ pub fn note(board: &Board, tick: u64) -> String {
 }
 
 /// The quickest first, as on the grid.
-fn practice_rows(board: &Board, own: usize) -> Vec<Row> {
+fn practice_rows(board: &Board, own: Option<usize>) -> Vec<Row> {
     let mut entries: Vec<&Entry> = board.players.iter().collect();
     entries.sort_by_key(|entry| entry.best.unwrap_or(u64::MAX));
     let row = |entry: &&Entry| {
@@ -146,7 +189,7 @@ fn practice_rows(board: &Board, own: usize) -> Vec<Row> {
         Row {
             name: if entry.is_ready { format!("{}, ready", entry.name) } else { entry.name.clone() },
             value,
-            is_own: entry.place as usize == own,
+            is_own: Some(entry.place as usize) == own,
             is_quiet: entry.stage != Stage::Present || entry.best.is_none(),
         }
     };
@@ -229,6 +272,8 @@ pub fn in_window(camera: &Camera, from_eye: Vec3) -> Option<(f64, f64)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tb_types::LapTime;
+    use timing::Splits;
 
     fn entry(place: u8, stage: Stage, best: Option<u64>) -> Entry {
         Entry {
@@ -240,6 +285,11 @@ mod tests {
             is_ready: place == 2,
             best,
             last: None,
+            drive: Drive::None,
+            sectors: Splits::NONE,
+            last_sectors: Splits::NONE,
+            best_sectors: Splits::NONE,
+            timed: 0,
             fate: wire::Fate::None,
         }
     }
@@ -250,13 +300,14 @@ mod tests {
             entry(2, Stage::Present, Some(90_000)),
             entry(5, Stage::Away, Some(80_000)),
         ];
-        Board { name: String::from("Home"), phase, ends, go_at: 0, laps: 1, has_contact: false, players }
+        Board { name: String::from("Home"), phase, ends, go_at: 0, laps: 1, has_contact: false, casters: 0, players }
     }
 
     fn now(board: Board) -> OnlineNow {
         OnlineNow {
             connection: Connection::Online,
-            place: 0,
+            place: Some(0),
+            is_caster: false,
             board: Some(Arc::new(board)),
             tick: 1000,
             followed: None,
@@ -286,6 +337,38 @@ mod tests {
         now.board = None;
         now.connection = Connection::Asking;
         assert!(lasting(&now, None, "R").is_none() && table(&now, &None).is_none());
+    }
+
+    #[test]
+    fn whoever_broadcasts_reads_it_in_the_corner() {
+        let mut now = now(board(Phase::Countdown, Some(9000)));
+        assert!(lasting(&now, None, "R").is_some() && news_for_caster(&now).is_none());
+        (now.is_caster, now.place) = (true, None);
+        assert!(lasting(&now, None, "R").is_none() && news_for_caster(&now).is_none());
+        let mut empty = board(Phase::Empty, None);
+        (empty.players, empty.casters) = (Vec::new(), 2);
+        assert!(table(&OnlineNow { board: Some(Arc::new(empty.clone())), ..now.clone() }, &None).unwrap().foot == "2 broadcast");
+        now.board = Some(Arc::new(empty));
+        assert!(news_for_caster(&now).unwrap().starts_with("Nobody"));
+        now.connection = Connection::Lost;
+        assert!(lasting(&now, None, "R").is_none() && news_for_caster(&now).unwrap().starts_with("Nothing comes"));
+    }
+
+    #[test]
+    fn the_time_of_a_lap_is_the_servers() {
+        let mut entry = entry(3, Stage::Present, Some(90_000));
+        let at = |entry: &Entry, tick: u64| laps_of(entry, tick);
+        assert!(at(&entry, 500).0.lap == Lap::None && at(&entry, 500).0.best == Some(90_000));
+        entry.drive = Drive::Out;
+        assert!(at(&entry, 500).0.lap == Lap::Out && !at(&entry, 500).1.is_whole);
+        entry.drive = Drive::Timed { since: 1000, sector: 1, is_valid: false, is_whole: true };
+        entry.last = Some(LapTime { ticks: 91_000, is_valid: true });
+        (entry.sectors, entry.last_sectors, entry.timed) = (Splits::of(&[30_000]), Splits::of(&[30_100, 60_900]), 2);
+        let (laps, details) = at(&entry, 32_500);
+        assert!(laps == LapTimes { lap: Lap::Timed { ticks: 31_500, sector: 1, is_valid: false }, last: entry.last, best: Some(90_000) });
+        assert!(details == Details { is_whole: true, current: entry.sectors, last: entry.last_sectors, laps: 2 });
+        // The car in the picture is a little behind the news.
+        assert!(matches!(at(&entry, 990).0.lap, Lap::Timed { ticks: 0, .. }));
     }
 
     /// A camera that looks along x, as wide as high, with 1 m at a distance of 1 m to the edge.

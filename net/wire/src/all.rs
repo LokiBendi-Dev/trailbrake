@@ -18,11 +18,11 @@ mod text;
 #[cfg(test)]
 mod tests;
 
-pub use board::{Board, Entry, Fate, Parts, Phase, Stage, Values};
+pub use board::{Board, Drive, Entry, Fate, Parts, Phase, Stage, Values};
 pub use car::{car_bytes, car_of, CarBytes, CAR_BYTES};
 pub use content::content_of;
 pub use input::{hands_off, rounded, Block, BLOCK};
-pub use packet::{Inputs, Kept, Margin, News, Other, Own, Play, Proof, Refusal, ToPlayer, ToServer, Wish, BLOCKS};
+pub use packet::{Inputs, Kept, Margin, News, Other, Own, Play, Proof, Refusal, Role, ToPlayer, ToServer, Wish, BLOCKS};
 pub use text::clean_name;
 
 /// Whether a number that is counted up is after another one, also where they begin again from 0.
@@ -34,9 +34,13 @@ pub fn is_newer(number: u32, than: u32) -> bool {
 pub const MOST_BYTES: usize = 1200;
 /// Places on a server.
 pub const MOST_PLAYERS: usize = 12;
+/// Of those who broadcast, and have places of their own.
+pub const MOST_CASTERS: usize = 4;
 /// Ticks between two packets to a player.
 pub const PERIOD: u64 = 32;
 /// Of a player's name, in characters.
 pub const MOST_NAME: usize = 16;
+/// Of the code that casters need, in characters.
+pub const MOST_CODE: usize = 32;
 /// Of a server's name and of a version, in bytes.
 pub const MOST_TEXT: usize = 64;

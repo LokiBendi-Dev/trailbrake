@@ -110,7 +110,7 @@ impl Host {
         player.is_apart = true;
         player.wants_exact = true;
         player.snapshot = player.observer.begin(&self.cars[place], &*self.world.track, &self.states[place]);
-        player.time();
+        player.time(self.tick);
     }
 
     /// The step of all cars, each as if alone unless there is contact.
@@ -143,7 +143,7 @@ impl Host {
                         player.on_road = player.snapshot.place;
                     }
                     if self.phase != Phase::Results {
-                        if let Some(lap) = player.time() {
+                        if let Some(lap) = player.time(self.tick) {
                             self.notes.push(Note::Lap { name: player.name.clone(), ticks: lap.ticks, is_valid: lap.is_valid });
                         }
                     }

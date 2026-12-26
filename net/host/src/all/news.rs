@@ -1,7 +1,8 @@
 //! What each player hears, every 32 ticks.
 
 use tb_types::LapTime;
-use wire::{car_bytes, Board, Entry, Kept, News, Other, Own, Parts, Phase, ToPlayer, PERIOD};
+use timing::Splits;
+use wire::{car_bytes, Board, Drive, Entry, Kept, News, Other, Own, Parts, Phase, ToPlayer, MOST_PLAYERS, PERIOD};
 
 use super::Host;
 
@@ -24,10 +25,24 @@ impl Posted {
     pub(super) fn new() -> Posted {
         Posted { version: 0, bytes: Vec::new(), parts: Vec::new(), turn: 0, since: 0, phase: Phase::Empty }
     }
+
+    pub(super) fn version(&self) -> u32 {
+        self.version
+    }
+
+    /// The next part for whoever has another version.
+    pub(super) fn part_for(&self, connection: u64, has: u32) -> Option<ToPlayer> {
+        if has == self.version || self.parts.is_empty() {
+            return None;
+        }
+        let part = self.turn % self.parts.len();
+        let (count, bytes) = (self.parts.len() as u8, self.parts[part].clone());
+        Some(ToPlayer::Board { connection, version: self.version, part: part as u8, count, bytes })
+    }
 }
 
 impl Host {
-    /// Players take turns within the 32 ticks, so that the packets don't all go at once.
+    /// Players take turns within the 32 ticks, so that the packets don't all go at once. After them come the casters.
     pub(super) fn tell(&mut self, is_news: bool) {
         let turn = self.tick % PERIOD;
         if turn == 0 {
@@ -37,13 +52,16 @@ impl Host {
             return;
         }
         let place = turn as usize / 2;
+        if place >= MOST_PLAYERS {
+            return self.tell_caster(place - MOST_PLAYERS);
+        }
         if self.players.get(place).and_then(|player| player.as_ref()).is_some_and(|player| !player.is_computer) {
             self.tell_player(place);
         }
     }
 
     /// A new version of the board, if anything on it has changed.
-    fn post(&mut self) {
+    pub(super) fn post(&mut self) {
         let bytes = self.board().write();
         self.board.turn += 1;
         // One that needs several packets stays until each has been sent twice, or else those who change something all the
@@ -60,6 +78,9 @@ impl Host {
     pub(super) fn board(&self) -> Board {
         let entry = |(place, player): (usize, &Option<super::Player>)| {
             let player = player.as_ref()?;
+            let details = player.timer.details();
+            // After a race the clock for laps stands, as it does for a car that isn't there.
+            let is_timed = self.phase != Phase::Results && self.is_on_road(place);
             Some(Entry {
                 place: place as u8,
                 stage: player.stage,
@@ -69,6 +90,11 @@ impl Host {
                 is_ready: player.is_ready,
                 best: player.best,
                 last: player.last.map(|LapTime { ticks, is_valid }| LapTime { ticks, is_valid }),
+                drive: if is_timed { player.drive() } else { Drive::None },
+                sectors: if is_timed { details.current } else { Splits::NONE },
+                last_sectors: details.last,
+                best_sectors: player.best_sectors,
+                timed: details.laps as u32,
                 fate: player.fate,
             })
         };
@@ -79,29 +105,28 @@ impl Host {
             go_at: if self.phase == Phase::Race { self.go_at() } else { 0 },
             laps: self.settings.race_laps,
             has_contact: self.settings.has_contact,
+            casters: self.caster_count() as u8,
             players: self.players.iter().enumerate().filter_map(entry).collect(),
         }
     }
 
-    fn tell_player(&mut self, place: usize) {
-        let is_on_road = self.is_on_road(place);
-        let own_place = self.states()[place].chassis.position;
-        let is_touchable = |place: usize| self.players[place].as_ref().is_some_and(|player| !player.is_apart);
-        let mut others = Vec::with_capacity(wire::MOST_PLAYERS);
-        let mut is_near = false;
-        for (other, player) in self.players.iter().enumerate() {
-            let Some(player) = player.as_ref().filter(|_| other != place && self.is_on_road(other)) else { continue };
-            let state = &self.states()[other];
+    /// All cars on the road except for this place's.
+    pub(super) fn cars_but(&self, own: Option<usize>) -> Vec<Other> {
+        let mut others = Vec::with_capacity(MOST_PLAYERS);
+        for (place, player) in self.players.iter().enumerate() {
+            let Some(player) = player.as_ref().filter(|_| Some(place) != own && self.is_on_road(place)) else { continue };
             others.push(Other {
-                place: other as u8,
+                place: place as u8,
                 epoch: player.epoch as u8,
                 is_apart: player.is_apart,
-                car: car_bytes(state, &self.inputs[other]),
+                car: car_bytes(&self.states()[place], &self.inputs[place]),
             });
-            is_near |= is_touchable(other) && (state.chassis.position - own_place).length() < NEAR;
         }
-        is_near &= self.settings.has_contact && is_touchable(place);
-        let state = self.states()[place];
+        others
+    }
+
+    /// Of a race and its results.
+    pub(super) fn standings(&self) -> Vec<(u8, f64)> {
         let mut standings = Vec::new();
         if let (Some(running), true) = (&self.running, matches!(self.phase, Phase::Race | Phase::Results)) {
             for &place in running.field().order() {
@@ -110,8 +135,22 @@ impl Host {
                 }
             }
         }
-        let tick = self.tick;
-        let Posted { version, parts, turn, .. } = &self.board;
+        standings
+    }
+
+    fn tell_player(&mut self, place: usize) {
+        let is_on_road = self.is_on_road(place);
+        let own_place = self.states()[place].chassis.position;
+        let is_touchable = |place: usize| self.players[place].as_ref().is_some_and(|player| !player.is_apart);
+        let others = self.cars_but(Some(place));
+        let mut is_near = others.iter().any(|other| {
+            let other = other.place as usize;
+            is_touchable(other) && (self.states()[other].chassis.position - own_place).length() < NEAR
+        });
+        is_near &= self.settings.has_contact && is_touchable(place);
+        let state = self.states()[place];
+        let standings = self.standings();
+        let (tick, board) = (self.tick, &self.board);
         let Some(player) = &mut self.players[place] else { return };
         let (to, connection) = (player.address, player.connection);
         let mut packets = Vec::with_capacity(3);
@@ -119,16 +158,12 @@ impl Host {
             let (epoch, input) = (player.epoch, *player.inbox.last());
             packets.push(ToPlayer::Exact(Box::new(Kept { connection, tick, epoch, input, state })));
         }
-        if player.board != *version && !parts.is_empty() {
-            let part = turn % parts.len();
-            let (count, bytes) = (parts.len() as u8, parts[part].clone());
-            packets.push(ToPlayer::Board { connection, version: *version, part: part as u8, count, bytes });
-        }
+        packets.extend(board.part_for(connection, player.board));
         let own = Own { epoch: player.epoch, hash: 0, is_apart: player.is_apart };
         packets.push(ToPlayer::News(News {
             connection,
             tick,
-            board: *version,
+            board: board.version,
             margin: player.inbox.take_margin(),
             own: if is_on_road { Some(Own { hash: sim::hash(&state), ..own }) } else { None },
             lap: player.laps.lap,
