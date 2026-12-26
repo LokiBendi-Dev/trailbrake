@@ -23,21 +23,26 @@ struct Stop {
     has_fault: bool,
 }
 
+/// How much longer than on a smooth kerb a stop on ribs may be.
+pub const LONGER: f64 = 1.12;
+
 /// Whether a stop on ribs in m is short enough, by one on a smooth kerb and one with locked wheels.
-pub fn is_short(ribbed: f64, smooth: f64, bare: f64) -> bool {
-    ribbed <= 1.12 * smooth && ribbed < bare
+pub fn is_short(ribbed: f64, smooth: f64, bare: f64, longer: f64) -> bool {
+    ribbed <= longer * smooth && ribbed < bare
 }
 
 pub fn braking(car: &Car, report: &mut Report) {
     report.title("a full pedal in a straight line, the mean of 8 places to begin");
     for is_both in [false, true] {
         for kmh in [200.0, 100.0, 70.0, 50.0, 30.0] {
+            // On slicks a stop from 30 km/h takes 2.3 m, and half a metre more is what ABS needs to settle on ribs.
+            let longer = if kmh > 40.0 { LONGER } else { garage::expected(car, LONGER, 1.25) };
             let mut stop = |ribs: f64, aids: Aids| stop(car, Kerb::wide(ribs), is_both, kmh * KMH, aids, report);
             let smooth = stop(0.0, Aids::ALL);
             let ribbed = stop(RIBS, Aids::ALL);
             let bare = stop(RIBS, Aids::NONE);
             let is_met = !smooth.has_fault && !ribbed.has_fault && !bare.has_fault
-                && is_short(ribbed.distance, smooth.distance, bare.distance)
+                && is_short(ribbed.distance, smooth.distance, bare.distance, longer)
                 && ribbed.locked <= 0.05
                 && bare.locked > 0.2
                 && ribbed.turned <= 5.0;
@@ -112,7 +117,7 @@ pub fn in_a_bend(car: &Car, report: &mut Report) {
             (trip.distance, trip.off, trip.slid, trip.has_fault || trip.on_kerb() < 0.95)
         };
         let (smooth, ribbed) = (drive(kerb.smooth()), drive(kerb));
-        let is_met = !smooth.3 && !ribbed.3 && is_short(ribbed.0, smooth.0, f64::INFINITY) && ribbed.1 <= 1.0 && ribbed.2 <= 5.0 + smooth.2;
+        let is_met = !smooth.3 && !ribbed.3 && is_short(ribbed.0, smooth.0, f64::INFINITY, LONGER) && ribbed.1 <= 1.0 && ribbed.2 <= 5.0 + smooth.2;
         let detail = format!(
             "{:.1} m, {:.2} m off the line, sliding by {:.1} deg; smooth {:.1} m, {:.2} m, {:.1} deg",
             ribbed.0, ribbed.1, ribbed.2, smooth.0, smooth.1, smooth.2

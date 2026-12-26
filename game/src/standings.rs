@@ -7,7 +7,7 @@ use math::clamp;
 use moment::Gaps;
 use race::{Fate, Phase};
 use session::{OtherCar, RaceNow};
-use tb_types::Snapshot;
+use tb_types::{CarInfo, Snapshot};
 
 /// A lamp comes on so often, in ticks. All of them are on before the shortest wait of 3 s ends.
 const LAMP: u64 = 500;
@@ -31,8 +31,9 @@ impl Standings {
         &self.gaps
     }
 
-    /// Once a frame. `length` is that of a lap in m, and `others` are from the same tick as `own`.
-    pub fn look(&mut self, race: &RaceNow, own: &Snapshot, others: &[OtherCar], length: f64) -> RaceView {
+    /// Once a frame. `length` is that of a lap in m, `car` is what all drive, and `others` are from the same
+    /// tick as `own`.
+    pub fn look(&mut self, race: &RaceNow, own: &Snapshot, others: &[OtherCar], length: f64, car: &CarInfo) -> RaceView {
         let is_lit = race.phase == Phase::Lights;
         self.lit_since = if is_lit { self.lit_since.filter(|since| *since <= own.tick).or(Some(own.tick)) } else { None };
 
@@ -50,7 +51,7 @@ impl Standings {
                 behind = self.gaps.since(race.player, car.metres);
             }
         }
-        let is_beside = |side: f64| others.iter().any(|other| nearby::beside(own, &other.latest) == Some(side));
+        let is_beside = |side: f64| others.iter().any(|other| nearby::beside(own, &other.latest, car.length) == Some(side));
         RaceView {
             lights: match self.lit_since {
                 Some(since) => Lights::Red((1 + (own.tick - since) / LAMP).min(LAMPS as u64) as u32),
@@ -82,6 +83,10 @@ mod tests {
     use tb_types::{AidsReport, Body, ControlInput, Ribs, SurfaceKind, Wheel};
 
     const LENGTH: f64 = 1000.0;
+
+    fn info() -> CarInfo {
+        sim::info(&car_file::parse_car(include_str!("shipped/roadster.car")).unwrap())
+    }
 
     fn at(tick: u64, x: f64, y: f64) -> Snapshot {
         let wheel = Wheel {
@@ -133,10 +138,10 @@ mod tests {
     fn follow(standings: &mut Standings, until: u64) -> RaceView {
         let mut time = 16;
         while time < until {
-            standings.look(&race(time), &at(time, 0.0, 0.0), &[], LENGTH);
+            standings.look(&race(time), &at(time, 0.0, 0.0), &[], LENGTH, &info());
             time += 17;
         }
-        standings.look(&race(until), &at(until, 0.0, 0.0), &[], LENGTH)
+        standings.look(&race(until), &at(until, 0.0, 0.0), &[], LENGTH, &info())
     }
 
     fn is_near(gap: Option<f64>, seconds: f64) -> bool {
@@ -165,7 +170,7 @@ mod tests {
         let gaps = |ahead: Fate, behind: Fate| {
             let mut standings = Standings::new();
             follow(&mut standings, 14_990);
-            let view = standings.look(&race(15_000, ahead, behind), &at(15_000, 0.0, 0.0), &[], LENGTH);
+            let view = standings.look(&race(15_000, ahead, behind), &at(15_000, 0.0, 0.0), &[], LENGTH, &info());
             (view.ahead.is_some(), view.behind.is_some())
         };
         assert!(gaps(home, Fate::Racing) == (true, true));
@@ -178,7 +183,7 @@ mod tests {
     fn another_race_begins_with_no_gaps() {
         let mut standings = Standings::new();
         follow(&mut standings, 15_000);
-        let view = standings.look(&race(4000), &at(4000, 0.0, 0.0), &[], LENGTH);
+        let view = standings.look(&race(4000), &at(4000, 0.0, 0.0), &[], LENGTH, &info());
         assert!(view.ahead.is_none() && view.behind.is_none());
         assert!(is_near(follow(&mut standings, 15_000).ahead, 2.0));
     }
@@ -188,7 +193,7 @@ mod tests {
         let mut standings = Standings::new();
         let mut lights = |phase: Phase, time: u64, tick: u64| {
             let race = RaceNow::new(phase, time, 3, 2, &[]);
-            standings.look(&race, &at(tick, 0.0, 0.0), &[], LENGTH).lights
+            standings.look(&race, &at(tick, 0.0, 0.0), &[], LENGTH, &info()).lights
         };
         assert!(lights(Phase::Lights, 0, 40) == Lights::Red(1) && lights(Phase::Lights, 0, 539) == Lights::Red(1));
         assert!(lights(Phase::Lights, 0, 540) == Lights::Red(2) && lights(Phase::Lights, 0, 9000) == Lights::Red(5));
@@ -201,7 +206,7 @@ mod tests {
     #[test]
     fn a_car_beside_the_players_is_on_its_side() {
         let sides = |own: &Snapshot, other: OtherCar| {
-            let view = Standings::new().look(&race(0), own, &[other], LENGTH);
+            let view = Standings::new().look(&race(0), own, &[other], LENGTH, &info());
             assert!(view.dots.len() == 1 && view.dots[0].colour == livery(4));
             (view.is_beside_left, view.is_beside_right)
         };

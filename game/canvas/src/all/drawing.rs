@@ -1,8 +1,11 @@
 //! A list of rectangles that grows, and the measures that put them on whole pixels.
 
 use super::face;
-use super::sheet::{Cell, Dashes, Radar, Round, Sheet, Size, WIDTH};
+use super::sheet::{Cell, Dashes, Radar, Round, Sheet, Size, RADAR_CAR, WIDTH};
 use tb_types::{Quad, Texture};
+
+/// A drawing of the radar that is this many pixels smaller than what it is for will do.
+const NEARLY: f64 = 0.5;
 
 /// Linear red, green and blue, and how opaque.
 pub type Colour = [f32; 4];
@@ -206,8 +209,10 @@ impl<'a> Canvas<'a> {
         self.mirrored(place, cell, quarter == Quarter::Left, false, colour);
     }
 
-    /// A car with its middle at `x` and `y`, on a radar of this radius. It points up, turned to the left by `turn` in rad.
-    pub fn car(&mut self, x: f64, y: f64, radius: f64, turn: f64, colour: Colour) {
+    /// A car on the radar with its middle at `x` and `y`, so many pixels long and wide as `RADAR_CAR` says. It points up,
+    /// turned to the left by `turn` in rad.
+    pub fn car(&mut self, x: f64, y: f64, length: f64, turn: f64, colour: Colour) {
+        let radius = length / RADAR_CAR.0;
         let Some(radar) = self.radar_for(radius) else { return };
         // Its two ends look the same, so half a turn changes nothing.
         let quarters = turn / std::f64::consts::FRAC_PI_2;
@@ -221,12 +226,12 @@ impl<'a> Canvas<'a> {
         self.mirrored(area(x - 0.5 * w, y - 0.5 * h, w, h), cell, quarters < 0.0, false, colour);
     }
 
-    /// The smallest that is at least as large, or the largest.
+    /// The smallest that is at least as large or nearly so, or the largest.
     fn radar_for(&self, radius: f64) -> Option<&'a Radar> {
         let sheet: &'a Sheet = self.sheet;
         let mut found = None;
         for radar in &sheet.radars {
-            if found.is_none() || radar.radius as f64 >= radius {
+            if found.is_none() || radar.radius as f64 + NEARLY >= radius {
                 found = Some(radar);
             }
         }

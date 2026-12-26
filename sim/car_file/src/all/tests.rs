@@ -262,6 +262,22 @@ fn counts_only_whole_cylinders() {
     assert!(parse_car(&VALID.replace("cylinders = 4", "cylinders = 0")).is_err());
 }
 
+/// Slicks have their full grip where road tyres already lose some.
+#[test]
+fn takes_tyres_that_are_best_when_hot() {
+    let mut text = String::from(VALID);
+    for (road, slick) in [
+        ("start_surface = 45", "start_surface = 85"),
+        ("start_core = 55", "start_core = 80"),
+        ("grip = 20 : 0.90, 35 : 1, 70 : 1", "grip = 20 : 0.75, 75 : 1, 89 : 1"),
+    ] {
+        assert!(text.contains(road));
+        text = text.replace(road, slick);
+    }
+    let rubber = parse_car(&text).unwrap().rubber;
+    assert!(rubber.reference == rubber.start() && rubber.grip_of(&rubber.reference) == 1.0);
+}
+
 #[test]
 fn refuses_tyres_that_cannot_be() {
     for (sound, broken) in [
@@ -276,6 +292,14 @@ fn refuses_tyres_that_cannot_be() {
         let error = parse_car(&VALID.replace(sound, broken)).unwrap_err();
         assert!(error.line == 0 && error.message.contains("[tyre_heat] or [tyre_wear]"), "{}", error.message);
     }
+}
+
+#[test]
+fn a_car_may_have_power_steering() {
+    assert!(read_car(VALID).unwrap().chassis.steering_feel == 1.0);
+    let with = |feel: &str| read_car(&format!("{VALID}\n[power_steering]\nfeel = {feel}\n"));
+    assert!(with("0.4").unwrap().chassis.steering_feel == 0.4);
+    assert!(with("1.5").is_err() && with("light").is_err());
 }
 
 #[test]

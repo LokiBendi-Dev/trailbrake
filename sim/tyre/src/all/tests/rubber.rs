@@ -10,6 +10,7 @@ fn table(points: &[(f64, f64)]) -> Lut {
 
 fn rubber() -> Rubber {
     Rubber {
+        reference: Tread { surface: 45.0, core: 55.0, wear: 0.0 },
         start_surface: 45.0,
         start_core: 55.0,
         surface_capacity: 900.0,
@@ -69,10 +70,25 @@ fn numbers_are_checked() {
     }
 }
 
+/// The reference is the car's own, and a cold start doesn't move it.
+#[test]
+fn a_slick_has_its_grip_where_its_car_says() {
+    let grip = table(&[(20.0, 0.75), (75.0, 1.0), (95.0, 1.0), (140.0, 0.85)]);
+    let reference = Tread { surface: 85.0, core: 80.0, wear: 0.0 };
+    let slick = Rubber { reference, start_surface: 85.0, start_core: 80.0, grip, ..rubber() };
+    assert!(slick.is_valid() && slick.grip_of(&slick.reference) == 1.0);
+    let cold = Rubber { start_surface: 20.0, start_core: 20.0, ..slick.clone() };
+    assert!(cold.is_valid() && near(cold.grip_of(&cold.start()), 0.75, 1e-12) && cold.grip_of(&cold.reference) == 1.0);
+    let (from, to) = slick.range_of(0.97);
+    assert!(near(from, 75.0 - 55.0 * 0.03 / 0.25, 1e-9) && near(to, 104.0, 1e-9), "{from} {to}");
+    assert!(!Rubber { reference: Tread { wear: 0.1, ..reference }, ..slick.clone() }.is_valid());
+    assert!(!Rubber { reference: Tread { surface: 45.0, core: 55.0, wear: 0.0 }, ..slick }.is_valid());
+}
+
 #[test]
 fn grip_goes_with_the_tread_and_with_wear() {
     let rubber = rubber();
-    assert!(rubber.grip_of(&Rubber::REFERENCE) == 1.0 && rubber.grip_of(&rubber.start()) == 1.0);
+    assert!(rubber.grip_of(&rubber.reference) == 1.0 && rubber.grip_of(&rubber.start()) == 1.0);
     // 0.7 of the surface and 0.3 of the core.
     let uneven = Tread { surface: 100.0, core: 200.0 / 3.0, wear: 0.0 };
     assert!(near(uneven.temperature(), 90.0, 1e-9) && near(rubber.grip_of(&uneven), 0.94, 1e-9));

@@ -3,7 +3,7 @@
 
 use super::gauges::MARGIN;
 use super::{laps, mirror, notice};
-use canvas::{Canvas, Colour, Quarter, RADAR_CAR};
+use canvas::{Canvas, Colour, Quarter};
 
 /// Another car, by its place on level ground.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,12 +28,11 @@ pub struct Radar {
     pub behind: f64,
 }
 
-/// Of a car, in m.
-const CAR_LENGTH: f64 = 3.96;
 /// From the middle of the disc to its edge in m.
-const RANGE: f64 = CAR_LENGTH / RADAR_CAR.0;
-/// A car is gone where its corners would reach over the edge, and wholly there so many m before that.
-const GONE: f64 = RANGE - 2.2;
+const RANGE: f64 = 13.0;
+/// From a car's middle to its corners, by its length. A car is gone where they would reach over the edge, and wholly
+/// there so many m before that.
+const CORNERS: f64 = 0.556;
 const FADES: f64 = 2.0;
 
 /// Below the starting lights, and above the horizon. With a mirror, it begins below that and is smaller.
@@ -65,27 +64,28 @@ fn share(value: f64) -> f64 {
     if value > 0.0 { value.min(1.0) } else { 0.0 }
 }
 
-/// How solid a car is on the disc.
-fn solid(car: &Nearby) -> f64 {
+/// How solid a car of this length in m is on the disc.
+fn solid(car: &Nearby, length: f64) -> f64 {
     let distance = (car.ahead * car.ahead + car.left * car.left).sqrt();
     // An angle that isn't a number would have no direction.
-    if car.turn.is_finite() { share(car.solid) * share((GONE - distance) / FADES) } else { 0.0 }
+    if car.turn.is_finite() { share(car.solid) * share((RANGE - CORNERS * length - distance) / FADES) } else { 0.0 }
 }
 
 /// How solid all of it is.
-fn strength(radar: &Radar) -> f64 {
+fn strength(radar: &Radar, length: f64) -> f64 {
     let warnings = share(radar.left).max(share(radar.right)).max(share(radar.behind));
-    radar.cars.iter().map(solid).fold(warnings, f64::max)
+    radar.cars.iter().map(|car| solid(car, length)).fold(warnings, f64::max)
 }
 
 /// Where it ends, down from the top of the window in units of the design, or 0 if there is none.
-pub(super) fn bottom(radar: &Radar, mirror: Option<f64>, width: f64) -> f64 {
+pub(super) fn bottom(radar: &Radar, length: f64, mirror: Option<f64>, width: f64) -> f64 {
     let (middle, radius) = place(mirror, width);
-    if strength(radar) > 0.0 { middle + radius + GAP } else { 0.0 }
+    if strength(radar, length) > 0.0 { middle + radius + GAP } else { 0.0 }
 }
 
-pub(super) fn draw(canvas: &mut Canvas<'_>, radar: &Radar, mirror: Option<f64>, scale: f64) {
-    let all = strength(radar);
+/// `length` is that of every car in m, since they are of one kind.
+pub(super) fn draw(canvas: &mut Canvas<'_>, radar: &Radar, length: f64, mirror: Option<f64>, scale: f64) {
+    let all = strength(radar, length);
     if !(all > 0.0 && scale > 0.0) {
         return;
     }
@@ -105,10 +105,10 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, radar: &Radar, mirror: Option<f64>, 
     }
     let metre = radius / RANGE;
     for car in &radar.cars {
-        let solid = solid(car);
+        let solid = solid(car, length);
         if solid > 0.0 {
-            canvas.car(x - metre * car.left, y - metre * car.ahead, radius, car.turn, faded(CAR, solid));
+            canvas.car(x - metre * car.left, y - metre * car.ahead, metre * length, car.turn, faded(CAR, solid));
         }
     }
-    canvas.car(x, y, radius, 0.0, faded(CAR, all));
+    canvas.car(x, y, metre * length, 0.0, faded(CAR, all));
 }

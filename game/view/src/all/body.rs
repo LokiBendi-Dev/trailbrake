@@ -1,4 +1,4 @@
-//! The car without its wheels and its driver: a small open sports car.
+//! The car without its wheels and its driver: a small open sports car, or a racing car with a roof and a wing.
 //!
 //! Lengths are in m. x is from the body's centre of mass, as the axles' positions are, and z is from the ground when
 //! the car is at rest. The parts are placed by the axles, so that they fit another car too.
@@ -6,18 +6,18 @@
 use math::{vec3, Quat, Vec3, LEFT};
 use tb_types::{CarInfo, Finish, Material, Shape};
 
-use super::cabin;
+use super::{cabin, coupe};
 use super::hull::{spread, Hull, Opening};
 use super::mesh::{angles_of, slice, tapered, Builder, Side};
 
-const PAINT: Finish = Finish::new(Material::Paint, [0.78, 0.245, 0.007]);
+pub(super) const PAINT: Finish = Finish::new(Material::Paint, [0.78, 0.245, 0.007]);
 const STRIPE: Finish = Finish::new(Material::Paint, [0.016, 0.016, 0.018]);
 pub(super) const DARK: Finish = Finish::new(Material::Plastic, [0.030, 0.030, 0.034]);
 const SEAM: Finish = Finish::new(Material::Plastic, [0.10, 0.045, 0.006]);
-const METAL: Finish = Finish::new(Material::Metal, [0.42, 0.43, 0.46]);
+pub(super) const METAL: Finish = Finish::new(Material::Metal, [0.42, 0.43, 0.46]);
 const LAMP_RIM: Finish = Finish::new(Material::Plastic, [0.05, 0.05, 0.055]);
 const LAMP_GLASS: Finish = Finish::new(Material::Paint, [0.55, 0.60, 0.66]);
-const GLASS: Finish = Finish::new(Material::Glass, [0.10, 0.12, 0.12]);
+pub(super) const GLASS: Finish = Finish::new(Material::Glass, [0.10, 0.12, 0.12]);
 const LAMP_HEART: Finish = Finish::new(Material::Metal, [1.5, 1.5, 1.4]);
 const REAR_LAMP: Finish = Finish::new(Material::Paint, [0.42, 0.012, 0.010]);
 const GLOW: Finish = Finish::new(Material::Glow, [1.0, 0.030, 0.018]);
@@ -33,7 +33,9 @@ pub(super) fn builder(car: &CarInfo) -> Builder {
 }
 
 pub(super) fn opening(car: &CarInfo) -> Opening {
-    Opening { back: car.rear.position + 0.55, front: car.front.position - 0.60, half: 0.62 }
+    // A racing car's bonnet is longer.
+    let bonnet = if coupe::is_racing(car) { 0.85 } else { 0.60 };
+    Opening { back: car.rear.position + 0.55, front: car.front.position - bonnet, half: 0.62 }
 }
 
 /// The colour of the paint, as the vertices have it.
@@ -57,9 +59,16 @@ pub(super) fn shape(car: &CarInfo) -> Shape {
     builder.open = 0.45;
     cabin::inside(&mut builder, &hull, &opening);
     builder.open = 1.0;
+    let is_racing = coupe::is_racing(car);
+    if is_racing {
+        coupe::top(&mut builder, &hull, &opening);
+        coupe::wing(&mut builder, &hull, car);
+    }
     for side in [-1.0, 1.0] {
-        fairing(&mut builder, &hull, opening.back + 0.02, side * SEAT);
-        mirror(&mut builder, opening.front - 0.16, side);
+        if !is_racing {
+            fairing(&mut builder, &hull, opening.back + 0.02, side * SEAT);
+        }
+        mirror(&mut builder, vec3(opening.front - 0.16, side * 0.835, 0.815) + hull.moved(side));
     }
     builder.finish()
 }
@@ -183,8 +192,7 @@ fn fairing(builder: &mut Builder, hull: &Hull, front: f64, y: f64) {
     builder.tube(&hoop, 0.019, 8, METAL);
 }
 
-fn mirror(builder: &mut Builder, x: f64, side: f64) {
-    let middle = vec3(x, side * 0.835, 0.815);
+fn mirror(builder: &mut Builder, middle: Vec3) {
     let ring = |x: f64, size: f64| -> Vec<Vec3> {
         (0..13)
             .map(|i| {
@@ -197,14 +205,19 @@ fn mirror(builder: &mut Builder, x: f64, side: f64) {
     builder.surface(&[ring(-0.03, 1.0), ring(0.02, 0.95), ring(0.06, 0.6), ring(0.075, 0.0)], away, PAINT);
     builder.surface(&[ring(-0.03, 1.0), ring(-0.03, 0.88), ring(-0.03, 0.0)], away, DARK);
     builder.surface(&[ring(-0.032, 0.86), ring(-0.032, 0.0)], away, LAMP_GLASS);
-    builder.tube(&[vec3(x + 0.02, side * 0.73, 0.68), middle + vec3(0.02, 0.0, -0.02)], 0.012, 6, DARK);
+    let foot = middle + vec3(0.02, -0.105 * middle.y.signum(), -0.135);
+    builder.tube(&[foot, middle + vec3(0.02, 0.0, -0.02)], 0.012, 6, DARK);
 }
 
-/// A low pane, bent round the front of the cockpit. The driver looks over it.
+/// A low pane, bent round the front of the cockpit. The driver looks over it. A closed car has windows all round.
 pub(super) fn windscreen(car: &CarInfo) -> Shape {
     const COLUMNS: usize = 20;
     let mut builder = builder(car);
     let (hull, front) = (Hull::new(car), opening(car).front);
+    if coupe::is_racing(car) {
+        coupe::windows(&mut builder, &hull, &opening(car));
+        return builder.finish();
+    }
     // From the skin up, `share` of the way.
     let row = |share: f64| -> Vec<Vec3> {
         (0..COLUMNS + 1)

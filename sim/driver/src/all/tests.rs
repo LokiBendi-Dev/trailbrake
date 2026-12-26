@@ -29,6 +29,8 @@ fn limits() -> Limits {
     }
     let gear = |up_speed: f64, open: f64| Gear { up_speed, open: vec![open; 111], closed: vec![-500.0; 111], mass: 1000.0 };
     Limits {
+        length: 3.96,
+        width: 1.74,
         mass: 1000.0,
         yaw_inertia: 1500.0,
         rows: vec![row; 111],
@@ -263,7 +265,7 @@ fn the_search_makes_the_lap_quicker_and_stays_on_the_track() {
     let quick = Plan::new(&course, &limits(), &Style::FAST);
     assert!(quick.time < plain.time);
     for mark in &quick.marks {
-        assert!(mark.offset.abs() <= 6.0 - Style::FAST.margin + 1e-12);
+        assert!(mark.offset.abs() <= 6.0 - Style::FAST.from_middle(&limits()) + 1e-12);
     }
     // At the best 89 m of radius the corners take sqrt(9 * 89) = 28.3 m/s, and at the middle's 60 m 23.2 m/s.
     let mut slowest = f64::MAX;
@@ -312,7 +314,13 @@ fn info() -> CarInfo {
         front: axle(1.25),
         rear: axle(-1.25),
         mass_height: 0.5,
+        length: 3.96,
+        width: 1.74,
         steering_lock: 0.5,
+        turning_grip: 9.4,
+        turning_grip_by_square: 0.0002,
+        locking_pedal: 0.735,
+        locking_pedal_by_square: 0.0,
         idle_speed: 90.0,
         speed_limit: 780.0,
         peak_torque: 200.0,

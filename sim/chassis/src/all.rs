@@ -78,6 +78,8 @@ pub struct ChassisParams {
     /// Mechanical trail in m, from caster.
     pub steering_trail: f64,
     pub steering_arm: f64,
+    /// The share of the rack's force that reaches the driver's hands: 1 without power steering. It moves no car.
+    pub steering_feel: f64,
     /// Force coefficients in N/(m/s)^2. Lift ones push down at the axles. `side_drag` is the drag of the
     /// car's flank, and gives the side force at small angles too.
     pub drag: f64,

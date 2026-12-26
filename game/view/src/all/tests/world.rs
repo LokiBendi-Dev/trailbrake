@@ -387,14 +387,17 @@ fn calipers_steer_and_do_not_turn() {
 /// In the cockpit, the road shows from 6 m ahead of the driver's eyes on.
 #[test]
 fn the_car_hides_little_of_the_road() {
-    let car = car();
-    let eyes = cabin::EYES - vec3(0.0, 0.0, car.mass_height);
-    let steepest = cabin::EYES.z / 6.0;
-    for vertex in &shape_of(&car, Part::Body).vertices {
-        let [x, y, z] = vertex.position;
-        let to = vec3(x as f64, y as f64, z as f64) - eyes;
-        if to.x > 0.2 && to.y.abs() < 0.5 * to.x {
-            assert!(-to.z / to.x > steepest);
+    // The road is seen from so many m ahead. Beside this share of the way ahead lies the pillar of a car with a roof, and
+    // above that share its roof. A racing car's bonnet is longer and higher.
+    for (car, from, side, up) in [(car(), 6.0, 0.5, f64::INFINITY), (racing_car(), 7.0, 0.3, 0.35)] {
+        let eyes = cabin::EYES - vec3(0.0, 0.0, car.mass_height);
+        let steepest = cabin::EYES.z / from;
+        for vertex in &outside_of(&car).vertices {
+            let [x, y, z] = vertex.position;
+            let to = vec3(x as f64, y as f64, z as f64) - eyes;
+            if to.x > 0.2 && to.y.abs() < side * to.x && to.z < up * to.x {
+                assert!(-to.z / to.x > steepest);
+            }
         }
     }
 }

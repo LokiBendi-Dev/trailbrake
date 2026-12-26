@@ -1,4 +1,4 @@
-//! Another drive than the session's, as an example of a page that shows one: the car of `--car` rolls off by itself.
+//! Another drive than the session's, as an example of a page that shows one: the session's car rolls off by itself.
 
 use super::{side, Shown, Step};
 use crate::bodywork::CarShapes;
@@ -66,7 +66,7 @@ impl Drive {
 impl Sample {
     pub(super) fn new(game: &Game) -> Sample {
         Sample {
-            making: Some(files::start_reading(&game.options.car, &game.models)),
+            making: Some(files::start_reading(game.options.garage.path(game.car()), &game.models)),
             track: game.painter.track().clone(),
             drive: None,
             car: None,

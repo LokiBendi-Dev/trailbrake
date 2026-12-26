@@ -41,7 +41,7 @@ const LONGEST_REPORT: f64 = 0.05;
 pub struct Steering {
     /// The most that the road wheels turn, in rad.
     pub lock: f64,
-    /// From the kingpin to the rack in m.
+    /// From the kingpin to the rack in m, times the share of the force that power steering leaves.
     pub arm: f64,
 }
 

@@ -29,7 +29,7 @@ pub use table::Rival;
 /// The number of a car's file, before any setup. Laps of cars with different numbers aren't compared.
 pub fn number_of_car(text: &str) -> u64 {
     // What a setup may change, and the setups that come with the car. They don't change the car without one.
-    tb_text::digest(text, &[("setup", ""), ("steady", ""), ("lively", "")])
+    tb_text::digest(text, &[("setup", ""), ("steady", ""), ("lively", ""), ("power_steering", "")])
 }
 
 /// The number of a track's file, without what a lap doesn't notice.

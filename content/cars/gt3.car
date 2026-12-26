@@ -1,0 +1,298 @@
+# A racing car of the GT3 class, our own invention: a front-engined coupé with a V8 and a wing, 1370 kg with its driver
+# and fuel. Units are m, kg, s, N, rad and rad/s, and g is 9.81. Of each value it says where it comes from:
+#   Source       published for a car of this class, which docs/GT3.md names
+#   Hand         a calculation from other values in this file
+#   Estimate     nothing was found. The class balances its cars by rules that change with each season, so there is no
+#                single right value either. Tuned by `simlab`, the lap and how it feels.
+
+[chassis]
+# Hand: about 1250 kg by the rules (source) and an estimated 120 kg for the driver and half a tank make 1370 kg. The
+# wheels, hubs, brakes and half the links are 2 * 42 + 2 * 46 = 176 kg of it.
+sprung_mass = 1194
+# Roll, pitch, yaw. Hand: a radius of gyration of 0.62 m in roll gives 459, since the body is wide and its heavy parts are
+# low. Yaw by the rule for compact cars, Izz = m a b: 1194 * 1.403 * 1.297 = 2173. Pitch is a
+# little less, since the body's width doesn't count.
+inertia = 460, 2000, 2170
+# Of the body at rest. Estimate: a dry sump lets the engine sit low. Hand: with the wheels' centres at 0.329 and 0.344 m,
+# the whole car's is (1194 * 0.43 + 84 * 0.329 + 92 * 0.344) / 1370 = 0.418.
+mass_height = 0.43
+# Estimate: 32 degrees at the road wheels, as in the roadster. Wide tyres may leave less room than that, but whoever catches
+# a slide needs it. Hand: a turning radius of 2.70 / tan(32) = 4.3 m at the rear axle.
+steering_lock = 0.5585
+# Estimate: less than a road car's, since a racing car has its front tyres at slip angles where that would scrub.
+ackermann = 0.30
+# Hand: 6 degrees of caster (estimate) at a wheel radius of 0.336 m: 0.336 * tan(6) = 0.035. The tyre's own trail adds.
+steering_trail = 0.035
+# From the kingpin axis to the tie rod. Estimate.
+steering_arm = 0.12
+# Estimate, in N/(m/s)^2: 1/2 * 1.225 * 0.52 * 2.2 m^2, where the wing has the most of what is above a road car's 0.35.
+drag = 0.70
+# Hand: a slide at 90 degrees, 1/2 * 1.225 * 0.9 * 4.7 m^2 of flank = 2.6.
+side_drag = 2.6
+# Estimate: the middle of the front is at 0.5 m, and the wing at 1.2 m pulls it up.
+drag_height = 0.55
+# Estimate: 9.2 kN at 250 km/h, 44% of it in front. Hand: 9200 / 69.44^2 = 1.908 in all, so 0.84 and 1.07. That is 69% of
+# the car's weight at this speed, and 11% at 100 km/h. It is a little further back than the mass, so the car gets calmer
+# as it gets faster.
+downforce_front = 0.84
+downforce_rear = 1.07
+
+[body]
+# What touches a wall, another car, or the ground. 4.70 m long and 2.03 m wide, between the cars of the class (source).
+# Hand: the overhangs are 0.95 m in front and 1.05 m behind, with the diffuser: 1.403 + 0.95 and -1.297 - 1.05.
+nose = 2.353
+tail = -2.347
+width = 2.03
+# Above the ground at rest. A real one has its splitter at 0.07 m, which bends or breaks on a kerb. Here nothing bends, and
+# the car would be thrown into the air, so this is where the chassis is. Kerbs are up to 0.05 m high.
+floor = 0.12
+# The bonnet and the boot. Estimate.
+deck = 0.86
+# Estimate: a coupé's roof, above the seats.
+roof = 1.22
+roof_position = -0.25
+roof_width = 1.15
+
+[power_steering]
+# The share of the rack's force that the driver feels. Cars of this class have power steering, and without it the force is
+# 2.45 times the roadster's, measured by `simlab`, so that a rim with a motor swings by itself. Hand: 1 / 2.45 = 0.4 makes
+# it as heavy as the roadster's.
+feel = 0.4
+
+[front_axle]
+# Hand: the front wheels carry (1194 * 1.297 / 2.70 + 84) * 9.81 = 6451 N, which is 3225 N each and 48% of the car, as
+# with an engine behind the front axle and the gearbox at the rear. The wheelbase is 1.403 + 1.297 = 2.70 (source: the
+# class goes from 2.51 to 2.92 m).
+position = 1.403
+# Hand: the car's 2.03 m, less a tyre of 0.30 m and 15 mm of bodywork on each side.
+track = 1.70
+# Estimate, at the wheel. A corner carries 286.8 kg of the body, so that is a ride frequency of sqrt(115000 / 286.8) / 2 pi
+# = 3.2 Hz, where cars with downforce have 3 to 5. At 250 km/h the air presses it down by 2025 / 115000 = 18 mm.
+spring = 115000
+# Hand: critical is 2 * sqrt(115000 * 286.8) = 11486. Bump takes 0.5 of it, and rebound 0.8, as in the roadster.
+bump_damping = 5740
+rebound_damping = 9190
+# Estimate. Roll stiffness, by hand: springs 115000 * 1.70^2 / 2 = 166200 and bar 45000 * 1.70^2 = 130100 N m/rad here,
+# and 183500 + 42300 at the rear. That is 522100 in all, 57% of it in front.
+anti_roll = 45000
+# Hand: braking at 2 g from full speed moves 1.6 kN more than that onto each front wheel, 14 mm, with 18 mm from the air
+# before. That leaves 18 mm for bumps, and 70 mm below the floor.
+bump_travel = 0.05
+# Hand: the spring's static deflection is 286.8 * 9.81 / 115000 = 24.5 mm. At the stop, a wheel still hangs on the spring.
+droop_travel = 0.024
+# As stiff as the tyre.
+stop_stiffness = 300000
+# Estimate: low, for little jacking, and lower than at the rear.
+roll_centre = 0.03
+# Hand: with 70% of the brakes in front, that is 0.70 * 0.05 * 2.70 / 0.418 = 23% anti-dive. Estimate.
+brake_slope = 0.05
+# The wheel moves back over a bump. Estimate, as in the roadster.
+drive_slope = -0.04
+# Estimate: 10 kg of rim, 12 kg of tyre, 12 kg of disc and caliper, and 8 kg for the hub and half the links.
+unsprung_mass = 42
+# Source: the usual slick of the class is a 30/68-18, which is 680 mm high and 300 mm wide.
+tyre_radius = 0.340
+tyre_width = 0.30
+# Estimate: a stiffer carcass than a road tyre's. Hand: it sinks by 3225 / 300000 = 10.8 mm, and the wheel hops at
+# sqrt((300000 + 115000) / 42) / 2 pi = 15.8 Hz.
+tyre_stiffness = 300000
+# Hand: 6% of the wheel's critical 2 * sqrt(415000 * 42) = 8350.
+tyre_damping = 500
+# Estimate: -3 degrees at rest, and 0.23 degrees more per cm of bump.
+camber = -0.03 : -0.0404, 0 : -0.0524, 0.05 : -0.0724
+# None at rest, and a little toe-out in bump, as in the roadster.
+toe = -0.03 : 0.0004, 0 : 0, 0.05 : -0.0008
+
+[rear_axle]
+# Hand: (1194 * 1.403 / 2.70 + 92) * 9.81 = 6989 N, which is 3495 N on each wheel.
+position = -1.297
+# Hand: 2.03 m less a tyre of 0.31 m and 20 mm on each side.
+track = 1.68
+# Estimate: 3.3 Hz with 310.2 kg on a corner. At 250 km/h the air presses it down by 2580 / 130000 = 20 mm.
+spring = 130000
+# Hand: critical is 2 * sqrt(130000 * 310.2) = 12701. Again 0.5 and 0.8 of it.
+bump_damping = 6350
+rebound_damping = 10160
+# Estimate. See the front one.
+anti_roll = 15000
+bump_travel = 0.05
+# Hand: the static deflection is 310.2 * 9.81 / 130000 = 23.4 mm.
+droop_travel = 0.023
+stop_stiffness = 300000
+# Estimate: higher than in front, as is usual, so the roll axis rises to the rear.
+roll_centre = 0.07
+# Hand: 0.30 * 0.10 * 2.70 / 0.418 = 19% anti-lift under braking. Estimate.
+brake_slope = 0.10
+# Hand: 0.030 * 2.70 / 0.418 = 19% anti-squat. Estimate.
+drive_slope = 0.030
+# Estimate: the driveshafts and the wider wheels add 4 kg.
+unsprung_mass = 46
+# Source: a 31/71-18, which is 710 mm high and 310 mm wide.
+tyre_radius = 0.355
+tyre_width = 0.31
+# Hand: it sinks by 3495 / 320000 = 10.9 mm.
+tyre_stiffness = 320000
+# Hand: 6% of 2 * sqrt(450000 * 46) = 9099.
+tyre_damping = 545
+# Estimate: -2 degrees at rest, less than in front for traction.
+camber = -0.03 : -0.0229, 0 : -0.0349, 0.05 : -0.0549
+# Estimate: 0.1 degrees of toe-in at rest, and a little more in bump. Both steady the rear.
+toe = -0.03 : 0.0012, 0 : 0.0017, 0.05 : 0.0025
+
+[powertrain]
+cylinders = 8
+# 405 kW at 7000 rpm and 600 N m at 5500 (source: 404 kW and 650 N m, or 416 kW). Hand: 405000 / 733.0 = 552.5 N m. The
+# points are at 0, 1000, 2000, 3000, 4000, 5500, 7000, 7500, 7800 and 8200 rpm. At 7800 the power is down to 392 kW.
+torque = 0 : 200, 104.7 : 340, 209.4 : 440, 314.2 : 510, 418.9 : 560, 576.0 : 600, 733.0 : 552.5, 785.4 : 510, 816.8 : 480, 858.7 : 400
+# Hand: friction and pumping of 6.2 litres. A mean pressure of 0.75 bar at idle is 37 N m, and 2.9 bar at 7800 rpm is 143.
+engine_braking = 0 : 30, 157.1 : 37, 418.9 : 80, 816.8 : 143
+# Estimate: a crankshaft of 6.2 litres with a racing flywheel and a small clutch of several plates.
+engine_inertia = 0.16
+# Estimate: 1500 rpm, since such a clutch and flywheel don't like less.
+idle_speed = 157.1
+# Estimate: 7800 rpm.
+speed_limit = 816.8
+# Hand: 1.5 times the engine's peak torque.
+clutch_capacity = 900
+# Six gears (source). Hand: the rear tyre rolls on 0.355 - 0.0109 / 3 = 0.351 m, so 7800 rpm are 103, 138, 173, 208, 245
+# and 291 km/h. First pulls 600 * 2.71 * 3.7 * 0.92 / 0.351 = 15.8 kN, a little more than the rear tyres hold. Top speed:
+# 0.92 * 393 kW is 0.70 v^3 + 370 v at v = 77.5 m/s = 279 km/h, at 7480 rpm in sixth.
+gear_ratios = 2.71, 2.02, 1.61, 1.34, 1.14, 0.96
+reverse_ratio = 2.60
+final_ratio = 3.7
+# As in the roadster. Straight-cut gears lose a little less, and the oil of a racing gearbox a little more.
+efficiency = 0.92
+# Estimate: a sequential gearbox with an ignition cut and paddles.
+shift_time = 0.06
+# Estimate: a plate differential of a racing car. Hand: it pulls 100 / 0.351 = 285 N more on one side.
+differential_preload = 100
+differential_ramp = 0.40
+# On a lifted throttle it locks less, as in the roadster, so the car still turns when the driver lifts.
+differential_coast_ramp = 0.25
+# Hand: at 250 km/h the car carries 13440 + 9200 = 22640 N, and all four wheels lock at 1.5 times that, which takes
+# 1.5 * 22640 * 0.344 = 11700 N m. The rest is margin.
+brake_torque = 14000
+# Hand: at 1.5 g from rest the front carries 0.48 + 1.5 * 0.418 / 2.70 = 71% of the weight.
+brake_bias = 0.70
+# Hand: 22 kg of rim and tyre at a radius of gyration of 0.27 m are 1.6, and the disc is 0.2.
+wheel_inertia = 1.8
+
+[front_tyre]
+# A slick. Estimate: 1.5 times the load, less as the load grows. The load that it is measured at is between those of the
+# axles, 3225 and 3495 N.
+grip_forward = 1.55
+grip_left = 1.50
+load_sensitivity = 0.08
+nominal_load = 3400
+# Estimate: stiffer than a road tyre. The most forward force comes at a slip ratio of 0.10.
+stiffness_forward = 38
+# Estimate: 26 * 3225 N is 83.9 kN/rad, or 1460 N per degree. The most lateral force comes at 7.4 degrees.
+stiffness_left = 26
+# The shapes are the roadster's, so the car lets go as gently. A slick's peak may be sharper, but one wants to catch it.
+shape_forward = 1.6
+shape_left = 1.35
+curvature_forward = 0.1
+curvature_left = -1.0
+# A twenty-sixth of what a slip angle does. Estimate.
+camber_thrust = 1.0
+# Hand: a quarter of a contact patch that is 0.12 m long.
+trail = 0.03
+# Hand: half the radius forward, and 1.5 times the radius to the side, as in the roadster.
+relaxation_forward = 0.17
+relaxation_left = 0.51
+# Estimate: a little more than a road tyre's, since a wide slick gives more.
+rolling_resistance = 0.015
+
+[rear_tyre]
+# As in front, but 10 mm wider and on a wider rim: more grip and more cornering stiffness, so the car understeers a little
+# before the suspension adds its part. Estimate: 8% more grip, since with 3% nobody caught a slide out of a slow bend
+# without traction control, as `game/input/lab` shows. It costs no time on a lap.
+grip_forward = 1.66
+grip_left = 1.62
+load_sensitivity = 0.08
+nominal_load = 3400
+stiffness_forward = 38
+stiffness_left = 29
+shape_forward = 1.6
+shape_left = 1.35
+curvature_forward = 0.1
+curvature_left = -1.0
+camber_thrust = 1.0
+trail = 0.03
+relaxation_forward = 0.18
+relaxation_left = 0.53
+rolling_resistance = 0.015
+
+# How the slicks warm, cool and wear, all four alike, by the roadster's model. All of it is an estimate, tuned so that a
+# clean lap at the limit keeps the treads where they have their full grip: they start at 75 degrees, and after three laps
+# they are between 69 and 97.
+[tyre_heat]
+# Warmed by blankets before the start.
+start_surface = 75
+start_core = 75
+# In J/K. Hand: 2.18 m around, 0.30 m wide and 2.1 mm thick, without grooves: 1.65 kg at 1600 J/kgK.
+surface_capacity = 2600
+# Hand: about 11 kg of rubber, steel and air at 1600 J/kgK.
+core_capacity = 17500
+# In W/K. Hand: 380 W/m^2K on 0.65 m^2 of tread, where the roadster has 250. A slick has less rubber above its carcass.
+conduction = 250
+# The roadster has 0.5, and West and Limebeer 0.49 to 0.68. With the values of a road tyre, these treads would settle at 50
+# degrees: a slick makes less heat, since it slides less.
+heat_share = 0.7
+# In m^2. Hand: a third of the tread, 2.18 m around and 0.30 m wide. The rest is hidden in the arches.
+air_area = 0.22
+# A fifth of what West and Limebeer have. The road is still warm from the car's front tyres and the racing line.
+road_conduction = 180
+# The best range is what other simulations are said to use, 65 to 80 or 70 to 95. The cold end is milder than real slicks
+# are said to be, by choice: on tyres from the box, the first bends are for care and not for luck.
+grip = 20 : 0.82, 45 : 0.92, 70 : 1, 100 : 1, 120 : 0.94, 145 : 0.84, 180 : 0.65
+
+[tyre_wear]
+# In J of sliding. A clean lap takes 660 kJ of a tyre, so a set lasts about 220 laps, as the roadster's does. Real slicks
+# are changed after 30 to 60 laps, but wear is there to be seen, until there are pit stops.
+energy = 150e6
+# Above this temperature a tyre wears faster, and twice as fast 20 degrees further up.
+heat = 100
+span = 20
+grip = 0 : 1, 0.5 : 0.98, 1 : 0.92
+
+# ABS and traction control, by the slip ratio that they allow, as in the roadster. Tuned with `simlab abs` and
+# `simlab traction`.
+[abs]
+slip = 0.08
+slip_turning = 0.045
+
+[traction_control]
+slip = 0.12
+# With 0.07 it takes 0.8 s of a lap, and with 0.10 a quarter of a second.
+slip_turning = 0.11
+
+# What a player may change, as in the roadster's file: least, most and step. The car has a wide margin: braking into a bend,
+# it only spins beyond 185 km/h.
+[setup]
+front_axle.anti_roll = 25000, 65000, 5000
+rear_axle.anti_roll = 5000, 25000, 2500
+front_axle.spring = 95000, 135000, 5000
+rear_axle.spring = 110000, 150000, 5000
+powertrain.differential_ramp = 0.20, 0.60, 0.05
+powertrain.differential_coast_ramp = 0.05, 0.50, 0.05
+powertrain.brake_bias = 0.67, 0.74, 0.01
+powertrain.final_ratio = 3.4, 4.0, 0.1
+# This car has 0.514. The limits are where a slide in second gear, without traction control, can still be caught within
+# 0.15 s, and where the car spins from 145 km/h downhill. The weights are the roadster's.
+limits = 0.465, 0.47, 0.45, 0.06
+
+# 0.4 s a lap slower than the car as it is.
+[steady]
+front_axle.anti_roll = 55000
+rear_axle.anti_roll = 10000
+powertrain.differential_coast_ramp = 0.40
+powertrain.brake_bias = 0.71
+
+# 0.7 s a lap quicker.
+[lively]
+front_axle.anti_roll = 30000
+rear_axle.anti_roll = 22500
+powertrain.differential_ramp = 0.25
+powertrain.differential_coast_ramp = 0.35
+powertrain.brake_bias = 0.71

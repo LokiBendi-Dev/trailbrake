@@ -92,6 +92,7 @@ pub(super) fn build_of(car: &super::Car) -> Build {
         wheel_inertia: drive.wheel_inertia,
         mass,
         drag: car.chassis.drag,
+        turning_grip: super::info::turning_grip(car),
         brake_torque: [
             0.5 * drive.brake_torque * drive.brake_bias,
             0.5 * drive.brake_torque * (1.0 - drive.brake_bias),

@@ -7,7 +7,7 @@ use tb_types::{Road, Segment, DT};
 
 use crate::along::beside;
 use crate::field::{field, Kerb, HALF_WIDTH};
-use crate::pedals::is_short;
+use crate::pedals::{is_short, LONGER};
 use crate::report::Report;
 use crate::trip::{pedals, Line, Trip};
 use crate::{KMH, RIBS, SHAPES};
@@ -38,6 +38,6 @@ pub fn controls(car: &Car, report: &mut Report) {
     report.holds("time on a kerb", middle == 0.0 && side == 1.0, &detail);
 
     // In m: on ribs, on a smooth kerb and with locked wheels.
-    let is_met = is_short(111.0, 100.0, 150.0) && !is_short(113.0, 100.0, 150.0) && !is_short(105.0, 100.0, 104.0);
+    let is_met = is_short(111.0, 100.0, 150.0, LONGER) && !is_short(113.0, 100.0, 150.0, LONGER) && !is_short(105.0, 100.0, 104.0, LONGER);
     report.holds("stops", is_met, "13% longer than on a smooth kerb is too long, and so is one longer than with locked wheels");
 }

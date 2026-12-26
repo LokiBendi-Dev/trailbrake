@@ -212,8 +212,10 @@ fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Prac
             (least, most) = (least.min(sample.get(channel)), most.max(sample.get(channel)));
         }
     }
-    let text = format!("{least:.1} to {most:.1} C, between {} and {}", TREADS.0, TREADS.1);
-    report.holds("treads in the flying laps", least >= TREADS.0 && most <= TREADS.1, &text);
+    // Slicks grip best from 70 to 100 degrees, and lose 3% at 110.
+    let (from, to) = (garage::expected(car, TREADS.0, 65.0), garage::expected(car, TREADS.1, 115.0));
+    let text = format!("{least:.1} to {most:.1} C, between {from} and {to}");
+    report.holds("treads in the flying laps", least >= from && most <= to, &text);
     let mut worn = 0.0;
     if let (Some(first), Some(last)) = (flying.first(), flying.last()) {
         for channel in [Channel::Wear0, Channel::Wear1, Channel::Wear2, Channel::Wear3] {
@@ -225,8 +227,13 @@ fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Prac
 
     let cooler = drive(&cold, layout, &practised.limits, plan, &Orders::plain(2, plan));
     let lost = time(&cooler, 0) - time(&warm, 0);
-    let is_met = cooler.fault.is_none() && clean(&cooler) == 2 && (COLD_START.0..=COLD_START.1).contains(&lost);
-    let text = format!("{} of 2 laps clean, and the first {lost:+.3} s, between {} and {} s", clean(&cooler), COLD_START.0, COLD_START.1);
+    // Slicks as cold as the air have nearly a fifth less grip, and a driver whose plan doesn't know that runs wide in the
+    // first lap. The game never starts on such: blankets warm them to 75 degrees.
+    let (from, to) = (garage::expected(car, COLD_START.0, 2.0), garage::expected(car, COLD_START.1, 6.0));
+    let needed = garage::expected(car, 2.0, 1.0) as usize;
+    let is_last_clean = cooler.laps.last().is_some_and(is_clean);
+    let is_met = cooler.fault.is_none() && cooler.laps.len() == 2 && clean(&cooler) >= needed && is_last_clean && (from..=to).contains(&lost);
+    let text = format!("{} of 2 laps clean, {needed} needed, and the first {lost:+.3} s, between {from} and {to} s", clean(&cooler));
     report.holds("from cold tyres", is_met, &text);
 }
 

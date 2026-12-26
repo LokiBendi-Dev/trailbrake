@@ -2,7 +2,7 @@
 
 use crate::bicycle::{Bicycle, rise_time};
 use crate::drive::{Driver, Run, cruising_gear, rolling, speed, yaw_rate};
-use crate::estimate::{Estimate, GRAVITY};
+use crate::estimate::{Estimate, GRAVITY, KMH};
 use crate::report::{Report, shown};
 use sim::Car;
 use tb_types::{DT, Plane};
@@ -117,7 +117,7 @@ pub const RADIUS: f64 = 50.0;
 pub struct Circle {
     /// The most lateral acceleration while the car was still on the circle, to 2% of its radius.
     pub peak: f64,
-    /// Of the road wheels in rad, when the lateral acceleration first got to 8 m/s^2.
+    /// Of the road wheels in rad, when the lateral acceleration first got to `firm_turn`.
     steering: f64,
 }
 
@@ -133,21 +133,52 @@ pub fn skidpad(car: &Car, report: &mut Report) {
     let stiffer = circle(&stiff, report);
     report.of("Skidpad").within_percent("peak with a stiffer front bar", stiffer.peak, Bicycle::of(&stiff).peak(RADIUS), 5.0, "m/s^2");
     report.at_most("the same, against the car as it is", stiffer.peak, seen.peak, "m/s^2");
-    report.of("Skidpad").at_least("steering at 8 m/s^2, stiffer front bar", stiffer.steering, seen.steering, "rad");
+    report.of("Skidpad").at_least(&format!("steering at {:.0} m/s^2, stiffer front bar", firm_turn(car)), stiffer.steering, seen.steering, "rad");
+    // Live slicks get too hot in half a minute of it.
+    if garage::is_racing(car) && car.held.is_some() {
+        fast_circles(car, report);
+    }
 }
 
-/// Speeds up by 0.05 m/s each second and steers so that the path stays on the circle, until it can't.
+/// In m/s^2: where the car runs wide by its balance and not yet by its limit, at five sixths of what it holds.
+fn firm_turn(car: &Car) -> f64 {
+    garage::expected(car, 8.0, 11.0)
+}
+
+/// What a car with downforce holds in fast bends, each of them as tight as it can just take at that speed.
+fn fast_circles(car: &Car, report: &mut Report) {
+    report.title("skidpad: with downforce, wider circles");
+    let bicycle = Bicycle::of(car);
+    for kmh in [100.0, 150.0, 200.0, 250.0] {
+        let speed = kmh * KMH;
+        let mut radius = speed * speed / (1.5 * GRAVITY);
+        for _ in 0..20 {
+            radius = speed * speed / bicycle.peak(radius);
+        }
+        let seen = circle_of(car, radius, 0.92 * speed, 0.1, 0.2 * speed / 0.1, report);
+        let name = format!("peak at {kmh:.0} km/h, on {radius:.0} m");
+        report.of("Skidpad").within_percent(&name, seen.peak, speed * speed / radius, 5.0, "m/s^2");
+    }
+}
+
+/// On `RADIUS`.
 pub fn circle(car: &Car, report: &mut Report) -> Circle {
-    let start = 18.0;
+    circle_of(car, RADIUS, 18.0, 0.05, 250.0, report)
+}
+
+/// Speeds up from `start` by `gain` in m/s each second and steers so that the path stays on the circle, until it can't, or
+/// for `longest` seconds.
+fn circle_of(car: &Car, radius: f64, start: f64, gain: f64, longest: f64, report: &mut Report) -> Circle {
     let wheelbase = Estimate::of(car).wheelbase;
+    let firm = firm_turn(car);
     let mut run = Run::new(car, Plane::FLAT, rolling(car, start, cruising_gear(car, start)));
     let driver = Driver::new(car);
     let mut seen = Circle { peak: 0.0, steering: f64::NAN };
     let (mut angle, mut turning, mut curvature) = (0.0, 0.0, 0.0);
-    while run.seconds() < 150.0 {
+    while run.seconds() < longest {
         let input = driver.input(
             angle / car.chassis.steering_lock,
-            driver.hold(&run.state, start + 0.05 * run.seconds()),
+            driver.hold(&run.state, start + gain * run.seconds()),
             0.0,
         );
         if !run.step(&input) {
@@ -157,15 +188,15 @@ pub fn circle(car: &Car, report: &mut Report) -> Circle {
         // Averaged over a quarter of a second.
         turning += (now * rate - turning) * 4.0 * DT;
         curvature += (rate / now - curvature) * 4.0 * DT;
-        angle += 6.0 * wheelbase * (1.0 / RADIUS - rate / now) * DT;
+        angle += 6.0 * wheelbase * (1.0 / radius - rate / now) * DT;
         if run.seconds() < 5.0 {
             continue;
         }
-        if curvature * RADIUS < 0.98 {
+        if curvature * radius < 0.98 {
             break;
         }
         seen.peak = seen.peak.max(turning);
-        if turning >= 8.0 && seen.steering.is_nan() {
+        if turning >= firm && seen.steering.is_nan() {
             seen.steering = angle;
         }
     }

@@ -10,7 +10,7 @@ use super::profile::{profile, Profile, Spot};
 /// How a driver drives.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Style {
-    /// From the middle of the car to the edge of the asphalt in m, at least.
+    /// From the car's side to the edge of the asphalt in m, at least.
     pub margin: f64,
     /// The share of the tyres' grip that the plan uses.
     pub grip: f64,
@@ -22,9 +22,14 @@ pub struct Style {
 
 impl Style {
     /// At the limit, with both wheels of a side on the asphalt.
-    pub const FAST: Style = Style { margin: 1.15, grip: 1.0, rounds: 6, uses_kerbs: false };
+    pub const FAST: Style = Style { margin: 0.28, grip: 1.0, rounds: 6, uses_kerbs: false };
     /// The same, but with the kerbs as a part of the road.
     pub const KERBS: Style = Style { uses_kerbs: true, ..Style::FAST };
+
+    /// The margin from the middle of the car on, in m.
+    pub fn from_middle(&self, limits: &Limits) -> f64 {
+        0.5 * limits.width + self.margin
+    }
 }
 
 /// One place on the line.
@@ -58,7 +63,7 @@ pub struct Plan {
 
 impl Plan {
     pub fn new(course: &Course, limits: &Limits, style: &Style) -> Plan {
-        let mut offsets = racing_line(course, style.margin);
+        let mut offsets = racing_line(course, style.from_middle(limits));
         quicken(course, limits, style, &mut offsets);
         Plan::along(course, limits, &offsets, style.grip)
     }
@@ -182,7 +187,7 @@ fn quicken(course: &Course, limits: &Limits, style: &Style, offsets: &mut [f64])
     let count = stations.len();
     let mut rooms: Vec<Room> = Vec::with_capacity(count);
     for station in stations {
-        rooms.push(room(station, style.margin));
+        rooms.push(room(station, style.from_middle(limits)));
     }
     let mut points = points_of(course, offsets);
     let mut spots = spots_of(stations, &points, style.grip);

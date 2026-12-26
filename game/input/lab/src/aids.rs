@@ -1,6 +1,6 @@
 //! What a driver with ABS and traction control does and feels. The other manoeuvres have a car without them.
 
-use crate::bench::{Bench, KMH};
+use crate::bench::{pedal, Bench, KMH};
 use crate::driver::moved;
 use crate::report::{Report, name_of};
 use crate::road::{TestRoad, GRASS, GRAVEL};
@@ -10,11 +10,16 @@ use tb_types::{Aids, Source, Surface, DT};
 const ABS: Aids = Aids { has_abs: true, has_traction_control: false };
 const DAMP: Surface = Surface { grip: 0.75, ..Surface::ASPHALT };
 
+/// A slip ratio that no wheel has which still turns well.
+const LOCKS: f64 = -0.45;
+
 struct Stop {
     /// From 100 km/h to rest, in m.
     distance: f64,
     /// The slip ratio that is furthest below 0, above a walking pace.
     drag: f64,
+    /// For how long a wheel slipped by more than `LOCKS`, in s.
+    locked: f64,
     /// Of the pedal just before the car stood.
     pedal: f64,
     /// The furthest that the pedal moved in one tick, up and down.
@@ -29,7 +34,7 @@ fn stop(car: &Car, road: TestRoad, source: Source, first: Aids, switched: f64, s
     // Wheels that brake below their limit slip a little, and the control unit takes that for a slower car. After a second
     // of it ABS lets go at 11 km/h, instead of at 7.
     let slowest = if switched > 0.0 { 3.5 } else { 3.0 };
-    let mut result = Stop { distance: 0.0, drag: 0.0, pedal: 0.0, rise: 0.0, fall: 0.0, has_fault: false };
+    let mut result = Stop { distance: 0.0, drag: 0.0, locked: 0.0, pedal: 0.0, rise: 0.0, fall: 0.0, has_fault: false };
     while bench.look().speed > 0.1 && bench.seconds() < 20.0 {
         bench.raw.aids = if bench.seconds() < switched { first } else { second };
         bench.raw.brake = if source == Source::Gamepad { moved(bench.raw.brake, 1.0) } else { 1.0 };
@@ -37,7 +42,9 @@ fn stop(car: &Car, road: TestRoad, source: Source, first: Aids, switched: f64, s
         bench.step();
         let now = bench.look();
         if now.speed > slowest {
-            result.drag = result.drag.min(now.front_drag).min(now.rear_drag);
+            let drag = now.front_drag.min(now.rear_drag);
+            result.drag = result.drag.min(drag);
+            result.locked += if drag > LOCKS { 0.0 } else { DT };
         }
         result.pedal = bench.control.brake;
         result.rise = result.rise.max(result.pedal - before);
@@ -72,7 +79,7 @@ pub fn keys(car: &Car, report: &mut Report) {
                 name_of(source), seen.distance, seen.drag, seen.pedal,
             ));
             let label = format!("{name} {}", name_of(source).trim_end());
-            report.check(!seen.has_fault && seen.drag > -0.45, &format!("{label}: ABS keeps every wheel turning"));
+            report.check(!seen.has_fault && seen.drag > LOCKS, &format!("{label}: ABS keeps every wheel turning"));
             report.check(share < LONGER && seen.pedal == 1.0, &format!("{label}: all the way down, and stops as well"));
         }
     }
@@ -81,7 +88,7 @@ pub fn keys(car: &Car, report: &mut Report) {
     report.check(with.distance < 0.95 * without.distance, "a key stops the car sooner with ABS than without");
 
     report.line("  switched after 1 s, a key  distance m  lowest slip ratio  pedal at the end  most per tick up  down");
-    for (name, first, second, last) in [("off", ABS, Aids::NONE, 0.66), ("on ", Aids::NONE, ABS, 1.0)] {
+    for (name, first, second, last) in [("off", ABS, Aids::NONE, pedal(car, 0.9, 0.0)), ("on ", Aids::NONE, ABS, 1.0)] {
         let seen = stop(car, TestRoad::FLAT, Source::Keyboard, first, 1.0, second);
         report.line(&format!(
             "  {name}  {:33.1}  {:17.2}  {:16.2}  {:16.4}  {:4.4}",
@@ -90,8 +97,11 @@ pub fn keys(car: &Car, report: &mut Report) {
         // With ABS 4 per s down, and always 6 per s up, which are the rates of a key.
         let is_even = seen.rise < 4.001 * DT && seen.fall < 6.001 * DT;
         report.check(is_even, &format!("ABS switched {}: the pedal doesn't jump", name.trim_end()));
-        let ends = (seen.pedal - last).abs() < 0.001 && seen.drag > -0.45;
-        report.check(ends, &format!("ABS switched {}: no wheel locks, and the pedal ends at {last}", name.trim_end()));
+        // Brakes that could lock the wheels twice over do so before the key has come back to where they turn again.
+        let longest = garage::expected(car, 0.0, 0.25);
+        let ends = (seen.pedal - last).abs() < 0.001 && seen.locked <= longest;
+        let label = format!("ABS switched {}: wheels locked for {:.2} s, and the pedal ends at {last:.2}", name.trim_end(), seen.locked);
+        report.check(ends, &label);
     }
 }
 
@@ -115,7 +125,9 @@ pub fn rumble(car: &Car, report: &mut Report) {
     const BEGIN: f64 = 0.5;
     const END: f64 = 2.0;
     const PULSE: f64 = 0.7;
-    report.title("aided: the motors with ABS and traction control, by frames per second, from 0.5 to 2 s");
+    // The slower speed in m/s at which ABS lets go, and a little more.
+    const NEARLY: f64 = 4.0;
+    report.title("aided: the motors with ABS and traction control, by frames per second, from 0.5 to 2 s or the end of a stop");
     report.line("  what                       frames/s  pulses/s  low motor: most between them   high motor: most");
     let row = |name, road, kmh, throttle, brake| {
         let (gear, stick, is_pulsing, between, high) = (3, 0.0, brake > 0.8, 0.0, (0.0, 0.0));
@@ -124,7 +136,7 @@ pub fn rumble(car: &Car, report: &mut Report) {
     let (flat, damp, gravel) = (TestRoad::FLAT, TestRoad::of(DAMP), TestRoad::of(GRAVEL));
     let rows = [
         row("the full brake         ", flat, 100.0, 0.0, 1.0),
-        row("braking below the limit", flat, 100.0, 0.0, 0.6),
+        row("braking below the limit", flat, 100.0, 0.0, pedal(car, 0.8, 100.0 * KMH)),
         row("the brake, damp        ", damp, 100.0, 0.0, 1.0),
         Feel { between: 0.35, high: (0.1, 0.4), ..row("the brake, in gravel   ", gravel, 100.0, 0.0, 1.0) },
         Feel { gear: 1, high: (0.3, 0.35), ..row("driving off, damp      ", damp, 1.0, 1.0, 0.0) },
@@ -136,7 +148,7 @@ pub fn rumble(car: &Car, report: &mut Report) {
             let mut bench = Bench::on(car, road, Source::Gamepad, kmh * KMH, gear);
             bench.raw.aids = Aids::ALL;
             let (mut count, mut before, mut rest, mut most_high, mut next) = (0.0, 0.0, 0.0_f64, 0.0_f64, BEGIN);
-            while bench.seconds() < END {
+            while bench.seconds() < END && (brake == 0.0 || bench.look().speed > NEARLY) {
                 bench.raw.steering = moved(bench.raw.steering, stick);
                 bench.raw.throttle = moved(bench.raw.throttle, throttle);
                 bench.raw.brake = moved(bench.raw.brake, brake);
@@ -154,7 +166,7 @@ pub fn rumble(car: &Car, report: &mut Report) {
                     most_high = most_high.max(now_high);
                 }
             }
-            let pulses = count / (END - BEGIN);
+            let pulses = count / (bench.seconds() - BEGIN);
             report.line(&format!("  {name}  {frames_per_second:8.0}  {pulses:8.1}  {rest:28.2}  {most_high:17.2}"));
             let fits = if is_pulsing { pulses > 11.0 && pulses < 13.0 } else { count == 0.0 };
             let is_clear = rest <= between && most_high >= high.0 && most_high <= high.1;

@@ -81,7 +81,7 @@ pub fn laps(car: &Car, car_text: &str, report: &mut Report) {
         let Centre { position, forward, left, width_left, width_right, .. } = track.centre(distance);
         Station { distance, position, forward, left, width_left, width_right }
     });
-    let line = PractisedLine::read(&read("content/tracks/falkenbruch.line"), &Origin::of(&track_text, car_text), &course);
+    let line = PractisedLine::read(&read("content/tracks/falkenbruch.line"), &Origin::of(&track_text, car_text), &course, limits.width);
     let plan = line.unwrap_or_else(|error| panic!("the practised line: {error}")).plan(&course, &limits, 1.0);
 
     let alone = drive(car, &track, &plan, &limits, None);

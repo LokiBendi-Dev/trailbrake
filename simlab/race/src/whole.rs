@@ -39,6 +39,12 @@ impl Ring {
     pub fn car(&self) -> sim::Car {
         car_file::parse_car(self.files.car.text()).unwrap()
     }
+
+    /// In m.
+    pub fn car_length(&self) -> f64 {
+        let body = self.car().body;
+        body.nose - body.tail
+    }
 }
 
 pub fn files(track: &str, car: &str, line: FileHash) -> Result<CircuitFiles, String> {

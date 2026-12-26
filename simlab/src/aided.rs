@@ -75,6 +75,8 @@ pub struct Trip<'a, R> {
     /// From y = 0 in m.
     pub aside: f64,
     radius: [f64; 2],
+    /// The hardest turn that its driver steers for, in m/s^2: nearly what the tyres hold, which is more for slicks.
+    firm: f64,
 }
 
 impl<'a, R: Road> Trip<'a, R> {
@@ -96,6 +98,7 @@ impl<'a, R: Road> Trip<'a, R> {
             turned: 0.0,
             aside: 0.0,
             radius: [estimate.front_radius, estimate.rear_radius],
+            firm: garage::expected(car, 9.0, 13.0),
         }
     }
 
@@ -176,7 +179,7 @@ impl<'a, R: Road> Trip<'a, R> {
         // The way goes from 0 to pi, so this can jump by a full turn only for a car that goes backwards.
         let error = elementary::atan2(velocity.y, velocity.x) - at.way;
         let near = (0.7 * speed).max(4.0);
-        let most = 9.0 / (speed * speed);
+        let most = self.firm / (speed * speed);
         let wanted = clamp(at.curvature - 2.0 * (at.off + near * error) / (near * near), -most, most);
         let chassis = &self.car.chassis;
         let wheelbase = chassis.front.position - chassis.rear.position;

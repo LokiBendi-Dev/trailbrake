@@ -475,7 +475,7 @@ fn each_keeps_to_its_side() {
         };
         sides(&circuit, &own)
     };
-    let half = 0.5 * WIDTH + 0.3;
+    let half = 0.5 * circuit.form.width + 0.3;
     let is = |found: (f64, f64), low: f64, high: f64| {
         (found.0 - low).abs() < 1e-9 && (found.1 - high).abs() < 1e-9
     };
@@ -525,7 +525,7 @@ fn sliding_cars() {
     let sliding = Sight { speed: 20.0, slides: true, ..standing(100.0, 1.0) };
     let future = Future::guess(0, &circuit, &caps, &sliding);
     assert!(future.at(5.0).2 == 0.0 && future.offset == [1.0; STEPS + 1], "{future:?}");
-    assert!((future.way[STEPS] - 40.0).abs() < 3.0 && (2.0 * future.wide - (LENGTH - WIDTH)).abs() < 1e-9);
+    assert!((future.way[STEPS] - 40.0).abs() < 3.0 && (2.0 * future.wide - (circuit.form.length - circuit.form.width)).abs() < 1e-9);
     // Whatever its driver says, the others go by what they see.
     let mut contest = Contest::new(&circuit, &start(&[0.9], 1)).unwrap();
     for _ in 0..10_000 {
@@ -617,17 +617,40 @@ fn shares_vary_a_little() {
     assert!(found[0] != found[1]);
 }
 
+/// Every number that the opponents reckon with is their car's.
+#[test]
+fn a_larger_car_with_better_brakes_has_its_own_form() {
+    let own = car();
+    let mut other = own.clone();
+    (other.body.nose, other.body.width) = (own.body.nose + 0.7, own.body.width + 0.3);
+    for tyre in [&mut other.front_tyre, &mut other.rear_tyre] {
+        (tyre.grip_forward, tyre.grip_left) = (1.5, 1.5);
+    }
+    (other.chassis.downforce_front, other.chassis.downforce_rear) = (0.4, 0.6);
+    let track = || Arc::new(track::parse_track(include_str!("tests/reference.track")).unwrap());
+    let circuits = [own, other].map(|car| Circuit::unpractised(track(), &car));
+    let [a, b] = [&circuits[0].form, &circuits[1].form];
+    assert!((b.length - a.length - 0.7).abs() < 1e-9 && (b.width - a.width - 0.3).abs() < 1e-9);
+    assert!(b.follows > 1.2 * a.follows && b.gentle > 1.2 * a.gentle && b.hardest - b.follows > a.hardest - a.follows + 1.0);
+    // It keeps its sides as far from the edges and from the others.
+    let ((right, left), (its_right, its_left)) = (circuits[0].room(0), circuits[1].room(0));
+    assert!((its_right - right - 0.15).abs() < 1e-9 && (left - its_left - 0.15).abs() < 1e-9);
+    assert!(b.follow(9.0, 30.0, 30.0, true) < a.follow(9.0, 30.0, 30.0, true));
+    assert!(b.follow(40.0, 30.0, 40.0, true) > a.follow(40.0, 30.0, 40.0, true));
+}
+
 /// How quickly one may go behind another car. Behind somebody who says nothing it is less.
 #[test]
 fn following() {
+    let form = oval().form;
     for is_guess in [true, false] {
-        let follow = |gap: f64, speed: f64, own: f64| follow(gap, speed, own, is_guess);
+        let follow = |gap: f64, speed: f64, own: f64| form.follow(gap, speed, own, is_guess);
         assert!(follow(4.0, 0.0, 0.0) == 0.0 && follow(4.0, 20.0, 20.0) < 18.0);
         let (near, far) = (follow(20.0, 20.0, 20.0), follow(60.0, 20.0, 20.0));
         assert!(near > 20.0 && far > near && follow(20.0, 20.0, 40.0) < near);
     }
     // As on the way to the first bend: 9 m behind an opponent it hardly slows down, but behind a person it brakes.
-    assert!(follow(9.0, 38.0, 38.0, false) > 36.0 && follow(9.0, 38.0, 38.0, true) < 30.0);
+    assert!(form.follow(9.0, 38.0, 38.0, false) > 36.0 && form.follow(9.0, 38.0, 38.0, true) < 30.0);
 }
 
 /// Opponents close behind each other don't brake where the road is free, so the last one isn't left behind.

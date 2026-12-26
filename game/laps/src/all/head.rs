@@ -78,7 +78,13 @@ impl Head {
             front,
             rear,
             mass_height,
+            length,
+            width,
             steering_lock,
+            turning_grip,
+            turning_grip_by_square,
+            locking_pedal,
+            locking_pedal_by_square,
             idle_speed,
             speed_limit,
             peak_torque,
@@ -89,7 +95,13 @@ impl Head {
         write_axle(&mut to, "front", front);
         write_axle(&mut to, "rear", rear);
         to.number("car", "mass_height", *mass_height);
+        to.number("car", "length", *length);
+        to.number("car", "width", *width);
         to.number("car", "steering_lock", *steering_lock);
+        to.number("car", "turning_grip", *turning_grip);
+        to.number("car", "turning_grip_by_square", *turning_grip_by_square);
+        to.number("car", "locking_pedal", *locking_pedal);
+        to.number("car", "locking_pedal_by_square", *locking_pedal_by_square);
         to.number("car", "idle_speed", *idle_speed);
         to.number("car", "speed_limit", *speed_limit);
         to.number("car", "peak_torque", *peak_torque);
@@ -140,7 +152,14 @@ fn take(from: &mut Reader<'_>) -> Option<Head> {
         front: read_axle(from, "front")?,
         rear: read_axle(from, "rear")?,
         mass_height: number(from, "car", "mass_height", 0.01, 10.0)?,
+        // Laps from before there was a second car don't say these. They are the roadster's.
+        length: from.number_or("car", "length", 3.96, 0.2, 20.0),
+        width: from.number_or("car", "width", 1.74, 0.2, 5.0),
         steering_lock: number(from, "car", "steering_lock", 0.01, 1.5)?,
+        turning_grip: from.number_or("car", "turning_grip", 9.4, 0.1, 100.0),
+        turning_grip_by_square: from.number_or("car", "turning_grip_by_square", 0.0002, -1.0, 1.0),
+        locking_pedal: from.number_or("car", "locking_pedal", 0.735, 0.0, 10.0),
+        locking_pedal_by_square: from.number_or("car", "locking_pedal_by_square", 0.0, -1.0, 1.0),
         idle_speed: number(from, "car", "idle_speed", 1.0, 1e4)?,
         speed_limit: number(from, "car", "speed_limit", 1.0, 1e4)?,
         peak_torque: number(from, "car", "peak_torque", 1e-3, 1e5)?,

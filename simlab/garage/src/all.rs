@@ -12,9 +12,10 @@ pub const CAR_FILE: &str = "content/cars/roadster.car";
 /// What may stand behind the `@`, for a program's help.
 pub const TYRES: &str = "live, cold-start, warm, cold, hot, worn, front-hot or rear-hot";
 
-/// The heat in degrees Celsius of a tyre that has lost 13% of its grip in the roadster, and of one that has lost 6%.
-const HOT: f64 = 110.0;
-const WARMER: f64 = 90.0;
+/// The shares of its grip that heat leaves a hot tyre, and one that is only too warm. In the roadster these are 110 and 90
+/// degrees Celsius.
+const HOT: f64 = 0.87;
+const WARMER: f64 = 0.94;
 
 fn even(temperature: f64) -> Tread {
     Tread { surface: temperature, core: temperature, wear: 0.0 }
@@ -33,13 +34,26 @@ pub fn load(name: &str, text: &str) -> Result<Car, String> {
     fitted(&car, tyres).ok_or_else(|| format!("{tyres}: no such tyres. There are {TYRES}"))
 }
 
+/// What a check expects of this car: `road` of the roadster or another car on road tyres, and `racing` of one on slicks,
+/// which has downforce and strong brakes too. Each place says why the two differ.
+pub fn expected(car: &Car, road: f64, racing: f64) -> f64 {
+    if is_racing(car) { racing } else { road }
+}
+
+/// A slick needs more heat than a road tyre ever has on a clean lap.
+pub fn is_racing(car: &Car) -> bool {
+    car.rubber.reference.temperature() > 65.0
+}
+
 fn parts(name: &str) -> (&str, &str) {
     name.rsplit_once('@').unwrap_or((name, "warm"))
 }
 
 /// `None` if there are no such tyres.
 pub fn fitted(car: &Car, tyres: &str) -> Option<Car> {
-    let (warm, warmer) = (Rubber::REFERENCE, even(WARMER));
+    let warm = car.rubber.reference;
+    let heated = |share: f64| even(car.rubber.range_of(share).1);
+    let warmer = heated(WARMER);
     let treads = match tyres {
         "live" => return Some(Car { held: None, ..car.clone() }),
         // Live too, but they begin as cold as the air.
@@ -49,7 +63,7 @@ pub fn fitted(car: &Car, tyres: &str) -> Option<Car> {
         }
         "warm" => [warm; 4],
         "cold" => [Rubber::COLD; 4],
-        "hot" => [even(HOT); 4],
+        "hot" => [heated(HOT); 4],
         "worn" => [Tread { wear: 1.0, ..warm }; 4],
         "front-hot" => [warmer, warmer, warm, warm],
         "rear-hot" => [warm, warm, warmer, warmer],
@@ -63,6 +77,17 @@ mod tests {
     use super::*;
 
     const TEXT: &str = include_str!("all/roadster.car");
+    const GT3: &str = include_str!("all/gt3.car");
+
+    #[test]
+    fn only_a_car_on_slicks_is_a_racing_car() {
+        for (text, limit) in [(TEXT, 1.0), (GT3, 2.0)] {
+            for tyres in ["warm", "live", "cold-start", "worn", "hot"] {
+                let car = load(&format!("some.car@{tyres}"), text).unwrap();
+                assert!(expected(&car, 1.0, 2.0) == limit);
+            }
+        }
+    }
 
     #[test]
     fn tyres_are_held_unless_they_are_live() {

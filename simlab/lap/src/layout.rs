@@ -28,17 +28,15 @@ impl Layout for Track {
     }
 }
 
-/// From the middle of the car to that of a wheel in m, about.
-const HALF_TRACK: f64 = 0.74;
-
-/// The layout as the planner wants it. For a style that uses kerbs, the road is so much wider beside one that a car
-/// which keeps its margin has its wheels in the middle of the kerb's top.
-pub fn course<L: Layout>(layout: &L, style: &Style) -> Course {
+/// The layout as the planner wants it, for a car whose wheels' middles are `inside` m from its sides. For a style that
+/// uses kerbs, the road is so much wider beside one that a car which keeps its margin has its wheels in the middle of the
+/// kerb's top.
+pub fn course<L: Layout>(layout: &L, style: &Style, inside: f64) -> Course {
     Course::new(layout.info().length, |distance| {
         let Centre { position, forward, left, width_left, width_right, .. } = layout.centre(distance);
         let tops = if style.uses_kerbs { layout.kerb_tops(distance) } else { [0.0; 2] };
         // The rest of the margin comes with the first metre of the kerb.
-        let more = |top: f64| top + (style.margin - HALF_TRACK) * top.min(1.0);
+        let more = |top: f64| top + (style.margin + inside) * top.min(1.0);
         Station {
             distance,
             position,

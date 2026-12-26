@@ -84,6 +84,7 @@ fn car() -> Car {
             ackermann: 0.0,
             steering_trail: 0.02,
             steering_arm: 0.13,
+            steering_feel: 1.0,
             drag: 0.4,
             side_drag: 0.0,
             drag_height: 0.46,
@@ -127,6 +128,7 @@ fn car() -> Car {
             traction_control: Slips { slip: 0.14, slip_turning: 0.085 },
         },
         rubber: Rubber {
+            reference: Tread { surface: 45.0, core: 55.0, wear: 0.0 },
             start_surface: 45.0,
             start_core: 55.0,
             surface_capacity: 900.0,

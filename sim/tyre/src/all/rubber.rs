@@ -36,7 +36,9 @@ pub struct Work {
 /// What the tyres are made of. All four are of one kind.
 #[derive(Clone, Debug)]
 pub struct Rubber {
-    /// The temperatures of a warm set at the start.
+    /// At these temperatures and without wear, a tyre has just the grip of its formula. Tests hold tyres here.
+    pub reference: Tread,
+    /// The temperatures of a warm set at the start. A car file gives one pair of numbers for this and for `reference`.
     pub start_surface: f64,
     pub start_core: f64,
     /// In J/K.
@@ -64,8 +66,6 @@ pub struct Rubber {
 /// Of the air and of the road. There is no weather yet.
 const AIR: f64 = 20.0;
 const ROAD: f64 = 30.0;
-/// At these temperatures, a tyre without wear has just the grip of its formula. Tests hold tyres here.
-const REFERENCE: Tread = Tread { surface: 45.0, core: 55.0, wear: 0.0 };
 /// How much the core counts for grip, since not only the outermost rubber gives. An estimate. With none, a clean lap would
 /// begin each braking with 2% less grip, after the wind on the straight.
 const CORE_SHARE: f64 = 0.3;
@@ -116,14 +116,13 @@ impl Work {
 }
 
 impl Rubber {
-    /// A new tyre at the reference, with which the formula has just the grip that it says.
-    pub const REFERENCE: Tread = REFERENCE;
     /// A new tyre that stood in the air for hours.
     pub const COLD: Tread = Tread { surface: AIR, core: AIR, wear: 0.0 };
 
     /// Whether every number is finite and in a range that `step` can work with, and the reference has full grip.
     pub fn is_valid(&self) -> bool {
         self.start().is_valid()
+            && self.reference.is_valid()
             && is_within(self.surface_capacity, 100.0, 1e5)
             && is_within(self.core_capacity, 100.0, 1e6)
             && is_within(self.conduction, 0.0, 1e4)
@@ -135,7 +134,8 @@ impl Rubber {
             && is_within(self.wear_span, 1.0, 1e6)
             && has_valid_shares(&self.grip)
             && has_valid_shares(&self.worn_grip)
-            && self.grip_of(&REFERENCE) == 1.0
+            && self.reference.wear == 0.0
+            && self.grip_of(&self.reference) == 1.0
             && self.is_stable()
     }
 
@@ -170,7 +170,7 @@ impl Rubber {
     /// it never has less, the range ends at the limits of a tyre's temperature.
     pub fn range_of(&self, share: f64) -> (f64, f64) {
         let (mut from, mut to) = (0.0, HOTTEST);
-        let middle = REFERENCE.temperature();
+        let middle = self.reference.temperature();
         let points = self.grip.points();
         for i in 1..points.len() {
             let ((x0, y0), (x1, y1)) = (points[i - 1], points[i]);

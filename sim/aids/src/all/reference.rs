@@ -7,8 +7,8 @@
 use super::{AidsState, Build, Sensors};
 use math::{clamp, divide_or};
 
-/// In m/s^2. A wall pushes harder, but wheels don't.
-const MOST_PUSH: f64 = 15.0;
+/// In m/s^2. A wall pushes harder, but wheels don't, not even with a racing car's downforce.
+const MOST_PUSH: f64 = 40.0;
 /// The body dives when it brakes, so that its accelerometer shows some of gravity too.
 const DIVE: f64 = 0.98;
 /// How quickly the speed and the slope follow the wheels, in 1/s and 1/s^2.

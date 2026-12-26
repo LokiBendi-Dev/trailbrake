@@ -4,6 +4,7 @@
 use math::{clamp, vec3, Vec3, LEFT};
 use tb_types::{CarInfo, Finish, Material};
 
+use super::coupe;
 use super::mesh::{Builder, Side};
 
 /// How far the arches are cut around the wheels' centres at rest. A tyre in full bump just fits.
@@ -42,6 +43,10 @@ const REAR: [Section; 7] = [
 const WAIST: [f64; 9] = [0.13, 0.770, 0.800, 0.50, 0.715, 0.665, 0.43, 0.715, 0.735];
 /// Half the track that the widths above are for.
 const USUAL_HALF: f64 = 0.745;
+/// How far the skin above reaches beyond the middle of a wheel at the arches.
+const WIDEST: f64 = 0.885 - USUAL_HALF;
+/// The nose's share of what is beyond the axles, for a racing car.
+const NOSE: f64 = 0.475;
 
 /// The skin's left half. The other one is its mirror image. Heights are from the ground.
 pub(super) struct Hull {
@@ -52,27 +57,46 @@ pub(super) struct Hull {
     radius: f64,
     /// Of the wheels' centres.
     centre: f64,
+    /// How much wider and higher the skin is than the sections say, beyond the tracks.
+    wider: f64,
+    higher: f64,
 }
 
 impl Hull {
     pub fn new(car: &CarInfo) -> Hull {
         let mut sections = Vec::new();
+        // A racing car's arches cover its wide tyres, and its nose and tail reach as far as it is long.
+        let (wider, higher, ahead, behind) = if coupe::is_racing(car) {
+            let over = car.length - car.wheelbase();
+            (0.5 * (car.width - car.front.track) - WIDEST, 0.06, NOSE * over / 0.86, (1.0 - NOSE) * over / 0.74)
+        } else {
+            (0.0, 0.0, 1.0, 1.0)
+        };
         let mut add = |x: f64, track: f64, numbers: [f64; 9]| {
             let mut own = numbers;
             for i in [1, 2, 4, 6] {
-                own[i] += 0.5 * track - USUAL_HALF;
+                own[i] += 0.5 * track - USUAL_HALF + wider;
+            }
+            for i in [3, 5, 7, 8] {
+                own[i] += higher;
             }
             sections.push((x, own));
         };
         for (x, numbers) in REAR {
-            add(car.rear.position + x, car.rear.track, numbers);
+            // What is ahead of the axle stays where it is.
+            add(car.rear.position + if x < 0.0 { behind * x } else { x }, car.rear.track, numbers);
         }
         add(0.5 * (car.front.position + car.rear.position), 0.5 * (car.front.track + car.rear.track), WAIST);
         for (x, numbers) in FRONT {
-            add(car.front.position + x, car.front.track, numbers);
+            add(car.front.position + if x > 0.0 { ahead * x } else { x }, car.front.track, numbers);
         }
         let radius = car.front.wheel_radius.max(car.rear.wheel_radius);
-        Hull { sections, front: car.front.position, rear: car.rear.position, radius: radius + ARCH, centre: radius - SINK }
+        Hull { sections, front: car.front.position, rear: car.rear.position, radius: radius + ARCH, centre: radius - SINK, wider, higher }
+    }
+
+    /// How far something on this side of the skin is from where it is on a car of the usual width.
+    pub fn moved(&self, side: f64) -> Vec3 {
+        vec3(0.0, side * self.wider, self.higher)
     }
 
     pub fn nose(&self) -> f64 {

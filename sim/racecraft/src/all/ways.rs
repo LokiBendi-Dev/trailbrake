@@ -7,7 +7,7 @@ use math::{blend, clamp, divide_or, vec3, Vec3, FORWARD};
 
 use super::circuit::{bend, Circuit, TARGETS};
 use super::future::{Future, Rival, STEP, STEPS};
-use super::{follow, LENGTH, WIDTH};
+use super::Form;
 
 /// Between two cars that are beside each other, between their sides in m, while neither moves across and while one does.
 const APART: f64 = 0.5;
@@ -49,12 +49,8 @@ const CLASH: f64 = 40.0;
 /// What a car that comes across leaves behind it, in m, and for each m/s that the other one is quicker.
 const CUT_GAP: f64 = 2.0;
 const CUT_TIME: f64 = 0.6;
-/// Whoever moves behind another car and has to brake harder than this in m/s^2 for it has nothing left if that one brakes
-/// too. It costs so much for each m/s.
-const GENTLE: f64 = 6.0;
+/// What it costs for each m/s to have to brake harder than `Form::gentle` for the car that one moves behind.
 const HURRY: f64 = 2.0;
-/// No car slows down more than this in m/s^2.
-const HARDEST: f64 = 11.0;
 
 /// Where a car goes: an offset at each station.
 #[derive(Clone, Debug)]
@@ -128,13 +124,14 @@ impl Way {
 /// The offsets that the cars beside this one leave it.
 pub(super) fn sides(circuit: &Circuit, own: &Situation) -> (f64, f64) {
     let (right, left) = circuit.room(circuit.station(own.distance));
+    let Form { length, width, .. } = circuit.form;
     let (mut low, mut high) = (f64::MIN, f64::MAX);
     for rival in own.rivals {
-        let half = 0.5 * WIDTH + if rival.future.is_guess { 2.0 * SIDE_GAP } else { SIDE_GAP };
+        let half = 0.5 * width + if rival.future.is_guess { 2.0 * SIDE_GAP } else { SIDE_GAP };
         let aside = rival.offset - own.offset;
         let soon = rival.gap + (rival.speed - own.speed) * SOON;
-        let is_beside = rival.gap.abs().min(soon.abs()) < LENGTH + 1.0 || rival.gap * soon < 0.0;
-        if !is_beside || aside.abs() < 0.7 * WIDTH {
+        let is_beside = rival.gap.abs().min(soon.abs()) < length + 1.0 || rival.gap * soon < 0.0;
+        if !is_beside || aside.abs() < 0.7 * width {
             continue;
         }
         let middle = own.offset + 0.5 * aside;
@@ -152,15 +149,16 @@ pub(super) fn sides(circuit: &Circuit, own: &Situation) -> (f64, f64) {
 pub(super) fn guard(book: &Book, own: &Situation, way: &Way) -> Option<(usize, usize)> {
     let Book { circuit, caps, .. } = book;
     let (count, near) = (circuit.count(), circuit.station(own.distance));
+    let length = circuit.form.length;
     if let Some((lane, bend)) = way.guard {
         if (bend + count - near) % count < count / 2 {
             return Some((lane, bend));
         }
     }
     let is_chased = own.rivals.iter().any(|rival| {
-        rival.gap < -(LENGTH + 1.0) && rival.gap > -GUARD_GAP && rival.speed > own.speed - 1.0
+        rival.gap < -(length + 1.0) && rival.gap > -GUARD_GAP && rival.speed > own.speed - 1.0
     });
-    let is_beside = own.rivals.iter().any(|rival| rival.gap.abs() < LENGTH + 1.0);
+    let is_beside = own.rivals.iter().any(|rival| rival.gap.abs() < length + 1.0);
     if !is_chased || is_beside {
         return None;
     }
@@ -198,12 +196,13 @@ pub(super) struct Situation<'a> {
     pub(super) rivals: &'a [Rival<'a>],
 }
 
-/// What a tow takes off the drag, by its most: `behind` m from nose to tail, and `aside` m to the side.
-fn tow(behind: f64, aside: f64) -> f64 {
+/// What a tow behind a car of this width takes off the drag, by its most: `behind` m from nose to tail, and `aside` m to
+/// the side.
+fn tow(behind: f64, aside: f64, width: f64) -> f64 {
     if !(-1.0..40.0).contains(&behind) {
         return 0.0;
     }
-    (1.0 - behind.max(0.0) / 40.0) * clamp(1.5 - aside / WIDTH, 0.0, 1.0)
+    (1.0 - behind.max(0.0) / 40.0) * clamp(1.5 - aside / width, 0.0, 1.0)
 }
 
 /// Room for what one look at a way needs. All drivers share it, one after the other.
@@ -264,6 +263,8 @@ impl Desk {
     /// Drives along the way in thought, behind and beside the others. It gives what the way is worth in m.
     fn judge(&self, book: &Book, own: &Situation, way: &Way) -> (f64, Future) {
         let Book { circuit, limits, .. } = book;
+        let form = circuit.form;
+        let Form { length, width, .. } = form;
         let (count, spacing) = (circuit.count(), circuit.spacing());
         let near = circuit.station(own.distance);
         let is_moving = way.left > 0.0;
@@ -281,7 +282,7 @@ impl Desk {
             let mut towed: f64 = 0.0;
             for rival in own.rivals {
                 let (its, its_offset, _) = rival.after(time);
-                towed = towed.max(tow(its - made - LENGTH, (its_offset - offset).abs()));
+                towed = towed.max(tow(its - made - length, (its_offset - offset).abs(), width));
             }
             // Whoever was held up can't be back at the plan's speed at once.
             let row = limits.at(speed);
@@ -291,36 +292,36 @@ impl Desk {
             let push = (limits.forces(gear, speed).0 / mass).min(row.push) - resistance;
             let mut wanted = planned.min(speed + push.max(0.0) * STEP);
             // What is left of the speed if it brakes for others without any hurry.
-            let gentle = speed - GENTLE * STEP;
+            let gentle = speed - form.gentle * STEP;
             for rival in own.rivals {
                 let (its, its_offset, its_speed) = rival.after(time);
                 let (gap, aside) = (its - made, (its_offset - offset).abs());
                 let apart = if is_moving || rival.future.is_moving { APART_MOVING } else { APART };
-                if aside > WIDTH + apart + rival.future.wide {
+                if aside > width + apart + rival.future.wide {
                     continue;
                 }
-                if gap.abs() < LENGTH + 0.3 {
+                if gap.abs() < length + 0.3 {
                     // Right behind a car, on its way, braking is enough.
-                    if rival.gap > 0.6 * LENGTH && (rival.offset - own.offset).abs() < WIDTH && gap > 0.0 {
-                        wanted = wanted.min(follow(gap, its_speed, speed, rival.future.is_guess));
+                    if rival.gap > 0.6 * length && (rival.offset - own.offset).abs() < width && gap > 0.0 {
+                        wanted = wanted.min(form.follow(gap, its_speed, speed, rival.future.is_guess));
                         cost += 1.0;
                     } else {
                         cost += CLASH * (1.0 - 0.5 * time / (STEPS as f64 * STEP));
                     }
                 } else if gap > 0.0 {
-                    let most = follow(gap, its_speed, speed, rival.future.is_guess);
-                    if (rival.offset - own.offset).abs() > WIDTH {
+                    let most = form.follow(gap, its_speed, speed, rival.future.is_guess);
+                    if (rival.offset - own.offset).abs() > width {
                         cost += HURRY * (gentle.min(planned) - most).max(0.0);
                     }
                     wanted = wanted.min(most);
-                } else if gap > -(LENGTH + CUT_GAP + CUT_TIME * (its_speed - speed).max(0.0))
-                    && (rival.offset - own.offset).abs() > WIDTH
+                } else if gap > -(length + CUT_GAP + CUT_TIME * (its_speed - speed).max(0.0))
+                    && (rival.offset - own.offset).abs() > width
                 {
                     // It would have to brake for the car that comes across.
                     cost += 0.5 * CLASH;
                 }
             }
-            wanted = wanted.max(speed - HARDEST * STEP).max(0.0);
+            wanted = wanted.max(speed - form.hardest * STEP).max(0.0);
             made += 0.5 * (speed + wanted) * STEP / stretch.max(0.3);
             speed = wanted;
             future.way[step] = made;
@@ -332,7 +333,7 @@ impl Desk {
         for rival in own.rivals {
             if rival.gap > 0.0 && rival.gap < 45.0 {
                 let (its, _, _) = rival.after(STEPS as f64 * STEP);
-                score += PAST * clamp((made - its + LENGTH) / (2.0 * LENGTH), 0.0, 1.0);
+                score += PAST * clamp((made - its + length) / (2.0 * length), 0.0, 1.0);
             }
         }
         (score, future)

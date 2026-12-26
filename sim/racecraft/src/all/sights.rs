@@ -9,8 +9,6 @@ use track::Track;
 const LATE: usize = 200;
 /// Over so many ticks one sees whether it slows down.
 const SPAN: usize = 50;
-/// No car slows down more than this in m/s^2, only one that hits something.
-const HARDEST: f64 = 11.0;
 
 /// Another car, as it was `LATE` ago and moved on by its speed then, and by how much slower it got.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,13 +38,15 @@ pub(super) struct Sights {
     /// For each tick, one for each car. `None` is a car that wasn't on the road.
     past: Vec<Option<Sight>>,
     tick: usize,
+    /// See `Form`.
+    hardest: f64,
 }
 
 impl Sights {
     /// All have stood there for a while.
-    pub(super) fn new(field: &Field, track: &Track) -> Sights {
+    pub(super) fn new(field: &Field, track: &Track, hardest: f64) -> Sights {
         let count = field.runners().len();
-        let mut sights = Sights { count, past: vec![None; count * (LATE + SPAN)], tick: 0 };
+        let mut sights = Sights { count, past: vec![None; count * (LATE + SPAN)], tick: 0, hardest };
         for _ in 0..LATE + SPAN {
             sights.keep(field, track);
         }
@@ -76,7 +76,7 @@ impl Sights {
         let at = |tick: usize| self.past[(self.tick + tick) % (LATE + SPAN) * self.count + place];
         let then = at(SPAN)?;
         let before = at(0).unwrap_or(then);
-        let slows = clamp((before.speed - then.speed) / (SPAN as f64 * DT), 0.0, HARDEST);
+        let slows = clamp((before.speed - then.speed) / (SPAN as f64 * DT), 0.0, self.hardest);
         let late = LATE as f64 * DT;
         // It has gone on like that since, but nobody brakes until they go backwards.
         let speed = if then.speed > 0.0 { (then.speed - slows * late).max(0.0) } else { then.speed };

@@ -5,6 +5,7 @@
 mod bodywork;
 mod cameras;
 mod captions;
+mod cars;
 mod files;
 mod game;
 mod loading;
@@ -32,9 +33,11 @@ mod wheel;
 mod worn;
 
 use bodywork::Models;
+use cars::COMMON;
+use files::NewCar;
 use options::{Options, Parsed, Task};
 use session::NewTyres;
-use settings::{Keeper, Opened, Setting};
+use settings::{Keeper, Opened, Setting, Values};
 use std::io::Write;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -59,22 +62,48 @@ fn main() -> ExitCode {
 
 /// The files come before the window, so that a mistake in one is all that one sees.
 fn started(options: &Options, began: Instant) -> Result<(), String> {
-    let car = files::read_car(&options.car, &Models::new(&options.cars))?;
-    let track = match &options.track {
-        Some(path) => Some(loading::start(path, &options.images)?),
-        None => None,
-    };
     let report = match &options.task {
         Task::Play => {
             let store = Store::new(options.data.clone());
-            let opened = settled(options, &store);
-            play::play(options, car, track, store, opened, began)?
+            let mut opened = settled(options, &store);
+            let (number, car) = first_car(options, &mut opened)?;
+            play::play(options, number, car, track_of(options)?, store, opened, began)?
         }
-        Task::Measure => measure::measure(options, car, track)?,
-        Task::Looks(folder) => looks::draw_all(options, car, track, folder)?,
+        Task::Measure => measure::measure(options, standard_car(options)?, track_of(options)?)?,
+        Task::Looks(folder) => looks::draw_all(options, standard_car(options)?, track_of(options)?, folder)?,
     };
     say(&report);
     Ok(())
+}
+
+fn track_of(options: &Options) -> Result<Option<files::Making<files::Built>>, String> {
+    match &options.track {
+        Some(path) => Ok(Some(loading::start(path, &options.images)?)),
+        None => Ok(None),
+    }
+}
+
+/// Whatever the player's settings say.
+fn standard_car(options: &Options) -> Result<NewCar, String> {
+    let number = options.first_car(&Values::standard());
+    files::read_car(options.garage.path(number), &Models::new(&options.cars))
+}
+
+/// The car to begin with, and its number. If the one of the settings can't be read, that is no reason not to drive.
+fn first_car(options: &Options, opened: &mut Opened) -> Result<(usize, NewCar), String> {
+    let models = Models::new(&options.cars);
+    let number = options.first_car(opened.settings.present());
+    match files::read_car(options.garage.path(number), &models) {
+        Ok(car) => Ok((number, car)),
+        Err(message) if options.garage.given().is_none() && number != COMMON => {
+            complain(&message);
+            let text = format!("The {} can't be read, so this is the {}", options.garage.name(number), options.garage.name(COMMON));
+            opened.complaint.get_or_insert(text);
+            opened.settings.suppose(Setting::Car, COMMON as f64);
+            Ok((COMMON, files::read_car(options.garage.path(COMMON), &models)?))
+        }
+        Err(message) => Err(message),
+    }
 }
 
 /// The player's settings, and what the options change of them for this run.

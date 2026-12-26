@@ -1,14 +1,14 @@
 //! The car's data file, in the format of `tb_text`.
 //!
 //! Its sections and their names are the fields of `Car` and of its parts. `[setup]` and the sections after it say what a
-//! player may change, and a car may lack them.
+//! player may change, and a car may lack them. It may lack `[power_steering]` too, and then has none.
 
 use aids::{AidsParams, Slips};
 use chassis::{AxleParams, ChassisParams};
 use powertrain::PowertrainParams;
 use sim::{BodyParams, Car};
 use tb_text::{Reader, TextError};
-use tyre::{MagicFormula, Rubber};
+use tyre::{MagicFormula, Rubber, Tread};
 
 mod setup;
 #[cfg(test)]
@@ -71,9 +71,11 @@ fn car(file: &mut Reader<'_>) -> Car {
 
 fn rubber(file: &mut Reader<'_>) -> Rubber {
     let (heat, wear) = ("tyre_heat", "tyre_wear");
+    let (start_surface, start_core) = (file.number(heat, "start_surface"), file.number(heat, "start_core"));
     Rubber {
-        start_surface: file.number(heat, "start_surface"),
-        start_core: file.number(heat, "start_core"),
+        reference: Tread { surface: start_surface, core: start_core, wear: 0.0 },
+        start_surface,
+        start_core,
         surface_capacity: file.number(heat, "surface_capacity"),
         core_capacity: file.number(heat, "core_capacity"),
         conduction: file.number(heat, "conduction"),
@@ -104,6 +106,8 @@ fn chassis(file: &mut Reader<'_>) -> ChassisParams {
         ackermann: file.number(section, "ackermann"),
         steering_trail: file.number(section, "steering_trail"),
         steering_arm: file.number(section, "steering_arm"),
+        // In a section of its own, since best laps and practised lines don't depend on it.
+        steering_feel: file.number_or("power_steering", "feel", 1.0, 0.0, 1.0),
         drag: file.number(section, "drag"),
         side_drag: file.number(section, "side_drag"),
         drag_height: file.number(section, "drag_height"),

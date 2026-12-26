@@ -98,7 +98,7 @@ impl Contest {
             people,
             is_handed_over: vec![false; seats.len()],
             is_sent_home: vec![false; seats.len()],
-            sights: Sights::new(&field, circuit.track()),
+            sights: Sights::new(&field, circuit.track(), circuit.form.hardest),
             orders: vec![Order::NONE; seats.len()],
             futures: field.runners().iter().map(standing).collect(),
             caps: circuit.caps(1.0).swap_remove(0),

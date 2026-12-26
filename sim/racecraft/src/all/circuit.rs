@@ -8,12 +8,14 @@ use sim::Car;
 use tb_text::TextError;
 use track::{Centre, Track};
 
+use super::Form;
+
 /// The ways to drive: 0 is the practised line, and the others are lanes from the right edge to the left one.
 pub(super) const TARGETS: usize = 6;
 /// Where the lanes are, by the half of the width that a car's middle has.
 const LANES: [f64; TARGETS - 1] = [-1.0, -0.5, 0.0, 0.5, 1.0];
-/// From the edge of the asphalt to a car's middle in m.
-pub(super) const MARGIN: f64 = 1.25;
+/// From the edge of the asphalt to a car's side in m.
+const MARGIN: f64 = 0.38;
 
 /// It takes some ms to make, and all races on this track can use it.
 #[derive(Clone, Debug)]
@@ -23,6 +25,7 @@ pub struct Circuit {
     pub(super) car: Car,
     course: Course,
     pub(super) limits: Limits,
+    pub(super) form: Form,
     line: PractisedLine,
     /// The offset of each target at each station.
     pub(super) targets: Vec<Vec<f64>>,
@@ -32,23 +35,25 @@ impl Circuit {
     /// `line` is the text of the practised line, and `origin` tells which track and car it has to be for.
     pub fn read(track: Arc<Track>, car: &Car, line: &str, origin: &Origin) -> Result<Circuit, TextError> {
         let course = course_of(&track);
-        let line = PractisedLine::read(line, origin, &course)?;
-        Ok(Circuit::with(track, car, course, line))
+        let limits = Limits::of(car);
+        let line = PractisedLine::read(line, origin, &course, limits.width)?;
+        Ok(Circuit::with(track, car, course, limits, line))
     }
 
     /// With a calculated line that nobody has practised, for tests on any track.
     pub fn unpractised(track: Arc<Track>, car: &Car) -> Circuit {
         let (course, limits) = (course_of(&track), Limits::of(car));
         let line = PractisedLine::of(&Plan::new(&course, &limits, &driver::Style::FAST));
-        Circuit::with(track, car, course, line)
+        Circuit::with(track, car, course, limits, line)
     }
 
-    fn with(track: Arc<Track>, car: &Car, course: Course, line: PractisedLine) -> Circuit {
+    fn with(track: Arc<Track>, car: &Car, course: Course, limits: Limits, line: PractisedLine) -> Circuit {
+        let margin = 0.5 * limits.width + MARGIN;
         let mut targets = vec![line.offsets.clone()];
         for lane in LANES {
-            targets.push(course.stations.iter().map(|station| lane_at(station, lane)).collect());
+            targets.push(course.stations.iter().map(|station| lane_at(station, lane, margin)).collect());
         }
-        Circuit { limits: Limits::of(car), car: car.clone(), track, course, line, targets }
+        Circuit { form: Form::of(&limits), limits, car: car.clone(), track, course, line, targets }
     }
 
     pub fn track(&self) -> &Track {
@@ -127,8 +132,8 @@ fn course_of(track: &Track) -> Course {
     })
 }
 
-fn lane_at(station: &Station, lane: f64) -> f64 {
-    let (low, high) = (MARGIN - station.width_right, station.width_left - MARGIN);
+fn lane_at(station: &Station, lane: f64, margin: f64) -> f64 {
+    let (low, high) = (margin - station.width_right, station.width_left - margin);
     // A road that is narrower than a car has only one lane.
     0.5 * (low + high) + 0.5 * lane * (high - low).max(0.0)
 }

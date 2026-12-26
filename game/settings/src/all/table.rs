@@ -3,9 +3,12 @@
 //! To add a setting, add it to `Setting` and to `Setting::ALL`, and give it a row here. Then it is in the file, on its page
 //! and has a default. A name in the file never gets another meaning: what means something else needs a new name.
 
+use super::cars::{FILES, NAMES};
+
 /// Something with one number: 0 or 1 for a switch, a place in a list for a choice, and percent for a slider.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Setting {
+    Car,
     Abs,
     TractionControl,
     Automatic,
@@ -31,11 +34,12 @@ pub enum Setting {
     GridPlace,
 }
 
-pub(super) const COUNT: usize = 23;
+pub(super) const COUNT: usize = 24;
 
 impl Setting {
     /// In the order of the pages and the file.
     pub const ALL: [Setting; COUNT] = [
+        Setting::Car,
         Setting::Abs,
         Setting::TractionControl,
         Setting::Automatic,
@@ -78,6 +82,14 @@ impl Setting {
 
     pub(super) fn row(self) -> Row {
         match self {
+            Setting::Car => Row {
+                tab: Tab::Start,
+                name: "car",
+                label: "Car",
+                help: "",
+                range: Range::Choice { names: &FILES, labels: &NAMES },
+                default: 0.0,
+            },
             Setting::Abs => Row {
                 tab: Tab::Driving,
                 name: "abs",
@@ -281,6 +293,8 @@ const VOLUME: Range = Range::Percent { least: 0.0, most: 100.0, step: 5.0 };
 /// A part of the settings, on the screen and in the file.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(super) enum Tab {
+    /// Not on the page with the settings, but on the start screen.
+    Start,
     Driving,
     Display,
     Sound,
@@ -295,6 +309,7 @@ impl Tab {
 
     pub(super) fn label(self) -> &'static str {
         match self {
+            Tab::Start => "Start",
             Tab::Driving => "Driving",
             Tab::Display => "Display",
             Tab::Sound => "Sound",
@@ -306,7 +321,7 @@ impl Tab {
     /// Of the section in the file.
     pub(super) fn section(self) -> &'static str {
         match self {
-            Tab::Driving => "driving",
+            Tab::Start | Tab::Driving => "driving",
             Tab::Display => "display",
             Tab::Sound => "sound",
             Tab::Controls => "controls",

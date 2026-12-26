@@ -265,7 +265,7 @@ impl Painter {
         look.hud.set_laps(seen.laps, Some(seen.reading.details.laps));
         look.hud.set_race(seen.race);
         look.hud.set_race_view(seen.race_view.clone());
-        look.hud.set_radar(if self.has_radar { Some(nearby::radar(latest, seen.others)) } else { None });
+        look.hud.set_radar(if self.has_radar { Some(nearby::radar(latest, seen.others, look.hud.car_length())) } else { None });
         look.hud.set_aids(seen.aids, latest);
         look.hud.set_automatic(seen.is_automatic);
         look.hud.set_force(seen.force);

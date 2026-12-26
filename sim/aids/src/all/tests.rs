@@ -16,6 +16,7 @@ const BUILD: Build = Build {
     brake_torque: [1600.0, 700.0],
     mass: 1000.0,
     drag: 0.4,
+    turning_grip: (9.4, 0.0002),
 };
 
 /// Rolling straight on in third gear with the foot off both pedals.
@@ -82,6 +83,32 @@ fn wheels_that_lock_together_dont_take_the_speed_with_them() {
         assert!(state.push_forward == -7.0);
     }
     assert!(near(state.forward, 23.0, 0.7));
+}
+
+/// With downforce, a car brakes harder than its weight alone allows. The control unit has to believe that, or it takes the
+/// car to be faster than it is.
+#[test]
+fn it_follows_a_car_that_brakes_with_downforce() {
+    let mut state = initial();
+    run(&mut state, Aids::NONE, &rolling(70.0), 200);
+    state.push_forward = -25.0;
+    let locked = Sensors { wheel_spin: [0.0; 4], brake: 1.0, ..rolling(0.0) };
+    for _ in 0..1000 {
+        run(&mut state, Aids::NONE, &locked, 1);
+    }
+    assert!(near(state.forward, 70.0 - 25.0, 1.5), "{}", state.forward);
+}
+
+/// How much slip a turn leaves goes by what this car holds at this speed.
+#[test]
+fn the_hardest_turn_is_the_cars_own() {
+    let racing = Build { turning_grip: (12.0, 0.003), ..BUILD };
+    let at = |build: &Build, push_left: f64, forward: f64| {
+        turning_share(build, &AidsState { push_left, forward, ..initial() })
+    };
+    assert!(near(at(&BUILD, 4.7, 0.0), 0.5, 1e-9) && at(&BUILD, -20.0, 60.0) == 1.0);
+    assert!(near(at(&racing, 6.0, 0.0), 0.5, 1e-9) && near(at(&racing, 12.0, 63.245553), 0.5, 1e-6));
+    assert!(at(&Build { turning_grip: (0.0, 0.0), ..BUILD }, 1.0, 10.0) == 1.0);
 }
 
 #[test]

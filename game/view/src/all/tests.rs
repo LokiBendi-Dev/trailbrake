@@ -54,13 +54,39 @@ fn car() -> CarInfo {
         front: axle(1.2),
         rear: axle(-1.2),
         mass_height: 0.5,
+        length: 3.96,
+        width: 1.74,
         steering_lock: 0.5,
+        turning_grip: 9.4,
+        turning_grip_by_square: 0.0002,
+        locking_pedal: 0.735,
+        locking_pedal_by_square: 0.0,
         idle_speed: 95.0,
         speed_limit: 785.0,
         peak_torque: 215.0,
         cylinders: 4,
         shift_speeds: vec![740.0, 740.0],
         gear_ratios: vec![13.0, 9.0, 6.0],
+    }
+}
+
+/// With a wing and wide tyres, as the GT3 has them.
+fn racing_car() -> CarInfo {
+    let wide = |position: f64, track: f64, wheel_radius: f64, wheel_width: f64| AxleInfo {
+        track,
+        wheel_radius,
+        wheel_width,
+        ..axle(position)
+    };
+    CarInfo {
+        front: wide(1.4, 1.70, 0.340, 0.30),
+        rear: wide(-1.3, 1.68, 0.355, 0.31),
+        mass_height: 0.42,
+        length: 4.70,
+        width: 2.03,
+        turning_grip: 14.0,
+        turning_grip_by_square: 0.0015,
+        ..car()
     }
 }
 
@@ -154,6 +180,13 @@ fn shape_of(car: &CarInfo, wanted: Part) -> Shape {
     panic!()
 }
 
+/// The body with its paint, for its vertices only.
+fn outside_of(car: &CarInfo) -> Shape {
+    let mut body = shape_of(car, Part::Body);
+    body.vertices.extend(shape_of(car, Part::Livery).vertices);
+    body
+}
+
 fn look(viewer: &mut Viewer, snapshot: &Snapshot, frame_time: f64) -> Picture {
     viewer.look(snapshot, snapshot, 1.0, frame_time, SIZE)
 }
@@ -231,10 +264,12 @@ fn bounds(shape: &Shape) -> ([f32; 3], [f32; 3]) {
 fn all_shapes() -> Vec<Shape> {
     let World { ground, cone, sky, land } = world();
     let mut all = vec![ground, cone, sky, land];
-    for (_, shape) in generated(&car()).pieces {
-        all.push(shape);
+    for car in [car(), racing_car()] {
+        for (_, shape) in generated(&car).pieces {
+            all.push(shape);
+        }
     }
-    assert!(all.len() == 14);
+    assert!(all.len() == 24);
     all
 }
 
@@ -292,18 +327,47 @@ fn shapes_have_the_cars_size() {
     assert!(high[1] < 0.95 && (high[1] + low[1]).abs() < 1e-5);
 }
 
+/// It is as long and as wide as the car that others touch, with a roof over the driver's head and a wing over the tail.
+#[test]
+fn a_racing_car_has_a_roof_and_a_wing() {
+    let car = racing_car();
+    let body = outside_of(&car);
+    let (low, high) = bounds(&body);
+    assert!((high[0] - low[0] - 4.70).abs() < 0.12 && (high[1] - low[1] - 2.03).abs() < 0.05);
+    assert!((high[2] + 0.42 - 1.22).abs() < 0.03);
+    let highest = |back: f32, front: f32, side: f32, reach: f32| {
+        let mut highest = -1.0_f32;
+        for vertex in &body.vertices {
+            let [x, y, z] = vertex.position;
+            if x > back && x < front && (y - side).abs() < reach {
+                highest = highest.max(z + 0.42);
+            }
+        }
+        highest
+    };
+    // A head with its helmet ends at 1.17 m.
+    assert!(highest(-0.5, 0.0, 0.33, 0.2) > 1.18);
+    // Between the roof and the wing is only the tail.
+    assert!(highest(-1.6, -1.3, 0.0, 0.2) < 0.95 && highest(-2.5, -1.9, 0.0, 0.93) > 1.10);
+    // The glass goes all round.
+    let (low, high) = bounds(&shape_of(&car, Part::Glass));
+    assert!(high[0] - low[0] > 1.5 && high[1] > 0.55 && low[1] < -0.55);
+}
+
 /// In full bump, the tyres stay clear of the arches above them.
 #[test]
 fn wheels_fit_under_the_body() {
-    let shape = shape_of(&car(), Part::Body);
-    for vertex in &shape.vertices {
-        let [x, y, z] = vertex.position;
-        // Over the tyre at rest, whose centre is 0.29 m above the ground.
-        for axle in [1.2, -1.2] {
-            let is_beside = (y.abs() - 0.75).abs() < 0.1 && (x - axle).abs() < 0.3;
-            if is_beside {
-                let height = z + 0.5 - (0.29 + 0.06);
-                assert!(((x - axle) * (x - axle) + height * height).sqrt() > 0.3);
+    for car in [car(), racing_car()] {
+        let shape = outside_of(&car);
+        for vertex in &shape.vertices {
+            let [x, y, z] = vertex.position.map(f64::from);
+            for axle in [&car.front, &car.rear] {
+                let along = x - axle.position;
+                if (y.abs() - 0.5 * axle.track).abs() < 0.5 * axle.wheel_width && along.abs() < axle.wheel_radius {
+                    // The centre at rest is 10 mm lower than the radius.
+                    let height = z + car.mass_height - (axle.wheel_radius - 0.01 + 0.06);
+                    assert!((along * along + height * height).sqrt() > axle.wheel_radius);
+                }
             }
         }
     }

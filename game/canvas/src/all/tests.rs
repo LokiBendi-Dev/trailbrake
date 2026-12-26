@@ -197,7 +197,7 @@ fn a_car_on_the_radar_points_where_it_is_turned_to() {
         let (length, width) = (RADAR_CAR.0 * radius, RADAR_CAR.1 * radius);
         for degrees in (-720..720).step_by(7) {
             let turn = (degrees as f64).to_radians();
-            let quads = drawn(&sheet, |canvas| canvas.car(500.0, 500.0, radius, turn, [1.0; 4]));
+            let quads = drawn(&sheet, |canvas| canvas.car(500.0, 500.0, length, turn, [1.0; 4]));
             assert!(quads.len() == 1);
             // Up is ahead, and an angle to the left is positive.
             let (sin, cos) = (turn.sin(), turn.cos());
@@ -227,6 +227,6 @@ fn a_radar_of_no_size_or_number_is_not_drawn() {
     }
     // A direction that isn't a number is straight on, and one that is enormous is some direction.
     for turn in [f64::NAN, f64::INFINITY, 1e300, -1e300] {
-        assert!(drawn(&sheet, |canvas| canvas.car(500.0, 500.0, 150.0, turn, [1.0; 4])).len() == 1);
+        assert!(drawn(&sheet, |canvas| canvas.car(500.0, 500.0, 45.0, turn, [1.0; 4])).len() == 1);
     }
 }

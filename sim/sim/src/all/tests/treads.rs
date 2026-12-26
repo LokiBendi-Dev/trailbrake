@@ -40,7 +40,7 @@ fn told(car: &Car, state: &mut State, front: f64, rear: f64) {
 fn each_tyre_has_the_grip_of_its_own_tread() {
     let car = live_car();
     for wheel in 0..4 {
-        for tread in [Rubber::COLD, Tread { surface: 110.0, core: 110.0, wear: 0.0 }, Tread { wear: 1.0, ..Rubber::REFERENCE }] {
+        for tread in [Rubber::COLD, Tread { surface: 110.0, core: 110.0, wear: 0.0 }, Tread { wear: 1.0, ..rubber().reference }] {
             let mut state = initial(&car);
             state.treads[wheel] = tread;
             let expected = state.treads.map(|tread| car.rubber.grip_of(&tread));
@@ -172,9 +172,9 @@ fn a_locked_stop_turns_the_speed_into_heat() {
 #[test]
 fn held_tyres_stay_as_they_are() {
     let worn = Tread { surface: 80.0, core: 30.0, wear: 0.7 };
-    let treads = [worn, Rubber::COLD, Rubber::REFERENCE, worn];
+    let treads = [worn, Rubber::COLD, rubber().reference, worn];
     let held = car().with_tyres_held_at(treads);
-    assert!(held.is_valid() && held.new_tyres() == treads && car().new_tyres() == [Rubber::REFERENCE; 4]);
+    assert!(held.is_valid() && held.new_tyres() == treads && car().new_tyres() == [rubber().reference; 4]);
     let (mut state, mut live) = (initial(&held), initial(&live_car()));
     assert!(state.treads == treads && live.treads == [rubber().start(); 4]);
     let input = ControlInput { throttle: 1.0, steering: 0.2, ..REST };

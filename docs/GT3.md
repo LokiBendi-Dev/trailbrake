@@ -103,6 +103,10 @@ What the trials showed:
 
 **The new numbers of the roadster** are written once, at the end of step 1: `physics driving`, `races rules write`, and its practised line. The commit and `NEWS.md` say that best times begin again.
 
+**Found on the way, and not in the table above:** ABS and traction control took a turn at 9.5 m/s² for the hardest, in `sim/aids`. Now it is what the car holds, as for the steering. The labs in `simlab` and the radar's warnings also knew the roadster's size, and the opponents' brakes. A key without ABS pressed the brakes to 66%, just short of where the roadster's wheels lock, and the GT3 car's lock at half the pedal. So `CarInfo` also has the pedal that locks them.
+
+**Where the two cars' checks differ,** `garage::expected` has both limits, with the reason beside it. `tools/check_car` runs all of them for one car, and `tools/check_setups` has a few for each car by its name.
+
 **Kept laps hold a `CarInfo` too** (`game/laps/src/all/head.rs`). The players' old laps stay in the list, although they no longer count as best times. For that, a number that is missing in the file gets the roadster's value, which is one line for each.
 
 ### Choosing the car
@@ -111,6 +115,12 @@ What the trials showed:
 - **Everything goes by it:** laps, ghost, setups, race and the title. `Setups` must change its folder with the car, which it doesn't do today.
 - **A list in the code** has file, name and one sentence for each car. A name in `roadster.car` would change the number of the file, and with it the best times.
 - **`--car FILE`** still beats it, for one run.
+
+**As built in step 3:** the list is `game/settings/src/all/cars.rs`, and `game/src/cars.rs` numbers these cars and those of `--car` and `--compare`. Whoever chooses "Drive" or another page while the car is on its way gets there once it has come, with its last setup, so no drive begins in the wrong car. If a car can't be read, the setting goes back. Until step 4, opponents and servers have the roadster.
+
+**The body that is made up** has a roof, windows and a wing if the car's grip grows with its speed as only a wing's does (`game/view/src/all/coupe.rs`), and is as long and wide as `CarInfo` says.
+
+**Power steering,** which wasn't planned: the force in this car's rack is 2.45 times the roadster's, and with it a rim with a motor swung by itself in 10 of 24 checks of `wheel_lab`. So `gt3.car` has `[power_steering]`, which leaves 40% for the hands, and now none does. It moves no car, so best laps don't depend on it.
 
 ### Races
 
@@ -176,5 +186,10 @@ Made by the owner on 2026-12-26:
 4. **The model is made on the Mac.** Blender is installed.
 5. **The roadster's best times may begin again,** so its physics needn't stay the same for now.
 6. **Estimated values are fine** where nothing is published. The test drives decide.
+
+Made after the first test drive, on 2026-12-26, when the owner accepted steps 1 to 3:
+
+7. **A looser limit for the roadster's random setups:** braking by key without ABS may take 47 m there. One of them needs 45.6 m, which is 16% more than a good trigger. A stronger key brake would lock a wheel of the GT3 on gravel.
+8. **`check_races` depends on its seed:** the full run breaks one limit with seed 101, as it did before this car with 201 and 501. Step 4 lets it judge several seeds together.
 
 None are open.

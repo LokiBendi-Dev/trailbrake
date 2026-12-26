@@ -39,7 +39,7 @@ pub(super) fn advance(
     // The body points further into the turn than it goes.
     let slides = -state.left * math::sign(sensors.yaw_rate) / state.forward.abs().max(5.0);
     let goal = clamp(1.0 - slides / TAIL_OUT, LEAST_TAIL, 1.0)
-        * target(&params.traction_control, (1.45 * turning_share(state)).min(1.0))
+        * target(&params.traction_control, (1.45 * turning_share(build, state)).min(1.0))
         .max(least / state.forward.abs().max(2.0));
     let rate = clamp(BY_SLIP * (goal - slip) - BY_CHANGE * change * clamp(2.5 * slip / goal - 1.5, 0.0, 1.0), -CLOSES, OPENS);
     let before = state.caps.throttle.min(if rate < 0.0 { sensors.throttle } else { 1.0 });

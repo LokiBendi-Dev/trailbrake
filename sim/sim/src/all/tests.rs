@@ -160,6 +160,7 @@ fn chassis() -> ChassisParams {
         ackermann: 0.0,
         steering_trail: 0.02,
         steering_arm: 0.13,
+        steering_feel: 1.0,
         drag: 0.0,
         side_drag: 0.0,
         drag_height: 0.46,
@@ -214,7 +215,7 @@ fn car() -> Car {
         brake_bias: 0.68,
         wheel_inertia: 0.9,
     };
-    let held = Some([Rubber::REFERENCE; 4]);
+    let held = Some([rubber().reference; 4]);
     Car { chassis: chassis(), body: body(), powertrain, front_tyre: magic_formula(), rear_tyre: magic_formula(), rubber: rubber(), aids: AIDS, held }
 }
 
@@ -225,6 +226,7 @@ fn live_car() -> Car {
 
 fn rubber() -> Rubber {
     Rubber {
+        reference: Tread { surface: 45.0, core: 55.0, wear: 0.0 },
         start_surface: 45.0,
         start_core: 55.0,
         surface_capacity: 900.0,
@@ -1171,6 +1173,44 @@ fn a_car_is_described() {
         assert!(near(tyre.grip_used(&peak, &state, 2344.59), 1.0, 1e-9));
     }
     assert!(near(info.front.peak_slip_ratio, car.front_tyre.peak_slips(&peak, 2344.59).0, 1e-6));
+}
+
+/// Against a calculation by hand, for a car with slicks and a wing.
+#[test]
+fn what_a_car_holds_in_a_turn_is_its_own() {
+    let mut car = car();
+    let slick = MagicFormula { grip_left: 1.6, load_sensitivity: 0.0, ..magic_formula() };
+    (car.front_tyre, car.rear_tyre) = (slick.clone(), slick);
+    (car.chassis.downforce_front, car.chassis.downforce_rear) = (1.5, 2.5);
+    (car.body.nose, car.body.tail, car.body.width) = (2.5, -2.2, 2.03);
+    let info = info(&car);
+    assert!(near(info.length, 4.7, 1e-9) && info.width == 2.03);
+    assert!(near(info.turning_grip, 0.87 * 1.6 * GRAVITY, 1e-9));
+    // The front axle carries 4689 N, and its share of the downforce is the smaller one.
+    let expected = 0.87 * 1.6 * GRAVITY * 1.5 / 4689.18;
+    assert!(near(info.turning_grip_by_square, expected, 1e-7) && near(info.turning_grip_at(60.0), info.turning_grip + 3600.0 * expected, 1e-3));
+}
+
+/// Against a calculation by hand: the front tyres hold 1.6 times their load, which braking raises by the pedal times what
+/// all brakes push with, times the height of the centre of mass by the wheelbase.
+#[test]
+fn where_the_brakes_lock_the_wheels_is_the_cars_own() {
+    let mut car = car();
+    let slick = MagicFormula { grip_forward: 1.6, load_sensitivity: 0.0, ..magic_formula() };
+    (car.front_tyre, car.rear_tyre) = (slick.clone(), slick);
+    (car.chassis.downforce_front, car.chassis.downforce_rear) = (1.5, 2.5);
+    (car.chassis.front.tyre_radius, car.chassis.rear.tyre_radius) = (0.34, 0.34);
+    car.chassis.mass_height = 0.43;
+    (car.powertrain.brake_torque, car.powertrain.brake_bias) = (9000.0, 0.8);
+    let info = info(&car);
+    let pushes = 9000.0 / 0.34;
+    let share = 1.6 / (0.8 * pushes - 1.6 * pushes * 0.43 / 2.4);
+    assert!(near(info.locking_pedal, 4689.18 * share, 1e-5));
+    assert!(near(info.locking_pedal_by_square, 1.5 * share, 1e-8));
+    // With most of the brakes at the back, the rear wheels lock first, and braking takes weight off them.
+    car.powertrain.brake_bias = 0.3;
+    let share = 1.6 / (0.7 * pushes + 1.6 * pushes * 0.43 / 2.4);
+    assert!(near(super::info(&car).locking_pedal, 5120.82 * share, 1e-5));
 }
 
 /// The tyres of a car that braked to a halt stay wound up against each other while the brakes hold the wheels.

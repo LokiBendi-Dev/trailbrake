@@ -6,7 +6,6 @@ use tb_types::DT;
 
 use super::circuit::Circuit;
 use super::sights::Sight;
-use super::{LENGTH, WIDTH};
 
 /// How far a driver looks ahead, in steps of `STEP` s.
 pub(super) const STEPS: usize = 30;
@@ -49,7 +48,7 @@ impl Future {
     /// `caps` are the greatest speeds of the best driver on the line. Without them, every braking zone would come as a
     /// surprise.
     pub(super) fn guess(tick: u64, circuit: &Circuit, caps: &[f64], sight: &Sight) -> Future {
-        let wide = if sight.slides { 0.5 * (LENGTH - WIDTH) } else { 0.0 };
+        let wide = if sight.slides { 0.5 * (circuit.form.length - circuit.form.width) } else { 0.0 };
         let mut future = Future { is_guess: true, wide, ..Future::standing(tick, sight.offset) };
         // Whoever slides does so until they stand.
         let (slows, brakes) = if sight.slides { (sight.slows.max(SLIDES), f64::MAX) } else { (sight.slows, BRAKES) };

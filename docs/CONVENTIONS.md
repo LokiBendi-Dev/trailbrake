@@ -67,7 +67,7 @@ The same program with the same inputs gives the same bits, and stock Rust gives 
 
 ## Tyres in tests
 
-A tyre that warms and wears changes the car during a test. So `simlab`, its programs and the input lab hold the tyres warm and new, unless the car's name asks for others: `@live`, `@cold-start`, `@worn` and more, behind the file or alone, as [garage](../simlab/garage/src/all.rs) says. Only code can hold them, through `sim::Car::with_held_tyres`. The game's tyres are always live, and so is a car straight from `parse_car`.
+A tyre that warms and wears changes the car during a test. So `simlab`, its programs and the input lab hold the tyres warm and new, unless the car's name asks for others: `@live`, `@cold-start`, `@worn` and more, behind the file or alone, as [garage](../simlab/garage/src/all.rs) says. Only code can hold them, through `sim::Car::with_held_tyres`. The game's tyres are always live, and so is a car straight from `parse_car`. Where a check expects something else of a racing car on slicks, `garage::expected` gives its limit, and a comment says why.
 
 ## Data files
 
