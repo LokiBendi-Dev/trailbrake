@@ -302,13 +302,13 @@ impl Desk {
                 if gap.abs() < LENGTH + 0.3 {
                     // Right behind a car, on its way, braking is enough.
                     if rival.gap > 0.6 * LENGTH && (rival.offset - own.offset).abs() < WIDTH && gap > 0.0 {
-                        wanted = wanted.min(follow(gap, its_speed, speed));
+                        wanted = wanted.min(follow(gap, its_speed, speed, rival.future.is_guess));
                         cost += 1.0;
                     } else {
                         cost += CLASH * (1.0 - 0.5 * time / (STEPS as f64 * STEP));
                     }
                 } else if gap > 0.0 {
-                    let most = follow(gap, its_speed, speed);
+                    let most = follow(gap, its_speed, speed, rival.future.is_guess);
                     if (rival.offset - own.offset).abs() > WIDTH {
                         cost += HURRY * (gentle.min(planned) - most).max(0.0);
                     }

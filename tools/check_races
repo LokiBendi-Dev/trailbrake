@@ -13,7 +13,7 @@ if [ "${2:-}" = --few ]; then
     exec "$program" limits 4 3 1
 fi
 failed=
-"$program" starts || failed=1
+"$program" starts 100 || failed=1
 "$program" rude || failed=1
 "$program" chase 50 || failed=1
 "$program" limits 50 5 101 || failed=1

@@ -10,11 +10,13 @@
 //!     races limits RACES LAPS SEED [trace]
 //!                                         twelve cars against the limits of docs/M4-OPPONENTS.md. One is a stranger, who
 //!                                         drives otherwise and doesn't look to the side. `trace` tells of each contact
-//!     races starts                        whether opponents get away from the grid as a person at full throttle does
+//!     races starts [COUNT]                whether opponents get away from the grid as a person at full throttle does, and
+//!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one
 //!     races rude                          one that brakes hard, stands on the line, comes the wrong way, and weaves
 //!     races ticks                         how long a tick with twelve cars takes, if the computer has nothing else to do
 
+mod attacker;
 mod limits;
 mod rude;
 mod rules;
@@ -27,7 +29,7 @@ fn main() -> std::process::ExitCode {
         Some("whole") => whole::whole(&words[1..]),
         Some("play") => whole::play(&words[1..]),
         Some("chase") => rude::chase(&words[1..]),
-        Some("starts") => starts::starts(),
+        Some("starts") => starts::starts(&words[1..]),
         Some("rude") => rude::rude(),
         Some("ticks") => limits::ticks(),
         Some("limits") => limits::limits(&words[1..]),

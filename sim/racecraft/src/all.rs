@@ -32,13 +32,20 @@ pub use rules::RULES;
 const LENGTH: f64 = 3.96;
 const WIDTH: f64 = 1.74;
 
-/// How hard a follower counts on braking in m/s^2, and what it keeps from the car ahead, in m and in s.
+/// How hard a follower counts on braking in m/s^2, and what it keeps from the car ahead in m.
 const FOLLOW_BRAKES: f64 = 5.0;
 const FOLLOW_GAP: f64 = 0.9;
-const FOLLOW_TIME: f64 = 0.3;
+/// What else it keeps in s, and how much slower than the other car it gets for each m that is missing, in 1/s: behind
+/// somebody who says nothing, and behind an opponent, whose brakes are no surprise. On the grid the cars stand 8 m apart.
+/// With the first pair of numbers behind everybody, each braked on the way to the first bend until it was 17 m behind the
+/// next one, and whoever came from behind drove past the last of them.
+const FOLLOW_GUESS: (f64, f64) = (0.3, 1.5);
+const FOLLOW_TOLD: (f64, f64) = (0.15, 0.7);
 
-/// The most speed behind a car with this speed, whose middle is `gap` m ahead.
-fn follow(gap: f64, speed: f64, own: f64) -> f64 {
-    let room = gap - LENGTH - FOLLOW_GAP - FOLLOW_TIME * own;
-    if room > 0.0 { (speed * speed + 2.0 * FOLLOW_BRAKES * room).sqrt() } else { (speed + 1.5 * room).max(0.0) }
+/// The most speed behind a car with this speed, whose middle is `gap` m ahead. If its future is a guess, nobody has told
+/// what it is up to.
+fn follow(gap: f64, speed: f64, own: f64, is_guess: bool) -> f64 {
+    let (time, slows) = if is_guess { FOLLOW_GUESS } else { FOLLOW_TOLD };
+    let room = gap - LENGTH - FOLLOW_GAP - time * own;
+    if room > 0.0 { (speed * speed + 2.0 * FOLLOW_BRAKES * room).sqrt() } else { (speed + slows * room).max(0.0) }
 }
