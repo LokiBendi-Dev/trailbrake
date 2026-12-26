@@ -519,6 +519,8 @@ static const struct { const char *name; void (*run)(void); } CASES[] = {
 };
 
 int main(int count, char **words) {
+    // Real gamepads on this computer stay out of it.
+    setenv("SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT", "0x1234/0x5678", 1);
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
     int failed = 0;
     for (size_t i = 0; i < COUNT(CASES); i++) {
