@@ -25,6 +25,7 @@ platform-asan 2  500
 platform-tsan 2  500
 wheels        2  500
 setups        9 1000 build
+gt3           6 1000 build
 laps          4  500 build
 conditions    5  300 build
 opponents     4  500 build
@@ -102,6 +103,8 @@ step() {
         conditions) simlab/check/conditions.sh - bazel-bin/game/input/lab/lab ;;
         # Whether best laps still count: the drives that tell. If they changed, it says what to do.
         physics) bazel-bin/simlab/physics/physics check ;;
+        # The GT3 car gets the same checks as the roadster.
+        gt3) tools/check_car content/cars/gt3.car ;;
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)

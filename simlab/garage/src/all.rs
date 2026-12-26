@@ -34,6 +34,17 @@ pub fn load(name: &str, text: &str) -> Result<Car, String> {
     fitted(&car, tyres).ok_or_else(|| format!("{tyres}: no such tyres. There are {TYRES}"))
 }
 
+/// What a check expects of this car: `road` of the roadster or another car on road tyres, and `racing` of one on slicks,
+/// which has downforce and strong brakes too. Each place says why the two differ.
+pub fn expected(car: &Car, road: f64, racing: f64) -> f64 {
+    if is_racing(car) { racing } else { road }
+}
+
+/// A slick needs more heat than a road tyre ever has on a clean lap.
+pub fn is_racing(car: &Car) -> bool {
+    car.rubber.reference.temperature() > 65.0
+}
+
 fn parts(name: &str) -> (&str, &str) {
     name.rsplit_once('@').unwrap_or((name, "warm"))
 }
@@ -66,6 +77,17 @@ mod tests {
     use super::*;
 
     const TEXT: &str = include_str!("all/roadster.car");
+    const GT3: &str = include_str!("all/gt3.car");
+
+    #[test]
+    fn only_a_car_on_slicks_is_a_racing_car() {
+        for (text, limit) in [(TEXT, 1.0), (GT3, 2.0)] {
+            for tyres in ["warm", "live", "cold-start", "worn", "hot"] {
+                let car = load(&format!("some.car@{tyres}"), text).unwrap();
+                assert!(expected(&car, 1.0, 2.0) == limit);
+            }
+        }
+    }
 
     #[test]
     fn tyres_are_held_unless_they_are_live() {

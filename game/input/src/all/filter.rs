@@ -72,8 +72,8 @@ const KEY_BRAKE_RATE: f64 = 2.0;
 /// a trigger.
 const KEY_BRAKE_RATE_WITH_ABS: f64 = 4.0;
 const KEY_RELEASE_RATE: f64 = 6.0;
-/// As far as a key brakes without ABS. On dry asphalt that is just short of locking.
-const KEY_BRAKE: f64 = 0.66;
+/// As far as a key brakes without ABS, as a share of where the wheels lock on dry asphalt.
+const KEY_BRAKE: f64 = 0.9;
 /// On less grip a key's pedal rises up to the first share of the tyres' best slip, and falls from the second one on, as
 /// a finger on a trigger would do it.
 const BRAKING: (f64, f64) = (0.85, 1.0);
@@ -108,6 +108,8 @@ struct Geometry {
     /// See `CarInfo`.
     turning_grip: f64,
     turning_grip_by_square: f64,
+    locking_pedal: f64,
+    locking_pedal_by_square: f64,
     /// From the centre of mass to the axles in m, positive forward.
     front: f64,
     rear: f64,
@@ -139,11 +141,20 @@ impl Geometry {
             wheelbase: car.wheelbase(),
             turning_grip: car.turning_grip,
             turning_grip_by_square: car.turning_grip_by_square,
+            locking_pedal: car.locking_pedal,
+            locking_pedal_by_square: car.locking_pedal_by_square,
             front: car.front.position,
             rear: car.rear.position,
             front_peak: car.front.peak_slip_tangent,
             rear_peak: car.rear.peak_slip_tangent,
         }
+    }
+
+    /// As far as a key brakes without ABS.
+    fn key_brake(&self, speed: f64) -> f64 {
+        // Without downforce for a speed that isn't a number, since that locks no wheel.
+        let speed = if speed.is_finite() { speed } else { 0.0 };
+        clamp_finite(KEY_BRAKE * (self.locking_pedal + self.locking_pedal_by_square * speed * speed), 0.0, 1.0)
     }
 
     /// In a steady turn of radius `r` the road wheels are at `wheelbase / r` plus the difference of the slip angles
@@ -219,7 +230,7 @@ impl Filter {
             }
             Source::Keyboard | Source::Mouse => {
                 self.throttle = pressed(self.throttle, throttle, KEY_THROTTLE_RATE, dt);
-                self.brake_by_key(brake, raw.aids.has_abs, motion.braking, dt);
+                self.brake_by_key(brake, raw.aids.has_abs, motion, dt);
             }
         }
         // Half of what the grip allows counts as a turn.
@@ -279,22 +290,25 @@ impl Filter {
         self.angle = toward(self.angle, goal, rate.min(QUICKEST) * dt);
     }
 
-    /// `used` is `Motion::braking`. With ABS, the driver leaves the slip to it and presses all the way.
-    fn brake_by_key(&mut self, key: f64, has_abs: bool, used: f64, dt: f64) {
-        let goal = if has_abs { key } else { key * KEY_BRAKE };
+    /// With ABS, the driver leaves the slip to it and presses all the way.
+    fn brake_by_key(&mut self, key: f64, has_abs: bool, motion: &Motion, dt: f64) {
+        let goal = if has_abs { key } else { key * self.car.key_brake(motion.speed()) };
         let (rises, falls) = BRAKING;
-        let used = clamp_finite(used, 0.0, MOST_USED);
+        let used = clamp_finite(motion.braking, 0.0, MOST_USED);
         let ahead = used + divide_or(FORESIGHT * (used - self.used), dt, 0.0);
         // Also with ABS, so that a driver who switches it off knows how the slip has been changing.
         self.used = used;
         let share = clamp_finite((falls - ahead) / (falls - rises), -KEY_RELEASE_RATE / KEY_BRAKE_RATE, 1.0);
         let change = share * KEY_BRAKE_RATE * dt;
-        self.brake = if goal < self.brake || has_abs {
-            pressed(self.brake, goal, KEY_BRAKE_RATE_WITH_ABS, dt)
+        // With downforce the goal falls as the car slows down, and the slip still counts.
+        let followed = pressed(self.brake, goal, KEY_BRAKE_RATE_WITH_ABS, dt);
+        self.brake = if has_abs {
+            followed
         } else if change > 0.0 {
-            toward(self.brake, goal, change)
+            if goal < self.brake { followed } else { toward(self.brake, goal, change) }
         } else {
-            (self.brake + change).max(0.0)
+            let eased = (self.brake + change).max(0.0);
+            if goal < self.brake { followed.min(eased) } else { eased }
         };
     }
 }

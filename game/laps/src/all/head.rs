@@ -83,6 +83,8 @@ impl Head {
             steering_lock,
             turning_grip,
             turning_grip_by_square,
+            locking_pedal,
+            locking_pedal_by_square,
             idle_speed,
             speed_limit,
             peak_torque,
@@ -98,6 +100,8 @@ impl Head {
         to.number("car", "steering_lock", *steering_lock);
         to.number("car", "turning_grip", *turning_grip);
         to.number("car", "turning_grip_by_square", *turning_grip_by_square);
+        to.number("car", "locking_pedal", *locking_pedal);
+        to.number("car", "locking_pedal_by_square", *locking_pedal_by_square);
         to.number("car", "idle_speed", *idle_speed);
         to.number("car", "speed_limit", *speed_limit);
         to.number("car", "peak_torque", *peak_torque);
@@ -154,6 +158,8 @@ fn take(from: &mut Reader<'_>) -> Option<Head> {
         steering_lock: number(from, "car", "steering_lock", 0.01, 1.5)?,
         turning_grip: from.number_or("car", "turning_grip", 9.4, 0.1, 100.0),
         turning_grip_by_square: from.number_or("car", "turning_grip_by_square", 0.0002, -1.0, 1.0),
+        locking_pedal: from.number_or("car", "locking_pedal", 0.735, 0.0, 10.0),
+        locking_pedal_by_square: from.number_or("car", "locking_pedal_by_square", 0.0, -1.0, 1.0),
         idle_speed: number(from, "car", "idle_speed", 1.0, 1e4)?,
         speed_limit: number(from, "car", "speed_limit", 1.0, 1e4)?,
         peak_torque: number(from, "car", "peak_torque", 1e-3, 1e5)?,

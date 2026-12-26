@@ -103,7 +103,9 @@ What the trials showed:
 
 **The new numbers of the roadster** are written once, at the end of step 1: `physics driving`, `races rules write`, and its practised line. The commit and `NEWS.md` say that best times begin again.
 
-**Found on the way, and not in the table above:** ABS and traction control took a turn at 9.5 m/s² for the hardest, in `sim/aids`. Now it is what the car holds, as for the steering. The labs in `simlab` and the radar's warnings also knew the roadster's size, and the opponents' brakes.
+**Found on the way, and not in the table above:** ABS and traction control took a turn at 9.5 m/s² for the hardest, in `sim/aids`. Now it is what the car holds, as for the steering. The labs in `simlab` and the radar's warnings also knew the roadster's size, and the opponents' brakes. A key without ABS pressed the brakes to 66%, just short of where the roadster's wheels lock, and the GT3 car's lock at half the pedal. So `CarInfo` also has the pedal that locks them.
+
+**Where the two cars' checks differ,** `garage::expected` has both limits, with the reason beside it. `tools/check_car` runs all of them for one car, and `tools/check_setups` has a few for each car by its name.
 
 **Kept laps hold a `CarInfo` too** (`game/laps/src/all/head.rs`). The players' old laps stay in the list, although they no longer count as best times. For that, a number that is missing in the file gets the roadster's value, which is one line for each.
 

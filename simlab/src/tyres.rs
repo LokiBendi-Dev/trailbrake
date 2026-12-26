@@ -73,10 +73,13 @@ fn stopped(car: &Car, report: &mut Report) {
     cooled(car, &hottest, report);
 }
 
-/// Full throttle and full lock in second gear, for 10 s.
+/// Full throttle and full lock in a low gear, for 10 s.
 fn drifted(car: &Car, report: &mut Report) {
     report.title("tyres: full throttle and full lock for 10 s");
-    let mut trip = Trip::new(car, Patch::of(DRY), rolling(car, 40.0 * KMH, 2), Aids::NONE);
+    // The first gear of a racing car reaches as far as the second one of the roadster. In its own second one the engine
+    // is too slow at first to spin the wheels.
+    let gear = if garage::is_racing(car) { 1 } else { 2 };
+    let mut trip = Trip::new(car, Patch::of(DRY), rolling(car, 40.0 * KMH, gear), Aids::NONE);
     let hottest = worst(&mut trip, 10.0, |_| (pedals(1.0, 1.0, 0.0), false));
     report.of("Tyre heat").within("rear tread after a long slide", hottest[REAR].temperature(), 90.0, 180.0, "C");
     let lost = 1.0 - car.rubber.grip_of(&hottest[REAR]);
@@ -125,10 +128,15 @@ fn cooled(car: &Car, treads: &[Tread; 4], report: &mut Report) {
     let mut lost = 0.0_f64;
     let mut is_worn = true;
     for (now, before) in trip.state.treads.iter().zip(treads) {
-        lost = lost.max(1.0 - car.rubber.grip.at(now.temperature()));
+        // Slicks that were never hot get too cold on a straight, which is another matter.
+        if now.temperature() > car.rubber.reference.temperature() {
+            lost = lost.max(1.0 - car.rubber.grip.at(now.temperature()));
+        }
         is_worn = is_worn && now.wear >= before.wear;
     }
-    report.of("Tyre heat").at_most("heat still costs, 10 s later", lost, 0.01, "of the grip");
+    // The tread of a slick holds three times as much heat, so 10 s aren't enough for it after a long slide.
+    let most = garage::expected(car, 0.01, 0.05);
+    report.of("Tyre heat").at_most("heat still costs, 10 s later", lost, most, "of the grip");
     report.holds("the wear stays", is_worn, if is_worn { "yes" } else { "no" }, "yes");
 }
 

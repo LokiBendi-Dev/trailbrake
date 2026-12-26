@@ -224,6 +224,7 @@ start races "$crates/races" rules check
 start opponents tools/check_races "$crates/races" --few
 start hashes "$crates/simlab" hashes
 start simlab "$crates/simlab" all
+start simlab-gt3 "$crates/simlab" all content/cars/gt3.car
 start kerbs "$crates/kerbs" check content/cars/roadster.car
 start kerbs-live "$crates/kerbs" check @live
 start wheel "$crates/wheel_lab" check

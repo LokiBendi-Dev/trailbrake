@@ -280,6 +280,20 @@ fn a_key_brakes_as_hard_as_the_ground_holds() {
     assert!(near(moved(&mut fresh(), &trigger, &with(3.0), 0.2).brake, 0.8));
 }
 
+/// Of a car whose wheels lock at half of the pedal, and with downforce at 0.6 of it at 50 m/s.
+#[test]
+fn a_key_brakes_as_far_as_the_car_can() {
+    let car = CarInfo { locking_pedal: 0.5, locking_pedal_by_square: 0.00004, ..car() };
+    let with = |speed: f64, braking: f64| Motion { braking, ..Motion::straight(speed) };
+    let pedal = raw(Source::Keyboard, 0.0, 0.0, 1.0);
+    let mut filter = Filter::new(&car);
+    assert!(near(moved(&mut filter, &pedal, &with(50.0, 0.5), 1.0).brake, 0.54));
+    // As the car slows down, the pedal comes back with the downforce, and quicker when a wheel is about to lock.
+    assert!(near(moved(&mut filter, &pedal, &with(25.0, 0.5), 0.1).brake, 0.4725));
+    filter.step(&pedal, &with(0.0, 3.0), 0.0);
+    assert!(near(moved(&mut filter, &pedal, &with(0.0, 3.0), 0.05).brake, 0.1725));
+}
+
 /// The slip changes by 0.008 or 0.02 in a tick of 0.001 s, so in 0.05 s by 0.4 or 1.
 #[test]
 fn a_key_brakes_for_the_slip_to_come() {
@@ -326,12 +340,12 @@ fn switching_abs_does_not_make_the_pedal_jump() {
     let (with, without) = (brake(Source::Keyboard, true), brake(Source::Keyboard, false));
     let mut filter = fresh();
     moved(&mut filter, &with, &braking(0.9), 1.0);
-    // Back to 0.66 at 6 per s, and there it stays.
+    // Back to 0.9 * 0.735 = 0.6615 at 6 per s, and there it stays.
     assert!(near(filter.step(&without, &braking(0.9), TICK).brake, 1.0 - 0.006));
     assert!(near(moved(&mut filter, &without, &braking(0.9), 0.049).brake, 0.7));
-    assert!(near(moved(&mut filter, &without, &braking(0.9), 0.5).brake, 0.66));
+    assert!(near(moved(&mut filter, &without, &braking(0.9), 0.5).brake, 0.6615));
     // On again, it goes on from there at 4 per s.
-    assert!(near(moved(&mut filter, &with, &braking(0.9), 0.05).brake, 0.86));
+    assert!(near(moved(&mut filter, &with, &braking(0.9), 0.05).brake, 0.8615));
     // The slip rose to 0.9 while ABS was on. It isn't new, so a pedal at 0.4 goes on, by (1 - 0.9) / 0.15 of the
     // key's rate.
     let mut filter = fresh();
@@ -387,7 +401,7 @@ fn keys_build_up_the_pedals() {
     let quarter = after(&pedals, FAST, 0.25);
     assert!(near(quarter.throttle, 0.5) && near(quarter.brake, 0.5));
     let full = after(&pedals, FAST, 1.0);
-    assert!(full.throttle == 1.0 && full.brake == 0.66);
+    assert!(full.throttle == 1.0 && near(full.brake, 0.6615));
     let mut filter = fresh();
     run(&mut filter, &pedals, FAST, 1.0);
     assert!(near(run(&mut filter, &key(0.0), FAST, 0.1).throttle, 0.4));

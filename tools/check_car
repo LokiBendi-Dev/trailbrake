@@ -1,0 +1,38 @@
+#!/bin/bash
+# Whether another car than the roadster drives as it should: the checks of ci.sh that depend on the car, side by side.
+#   check_car CAR_FILE    after `tools/rbuild build` of the programs below
+# The limits that differ between the cars, and why, are where the programs ask for `garage::expected`.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+car=$1
+out=target/$(basename "$car" .car)
+mkdir -p "$out"
+simlab=bazel-bin/simlab/simlab
+lab=bazel-bin/game/input/lab/lab
+
+names=()
+jobs=()
+start() {
+    names+=("$1")
+    "${@:2}" > "$out/$1.txt" 2>&1 &
+    jobs+=($!)
+}
+start simlab $simlab all "$car"
+start simlab-live $simlab all "$car@live"
+start handling simlab/check/handling.py $simlab "$car"
+start lab $lab all "$car"
+start lab-live $lab all "$car@live"
+start laps bazel-bin/simlab/lap/lap content/tracks/falkenbruch.track car "$car" check
+start kerbs bazel-bin/simlab/kerbs/kerbs check "$car"
+
+failed=0
+for i in "${!jobs[@]}"; do
+    if wait "${jobs[$i]}"; then
+        echo "$(basename "$car") ${names[$i]}: $(tail -n 1 "$out/${names[$i]}.txt")"
+    else
+        failed=1
+        echo "$(basename "$car") ${names[$i]} failed:"
+        grep FAIL "$out/${names[$i]}.txt" || tail -n 5 "$out/${names[$i]}.txt"
+    fi
+done
+exit $failed

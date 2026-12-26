@@ -1,7 +1,7 @@
 //! What matters on a track: bends that follow each other, braking into a hairpin, the way out of a corner, kerbs, and
 //! what lies beside the asphalt.
 
-use crate::bench::{Bench, KMH};
+use crate::bench::{pedal, Bench, KMH};
 use crate::driver::{moved, Driver};
 use crate::report::{name_of, Report};
 use crate::road::{TestRoad, GRASS, GRAVEL, KERB};
@@ -146,7 +146,7 @@ fn round(car: &Car, approach: &Approach) -> Round {
     let mut bench = Bench::on(car, TestRoad::uphill(approach.climb), source, approach.from * KMH, highest_gear(car, approach.from));
     bench.raw.aids = approach.aids;
     // Before the turn, a driver with ABS leaves the slip to it.
-    let straight = if source == Source::Keyboard || approach.aids.has_abs { 1.0 } else { 0.66 };
+    let straight = if source == Source::Keyboard || approach.aids.has_abs { 1.0 } else { pedal(car, 0.9, 0.0) };
     let (mut tail, mut front, mut rear, mut slowest) = (0.0_f64, 0.0_f64, 0.0_f64, 1e9_f64);
     let (mut begun, mut turned) = (0.0, 0.0);
     while bench.seconds() < 14.0 && (turned == 0.0 || bench.seconds() < turned + begun + 1.5) {
@@ -167,7 +167,7 @@ fn round(car: &Car, approach: &Approach) -> Round {
             1.0
         } else {
             // The thumb goes out as the finger comes back.
-            0.66 * share * (1.0 - bench.raw.steering) + 0.15 * share
+            pedal(car, 0.9, 0.0) * share * (1.0 - bench.raw.steering) + pedal(car, 0.2, 0.0) * share
         };
         let hand = if begun == 0.0 || is_out {
             0.0
@@ -224,9 +224,11 @@ pub fn hairpin(car: &Car, report: &mut Report) {
 /// calm one, and every car spins at last, since nobody answers the slide.
 pub fn trail(car: &Car, report: &mut Report) {
     const ABS: Aids = Aids { has_abs: true, has_traction_control: false };
-    const FASTEST: f64 = 120.0;
+    // With downforce a car doesn't slide at the speeds that tell road cars apart.
+    let (slowest, looks_at) = (garage::expected(car, 75.0, 100.0), garage::expected(car, 80.0, 140.0));
+    let fastest = garage::expected(car, 120.0, 180.0);
     report.title("trail: braking into a turn of 150 degrees, faster and faster until the car spins, with the worst share of the brakes");
-    report.line("  aids  road      source    spins at km/h  tail at 80 km/h  tail at the last speed before");
+    report.line(&format!("  aids  road      source    spins at km/h  tail at {looks_at:.0} km/h  tail at the last speed before"));
     // The last number is the speed up to which nobody should spin.
     for (aids, aids_name, climb, road_name, least) in [
         (Aids::NONE, "none", 0.0, "level   ", 80.0),
@@ -235,8 +237,8 @@ pub fn trail(car: &Car, report: &mut Report) {
         (ABS, "ABS ", -0.08, "downhill", 90.0),
     ] {
         for source in SOURCES {
-            let (mut turn_in, mut at_80, mut last, mut has_spun, mut has_fault) = (75.0, 0.0, 0.0, false, false);
-            while !has_spun && turn_in <= FASTEST {
+            let (mut turn_in, mut looked, mut last, mut has_spun, mut has_fault) = (slowest, 0.0, 0.0, false, false);
+            while !has_spun && turn_in <= fastest {
                 let mut worst = 0.0_f64;
                 for share in [0.3, 0.5, 0.6, 0.7, 0.8, 0.9] {
                     let approach = Approach { source, aids, climb, from: turn_in + 60.0, turn_in, least: turn_in - 30.0, share };
@@ -244,8 +246,8 @@ pub fn trail(car: &Car, report: &mut Report) {
                     worst = worst.max(result.tail);
                     has_fault = has_fault || result.has_fault;
                 }
-                if turn_in == 80.0 {
-                    at_80 = worst;
+                if turn_in == looks_at {
+                    looked = worst;
                 }
                 if worst > 45.0 {
                     has_spun = true;
@@ -254,7 +256,7 @@ pub fn trail(car: &Car, report: &mut Report) {
                     turn_in += 5.0;
                 }
             }
-            report.line(&format!("  {aids_name}  {road_name}  {}  {turn_in:13.0}  {at_80:15.1}  {last:29.1}", name_of(source)));
+            report.line(&format!("  {aids_name}  {road_name}  {}  {turn_in:13.0}  {looked:15.1}  {last:29.1}", name_of(source)));
             let label = format!("{} {}, {}", aids_name.trim_end(), road_name.trim_end(), name_of(source).trim_end());
             report.check(!has_fault && turn_in > least, &format!("trail with {label}: no spin up to {least:.0} km/h"));
         }
@@ -308,6 +310,8 @@ pub fn exit(car: &Car, report: &mut Report) {
 /// the key against the slide once they see the tail 6 degrees out, and let go once they see it come back.
 pub fn catch(car: &Car, report: &mut Report) {
     const START: f64 = 1.5;
+    // With twice the power the tail comes out so quickly that a driver who takes longer is too late.
+    let slowest = garage::expected(car, 0.3, 0.25);
     report.title("catch: a slide in second gear, caught by one press of the key against it");
     report.line("  km/h  reaction s  foot    result  tail deg  back deg  countersteer deg  over after");
     for kmh in [45.0, 55.0, 70.0] {
@@ -345,7 +349,7 @@ pub fn catch(car: &Car, report: &mut Report) {
             let label = format!("{kmh:.0} km/h, one press after {reaction} s");
             if !lifts {
                 report.check(!is_caught, &format!("{label}, with the foot down: not caught"));
-            } else if reaction <= 0.3 {
+            } else if reaction <= slowest {
                 report.check(is_caught && back < 15.0, &format!("{label}: caught, without a swing back"));
             }
         }

@@ -8,8 +8,14 @@ use tb_types::{ControlInput, RawInput, Snapshot, Source, DT};
 use crate::road::TestRoad;
 
 pub const KMH: f64 = 1.0 / 3.6;
-/// That the tyres roll on at rest, in m. The car's data has it.
-const RADIUS: f64 = 0.302;
+
+/// That the front and the rear tyres roll on at rest, in m: the tread keeps its length, so it follows a third of what they
+/// sink.
+fn radii(car: &Car) -> (f64, f64) {
+    let (front, rear) = chassis::loads_at_rest(&car.chassis);
+    let radius = |axle: &chassis::AxleParams, load: f64| axle.tyre_radius - load / axle.tyre_stiffness / 3.0;
+    (radius(&car.chassis.front, front), radius(&car.chassis.rear, rear))
+}
 
 /// Everything is positive to the left. Angles are in degrees, since people read them.
 #[derive(Clone, Copy)]
@@ -34,6 +40,13 @@ pub struct Look {
     pub heading: f64,
 }
 
+/// The brake pedal at a share of where the first axle locks on dry asphalt at this speed in m/s. A good driver without ABS
+/// goes to 0.9 of it.
+pub fn pedal(car: &Car, share: f64, speed: f64) -> f64 {
+    let info = sim::info(car);
+    math::clamp(share * (info.locking_pedal + info.locking_pedal_by_square * speed * speed), 0.0, 1.0)
+}
+
 pub struct Bench<'a> {
     car: &'a Car,
     road: TestRoad,
@@ -54,8 +67,9 @@ impl<'a> Bench<'a> {
     /// Rolling straight ahead, in the highest gear that keeps the engine above a third of its limit, or in first.
     pub fn new(car: &'a Car, source: Source, speed: f64) -> Bench<'a> {
         let mut gear = 1;
+        let (_, radius) = radii(car);
         for higher in 2..car.powertrain.gear_ratios.len() + 1 {
-            if engine_speed(car, speed / RADIUS, higher) > car.powertrain.speed_limit / 3.0 {
+            if engine_speed(car, speed / radius, higher) > car.powertrain.speed_limit / 3.0 {
                 gear = higher;
             }
         }
@@ -69,10 +83,11 @@ impl<'a> Bench<'a> {
 
     /// Where the car begins, the road has to be level and at height 0.
     pub fn on(car: &'a Car, road: TestRoad, source: Source, speed: f64, gear: usize) -> Bench<'a> {
-        let spin = speed / RADIUS;
+        let (front, rear) = radii(car);
+        let spin = speed / rear;
         let mut state = sim::initial(car);
         state.chassis.velocity = vec3(speed, 0.0, 0.0);
-        state.powertrain.wheel_spin = [spin; 4];
+        state.powertrain.wheel_spin = [speed / front, speed / front, spin, spin];
         state.powertrain.engine_speed = engine_speed(car, spin, gear).max(car.powertrain.idle_speed);
         state.powertrain.gear = gear as i32;
         state.powertrain.next_gear = gear as i32;

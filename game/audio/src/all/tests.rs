@@ -17,6 +17,8 @@ fn car() -> CarInfo {
         steering_lock: 0.5,
         turning_grip: 9.4,
         turning_grip_by_square: 0.0002,
+        locking_pedal: 0.735,
+        locking_pedal_by_square: 0.0,
         idle_speed: 90.0,
         speed_limit: 780.0,
         peak_torque: 200.0,

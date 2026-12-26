@@ -57,6 +57,8 @@ struct Way {
 }
 
 pub fn crossing(car: &Car, report: &mut Report) {
+    // In percent. Stiffer springs and tyres strike harder and in less time.
+    let most_change = garage::expected(car, 2.0, 2.5);
     report.title("across every kerb, at 5 to 90 degrees and 50 to 200 km/h, both ways: the worst of 24");
     for (is_braking, how) in [(false, "at an even speed"), (true, "braking")] {
         for shape in SHAPES {
@@ -82,7 +84,7 @@ pub fn crossing(car: &Car, report: &mut Report) {
             let is_met = !smooth.has_fault && !ribbed.has_fault
                 && ribbed.air <= 1.15 * smooth.air + 0.005
                 && ribbed.jolt <= 50.0
-                && change > 0.0 && change <= 2.0;
+                && change > 0.0 && change <= most_change;
             let shown = |seen: &Seen| {
                 format!(
                     "{:.0} ms in the air, all four {:.0}, {:.0} N, {:.0} m/s2, leaning {:.1} deg",

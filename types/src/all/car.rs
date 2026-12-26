@@ -164,6 +164,10 @@ pub struct CarInfo {
     /// downforce raises it for each (m/s)^2.
     pub turning_grip: f64,
     pub turning_grip_by_square: f64,
+    /// How far down the brake pedal is when the first axle locks on dry asphalt, from 0 to 1 and beyond: at rest, and what
+    /// the square of the speed adds to it.
+    pub locking_pedal: f64,
+    pub locking_pedal_by_square: f64,
     /// Of the engine in rad/s.
     pub idle_speed: f64,
     /// Fuel is cut above this engine speed in rad/s.

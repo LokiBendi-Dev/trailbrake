@@ -1,6 +1,6 @@
 //! What a driver does with the car, and the numbers that say how it went.
 
-use crate::bench::{Bench, KMH, Look};
+use crate::bench::{pedal, Bench, KMH, Look};
 use crate::driver::{Driver, moved};
 use crate::report::{Report, name_of};
 use crate::road::{TestRoad, GRASS, GRAVEL, KERB};
@@ -55,7 +55,9 @@ pub fn map(car: &Car, report: &mut Report) {
         let share = half / best;
         report.check(share > 0.25 && share < 0.8, &format!("{kmh:.0} km/h: half the stick gives {share:.2} of the best"));
         let (near, _) = steady(car, kmh, 0.85);
-        report.check(near > 0.93 * best, &format!("{kmh:.0} km/h: 0.85 of the stick gives {:.2} of it", near / best));
+        // The rack of a racing car is slower: at 30 km/h its best turn needs nearly the whole lock.
+        let least = if kmh > 40.0 { 0.93 } else { garage::expected(car, 0.93, 0.82) };
+        report.check(near > least * best, &format!("{kmh:.0} km/h: 0.85 of the stick gives {:.2} of it", near / best));
     }
 }
 
@@ -106,7 +108,9 @@ pub fn full(car: &Car, report: &mut Report) {
                 name_of(source), bench.look().steering, turning / best,
             ));
             let label = format!("{kmh:.0} km/h {}: no spin, and {:.2} of the best turn", name_of(source), turning / best);
-            report.check(!bench.has_fault && tail < 15.0 && turning > 0.8 * best, &label);
+            // A slick loses more grip than a road tyre when it is turned too far.
+            let least = garage::expected(car, 0.8, 0.77);
+            report.check(!bench.has_fault && tail < 15.0 && turning > least * best, &label);
         }
     }
 }
@@ -356,7 +360,7 @@ pub fn rumble(car: &Car, report: &mut Report) {
         Feel { gear: 6, ..row("straight on, fast      ", 200.0, 0.0, 0.0, SILENT, SILENT) },
         row("a quick bend           ", 100.0, 0.5, 0.0, SILENT, SILENT),
         row("hard, 85% of the grip  ", 100.0, 0.7, 0.0, SILENT, SILENT),
-        row("good braking           ", 100.0, 0.0, 0.6, SILENT, SILENT),
+        row("good braking           ", 100.0, 0.0, pedal(car, 0.8, 100.0 * KMH), SILENT, SILENT),
         row("front at its limit     ", 100.0, 0.9, 0.0, SILENT, (0.02, 0.2)),
         row("front far beyond it    ", 100.0, 1.0, 0.0, SILENT, (0.2, 0.35)),
         row("wheels locked          ", 100.0, 0.0, 1.0, (0.7, 0.95), (0.3, 0.4)),

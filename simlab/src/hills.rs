@@ -24,7 +24,8 @@ fn full_stick(car: &Car, speed: f64) -> f64 {
     let info = sim::info(car);
     let speed = speed.max(2.0);
     let understeer = 0.86 * info.front.peak_slip_tangent - 0.438 * info.rear.peak_slip_tangent;
-    clamp((info.wheelbase() * 9.4 / (speed * speed) + understeer + 0.3 * 9.4 / speed) / info.steering_lock, 0.0, 1.0)
+    let turning = info.turning_grip_at(speed);
+    clamp((info.wheelbase() * turning / (speed * speed) + understeer + 0.3 * turning / speed) / info.steering_lock, 0.0, 1.0)
 }
 
 /// Asphalt is firm, however far the front wheels are turned.
@@ -158,7 +159,8 @@ impl Road for Hump {
 /// If it knew the true speed, ABS would lose 2.1 m from 100 km/h.
 fn humps(car: &Car, report: &mut Report) {
     report.title("hills: a full pedal over one hump, against even ground");
-    for (kmh, limit) in [(100.0, 4.0), (140.0, 5.0)] {
+    // On stiff springs whose wheels drop by 24 mm at most, a car jumps off the hump and flies for a quarter of a second.
+    for (kmh, limit) in [(100.0, garage::expected(car, 4.0, 5.5)), (140.0, garage::expected(car, 5.0, 5.5))] {
         let stop = |is_there: bool| {
             let mut trip = Trip::new(car, Hump { is_there }, rolling(car, kmh * KMH, 3), Aids::ALL);
             trip.brake_to(NEARLY, |_| pedals(0.0, 0.0, 1.0));

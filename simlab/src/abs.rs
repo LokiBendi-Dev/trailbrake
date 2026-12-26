@@ -47,8 +47,11 @@ fn straight(car: &Car, report: &mut Report) {
         ("gravel", GRAVEL, 100.0, 3, NEARLY, 45.0),
         ("gravel, from 50 km/h", GRAVEL, 50.0, 2, NEARLY, 11.4),
     ];
+    // The roadster hardly gets there. Downforce is worth most of the grip there and nothing at the end of the stop.
+    let fastest = [("asphalt, from 250 km/h", DRY, 250.0, 6, NEARLY, 140.0)];
+    let fastest = if garage::is_racing(car) { &fastest[..] } else { &[] };
     let (mut locked, mut lost, mut swing) = (0.0_f64, 0.0_f64, 0.0_f64);
-    for (name, surface, kmh, gear, to, limit) in cases {
+    for (name, surface, kmh, gear, to, limit) in cases.iter().chain(fastest).copied() {
         let stop = |aids: Aids| {
             let mut trip = Trip::new(car, Patch::of(surface), rolling(car, kmh * KMH, gear), aids);
             trip.brake_to(to, full);
@@ -59,7 +62,9 @@ fn straight(car: &Car, report: &mut Report) {
         report.of("ABS").at_most(name, aided.distance, bare.distance.min(limit), "m");
         locked = locked.max(aided.locked);
         lost = lost.max(aided.lost);
-        swing = swing.max(swings(car, Patch::of(surface), kmh, gear));
+        let swings = swings(car, Patch::of(surface), kmh, gear);
+        report.note(&format!("{name}: the deceleration swings by {swings:.2} m/s^2"));
+        swing = swing.max(swings);
     }
     for (name, surface, limit) in [("asphalt, shifting down", DRY, 35.5), ("grass, shifting down", GRASS, 80.0)] {
         let mut trip = Trip::new(car, Patch::of(surface), rolling(car, START, 3), ABS);
@@ -70,21 +75,24 @@ fn straight(car: &Car, report: &mut Report) {
     }
     report.at_most("longest that a wheel stood", locked, 0.05, "s");
     report.at_most("greatest error of the control unit's speed", lost, 1.0, "m/s");
-    report.at_most("greatest swing of the deceleration", swing, 0.5, "m/s^2");
+    // Twice as strong braking may swing by twice as much.
+    report.at_most("greatest swing of the deceleration", swing, garage::expected(car, 0.5, 1.0), "m/s^2");
 }
 
-/// How far the deceleration gets from its average over 0.2 s, once the car has dived and before it is slow.
+/// How far the deceleration gets from its average over 0.2 s, once the car has dived and before it is slow. The average is
+/// corrected for lagging behind: braking gets steadily weaker as a car with downforce slows down, which is no swing.
 fn swings(car: &Car, road: Patch, kmh: f64, gear: usize) -> f64 {
     let mut trip = Trip::new(car, road, rolling(car, kmh * KMH, gear), ABS);
-    let (mut last, mut average, mut most) = (trip.speed(), f64::NAN, 0.0_f64);
+    let (mut last, mut average, mut slower, mut most) = (trip.speed(), f64::NAN, f64::NAN, 0.0_f64);
     while trip.speed() > 5.0 && trip.step(full(&trip)) {
         let slowing = (last - trip.speed()) / DT;
         last = trip.speed();
         if trip.seconds > 0.4 {
             average = if average.is_nan() { slowing } else { average + DT / 0.2 * (slowing - average) };
+            slower = if slower.is_nan() { slowing } else { slower + DT / 0.2 * (average - slower) };
         }
         if trip.seconds > 0.6 {
-            most = most.max((slowing - average).abs());
+            most = most.max((slowing - (2.0 * average - slower)).abs());
         }
     }
     most
@@ -157,9 +165,11 @@ fn turning(car: &Car, report: &mut Report) {
     report.at_most("  to 20 km/h", aided.distance, 17.5, "m");
     report.at_most("  most that it slid", aided.slid, 5.0, "deg");
 
+    // Slicks stop from 80 km/h before the gate. From 95 km/h it is as far into the stop as for the roadster.
+    let kmh = garage::expected(car, 80.0, 95.0);
     let across = Line { aside: 3.0, begins: 0.0, radius: 0.0 };
     let changing = |aids: Aids, line: &Line| {
-        let mut trip = Trip::new(car, Patch::of(DRY), rolling(car, 80.0 * KMH, 3), aids);
+        let mut trip = Trip::new(car, Patch::of(DRY), rolling(car, kmh * KMH, 3), aids);
         let mut at_gate = f64::NAN;
         while trip.speed() > NEARLY && trip.step(pedals(trip.steer(line), 0.0, 1.0)) {
             if at_gate.is_nan() && trip.state.chassis.position.x > 20.0 {
@@ -170,7 +180,7 @@ fn turning(car: &Car, report: &mut Report) {
     };
     let ((_, bare_gate), (aided, gate)) = (changing(Aids::NONE, &across), changing(ABS, &across));
     let (straight, _) = changing(ABS, &Line::STRAIGHT);
-    report.note(&format!("3 m to the left from 80 km/h: with locked wheels, {bare_gate:.2} m after 20 m"));
+    report.note(&format!("3 m to the left from {kmh:.0} km/h: with locked wheels, {bare_gate:.2} m after 20 m"));
     report.of("ABS").at_least("change of lane: aside after 20 m", gate, 1.9, "m");
     report.at_most("  the stop, against a straight one", aided.distance / straight.distance, 1.3, "times");
 }
@@ -226,8 +236,9 @@ fn changes(car: &Car, report: &mut Report) {
     report.at_most("over humps, against locked wheels", aided.distance / bare.distance, 0.9, "times");
     report.at_most("  longest that a wheel stood", aided.locked, 0.2, "s");
 
-    let mut state = rolling(car, 110.0 * KMH, 0);
-    state.chassis.angular_velocity.z = 2.5;
+    // Slicks and downforce stop a car before it has turned round, unless it is faster and spins harder.
+    let mut state = rolling(car, garage::expected(car, 110.0, 180.0) * KMH, 0);
+    state.chassis.angular_velocity.z = garage::expected(car, 2.5, 3.0);
     let mut trip = Trip::new(car, Patch::of(DRY), state, ABS);
     let (mut turned, mut straight, mut locked) = (0.0, 0.0, 0.0);
     while trip.speed() > NEARLY && trip.seconds < 20.0 && trip.step(full(&trip)) {

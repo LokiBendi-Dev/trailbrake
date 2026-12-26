@@ -50,6 +50,8 @@ fn info() -> CarInfo {
         steering_lock: 0.6,
         turning_grip: 9.4,
         turning_grip_by_square: 0.0002,
+        locking_pedal: 0.735,
+        locking_pedal_by_square: 0.0,
         idle_speed: 90.0,
         speed_limit: 700.0,
         peak_torque: 210.5,
@@ -550,11 +552,12 @@ fn a_head_of_an_older_version_has_the_roadsters_numbers() {
     let mut head = head();
     (head.car.info.length, head.car.info.width) = (4.7, 2.03);
     (head.car.info.turning_grip, head.car.info.turning_grip_by_square) = (14.0, 0.01);
+    (head.car.info.locking_pedal, head.car.info.locking_pedal_by_square) = (0.5, 0.00005);
     let of = |text: &str| Head::of(text).unwrap().car.info;
     assert!(of(&head.text()) == head.car.info);
-    let is_new = |line: &str| ["length", "width", "turning_grip"].iter().any(|name| line.starts_with(name));
+    let is_new = |line: &str| ["length", "width", "turning_grip", "locking_pedal"].iter().any(|name| line.starts_with(name));
     let old: Vec<String> = head.text().lines().filter(|line| !is_new(line)).map(String::from).collect();
-    assert!(old.len() + 4 == head.text().lines().count());
+    assert!(old.len() + 6 == head.text().lines().count());
     assert!(of(&old.join("\n")) == info());
 }
 
