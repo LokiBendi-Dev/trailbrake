@@ -93,6 +93,8 @@ A tyre that warms and wears changes the car during a test. So `simlab`, its prog
 
 [AGENTS.md](../AGENTS.md) says when to run which, and what a new check has to be worth.
 
+On 2026-12-26, on the owner's PC with nothing else to do and with the proofs in the cache, `ci.sh` took 3 minutes, `game/check.sh` just under 6, and the lap in real time 3 and a half more. One part takes from 5 s to 80 s.
+
 **The game,** `game/check.sh`:
 
 | To run | Command |
