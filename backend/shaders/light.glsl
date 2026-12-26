@@ -167,8 +167,8 @@ float sunny_by(int map, vec3 at, int row) {
 const int CABIN = 3;
 
 // The smallest map that has the place counts. Near its edge, the next one takes over bit by bit. `facing` is the cosine
-// between the normal and the sun.
-float sunny(vec3 place, vec3 normal, float facing) {
+// between the normal and the sun. `most` is that of `row` in `sunny_by`, apart from the cabin.
+float sunny(vec3 place, vec3 normal, float facing, int most) {
     if (facing <= 0.0) {
         return 0.0;
     }
@@ -185,7 +185,7 @@ float sunny(vec3 place, vec3 normal, float facing) {
         float inside = clamp((0.98 - max(abs(at.x), abs(at.y))) * 8.0, 0.0, 1.0);
         if (inside > 0.0) {
             // The driver sees the cabin's from so near that its edges are smooth at every quality.
-            int row = map == CABIN ? max(int(frame.detail.x), 3) : int(frame.detail.x);
+            int row = map == CABIN ? max(int(frame.detail.x), 3) : most;
             sum += rest * inside * sunny_by(map, at, row);
             rest *= 1.0 - inside;
         }
@@ -253,6 +253,12 @@ vec3 lit(Surface s) {
             + through * reflected(mirrored, COAT_ROUGH) * s.open;
     }
     return result;
+}
+
+// Leaves and bark, of which many lie behind each other: one sample of the shadows, and nothing is mirrored.
+vec3 lit_leaf(vec3 place, vec3 normal, vec3 colour, float open) {
+    float to_sun = dot(normal, frame.sun.xyz);
+    return colour * (frame.sunlight.rgb * (max(to_sun, 0.0) * sunny(place, normal, to_sun, 1)) + around(normal) * open);
 }
 
 // A thin pane. Its alpha says how much of what is behind it is gone, and its colour is what comes instead: the sky and the

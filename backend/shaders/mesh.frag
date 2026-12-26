@@ -32,7 +32,7 @@ void main() {
     }
 
     if (KIND == 2) {
-        vec4 seen = glass(normal, -direction, colour.rgb, clamp(colour.a, 0.0, 1.0), sunny(place, normal, dot(normal, frame.sun.xyz)),
+        vec4 seen = glass(normal, -direction, colour.rgb, clamp(colour.a, 0.0, 1.0), sunny(place, normal, dot(normal, frame.sun.xyz), int(frame.detail.x)),
                           dot(across, across) + dot(down, down));
         float clear = exp(-far * frame.sun.w);
         out_colour = vec4(display(mix(hazy(direction) * seen.a, seen.rgb, clear)), seen.a);
@@ -54,12 +54,19 @@ void main() {
             float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
             cover *= clamp(solid * 1.25 + 0.25 * (grain - 1.0), 0.0, 1.0);
         }
+        // Most of a branch's picture is holes, which need no light. No sample is written then.
+        if (cover <= 0.0) {
+            out_colour = vec4(0.0);
+            return;
+        }
     }
     vec3 light;
     if (material == TB_MATERIAL_SKY) {
         light = clouded(sky(direction), direction, 5) + sun_disc(direction);
     } else if (material == TB_MATERIAL_GLOW) {
         light = own;
+    } else if (KIND == 3) {
+        light = mix(hazy(direction), lit_leaf(place, normal, own, clamp(colour.a, 0.0, 1.0)), exp(-far * frame.sun.w));
     } else {
         // An unknown number looks like the last material.
         uint kind = min(material, uint(TB_MATERIAL_COUNT - 1));
@@ -94,7 +101,7 @@ void main() {
             }
         }
         float open = clamp(colour.a, 0.0, 1.0) * beside_cars(place, normal);
-        float sun = sunny(place, normal, dot(normal, frame.sun.xyz));
+        float sun = sunny(place, normal, dot(normal, frame.sun.xyz), int(frame.detail.x));
         light = lit(Surface(normal, -direction, own, open, sun, look, dot(across, across) + dot(down, down)));
         light = mix(hazy(direction), light, exp(-far * frame.sun.w));
     }

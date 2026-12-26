@@ -28,6 +28,10 @@ fn seen(viewer: &mut Viewer, kind: usize, ahead: f64) -> Vec<Draw> {
     leaves(&look(viewer, &at_rest(), FRAME))
 }
 
+fn maps() -> u32 {
+    Draw::MAPS.iter().sum()
+}
+
 #[test]
 fn no_tree_jumps() {
     let mut viewer = on_scenery();
@@ -43,6 +47,9 @@ fn no_tree_jumps() {
         for mesh in [NEAR, MIDDLE, FAR] {
             assert!((solid(&now, mesh) - solid(&before, mesh)).abs() < 0.08);
         }
+        // Two shadows of one tree would be twice as much work.
+        let casting = now.iter().filter(|draw| draw.flags & maps() != 0).count();
+        assert!(casting == 1 || casting == 0 && ahead > 100.0);
         // They stand in the same place.
         assert!(now.iter().all(|draw| draw.transform == now[0].transform));
         before = now;
@@ -55,8 +62,17 @@ fn small_things_end_early() {
     let mut viewer = on_scenery();
     assert!(seen(&mut viewer, 1, 5.0)[0].mesh == BUSH);
     assert!(!seen(&mut viewer, 1, 50.0).is_empty());
-    let draws = seen(&mut viewer, 1, 200.0);
-    assert!(draws.iter().all(|draw| draw.flags & Draw::UNSEEN != 0));
+    assert!(seen(&mut viewer, 1, 200.0).is_empty());
+    // It goes slowly, and its shadow in the middle of that.
+    let (mut whole, mut faint) = (0, 0);
+    for i in 0..140 {
+        for draw in seen(&mut viewer, 1, 50.0 + 0.5 * i as f64) {
+            whole += (draw.tint[3] >= 0.5 && draw.flags & maps() != 0) as u32;
+            faint += (draw.tint[3] < 0.5) as u32;
+            assert!(draw.tint[3] >= 0.5 || draw.flags & maps() == 0);
+        }
+    }
+    assert!(whole > 10 && faint > 5, "{whole} {faint}");
     // A kind that isn't there is left out.
     assert!(seen(&mut viewer, 2, 5.0).is_empty());
 }
@@ -64,11 +80,28 @@ fn small_things_end_early() {
 #[test]
 fn a_tree_behind_the_camera_is_there_for_its_shadow() {
     let mut viewer = on_scenery();
-    let maps = Draw::MAPS.iter().sum::<u32>();
-    assert!(seen(&mut viewer, 0, 20.0).iter().all(|draw| draw.flags & maps != 0 && draw.flags & Draw::UNSEEN == 0));
+    assert!(seen(&mut viewer, 0, 20.0).iter().all(|draw| draw.flags & maps() != 0 && draw.flags & Draw::UNSEEN == 0));
     let behind = seen(&mut viewer, 0, -15.0);
-    assert!(behind.len() == 1 && behind[0].flags & maps != 0 && behind[0].flags & Draw::UNSEEN != 0);
+    assert!(behind.len() == 1 && behind[0].flags & maps() != 0 && behind[0].flags & Draw::UNSEEN != 0);
     assert!(seen(&mut viewer, 0, -900.0).is_empty());
+    // Also where one shape changes into the next, which a shadow doesn't show.
+    for i in 0..40 {
+        let behind = seen(&mut viewer, 0, -25.0 - 0.5 * i as f64);
+        assert!(behind.len() == 1 && behind[0].tint[3] == 1.0 && behind[0].flags & maps() != 0);
+    }
+}
+
+/// Such a camera has its shadows around the car, where hundreds of trees may stand beside the picture.
+#[test]
+fn a_long_lens_makes_only_what_it_sees_finer() {
+    let mut viewer = on_scenery();
+    viewer.set_shot(Some(Shot::Still { eye: vec3(-90.0, 0.0, 3.0), target: vec3(0.0, 0.0, 1.0), field: 2.0 }));
+    viewer.set_woods(woods(&[(0, vec3(10.0, 0.0, 0.0)), (0, vec3(0.0, 45.0, 0.0))]));
+    let found = leaves(&look(&mut viewer, &at_rest(), FRAME));
+    // The one in the picture is there once more for its shadow.
+    assert!(found.len() == 3);
+    assert!(found[0].mesh == NEAR && found[0].flags == Draw::LEAVES);
+    assert!(found[1..].iter().all(|draw| draw.mesh == MIDDLE && draw.flags & Draw::UNSEEN != 0 && draw.flags & maps() != 0));
 }
 
 #[test]
@@ -82,6 +115,11 @@ fn the_nearest_trees_come_first() {
     assert!(found.windows(2).all(|pair| pair[0].1 < pair[1].1));
     // Equal ones are in a row, since the backend draws those at once.
     assert!(found.iter().map(|(mesh, _)| *mesh).collect::<Vec<Mesh>>() == [NEAR, NEAR, NEAR, FAR, FAR]);
+    // One that isn't seen would break up such a row.
+    viewer.set_woods(woods(&[22.0, -14.0, 26.0, -18.0].map(|x| (0, vec3(x, 0.0, 0.0)))));
+    let picture = look(&mut viewer, &at_rest(), FRAME);
+    let unseen = leaves(&picture).iter().map(|draw| draw.flags & Draw::UNSEEN != 0).collect::<Vec<bool>>();
+    assert!(unseen == [false, false, true, true]);
 }
 
 #[test]

@@ -12,8 +12,10 @@ use tb_types::{Finish, Material};
 const MOST: f64 = 7000.0;
 /// Trees of one square of this size in m are one mesh.
 const SQUARE: f64 = 75.0;
-/// From a wall's face to the trunk behind it, in m.
+/// From a wall's face to the trunk behind it, in m. The crowns begin above most walls, so they may hang over them.
 const WALL_GAP: f64 = 4.0;
+/// And to a bush or a fern, of which the largest is 2.8 m wide to each side.
+const LOW_GAP: f64 = 3.0;
 
 const BARK: Finish = Finish::new(Material::Plain, [0.085, 0.050, 0.028]);
 const NEEDLES: Finish = Finish::new(Material::Leaves, [0.018, 0.068, 0.028]);
@@ -109,7 +111,7 @@ pub(super) fn grown(track: &Parts) -> Vec<Tree> {
             let (sine, cosine) = elementary::sin_cos(dice(use_of + 1) * TAU);
             let far = 1.2 + 3.0 * dice(use_of + 2);
             let (x, y) = (foot.x + far * cosine, foot.y + far * sine);
-            if !has_room(track, x, y, 1.5) {
+            if !has_room(track, x, y, LOW_GAP) {
                 continue;
             }
             let kind = if dice(use_of + 3) < 0.45 { FERN } else { BUSHES + if dice(use_of + 4) < 0.5 { 0 } else { 1 } };

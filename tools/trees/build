@@ -8,7 +8,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 [ $# -le 1 ] && [[ ${1:-} != -* ]] || { sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2; }
-result=${1:-content/images} out=$PWD/target/trees
+result=${1:-content/images} out=target/trees
 scans=$out/scans
 mkdir -p "$scans" "$result"
 
@@ -27,8 +27,10 @@ for set in "$scans"/*.zip; do
     case $set in */Leaf*) unzip -qo "$set" '*_Opacity.jpg' -d "$scans" ;; esac
 done
 
-python3 assets/trees/trees.py "$scans" "$out/made" "$result/trees.shapes"
+python3 assets/trees/trees.py "$scans" "$out/made" "$out/trees.shapes"
 for name in branches trees; do
     echo "sheet $name $out/made/$name.png $(shasum -a 256 "$out/made/$name.png" | cut -d' ' -f1)"
 done > "$out/list.txt"
 tools/images/pack "$out/list.txt" "$result"
+# Last, so that a failure before leaves shapes and pictures that belong together.
+cp "$out/trees.shapes" "$result/trees.shapes"

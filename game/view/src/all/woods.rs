@@ -54,10 +54,18 @@ const LOW_CHANGES: [f64; DISTANCES - 1] = [14.0, 75.0];
 const FADE: f64 = 0.12;
 /// `Lens::pixels` of a picture of 1080 rows at the usual angle. A mirror has fewer, so its trees change earlier.
 const USUAL_PIXELS: f64 = 540.0 * USUAL;
+/// How near a zoomed camera brings things, as a share of their distance, from where on it counts as a long lens.
+const LONG_LENS: f64 = 0.5;
+/// For each change, no lens brings trees nearer than this. They are behind the car then, and many deep.
+const NEAREST: [f64; DISTANCES - 1] = [0.25, 0.45];
+/// So many of the nearest trees are drawn before the others, whatever their kinds, and then all up to the second number.
+/// What is in front hides much of the rest, and equal ones are still drawn at once.
+const FIRST: usize = 24;
+const SECOND: usize = 120;
 
 /// The shape for a tree at this distance, and how far it has faded into the next one, from 0 to 1. `None` if it is too far
-/// away to be drawn. The distance is as many times the tree's height as the tree would have at the usual angle.
-fn shape_at(kind: &Kind, distance: f64) -> Option<(usize, f64)> {
+/// away to be drawn. The distance is in heights of the tree, and `zoom` is how much nearer or further the lens makes it.
+fn shape_at(kind: &Kind, distance: f64, zoom: f64) -> Option<(usize, f64)> {
     let is_low = kind.meshes[DISTANCES - 1].is_none();
     for i in 0..DISTANCES {
         kind.meshes[i]?;
@@ -65,7 +73,8 @@ fn shape_at(kind: &Kind, distance: f64) -> Option<(usize, f64)> {
             return Some((i, 0.0));
         }
         let change = if is_low { LOW_CHANGES[i] } else { CHANGES[i] / TALL };
-        let past = clamp((distance / change - (1.0 - FADE)) / (2.0 * FADE), 0.0, 1.0);
+        let seen_from = distance * zoom.max(NEAREST[i]);
+        let past = clamp((seen_from / change - (1.0 - FADE)) / (2.0 * FADE), 0.0, 1.0);
         if past < 1.0 {
             return Some((i, past));
         }
@@ -73,23 +82,28 @@ fn shape_at(kind: &Kind, distance: f64) -> Option<(usize, f64)> {
     None
 }
 
+/// A tree that is in the picture or in a shadow map.
+struct Shown<'a> {
+    tree: &'a Tree,
+    kind: &'a Kind,
+    /// Of its foot, from the camera.
+    place: Vec3,
+    distance: f64,
+    flags: u32,
+    shape: usize,
+    /// Into the next shape.
+    faded: f64,
+}
+
 /// Those that the camera sees, and those that throw a shadow on what it sees. In a mirror there are no `shadows`, since
 /// those are thrown already.
 pub(super) fn draws(draws: &mut Vec<Draw>, woods: &Woods, eye: &Eye, lens: &Lens, shadows: Option<&Shadows>) {
-    // One list for each mesh, since the backend draws the same mesh in a row at once.
-    let mut lists: Vec<Vec<Draw>> = vec![Vec::new(); woods.kinds.len() * DISTANCES];
-    // The nearest trees come first, since they hide the others.
-    let mut order: Vec<(f64, usize)> = Vec::with_capacity(woods.trees.len());
-    for (i, tree) in woods.trees.iter().enumerate() {
-        order.push(((tree.foot - eye.position).length(), i));
-    }
-    order.sort_by(|a, b| a.0.total_cmp(&b.0));
     let zoom = match shadows {
         Some(_) => USUAL / lens.upward.max(1e-6),
         None => USUAL_PIXELS / lens.pixels.max(1.0),
     };
-    for &(_, i) in &order {
-        let tree = &woods.trees[i];
+    let mut shown: Vec<Shown> = Vec::new();
+    for tree in &woods.trees {
         let Some(kind) = woods.kinds.get(tree.kind) else { continue };
         let (height, reach) = (kind.height * tree.size, kind.reach * tree.size);
         let place = tree.foot - eye.position;
@@ -99,13 +113,41 @@ pub(super) fn draws(draws: &mut Vec<Draw>, woods: &Woods, eye: &Eye, lens: &Lens
             Some(shadows) => shadows.flags(tree.foot + UP * (0.5 * height), radius),
             None => 0,
         };
-        if !is_seen(eye, lens, middle, radius) {
+        let is_unseen = !is_seen(eye, lens, middle, radius);
+        if is_unseen {
             if flags == 0 {
                 continue;
             }
             flags |= Draw::UNSEEN;
         }
-        let Some((shape, faded)) = shape_at(kind, middle.length() * zoom / height.max(0.1)) else { continue };
+        let distance = middle.length();
+        let heights = distance / height.max(0.1);
+        let mut add = |flags: u32, shape: usize, faded: f64| {
+            shown.push(Shown { tree, kind, place, distance, flags, shape, faded });
+        };
+        if zoom < LONG_LENS && flags != 0 {
+            // Far off through a long lens, more than a thousand trees throw shadows around the car, so simple ones have to
+            // do. In the furthest map, whose texels are 40 cm wide, the flat shape does too.
+            let simple = if flags & (Draw::MAPS[0] | Draw::MAPS[1]) != 0 { 1 } else { DISTANCES - 1 };
+            if kind.meshes[simple].is_some() {
+                add(flags | Draw::UNSEEN, simple, 0.0);
+            }
+            flags = 0;
+        }
+        if !is_unseen || flags != 0 {
+            if let Some((shape, faded)) = shape_at(kind, heights, zoom) {
+                add(flags, shape, faded);
+            }
+        }
+    }
+    // The nearest ones come first, since they hide the others. Those that aren't seen come last, since they would break
+    // up the rows of equal draws, which the backend draws at once.
+    shown.sort_by(|a, b| (a.flags & Draw::UNSEEN).cmp(&(b.flags & Draw::UNSEEN)).then(a.distance.total_cmp(&b.distance)));
+    let mut lists: Vec<Vec<Draw>> = vec![Vec::new(); woods.kinds.len() * DISTANCES];
+    for (number, Shown { tree, kind, place, flags, shape, faded, .. }) in shown.into_iter().enumerate() {
+        if number == FIRST || number == SECOND {
+            finish(&mut lists, draws);
+        }
         let axes = Mat3::of(Quat::about(UP, tree.turn), vec3(tree.size, tree.size, tree.size));
         let transform = Mat4::of(&axes, place).to_f32();
         let [red, green, blue] = tree.tint;
@@ -115,22 +157,26 @@ pub(super) fn draws(draws: &mut Vec<Draw>, woods: &Woods, eye: &Eye, lens: &Lens
                 lists[tree.kind * DISTANCES + shape].push(Draw { flags: flags | Draw::LEAVES, ..Draw::new(mesh, transform, tint) });
             }
         };
-        if faded <= 0.0 {
-            add(shape, 1.0, flags);
-        } else if flags & Draw::UNSEEN != 0 {
+        if shape + 1 < DISTANCES && kind.meshes[shape + 1].is_none() {
+            // A low one that ends. Its shadow goes before all of it has gone.
+            let solid = 1.0 - faded;
+            add(shape, solid, if solid < 0.5 { flags & Draw::UNSEEN } else { flags });
+        } else if faded <= 0.0 || flags & Draw::UNSEEN != 0 {
             // Shadows don't fade.
             add(shape, 1.0, flags);
         } else {
             // The next one comes before this one goes, so that the sky never shows through both.
             add(shape, (2.0 - 2.0 * faded).min(1.0), flags);
-            if shape + 1 < DISTANCES {
-                add(shape + 1, (2.0 * faded).min(1.0), 0);
-            }
+            add(shape + 1, (2.0 * faded).min(1.0), 0);
         }
     }
-    // The nearest shapes come first, since they hide the others.
+    finish(&mut lists, draws);
+}
+
+/// Empties the `lists`, which are those of each kind's shapes, with the nearest shapes first.
+fn finish(lists: &mut [Vec<Draw>], draws: &mut Vec<Draw>) {
     for shape in 0..DISTANCES {
-        for kind in 0..woods.kinds.len() {
+        for kind in 0..lists.len() / DISTANCES {
             draws.append(&mut lists[kind * DISTANCES + shape]);
         }
     }

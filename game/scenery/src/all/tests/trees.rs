@@ -113,8 +113,8 @@ fn trees_stand_on_the_ground_and_beside_the_road() {
             let centre = track.centre(place.distance);
             let side = if place.offset > 0.0 { 0 } else { 1 };
             let edge = [centre.width_left, centre.width_right][side];
-            // A trunk is further from a wall than a bush, so that no crown comes through it.
-            let gap = if tree.kind < 8 { 3.9 } else { 1.4 };
+            // No bush comes through a wall.
+            let gap = if tree.kind < 8 { 3.9 } else { 2.9 };
             assert!(place.offset.abs() > edge + 3.9);
             assert!(track.walls(place.distance)[side].is_none_or(|wall| place.offset.abs() > wall + gap));
             assert!(tree.size > 0.5 && tree.size < 1.5 && tree.tint.iter().all(|part| *part > 0.7 && *part < 2.5));

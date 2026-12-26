@@ -5,9 +5,9 @@ use hud::{Corner, Force, Hud, Race, RaceView, Style, Table};
 use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
-use tb_types::{Aids, CarInfo, Finish, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
+use tb_types::{Aids, CarInfo, Finish, Images, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
 use crate::files::NewWoods;
-use scenery::{post_for, ImageFile, Post};
+use scenery::{post_for, ImageFile, Piece, Post};
 use track::Track;
 use view::{Angle, Ghost, Kind, Other, Picture, Placed, Shot, Viewer, Woods, World};
 
@@ -401,25 +401,46 @@ pub fn upload(backend: &mut Backend, shape: &Shape) -> Result<Mesh, String> {
     create(backend, shape).map_err(graphics)
 }
 
-/// The world's images. Where the graphics card can't take them, it goes on without.
-pub fn upload_images(backend: &mut Backend, images: Vec<ImageFile>) -> Result<(), String> {
+/// The world's images and the trees that need them, with the number of the trees' vertices. Where the graphics card can't
+/// take the images, it goes on without, and the plain trees join the `pieces` that are still to be uploaded.
+pub fn upload_looks(
+    backend: &mut Backend,
+    track: &Track,
+    images: Vec<ImageFile>,
+    woods: Option<NewWoods>,
+    pieces: &mut Vec<Piece>,
+) -> Result<(Woods, usize), String> {
+    let has_sheets = upload_images(backend, images)?;
+    match woods {
+        Some(woods) if has_sheets => upload_woods(backend, woods),
+        // Without the holes of their sheets, leaves would be solid squares.
+        Some(_) => {
+            pieces.append(&mut scenery::plain_trees(track));
+            Ok((Woods::default(), 0))
+        }
+        None => Ok((Woods::default(), 0)),
+    }
+}
+
+/// Whether the graphics card has the sheets now.
+fn upload_images(backend: &mut Backend, images: Vec<ImageFile>) -> Result<bool, String> {
+    let mut has_sheets = false;
     for file in &images {
         match backend.set_images(file.kind, file.side, file.layers, file.blocks()) {
-            Ok(()) => {}
+            Ok(()) => has_sheets |= file.kind == Images::Sheet,
             Err(error @ (Error::Limit | Error::Graphics)) => {
                 complain(&format!("the graphics card doesn't take the images, so surfaces are plain: {error:?}"));
             }
             Err(error) => return Err(graphics(error)),
         }
     }
-    Ok(())
+    Ok(has_sheets)
 }
 
-/// With the number of their vertices. There are none without `woods`.
-pub fn upload_woods(backend: &mut Backend, woods: Option<NewWoods>) -> Result<(Woods, usize), String> {
+fn upload_woods(backend: &mut Backend, woods: NewWoods) -> Result<(Woods, usize), String> {
     let mut result = Woods::default();
     let mut vertices = 0;
-    let Some(NewWoods { shapes, trees }) = woods else { return Ok((result, 0)) };
+    let NewWoods { shapes, trees } = woods;
     for kind in &shapes {
         let mut meshes = [None; view::DISTANCES];
         for (mesh, shape) in meshes.iter_mut().zip(&kind.shapes) {

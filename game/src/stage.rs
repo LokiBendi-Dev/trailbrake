@@ -5,7 +5,7 @@ use crate::bodywork::{Body, CarShapes};
 use crate::files::{Built, Making, NewCar, NewWoods};
 use crate::loading;
 use crate::options::Options;
-use crate::painter::{graphics, upload, upload_images, upload_woods, Painter, Seen, Watch};
+use crate::painter::{graphics, upload, upload_looks, Painter, Seen, Watch};
 use crate::play::scene_of;
 use crate::sound;
 use hud::Race;
@@ -85,13 +85,13 @@ impl Stage {
     }
 
     pub fn show_track(&mut self) -> Result<(), String> {
-        upload_images(&mut self.backend, std::mem::take(&mut self.images))?;
+        let images = std::mem::take(&mut self.images);
+        let (woods, _) = upload_looks(&mut self.backend, &self.track, images, self.woods.take(), &mut self.pieces)?;
         let mut scenery = Vec::new();
         while let Some(piece) = self.pieces.pop() {
             let mesh = upload(&mut self.backend, &piece.shape)?;
             scenery.push(Placed { mesh, origin: piece.origin, radius: piece.radius, casts: piece.casts });
         }
-        let (woods, _) = upload_woods(&mut self.backend, self.woods.take())?;
         let outline = loading::outline_of(&self.track);
         self.painter.show_track(self.track.clone(), scenery, woods, outline);
         Ok(())

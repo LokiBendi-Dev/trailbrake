@@ -2,7 +2,7 @@
 //! and can be closed.
 
 use crate::files::{self, Built, Making, NewTrack};
-use crate::painter::{graphics, upload, upload_images, upload_woods};
+use crate::painter::{graphics, upload, upload_looks};
 use input::Devices;
 use math::Vec3;
 use std::time::Instant;
@@ -49,8 +49,7 @@ pub fn load(
         }
     }
     let Built { track, mut pieces, images, woods } = making.take()?;
-    upload_images(backend, images)?;
-    let (woods, corners) = upload_woods(backend, woods)?;
+    let (woods, corners) = upload_looks(backend, &track.track, images, woods, &mut pieces)?;
     let count = pieces.len();
     let mut scenery = Vec::new();
     let mut vertices = corners;
