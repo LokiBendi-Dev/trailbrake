@@ -27,7 +27,7 @@ library vk libvulkan.so.1
 
 echo "== the game"
 # From the lowest crate up, as in tools/windows/build.
-crates=(tb_backend:backend/tb_backend model:game/model view:game/view canvas:game/canvas hud:game/hud menu:game/menu
+crates=(tb_backend:backend/tb_backend model:game/model view:game/view scenery:game/scenery canvas:game/canvas hud:game/hud menu:game/menu
     input:game/input wheel_seat:game/wheel/seat wheel_file:game/wheel/file wheel_desk:game/wheel/desk
     audio:game/audio session:game/session store:game/store
     laps:game/laps settings:game/settings setups:game/setups)

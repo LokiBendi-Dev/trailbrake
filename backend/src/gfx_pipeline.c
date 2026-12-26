@@ -19,8 +19,10 @@ typedef struct PipelineDesc {
     VkCompareOp depth_compare;
     const VkPipelineColorBlendAttachmentState *blend;
     Pass pass;
-    uint32_t kind; // of the mesh's fragment shader: 0 solid, 1 a ghost, 2 glass
+    uint32_t kind; // of the mesh's fragment shader: 0 solid, 1 a ghost, 2 glass, 3 leaves
 } PipelineDesc;
+
+#define LEAVES 3u
 
 #define NO_SHADER TB_SHADER_COUNT
 
@@ -33,6 +35,7 @@ typedef struct PipelineDesc {
 _Static_assert(sizeof(TbVertex) == 40 && sizeof(TbLineVertex) == 28, "vertex layout");
 _Static_assert(sizeof(TbDraw) == 88 && offsetof(TbDraw, tint) == 64, "draw layout");
 _Static_assert(sizeof(TbQuad) == 56 && offsetof(TbQuad, u0) == 16 && offsetof(TbQuad, colour) == 32, "quad layout");
+// A multiple of 256, which is as much as a GPU may ask for between two blocks in a buffer.
 _Static_assert(sizeof(TbFrameBlock) == 768, "uniform block layout");
 
 #define PUSH_SIZE 64u // a matrix; 128 bytes are guaranteed
@@ -43,8 +46,9 @@ static const VkVertexInputBindingDescription mesh_bindings[] = {
 };
 static const VkVertexInputAttributeDescription mesh_attributes[] = {
     {0, 0, VEC3, offsetof(TbVertex, position)},
-    {1, 0, VEC3, offsetof(TbVertex, normal)},
+    {1, 0, VK_FORMAT_R16G16_SNORM, offsetof(TbVertex, packed_normal)},
     {2, 0, VEC3, offsetof(TbVertex, colour)},
+    {8, 0, VEC2, offsetof(TbVertex, place)},
     {9, 0, VK_FORMAT_R8G8B8A8_UINT, offsetof(TbVertex, surface)}, // its bits from the lowest on
     {3, 1, VEC4, 0}, // the columns of transform
     {4, 1, VEC4, 16},
@@ -72,6 +76,8 @@ static const VkVertexInputAttributeDescription quad_attributes[] = {
 #define RGBA (RGB | VK_COLOR_COMPONENT_A_BIT)
 
 static const VkPipelineColorBlendAttachmentState OPAQUE = {.colorWriteMask = RGBA};
+// Its alpha isn't for the picture.
+static const VkPipelineColorBlendAttachmentState COLOUR_ALONE = {.colorWriteMask = RGB};
 static const VkPipelineColorBlendAttachmentState OVER = {
     .blendEnable = true,
     .srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA,
@@ -124,6 +130,14 @@ static const PipelineDesc PIPELINES[TB_PIPELINE_COUNT] = {
     // Pushed away from the sun a little, or a surface would throw a shadow on itself. light.glsl does the rest.
     [TB_PIPELINE_MAP] = {
         TB_SHADER_MAP_VERT, NO_SHADER, MESH_INPUT,
+        true, true, VK_COMPARE_OP_GREATER, NULL, PASS_MAP, 0,
+    },
+    [TB_PIPELINE_LEAVES] = {
+        TB_SHADER_MESH_VERT, TB_SHADER_MESH_FRAG, MESH_INPUT,
+        true, true, VK_COMPARE_OP_GREATER, &COLOUR_ALONE, PASS_WORLD, LEAVES,
+    },
+    [TB_PIPELINE_MAP_LEAVES] = {
+        TB_SHADER_LEAF_VERT, TB_SHADER_LEAF_FRAG, MESH_INPUT,
         true, true, VK_COMPARE_OP_GREATER, NULL, PASS_MAP, 0,
     },
     [TB_PIPELINE_SCREEN] = {
@@ -185,6 +199,7 @@ static int32_t create(const PipelineDesc *desc, VkFormat format, VkPipeline *out
     const VkPipelineMultisampleStateCreateInfo multisample = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_MULTISAMPLE_STATE_CREATE_INFO,
         .rasterizationSamples = desc->pass == PASS_WORLD ? tb_gfx.samples : VK_SAMPLE_COUNT_1_BIT,
+        .alphaToCoverageEnable = desc->kind == LEAVES, // its alpha says how many of a pixel's samples it covers
     };
     const VkPipelineDepthStencilStateCreateInfo depth = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_DEPTH_STENCIL_STATE_CREATE_INFO,
@@ -268,6 +283,9 @@ static int32_t frame_layout_create(void) {
     const VkDescriptorSetLayoutBinding bindings[] = {
         {0, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL},
         {1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, &tb_gfx.map_sampler},
+        {TB_IMAGES_BINDING, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL},
+        {TB_IMAGES_BINDING + 1, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL},
+        {TB_IMAGES_BINDING + 2, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, 1, VK_SHADER_STAGE_FRAGMENT_BIT, NULL},
     };
     const VkDescriptorSetLayoutCreateInfo layout = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO,
@@ -279,13 +297,14 @@ static int32_t frame_layout_create(void) {
         tb_gfx.frame_layout = VK_NULL_HANDLE;
         return tb_gfx_fail(result, "vkCreateDescriptorSetLayout");
     }
+    const uint32_t count = (TB_FRAMES_IN_FLIGHT + 1) * TB_VIEW_COUNT;
     const VkDescriptorPoolSize sizes[] = {
-        {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, TB_FRAMES_IN_FLIGHT + 1},
-        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, TB_FRAMES_IN_FLIGHT + 1},
+        {VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, count},
+        {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, count * (1 + TB_IMAGE_KINDS)},
     };
     const VkDescriptorPoolCreateInfo pool = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
-        .maxSets = TB_FRAMES_IN_FLIGHT + 1,
+        .maxSets = count,
         .poolSizeCount = COUNT(sizes),
         .pPoolSizes = sizes,
     };
@@ -297,61 +316,70 @@ static int32_t frame_layout_create(void) {
     return TB_OK;
 }
 
-// The uniform block and the shadow maps for a context that draws images. The context frees the buffer, and the pool the set.
+// The uniform blocks and the shadow maps for a context that draws images. The context frees the buffer, and the pool the sets.
 static int32_t block_create(TbContext *context) {
-    int32_t code = tb_gfx_buffer_create(sizeof(TbFrameBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, TB_MEMORY_UPLOAD,
+    int32_t code = tb_gfx_buffer_create(TB_VIEW_COUNT * sizeof(TbFrameBlock), VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, TB_MEMORY_UPLOAD,
                                         &context->block);
     if (code != TB_OK) {
         return code;
     }
+    VkDescriptorSetLayout layouts[TB_VIEW_COUNT];
+    for (uint32_t i = 0; i < TB_VIEW_COUNT; i++) {
+        layouts[i] = tb_gfx.frame_layout;
+    }
     const VkDescriptorSetAllocateInfo info = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
         .descriptorPool = tb_gfx.frame_pool,
-        .descriptorSetCount = 1,
-        .pSetLayouts = &tb_gfx.frame_layout,
+        .descriptorSetCount = TB_VIEW_COUNT,
+        .pSetLayouts = layouts,
     };
-    VkResult result = vkAllocateDescriptorSets(tb_gfx.device, &info, &context->block_set);
+    VkResult result = vkAllocateDescriptorSets(tb_gfx.device, &info, context->block_sets);
     if (result != VK_SUCCESS) {
-        context->block_set = VK_NULL_HANDLE;
+        memset(context->block_sets, 0, sizeof context->block_sets);
         return tb_gfx_fail(result, "vkAllocateDescriptorSets");
     }
-    const VkDescriptorBufferInfo buffer = {.buffer = context->block.handle, .range = sizeof(TbFrameBlock)};
-    const VkWriteDescriptorSet write = {
-        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-        .dstSet = context->block_set,
-        .dstBinding = 0,
-        .descriptorCount = 1,
-        .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-        .pBufferInfo = &buffer,
-    };
-    vkUpdateDescriptorSets(tb_gfx.device, 1, &write, 0, NULL);
+    for (uint32_t i = 0; i < TB_VIEW_COUNT; i++) {
+        const VkDescriptorBufferInfo buffer = {context->block.handle, i * sizeof(TbFrameBlock), sizeof(TbFrameBlock)};
+        const VkWriteDescriptorSet write = {
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet = context->block_sets[i],
+            .dstBinding = 0,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
+            .pBufferInfo = &buffer,
+        };
+        vkUpdateDescriptorSets(tb_gfx.device, 1, &write, 0, NULL);
+    }
     return TB_OK;
 }
 
-static void maps_bind(const TbContext *context) {
-    if (!context->block_set) {
+static void frame_bind(const TbContext *context) {
+    if (!context->block_sets[0]) {
         return; // during init, its turn is still to come
     }
     const VkDescriptorImageInfo maps = {
         .imageView = tb_gfx.maps.image.view,
         .imageLayout = VK_IMAGE_LAYOUT_DEPTH_READ_ONLY_OPTIMAL,
     };
-    const VkWriteDescriptorSet write = {
-        .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-        .dstSet = context->block_set,
-        .dstBinding = 1,
-        .descriptorCount = 1,
-        .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
-        .pImageInfo = &maps,
-    };
-    vkUpdateDescriptorSets(tb_gfx.device, 1, &write, 0, NULL);
+    for (uint32_t i = 0; i < TB_VIEW_COUNT; i++) {
+        const VkWriteDescriptorSet write = {
+            .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
+            .dstSet = context->block_sets[i],
+            .dstBinding = 1,
+            .descriptorCount = 1,
+            .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
+            .pImageInfo = &maps,
+        };
+        vkUpdateDescriptorSets(tb_gfx.device, 1, &write, 0, NULL);
+        tb_gfx_images_bind(context->block_sets[i]);
+    }
 }
 
-void tb_gfx_maps_bind(void) {
+void tb_gfx_frame_bind(void) {
     for (uint32_t i = 0; i < TB_FRAMES_IN_FLIGHT; i++) {
-        maps_bind(&tb_gfx.frames[i]);
+        frame_bind(&tb_gfx.frames[i]);
     }
-    maps_bind(&tb_gfx.offscreen.context);
+    frame_bind(&tb_gfx.offscreen.context);
 }
 
 int32_t tb_gfx_pipeline_init(void) {
@@ -441,7 +469,10 @@ int32_t tb_gfx_pipeline_init(void) {
         code = block_create(&tb_gfx.offscreen.context);
     }
     if (code == TB_OK) {
-        tb_gfx_maps_bind();
+        code = tb_gfx_images_init();
+    }
+    if (code == TB_OK) {
+        tb_gfx_frame_bind();
     }
     return code;
 }
@@ -453,6 +484,7 @@ void tb_gfx_pipeline_shutdown(void) {
     vkDestroyDescriptorPool(tb_gfx.device, tb_gfx.frame_pool, NULL);
     vkDestroyDescriptorSetLayout(tb_gfx.device, tb_gfx.frame_layout, NULL);
     tb_gfx_maps_destroy(&tb_gfx.maps);
+    tb_gfx_images_shutdown();
     vkDestroySampler(tb_gfx.device, tb_gfx.map_sampler, NULL);
     vkDestroyDescriptorPool(tb_gfx.device, tb_gfx.world_pool, NULL);
     vkDestroyDescriptorPool(tb_gfx.device, tb_gfx.set_pool, NULL);

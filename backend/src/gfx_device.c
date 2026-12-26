@@ -286,7 +286,7 @@ static bool is_usable(VkPhysicalDevice device, Candidate *out) {
     vkGetPhysicalDeviceFormatProperties(device, VK_FORMAT_D32_SFLOAT, &depth);
     out->family = find_queue_family(device);
     return (swapchain || !tb_gfx.window) && features12.timelineSemaphore && features13.synchronization2 &&
-           features13.dynamicRendering &&
+           features13.dynamicRendering && features13.shaderDemoteToHelperInvocation &&
            (depth.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) && out->family != UINT32_MAX;
 }
 
@@ -390,6 +390,7 @@ static int32_t create_device(void) {
         .pNext = tb_gfx.swapchain_maintenance ? &chain_features : optional,
         .synchronization2 = VK_TRUE,
         .dynamicRendering = VK_TRUE,
+        .shaderDemoteToHelperInvocation = VK_TRUE, // `discard` of leaf.frag
     };
     VkPhysicalDeviceVulkan12Features features12 = {
         .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
@@ -403,9 +404,17 @@ static int32_t create_device(void) {
         .queueCount = 1,
         .pQueuePriorities = &priority,
     };
+    VkPhysicalDeviceFeatures can;
+    vkGetPhysicalDeviceFeatures(tb_gfx.physical, &can);
+    tb_gfx.packed_images = can.textureCompressionBC && can.samplerAnisotropy;
+    const VkPhysicalDeviceFeatures features = {
+        .samplerAnisotropy = tb_gfx.packed_images,
+        .textureCompressionBC = tb_gfx.packed_images,
+    };
     const VkDeviceCreateInfo info = {
         .sType = VK_STRUCTURE_TYPE_DEVICE_CREATE_INFO,
         .pNext = &features12,
+        .pEnabledFeatures = &features,
         .queueCreateInfoCount = 1,
         .pQueueCreateInfos = &queue,
         .enabledExtensionCount = count,
@@ -618,7 +627,8 @@ void tb_gfx_image_barrier(VkCommandBuffer cmd, const TbImageBarrier *barrier) {
         .srcQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
         .dstQueueFamilyIndex = VK_QUEUE_FAMILY_IGNORED,
         .image = barrier->image,
-        .subresourceRange = {.aspectMask = barrier->aspect, .levelCount = 1, .layerCount = VK_REMAINING_ARRAY_LAYERS},
+        .subresourceRange = {.aspectMask = barrier->aspect, .levelCount = VK_REMAINING_MIP_LEVELS,
+                             .layerCount = VK_REMAINING_ARRAY_LAYERS},
     };
     const VkDependencyInfo info = {
         .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,

@@ -25,7 +25,7 @@ laps                                             which laps count, the ghost and
 session                                          runs input and sim on a thread
 tb_backend | view  settings  audio  store  model | simlab
            |       hud  menu  input  setups      | car_file  codec  trace
-           |       canvas                        |
+           |       canvas   scenery (on track)   |
            |                                     | tape
            |                                     | racecraft
            |                                     | race  driver
@@ -46,6 +46,9 @@ Each group knows only what is below it.
 - **A new setting** is an entry in `game/settings/src/all/table.rs`, which gives it a place on its page and in the file, and a line in `Game::apply` in `game/src/game.rs` that does what follows from it.
 - **A file of the player's** goes through `game/store`, on its thread, since a save takes longer than a frame. The package that owns such files has a constant `Kind`, and checks what it reads.
 - **`setups` is the one screen package that reads a car's file,** through `car_file`, since a setup is a changed car file. It never drives.
+- **A track's picture** is made by `game/scenery`: meshes, and the cameras beside the track. It alone may use `Track::parts`, which shows what a track is made of. So the server and `simlab` carry no picture.
+- **Images of surfaces** are in `content/images`, one file for each `tb_types::Images`. `tools/images/pack` makes them from scans, and `scenery::ImageFile` reads them. An image multiplies the colour of a corner, and its mean changes nothing, so from afar a surface has the colour that the code gives it. Which layer a material has is in `backend/include/tb_material.h`. Without a file, the game draws plain colours.
+- **Leaves** and other flat things with holes are drawn with `Draw::LEAVES`, after all that is solid.
 - **What is drawn** is a `Shape` whose corners have a `Finish`: a colour, a `Material`, and how much of the sky they see. The table of the materials is in `backend/shaders/light.glsl`. What lies flat on the ground throws no shadow.
 - **The car's model** is `content/cars/NAME.model`, beside `NAME.car`. [assets/cars](../assets/cars/README.md) says how it is made and converted. Without one, or with one whose wheels don't fit the car, the game draws a made-up body.
 - A `lab` folder has a tool to look at one package. It may use everything.

@@ -232,20 +232,20 @@ void tb_gfx_buffer_destroy(TbBuffer *buffer) {
 
 int32_t tb_gfx_image_create(VkExtent2D extent, VkFormat format, VkSampleCountFlagBits samples,
                             VkImageUsageFlags usage, VkImageAspectFlags aspect, TbMemory memory, TbImage *out) {
-    return tb_gfx_layers_create(extent, 0, format, samples, usage, aspect, memory, out);
+    return tb_gfx_layers_create(&(TbLayers){extent, 0, 1, format, samples}, usage, aspect, memory, out);
 }
 
-int32_t tb_gfx_layers_create(VkExtent2D extent, uint32_t layers, VkFormat format, VkSampleCountFlagBits samples,
-                             VkImageUsageFlags usage, VkImageAspectFlags aspect, TbMemory memory, TbImage *out) {
+int32_t tb_gfx_layers_create(const TbLayers *shape, VkImageUsageFlags usage, VkImageAspectFlags aspect, TbMemory memory,
+                             TbImage *out) {
     *out = (TbImage){0};
     VkImageCreateInfo info = {
         .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
         .imageType = VK_IMAGE_TYPE_2D,
-        .format = format,
-        .extent = {extent.width, extent.height, 1},
-        .mipLevels = 1,
-        .arrayLayers = layers > 0 ? layers : 1,
-        .samples = samples,
+        .format = shape->format,
+        .extent = {shape->extent.width, shape->extent.height, 1},
+        .mipLevels = shape->levels,
+        .arrayLayers = shape->layers > 0 ? shape->layers : 1,
+        .samples = shape->samples,
         .tiling = VK_IMAGE_TILING_OPTIMAL,
         .usage = usage,
         .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
@@ -267,9 +267,9 @@ int32_t tb_gfx_layers_create(VkExtent2D extent, uint32_t layers, VkFormat format
         VkImageViewCreateInfo view = {
             .sType = VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO,
             .image = out->handle,
-            .viewType = layers > 0 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D,
-            .format = format,
-            .subresourceRange = {.aspectMask = aspect, .levelCount = 1, .layerCount = info.arrayLayers},
+            .viewType = shape->layers > 0 ? VK_IMAGE_VIEW_TYPE_2D_ARRAY : VK_IMAGE_VIEW_TYPE_2D,
+            .format = shape->format,
+            .subresourceRange = {.aspectMask = aspect, .levelCount = shape->levels, .layerCount = info.arrayLayers},
         };
         result = vkCreateImageView(tb_gfx.device, &view, NULL, &out->view);
         if (result != VK_SUCCESS) {

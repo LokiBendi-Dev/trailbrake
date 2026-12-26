@@ -1,12 +1,11 @@
 //! The cameras beside the track.
 
-use super::super::picture::board_feet;
 use super::super::posts::{hides, sees};
 use super::*;
 
 /// From each camera one sees the car until the next one takes over, and none is on the asphalt or behind a wall.
 fn check(track: &Track) -> Vec<Post> {
-    let posts = track.posts();
+    let posts = posts(track);
     let boards = board_feet(track);
     let length = track.info().length;
     assert!(!posts.is_empty() && posts[0].from == 0.0);
@@ -82,7 +81,7 @@ fn there_is_a_post_for_any_place() {
 fn the_eye_is_in_front_of_its_own_wall() {
     let walls = "[walls]\ncolumns = from, to, side, offset, height\n0, 0, 1, 9, 1\n0, 0, -1, 15, 1\n";
     let track = parse_track(&hairpins(60.0, walls)).unwrap();
-    for post in track.posts() {
+    for post in posts(&track) {
         let place = track.place(post.eye, &mut Segment::UNKNOWN.clone()).unwrap();
         assert!((place.offset - 7.5).abs() < 0.2 || (place.offset + 13.5).abs() < 0.2);
     }
@@ -97,7 +96,7 @@ fn on_a_wide_circle_they_stand_outside() {
         text.push_str(&format!("{}, {}, 0\n", 300.0 * a.cos(), 300.0 * a.sin()));
     }
     text.push_str("[profile]\ncolumns = distance, left, right, banking\n0, 5, 6, 0\n");
-    for post in parse_track(&text).unwrap().posts() {
+    for post in posts(&parse_track(&text).unwrap()) {
         assert!(post.eye.x.hypot(post.eye.y) > 300.0);
     }
 }
@@ -105,7 +104,7 @@ fn on_a_wide_circle_they_stand_outside() {
 #[test]
 fn boards_stand_where_they_are_drawn() {
     let track = oval();
-    let pieces = track.pieces();
+    let pieces = pieces(&track);
     let feet = board_feet(&track);
     assert!(!feet.is_empty());
     for foot in feet {
@@ -133,7 +132,7 @@ fn no_post_stands_on_the_road() {
     let narrow = "[walls]\ncolumns = from, to, side, offset, height\n0, 0, 1, 5.5, 1\n0, 0, -1, 6.5, 1\n";
     for (apart, walls) in [(60.0, narrow), (60.0, ""), (26.0, "")] {
         let track = parse_track(&hairpins(apart, walls)).unwrap();
-        let posts = track.posts();
+        let posts = posts(&track);
         assert!(!posts.is_empty() && posts[0].from == 0.0);
         for post in posts {
             let mut near = Segment::UNKNOWN;

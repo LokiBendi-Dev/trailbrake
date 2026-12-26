@@ -2,18 +2,20 @@
 //! same ones.
 
 use crate::bodywork::{Body, CarShapes};
-use crate::files::{Making, NewCar, NewTrack};
+use crate::files::{Built, Making, NewCar};
 use crate::loading;
 use crate::options::Options;
-use crate::painter::{graphics, upload, Painter, Seen};
+use crate::painter::{graphics, upload, upload_images, Painter, Seen};
+use crate::play::scene_of;
 use crate::sound;
 use hud::Race;
 use session::{Jump, OtherCar, Reading};
 use sim::Car;
 use tb_backend::{Backend, Config, Error, Stats};
-use tb_types::{Aids, CarInfo, Graphics, LapTimes, Phase, Quality, Scene, Snapshot};
+use tb_types::{Aids, CarInfo, Graphics, LapTimes, Phase, Quality, Snapshot};
 use timing::Details;
-use track::{Piece, Track};
+use scenery::{ImageFile, Piece};
+use track::Track;
 use view::{Ghost, Placed};
 
 pub struct Stage {
@@ -26,6 +28,7 @@ pub struct Stage {
     pub track: Track,
     /// What `show_track` still has to upload.
     pieces: Vec<Piece>,
+    images: Vec<ImageFile>,
     pub size: (u32, u32),
     /// Another car in the picture.
     pub ghost: Option<Ghost>,
@@ -42,7 +45,7 @@ impl Stage {
     pub fn open(
         options: &Options,
         car: NewCar,
-        making: Option<Making<(NewTrack, Vec<Piece>)>>,
+        making: Option<Making<Built>>,
         size: (u32, u32),
     ) -> Result<Stage, String> {
         let Some(making) = making else { return Err(String::from("there is no track")) };
@@ -71,12 +74,14 @@ impl Stage {
         let NewCar { car, info, shapes, .. } = car;
         let body = shapes.body.clone();
         let painter = Painter::new(&mut backend, &info, shapes)?;
-        let (NewTrack { track, .. }, pieces) = making.take()?;
+        let Built { track, pieces, images } = making.take()?;
+        let track = track.track;
         let rgba = vec![0u8; width as usize * height as usize * 4];
-        Ok(Stage { backend, painter, car, info, body, track, pieces, size, ghost: None, others: Vec::new(), usual, rgba })
+        Ok(Stage { backend, painter, car, info, body, track, pieces, images, size, ghost: None, others: Vec::new(), usual, rgba })
     }
 
     pub fn show_track(&mut self) -> Result<(), String> {
+        upload_images(&mut self.backend, std::mem::take(&mut self.images))?;
         let mut scenery = Vec::new();
         while let Some(piece) = self.pieces.pop() {
             let mesh = upload(&mut self.backend, &piece.shape)?;
@@ -137,15 +142,8 @@ impl Stage {
             has_display,
         };
         let painted = self.painter.paint(&seen, seconds, 60.0, self.size);
-        let picture = &painted.picture;
-        let scene = Scene {
-            camera: &picture.camera,
-            draws: &picture.draws,
-            lines: &picture.lines,
-            quads: &painted.quads,
-        };
         let (width, height) = self.size;
-        self.backend.draw_offscreen(width, height, &scene, &mut self.rgba).map_err(graphics)?;
+        self.backend.draw_offscreen(width, height, &scene_of(&painted), &mut self.rgba).map_err(graphics)?;
         self.backend.stats().map_err(graphics)
     }
 

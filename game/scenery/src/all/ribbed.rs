@@ -1,10 +1,11 @@
 //! Kerbs with ribs, in pieces of their own. They are much finer than what is around them, so their two edges have only
 //! the points of the cross-sections, which the asphalt and the verge have, too. That way no gap opens anywhere.
 
-use super::super::line::{Frame, SIGNS};
-use super::super::ribs::Ribs;
-use super::super::surface::{Kerb, wave};
-use super::super::{Piece, Track};
+use track::parts::{Frame, SIGNS};
+use track::parts::Ribs;
+use track::parts::{Kerb, wave};
+use super::Piece;
+use track::parts::Parts;
 use super::build::Builder;
 use super::ground::{PROFILE, RED, Stations, WHITE, on_ground};
 use math::blend;
@@ -38,7 +39,7 @@ pub(super) fn blocks(ribs: &Ribs, reach: f64) -> Vec<f64> {
 
 impl Stations {
     /// All ribs between two stations.
-    pub fn ribs(&self, track: &Track, from: usize, to: usize, pieces: &mut Vec<Piece>) {
+    pub fn ribs(&self, track: &Parts, from: usize, to: usize, pieces: &mut Vec<Piece>) {
         for side in 0..2 {
             let mut builder = Builder::new();
             for i in from..to {
@@ -57,7 +58,7 @@ impl Stations {
     }
 
     /// The part of a kerb between a station and the next one.
-    fn ribbed(&self, track: &Track, station: usize, kerb: &Kerb, ribs: &Ribs, builder: &mut Builder) {
+    fn ribbed(&self, track: &Parts, station: usize, kerb: &Kerb, ribs: &Ribs, builder: &mut Builder) {
         let line = &track.lay.line;
         let (start, end) = (self.distance(station), self.distance(station + 1));
         // The kerb may begin a hair after the station.

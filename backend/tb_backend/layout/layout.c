@@ -27,7 +27,8 @@ static const uint64_t TABLE[] = {
     AT(TbWheelStats, longest_gap_ns), AT(TbWheelStats, longest_send_ns), AT(TbWheelStats, force),
     AT(TbWheelStats, send_every_ms),
 
-    SIZE(TbVertex), AT(TbVertex, position), AT(TbVertex, normal), AT(TbVertex, colour), AT(TbVertex, surface),
+    SIZE(TbVertex), AT(TbVertex, position), AT(TbVertex, colour), AT(TbVertex, place),
+    AT(TbVertex, packed_normal), AT(TbVertex, surface),
 
     SIZE(TbLineVertex), AT(TbLineVertex, position), AT(TbLineVertex, colour),
 
@@ -43,14 +44,18 @@ static const uint64_t TABLE[] = {
 
     SIZE(TbCamera), AT(TbCamera, view_projection), AT(TbCamera, clear_colour), AT(TbCamera, light),
 
+    SIZE(TbMirror), AT(TbMirror, camera), AT(TbMirror, place),
+
     TB_DRAW_MAP_NEAR, TB_DRAW_MAP_MIDDLE, TB_DRAW_MAP_FAR, TB_DRAW_UNSEEN, TB_DRAW_GHOST, TB_DRAW_GLASS,
-    TB_DRAW_MAP_CABIN,
+    TB_DRAW_MAP_CABIN, TB_DRAW_LEAVES,
 
     TB_MATERIAL_PLAIN, TB_MATERIAL_GLOW, TB_MATERIAL_PAINT, TB_MATERIAL_PLASTIC, TB_MATERIAL_RUBBER, TB_MATERIAL_METAL,
     TB_MATERIAL_GLASS, TB_MATERIAL_ASPHALT, TB_MATERIAL_LINE, TB_MATERIAL_KERB, TB_MATERIAL_CONCRETE, TB_MATERIAL_GRAVEL,
     TB_MATERIAL_GRASS, TB_MATERIAL_LEAVES, TB_MATERIAL_STEEL, TB_MATERIAL_SKY,
 
     TB_QUALITY_LOW, TB_QUALITY_MEDIUM, TB_QUALITY_HIGH,
+
+    TB_IMAGES_COLOUR, TB_IMAGES_NORMAL, TB_IMAGES_SHEET,
 };
 
 uint64_t tb_layout_count(void);

@@ -8,7 +8,7 @@ use super::range::Range;
 const PART: f64 = 2.0;
 
 #[derive(Clone, Debug)]
-pub(super) struct Ribs {
+pub struct Ribs {
     /// From valley to top in m.
     pub height: f64,
     /// From top to top along the kerb's middle in m, as seen from above.

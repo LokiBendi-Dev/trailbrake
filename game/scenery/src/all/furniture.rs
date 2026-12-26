@@ -1,8 +1,9 @@
 //! What stands beside the track: walls, the gantry over the start line, boards before corners, and grandstands.
 
-use super::super::line::{Frame, SIGNS};
-use super::super::{Piece, Track};
-use super::Stand;
+use track::parts::{Frame, SIGNS};
+use super::Piece;
+use track::parts::Parts;
+use track::parts::Stand;
 use super::build::{Builder, chance};
 use super::ground::{START_LINE, Stations, on_ground};
 use super::speed::Pace;
@@ -39,7 +40,7 @@ const TOP: f64 = 0.45;
 /// Things go this far into the ground, since it isn't level, in m.
 const FOOT: f64 = 0.4;
 
-pub(super) fn walls(track: &Track, stations: &Stations, from: usize, to: usize, builder: &mut Builder) {
+pub(super) fn walls(track: &Parts, stations: &Stations, from: usize, to: usize, builder: &mut Builder) {
     let line = &track.lay.line;
     for i in from..to {
         let ends = (stations.distance(i), stations.distance(i + 1));
@@ -97,7 +98,7 @@ fn axes(at: &Frame) -> (Vec3, Vec3) {
 }
 
 /// How far from the centreline there is room for a post: outside the asphalt and its kerb, and inside the wall.
-fn post_offset(track: &Track, at: &Frame, side: usize, wanted: f64) -> f64 {
+fn post_offset(track: &Parts, at: &Frame, side: usize, wanted: f64) -> f64 {
     let line = &track.lay.line;
     let distance = at.segment as f64 * line.step + at.past;
     let kerb = match track.lay.kerb(at.segment, distance, side) {
@@ -113,7 +114,7 @@ fn post_offset(track: &Track, at: &Frame, side: usize, wanted: f64) -> f64 {
 }
 
 /// The gantry over the start line, and the boxes where a race would start.
-pub(super) fn start(track: &Track, pieces: &mut Vec<Piece>) {
+pub(super) fn start(track: &Parts, pieces: &mut Vec<Piece>) {
     let line = &track.lay.line;
     let mut builder = Builder::new();
     let at = line.frame_at(0.5 * START_LINE);
@@ -164,14 +165,14 @@ pub(super) fn start(track: &Track, pieces: &mut Vec<Piece>) {
 const BOARDS: [(f64, &[usize]); 3] = [(150.0, &[1, 5, 0]), (100.0, &[1, 0, 0]), (50.0, &[5, 0])];
 
 /// The place of a board and the ground below it. `side` is 0 on the left.
-fn board_at(track: &Track, turn: f64, before: f64, side: usize) -> (Frame, Vec3) {
+fn board_at(track: &Parts, turn: f64, before: f64, side: usize) -> (Frame, Vec3) {
     let at = track.lay.line.frame_at(turn - before);
     let foot = on_ground(track, &at, SIGNS[side] * post_offset(track, &at, side, 3.0)).0;
     (at, foot)
 }
 
 /// The ground below each board, for the cameras that have to look past them.
-pub(super) fn board_feet(track: &Track, pace: &Pace) -> Vec<Vec3> {
+pub(super) fn board_feet(track: &Parts, pace: &Pace) -> Vec<Vec3> {
     let mut feet = Vec::new();
     for &(turn, inside) in &pace.corners {
         for (before, _) in BOARDS {
@@ -182,7 +183,7 @@ pub(super) fn board_feet(track: &Track, pace: &Pace) -> Vec<Vec3> {
 }
 
 /// Boards at 150, 100 and 50 m before the car turns into a corner that it brakes hard for, on the outside.
-pub(super) fn boards(track: &Track, pace: &Pace, pieces: &mut Vec<Piece>) {
+pub(super) fn boards(track: &Parts, pace: &Pace, pieces: &mut Vec<Piece>) {
     for &(turn, inside) in &pace.corners {
         let mut builder = Builder::new();
         let side = 1 - inside;
@@ -237,9 +238,9 @@ fn digit(value: usize, foot: Vec3, left: Vec3, builder: &mut Builder) {
 }
 
 /// Rows that meet are one stand, as when it goes on past the start line.
-fn joined(track: &Track) -> Vec<Stand> {
+fn joined(track: &Parts) -> Vec<Stand> {
     let whole = track.lay.line.length;
-    let mut stands = track.scenery.stands.clone();
+    let mut stands = track.stands.to_vec();
     let mut i = 0;
     while i < stands.len() {
         let stand = stands[i];
@@ -268,7 +269,7 @@ fn joined(track: &Track) -> Vec<Stand> {
 }
 
 /// Steps with people on them, under a roof.
-pub(super) fn stands(track: &Track, pieces: &mut Vec<Piece>) {
+pub(super) fn stands(track: &Parts, pieces: &mut Vec<Piece>) {
     /// Along the track, for one group of seats and for one mesh.
     const SEATS: f64 = 1.1;
     const PART: usize = 32;

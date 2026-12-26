@@ -1,9 +1,10 @@
 //! The ground's mesh. Along the track it is a strip of cross-sections, whose points lie on the ground and which end
 //! where only land is left. The rest of the land is a grid. The two overlap on grass of the same height and colour.
 
-use super::super::line::{Frame, SIGNS, side_of};
-use super::super::surface::KERB_RAMP;
-use super::super::{Piece, Track};
+use track::parts::{Frame, SIGNS, side_of};
+use track::parts::KERB_RAMP;
+use super::Piece;
+use track::parts::Parts;
 use super::build::{Builder, chance, noise};
 use super::CHUNK;
 use super::speed::Pace;
@@ -60,7 +61,7 @@ struct Band {
 }
 
 impl Stations {
-    pub fn new(track: &Track) -> Stations {
+    pub fn new(track: &Parts) -> Stations {
         let line = &track.lay.line;
         let length = line.length;
         let mut marks = vec![0.0, START_LINE, length];
@@ -125,7 +126,7 @@ impl Stations {
         stations
     }
 
-    fn find_ends(&mut self, track: &Track) {
+    fn find_ends(&mut self, track: &Parts) {
         let count = self.distances.len();
         let mut widest: f64 = 0.0;
         for i in 0..count {
@@ -182,13 +183,13 @@ impl Stations {
     }
 
     /// `offset` is along the surface.
-    fn vertex(&self, track: &Track, station: usize, offset: f64, finish: Finish, builder: &mut Builder) -> u32 {
+    fn vertex(&self, track: &Parts, station: usize, offset: f64, finish: Finish, builder: &mut Builder) -> u32 {
         let (point, normal) = on_ground(track, &self.frames[station], offset);
         builder.vertex(point, normal, finish)
     }
 
-    /// The asphalt with its white edges and the start line. Each part has a shade of its own, so that speed shows.
-    pub fn road(&self, track: &Track, from: usize, to: usize, builder: &mut Builder) {
+    /// The asphalt with its white edges and the start line. Its shade changes from place to place, so that speed shows.
+    pub fn road(&self, track: &Parts, from: usize, to: usize, builder: &mut Builder) {
         for i in from..to {
             let mut edges = [[0.0; COLUMNS + 3]; 2];
             for end in 0..2 {
@@ -206,17 +207,17 @@ impl Stations {
             let brakes = self.pace.braking(&track.lay.line, middle);
             for column in 0..COLUMNS + 2 {
                 let is_painted = is_start || column == 0 || column == COLUMNS + 1;
-                // Small parts, and long ones of a lane that were laid together.
-                let lane = column as i64 / 4;
+                // Long parts of a lane that were laid together.
                 let part = chance(i as i64, column as i64, 1) - 0.5;
-                let field = chance((middle / 31.0) as i64, lane, 2) - 0.5;
-                let shade = if is_painted { 1.0 + 0.06 * part } else { 1.0 + 0.15 * part + 0.15 * field };
+                let field = chance((middle / 87.0) as i64, column as i64 / 5, 2) - 0.5;
+                let shade = if is_painted { 1.0 + 0.06 * part } else { 1.0 + 0.07 * field };
                 let base = if is_painted { LINE_PAINT } else { ASPHALT };
                 let mut corners = [0; 4];
                 for (corner, (end, edge)) in [(0, column), (1, column), (1, column + 1), (0, column + 1)].into_iter().enumerate() {
                     let offset = edges[end][edge];
                     let rubber = if is_painted { 0.0 } else { self.rubber(i + end, offset) * (0.22 + 0.20 * brakes) };
-                    corners[corner] = self.vertex(track, i + end, offset, base.times(shade * (1.0 - rubber)), builder);
+                    let worn = if is_painted { 1.0 } else { 1.0 + 0.16 * self.wear(i + end, offset) };
+                    corners[corner] = self.vertex(track, i + end, offset, base.times(shade * worn * (1.0 - rubber)), builder);
                 }
                 builder.quad(corners[0], corners[1], corners[2], corners[3]);
             }
@@ -228,8 +229,14 @@ impl Stations {
         1.0 - smooth_step(0.4, 3.0, (offset - self.groove[station]).abs())
     }
 
+    /// From -0.5 to 0.5, in patches with soft edges that are longer than wide.
+    fn wear(&self, station: usize, offset: f64) -> f64 {
+        let along = self.distances[station];
+        0.6 * noise(0.3 * along, offset, 2.7, 8) + 0.4 * noise(0.2 * along, offset, 6.0, 9) - 0.5
+    }
+
     /// Those without ribs.
-    pub fn kerbs(&self, track: &Track, from: usize, to: usize, builder: &mut Builder) {
+    pub fn kerbs(&self, track: &Parts, from: usize, to: usize, builder: &mut Builder) {
         for i in from..to {
             let middle = 0.5 * (self.distances[i] + self.distances[i + 1]);
             let (segment, _) = track.lay.line.split(middle);
@@ -253,7 +260,7 @@ impl Stations {
     /// same.
     fn band(
         &self,
-        track: &Track,
+        track: &Parts,
         station: usize,
         side: usize,
         ends: (f64, f64),
@@ -280,13 +287,13 @@ impl Stations {
         if side == 0 { builder.quad(a, b, c, d) } else { builder.quad(d, c, b, a) }
     }
 
-    fn edge(&self, track: &Track, station: usize, side: usize) -> f64 {
+    fn edge(&self, track: &Parts, station: usize, side: usize) -> f64 {
         let at = &self.frames[station];
         track.lay.line.pieces[at.segment].width[side].value(at.past)
     }
 
     /// Run-off, gravel and grass on one side, up to the strip's end.
-    pub fn verge(&self, track: &Track, from: usize, to: usize, side: usize, builder: &mut Builder) {
+    pub fn verge(&self, track: &Parts, from: usize, to: usize, side: usize, builder: &mut Builder) {
         for i in from..to {
             let middle = 0.5 * (self.distances[i] + self.distances[i + 1]);
             let (segment, _) = track.lay.line.split(middle);
@@ -315,8 +322,10 @@ impl Stations {
                 let part = chance(i as i64, next as i64, 3 + side as u64) - 0.5;
                 let is_light = (middle / 14.0) as i64 % 2 == 0;
                 let finish_at = |station: usize, from_edge: f64| match kind {
-                    SurfaceKind::Asphalt | SurfaceKind::RunOff => RUN_OFF.times(1.0 + 0.08 * part),
-                    SurfaceKind::Gravel => GRAVEL.times(1.0 + 0.16 * part),
+                    SurfaceKind::Asphalt | SurfaceKind::RunOff => {
+                        RUN_OFF.times(1.0 + 0.12 * self.wear(station, SIGNS[side] * from_edge))
+                    },
+                    SurfaceKind::Gravel => GRAVEL.times(1.0 + 0.20 * self.wear(station, SIGNS[side] * from_edge)),
                     _ => {
                         // Mown in stripes, and wild further out, where it has to look like the grid.
                         let offset = SIGNS[side] * (from_edge + self.edge(track, station, side));
@@ -334,7 +343,7 @@ impl Stations {
 }
 
 /// As far apart as two stations may be, so that the ground between them is nearly flat.
-fn longest(track: &Track, from: f64, to: f64) -> f64 {
+fn longest(track: &Parts, from: f64, to: f64) -> f64 {
     let line = &track.lay.line;
     let mut longest = LONGEST;
     let count = ((to - from) / line.step).ceil() as usize + 1;
@@ -350,7 +359,7 @@ fn longest(track: &Track, from: f64, to: f64) -> f64 {
 }
 
 /// From the asphalt's edge outwards. The first one is the kerb, which may have no width.
-fn bands(track: &Track, segment: usize, distance: f64, side: usize) -> Vec<Band> {
+fn bands(track: &Parts, segment: usize, distance: f64, side: usize) -> Vec<Band> {
     let lay = &track.lay;
     let mut end = match lay.kerb(segment, distance, side) {
         Some(kerb) => kerb.width,
@@ -368,7 +377,7 @@ fn bands(track: &Track, segment: usize, distance: f64, side: usize) -> Vec<Band>
 }
 
 /// From where on there is only land with grass, from the centreline as seen from above.
-fn bare_from(track: &Track, at: &Frame, side: usize) -> f64 {
+fn bare_from(track: &Parts, at: &Frame, side: usize) -> f64 {
     let piece = &track.lay.line.pieces[at.segment];
     let distance = at.segment as f64 * track.lay.line.step + at.past;
     let beside = piece.run[side].value(at.past).max(track.lay.strips_end(at.segment, distance, side));
@@ -376,7 +385,7 @@ fn bare_from(track: &Track, at: &Frame, side: usize) -> f64 {
 }
 
 /// A point of the ground and its normal. `offset` is along the surface.
-pub(super) fn on_ground(track: &Track, at: &Frame, offset: f64) -> (Vec3, Vec3) {
+pub(super) fn on_ground(track: &Parts, at: &Frame, offset: f64) -> (Vec3, Vec3) {
     let across = offset * at.level;
     let lie = track.lay.lie(at, across);
     let (x, y) = at.point(across);
@@ -384,7 +393,7 @@ pub(super) fn on_ground(track: &Track, at: &Frame, offset: f64) -> (Vec3, Vec3) 
 }
 
 /// The land's grass, whose colour changes slowly. Outside the grid it is the same everywhere.
-fn meadow(track: &Track, point: Vec3) -> Finish {
+fn meadow(track: &Parts, point: Vec3) -> Finish {
     let land = &track.lay.land;
     let (end_x, end_y) = land.end();
     let inside = (point.x - land.x).min(point.y - land.y).min(end_x - point.x).min(end_y - point.y);
@@ -393,7 +402,7 @@ fn meadow(track: &Track, point: Vec3) -> Finish {
 }
 
 /// The grid of the land, without the cells that touch anything else.
-pub(super) fn land(track: &Track, stations: &Stations, pieces: &mut Vec<Piece>) {
+pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) {
     const BLOCK: usize = 10;
     let line = &track.lay.line;
     let land = &track.lay.land;
@@ -468,7 +477,7 @@ pub(super) fn land(track: &Track, stations: &Stations, pieces: &mut Vec<Piece>) 
 const HORIZON: f64 = 6000.0;
 
 /// Grass under everything, so that a gap of a hair between two parts of the ground doesn't show the sky.
-pub(super) fn undercoat(track: &Track, pieces: &mut Vec<Piece>) {
+pub(super) fn undercoat(track: &Parts, pieces: &mut Vec<Piece>) {
     let land = &track.lay.land;
     let mut lowest = f64::INFINITY;
     for piece in &track.lay.line.pieces {

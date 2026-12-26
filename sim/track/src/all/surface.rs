@@ -19,13 +19,13 @@ const GRASS: Surface = Surface { kind: SurfaceKind::Grass, grip: 0.4, rolling_re
 const GRAVEL: Surface = Surface { kind: SurfaceKind::Gravel, grip: 0.6, rolling_resistance: 0.23 };
 
 /// Where a kerb begins and ends, it rises and falls over this length in m, or half its own.
-pub(super) const KERB_RAMP: f64 = 3.0;
+pub const KERB_RAMP: f64 = 3.0;
 /// Up to these shares of its width a kerb rises, stays level, and falls to the ground behind it.
-/// `PROFILE` in `picture` has points at both.
+/// `PROFILE` in `game/scenery` has points at both.
 pub(super) const KERB_TOP: (f64, f64) = (0.6, 0.75);
 
 #[derive(Clone, Debug)]
-pub(super) struct Kerb {
+pub struct Kerb {
     pub range: Range,
     pub side: usize,
     pub width: f64,
@@ -36,7 +36,7 @@ pub(super) struct Kerb {
 
 /// A strip of some kind of ground.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Strip {
+pub struct Strip {
     pub range: Range,
     pub side: usize,
     pub kind: SurfaceKind,
@@ -44,7 +44,7 @@ pub(super) struct Strip {
 }
 
 #[derive(Clone, Debug)]
-pub(super) struct Ground {
+pub struct Ground {
     pub line: Line,
     pub land: Land,
     pub kerbs: Vec<Kerb>,
@@ -55,7 +55,7 @@ pub(super) struct Ground {
 
 /// The height of the ground, and its slopes along the world's axes.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Lie {
+pub struct Lie {
     pub height: f64,
     /// Without the ribs of a kerb.
     pub slope_x: f64,
@@ -106,7 +106,7 @@ fn step(x: f64) -> (f64, f64) {
 
 /// From 0 in a valley to 1 on top and back again while the count of ribs grows by 1, with its slope.
 #[inline]
-pub(super) fn wave(count: f64) -> (f64, f64) {
+pub fn wave(count: f64) -> (f64, f64) {
     let part = 2.0 * (count - count.floor());
     if part < 1.0 {
         let (height, slope) = step(part);

@@ -1,12 +1,12 @@
 //! What there is to draw.
 //!
-//! `Vertex`, `LineVertex`, `Draw`, `Quad` and `Camera` cross to C as they are. Each has the fields, order and types of
+//! `Vertex`, `LineVertex`, `Draw`, `Quad`, `Camera` and `Mirror` cross to C as they are. Each has the fields, order and types of
 //! its namesake `Tb..` in `backend/include/tb_backend.h`, and `//backend/tb_backend/layout` compares them. All floats
 //! have to be finite, or the backend refuses the whole picture.
 //!
 //! Colours are linear RGB or RGBA, where 1 is as bright as white paper in the sun, and matrices are column by column.
 
-use math::{blend, clamp, Vec3};
+use math::{blend, clamp, vec3, Vec3, UP};
 
 /// A mesh on the GPU. Only the backend makes handles that stand for a real one. It refuses one whose mesh is gone, so a
 /// stale one does no harm.
@@ -27,12 +27,48 @@ pub const WHITE: Texture = Texture(0);
 pub struct Vertex {
     /// In m, in the mesh's own axes.
     pub position: [f32; 3],
-    /// Of length 1, out of the surface.
-    pub normal: [f32; 3],
     pub colour: [f32; 3],
+    /// Where on its material this is, in m, for what goes along with the surface: along the road and to its left, say. On
+    /// most surfaces nothing does, and it is 0.
+    pub place: [f32; 2],
+    /// Out of the surface, as `packed` gives it. `normal` unpacks it.
+    pub packed_normal: [i16; 2],
     /// Bits 0 to 7 are the `Material`, which is the same at all corners of a triangle. Bits 8 to 15 say how much of the
-    /// sky the surface sees: 255 is all of it. The rest is 0. `Finish::vertex` fills it in.
+    /// sky the surface sees: 255 is all of it. `Finish::vertex` fills these in. Bits 16 to 23 are the sheet of leaves, and
+    /// the rest is 0.
     pub surface: u32,
+}
+
+impl Vertex {
+    /// Out of the surface, of length 1.
+    pub fn normal(&self) -> Vec3 {
+        let [x, y] = self.packed_normal;
+        let (x, y) = ((x as f64 / 32767.0).max(-1.0), (y as f64 / 32767.0).max(-1.0));
+        let z = 1.0 - x.abs() - y.abs();
+        let folded = (-z).max(0.0);
+        let inward = |part: f64| if part >= 0.0 { part - folded } else { part + folded };
+        vec3(inward(x), inward(y), z).normalized_or(UP)
+    }
+
+    pub fn facing(self, normal: Vec3) -> Vertex {
+        Vertex { packed_normal: packed(normal), ..self }
+    }
+}
+
+/// A direction in two numbers, to 0.005 degrees: the octahedron |x| + |y| + |z| = 1 seen from above, with its lower half
+/// folded out into the corners of the square. Its length doesn't count. What has none counts as straight up.
+fn packed(direction: Vec3) -> [i16; 2] {
+    let size = direction.x.abs() + direction.y.abs() + direction.z.abs();
+    if !(size > 0.0 && size.is_finite()) {
+        return [0, 0];
+    }
+    let (mut x, mut y) = (direction.x / size, direction.y / size);
+    if direction.z < 0.0 {
+        let outward = |part: f64, other: f64| if part >= 0.0 { 1.0 - other.abs() } else { other.abs() - 1.0 };
+        (x, y) = (outward(x, y), outward(y, x));
+    }
+    let whole = |part: f64| (part * 32767.0).round() as i16;
+    [whole(x), whole(y)]
 }
 
 /// What a surface is made of. The numbers are those of `backend/include/tb_material.h`, which the shaders have too, and
@@ -65,6 +101,21 @@ pub enum Material {
     Steel = 14,
     /// The sky in the direction where it is, whatever its colour.
     Sky = 15,
+}
+
+/// The images that surfaces are made of, in `Backend::set_images`. `tb_backend.h` says what is in them. The numbers are
+/// those of `backend/include/tb_material.h`.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[repr(u32)]
+pub enum Images {
+    Colour = 0,
+    Normal = 1,
+    /// Leaves, and whatever else is flat and has holes.
+    Sheet = 2,
+}
+
+impl Images {
+    pub const ALL: [Images; 3] = [Images::Colour, Images::Normal, Images::Sheet];
 }
 
 /// How a surface looks.
@@ -103,8 +154,9 @@ impl Finish {
         let open = (clamp(self.open, 0.0, 1.0) * 255.0 + 0.5) as u32;
         Vertex {
             position: [position.x as f32, position.y as f32, position.z as f32],
-            normal: [normal.x as f32, normal.y as f32, normal.z as f32],
             colour: [self.colour[0] as f32, self.colour[1] as f32, self.colour[2] as f32],
+            place: [0.0; 2],
+            packed_normal: packed(normal),
             surface: self.material as u32 | open << 8,
         }
     }
@@ -136,7 +188,7 @@ pub struct Draw {
     /// Multiplies the vertices' colour. Its alpha says how solid a ghost is, from 0 to 1, and else nothing.
     pub tint: [f32; 4],
     pub mesh: Mesh,
-    /// Any of `MAPS`, `UNSEEN`, and one of `GHOST` and `GLASS`.
+    /// Any of `MAPS`, `UNSEEN`, and one of `GHOST`, `GLASS` and `LEAVES`.
     pub flags: u32,
 }
 
@@ -150,6 +202,9 @@ impl Draw {
     pub const GHOST: u32 = 16;
     /// The same, with the look of glass.
     pub const GLASS: u32 = 32;
+    /// It has the holes of a sheet of `Images::Sheet`, and its colours times its own. `place` goes from 0 at the sheet's top
+    /// left corner to 1. Without sheets it is solid.
+    pub const LEAVES: u32 = 128;
 
     pub fn new(mesh: Mesh, transform: [f32; 16], tint: [f32; 4]) -> Draw {
         Draw { transform, tint, mesh, flags: 0 }
@@ -273,7 +328,25 @@ impl Camera {
     }
 }
 
-/// One picture. Quads are on top of lines and meshes, and later ones on top of earlier ones.
+/// A second view of the world on top of the first one.
+#[derive(Clone, Copy, Debug)]
+#[repr(C)]
+pub struct Mirror {
+    /// Its light has the shadow maps of the first camera's. Nothing is drawn into them for this one.
+    pub camera: Camera,
+    /// x, y, width and height, in pixels from the top left. Without an area, or if it isn't wholly in the picture, there is
+    /// no mirror.
+    pub place: [u32; 4],
+}
+
+impl Mirror {
+    pub const NONE: Mirror = Mirror {
+        camera: Camera { view_projection: [0.0; 16], clear_colour: [0.0; 4], light: Light::NONE },
+        place: [0; 4],
+    };
+}
+
+/// One picture. Quads are on top of the mirror, which is on top of lines and meshes, and later ones on top of earlier ones.
 #[derive(Clone, Copy)]
 pub struct Scene<'a> {
     pub camera: &'a Camera,
@@ -281,6 +354,9 @@ pub struct Scene<'a> {
     /// Two for each line.
     pub lines: &'a [LineVertex],
     pub quads: &'a [Quad],
+    pub mirror: &'a Mirror,
+    /// What the mirror shows, relative to its own camera.
+    pub mirror_draws: &'a [Draw],
 }
 
 /// How much the graphics card is asked to do for the world. The display always has its full size.

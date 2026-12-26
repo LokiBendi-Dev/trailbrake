@@ -45,7 +45,7 @@ Both cards slow down when they have little to do: the RTX 2070 ran at 1,100 to 1
 
 **In:** a car model and the way it gets in; materials for car and track; light from the sky; shadow maps; tone curve; glass; a see-through car for the ghost; three quality levels and a resolution scale; GPU times; reference pictures.
 
-**Out:** photographic textures and liveries, other times of day and weather, reflections of the track in the paint; a simpler car for the distance, which gains nothing with one car and a ghost; working mirrors, damage, glow, motion blur, moving hands; temporal antialiasing, which smears at speed.
+**Out:** photographic textures and liveries, other times of day and weather, reflections of the track in the paint; a simpler car for the distance, which gains nothing with one car and a ghost; working mirrors (one came later on the display, see [MIRROR.md](MIRROR.md)), damage, glow, motion blur, moving hands; temporal antialiasing, which smears at speed.
 
 ## 3. Design
 
@@ -227,5 +227,5 @@ With the other plans:
 Made by the owner on 2026-12-23:
 
 1. **The car model:** we build it ourselves in Blender.
-2. **The look in M2:** a clean style without photographic textures, one sunny afternoon, and paint that mirrors the sky but not the passing track. Other hours and reflections of the track can follow later.
+2. **The look in M2** (changed on 2026-12-26 by [TRACK-LOOKS.md](TRACK-LOOKS.md), which allows photographic textures)**:** a clean style without photographic textures, one sunny afternoon, and paint that mirrors the sky but not the passing track. Other hours and reflections of the track can follow later.
 3. **The weakest PC:** a GTX 1650 or its like is the aim for 60 frames a second, at 1920x1080 and medium quality. The owner has no such card, so Office One's RTX 2070 is what we measure on. PCs without a graphics card of their own get the low level without a promise.

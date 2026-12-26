@@ -90,7 +90,7 @@ int32_t tb_gfx_settings_lower(void) {
         code = tb_gfx_maps_create(tb_gfx_level()->map_side, &tb_gfx.maps);
     }
     if (code == TB_OK) {
-        tb_gfx_maps_bind();
+        tb_gfx_frame_bind();
     }
     return code;
 }
@@ -101,7 +101,7 @@ int32_t tb_gfx_settings_apply(void) {
         if (code != TB_OK) {
             return code;
         }
-        tb_gfx_maps_bind();
+        tb_gfx_frame_bind();
     }
     const TbSettings wanted = tb_gfx_settings_wanted(), before = tb_gfx.used;
     if (same(wanted, before) || same(wanted, tb_gfx.refused)) {
@@ -134,7 +134,7 @@ int32_t tb_gfx_settings_apply(void) {
     if (new_maps) {
         tb_gfx_maps_destroy(&tb_gfx.maps);
         tb_gfx.maps = maps;
-        tb_gfx_maps_bind();
+        tb_gfx_frame_bind();
     }
     if (new_attachments) {
         tb_gfx_attachments_destroy(&tb_gfx.chain.attachments);

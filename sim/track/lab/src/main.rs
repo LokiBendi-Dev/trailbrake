@@ -54,10 +54,10 @@ fn with(path: &str, run: impl FnOnce(&Track) -> Result<(), String>) -> Result<()
 fn check(track: &Track) -> Result<(), String> {
     println!("{:?}", track.info());
     let start = Instant::now();
-    let pieces = track.pieces();
+    let pieces = scenery::pieces(track);
     println!("the picture took {} ms", start.elapsed().as_millis());
     let start = Instant::now();
-    let posts = track.posts();
+    let posts = scenery::posts(track);
     println!("{} cameras beside the track took {} ms", posts.len(), start.elapsed().as_millis());
     for (i, post) in posts.iter().enumerate() {
         let to = posts.get(i + 1).map_or(track.info().length, |next| next.from);
@@ -277,7 +277,7 @@ fn pictures(track: &Track, shaders: &str, folder: &str, distances: &[String]) ->
     };
     let mut backend = Backend::start(&config, "Trailbrake track lab", shaders)?;
     let mut meshes = Vec::new();
-    for piece in track.pieces() {
+    for piece in scenery::pieces(track) {
         meshes.push((backend.create_mesh(&piece.shape.vertices, &piece.shape.indices)?, piece.origin));
     }
     let mut studio = Studio { backend, meshes, folder: String::from(folder) };

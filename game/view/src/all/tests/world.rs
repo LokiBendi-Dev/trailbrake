@@ -292,7 +292,7 @@ fn lit_lamps_have_the_same_form() {
     assert!(lit.indices == dark.indices && lit.vertices.len() == dark.vertices.len());
     for (new, old) in lit.vertices.iter().zip(&dark.vertices) {
         assert!(new.position == old.position && new.surface != old.surface);
-        assert!(new.surface & 0xff == Material::Glow as u32 && new.normal == old.normal);
+        assert!(new.surface & 0xff == Material::Glow as u32 && new.packed_normal == old.packed_normal);
     }
 }
 

@@ -8,8 +8,8 @@
 
 int32_t tb_gfx_maps_create(uint32_t side, TbMaps *out) {
     *out = (TbMaps){.side = side};
-    int32_t code = tb_gfx_layers_create((VkExtent2D){side, side}, TB_SHADOW_MAPS, MAP_FORMAT, VK_SAMPLE_COUNT_1_BIT,
-                                        VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+    const TbLayers shape = {{side, side}, TB_SHADOW_MAPS, 1, MAP_FORMAT, VK_SAMPLE_COUNT_1_BIT};
+    int32_t code = tb_gfx_layers_create(&shape, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
                                         VK_IMAGE_ASPECT_DEPTH_BIT, tb_gfx_level_memory(), &out->image);
     for (uint32_t i = 0; i < TB_SHADOW_MAPS && code == TB_OK; i++) {
         const VkImageViewCreateInfo view = {
@@ -103,7 +103,10 @@ static void barrier(VkCommandBuffer cmd, bool to_read) {
     tb_gfx_image_barrier(cmd, to_read ? &drawn : &to_draw);
 }
 
-void tb_gfx_maps_record(VkCommandBuffer cmd, VkBuffer stream, const TbScene *scene) {
+void tb_gfx_maps_record(const TbContext *context, const TbScene *scene) {
+    VkCommandBuffer cmd = context->cmd;
+    VkBuffer stream = context->stream.handle;
+    const bool have_sheets = tb_gfx.images[TB_IMAGES_SHEET].handle != VK_NULL_HANDLE;
     const VkRect2D area = {.extent = {tb_gfx.maps.side, tb_gfx.maps.side}};
     const VkViewport viewport = {.width = (float)area.extent.width, .height = (float)area.extent.height, .maxDepth = 1.0f};
     static const uint32_t FLAGS[TB_SHADOW_MAPS] = {TB_DRAW_MAP_NEAR, TB_DRAW_MAP_MIDDLE, TB_DRAW_MAP_FAR, TB_DRAW_MAP_CABIN};
@@ -111,6 +114,9 @@ void tb_gfx_maps_record(VkCommandBuffer cmd, VkBuffer stream, const TbScene *sce
     barrier(cmd, false);
     vkCmdSetViewport(cmd, 0, 1, &viewport);
     vkCmdSetScissor(cmd, 0, 1, &area);
+    // For the sheets. No pipeline here looks at the maps, which are in the same set.
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipeline_layout, 1, 1, &context->block_sets[TB_VIEW_MAIN], 0,
+                            NULL);
     for (uint32_t i = 0; i < TB_SHADOW_MAPS; i++) {
         if ((mask >> i & 1) == 0) {
             continue;
@@ -133,7 +139,12 @@ void tb_gfx_maps_record(VkCommandBuffer cmd, VkBuffer stream, const TbScene *sce
         vkCmdBeginRendering(cmd, &rendering);
         vkCmdPushConstants(cmd, tb_gfx.pipeline_layout, VK_SHADER_STAGE_VERTEX_BIT, 0, sizeof scene->camera->light.maps[i],
                            scene->camera->light.maps[i]);
-        tb_gfx_record_draws(cmd, stream, scene, TB_PIPELINE_MAP, (TbWhich){0, scene->draw_count, flag, flag});
+        const uint32_t solid = have_sheets ? flag | TB_DRAW_LEAVES : flag;
+        tb_gfx_record_draws(cmd, stream, 0, scene->draws, TB_PIPELINE_MAP, (TbWhich){0, scene->draw_count, solid, flag});
+        if (have_sheets) {
+            tb_gfx_record_draws(cmd, stream, 0, scene->draws, TB_PIPELINE_MAP_LEAVES,
+                                (TbWhich){0, scene->draw_count, solid, solid});
+        }
         vkCmdEndRendering(cmd);
     }
     barrier(cmd, true);

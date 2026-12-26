@@ -214,10 +214,13 @@ int32_t tb_stats(TbStats *out);
 
 typedef struct TbVertex {
     float position[3];
-    float normal[3]; // of length 1
     float colour[3]; // linear RGB
+    float place[2];  // where on its material this is, in m, for what goes along with the surface
+    // A direction of any length: x and y of the octahedron |x| + |y| + |z| = 1, times 32767. Its lower half is folded out
+    // into the corners of the square, so (0, 0) is up and (32767, 32767) down. Any numbers are safe.
+    int16_t packed_normal[2];
     // Bits 0 to 7: TB_MATERIAL_*, the same at all corners of a triangle. Bits 8 to 15: how much of the sky the surface
-    // sees, where 255 is all of it. Any number is safe.
+    // sees, where 255 is all of it. Bits 16 to 23, for TB_DRAW_LEAVES: the layer of TB_IMAGES_SHEET. Any number is safe.
     uint32_t surface;
 } TbVertex;
 
@@ -237,7 +240,10 @@ typedef struct TbLineVertex {
 #define TB_DRAW_GLASS 32u     // it has the look of TB_MATERIAL_GLASS, whatever its vertices say
 #define TB_DRAW_MAP_CABIN 64u // [3]
 #define TB_DRAW_SEE_THROUGH (TB_DRAW_GHOST | TB_DRAW_GLASS)
-#define TB_DRAW_ALL_FLAGS 127u
+// It has the holes of a sheet, and its colours times its own. `place` of a vertex goes from (0, 0) at the sheet's top left
+// corner to (1, 1). Without sheets it is solid. It counts for nothing together with the two before.
+#define TB_DRAW_LEAVES 128u
+#define TB_DRAW_ALL_FLAGS 255u
 
 typedef struct TbDraw {
     float transform[16]; // model to camera-relative world
@@ -287,6 +293,15 @@ typedef struct TbCamera {
     TbLight light;
 } TbCamera;
 
+// A second view of the world on top of the first, such as a mirror. Its image is part of the world's, so it has that one's
+// scale and smooth edges, and the quads come over it. It throws no shadows of its own: its light has the maps of the
+// first camera's, for its own place.
+typedef struct TbMirror {
+    TbCamera camera;   // a mirror image needs a view_projection that swaps left and right
+    uint32_t place[4]; // x, y, width and height in pixels from the top left. Without an area, or if it isn't wholly in the
+                       // image, there is none.
+} TbMirror;
+
 #define TB_QUALITY_AUTO 0u   // medium, or low without a graphics card of its own
 #define TB_QUALITY_LOW 1u    // coarse shadow maps with hard edges and without the middle one, no grain
 #define TB_QUALITY_MEDIUM 2u
@@ -304,8 +319,18 @@ int32_t tb_mesh_destroy(int32_t mesh);
 // `rgba` has width * height * 4 bytes, sRGB. Returns a handle above 0.
 int32_t tb_texture_create(uint32_t width, uint32_t height, const uint8_t *rgba, size_t rgba_len);
 int32_t tb_texture_destroy(int32_t texture);
+// The images that surfaces are made of, in place of all before of this kind (TB_IMAGES_*): squares of `side` pixels, a
+// power of 2 from 4 to 4096, and up to 64 layers of them. `blocks` has one layer after another, each from its full size
+// down to one pixel, as blocks of 16 bytes for 4 x 4 pixels. Any bytes are safe. No layers and no bytes take a kind away.
+//   COLOUR  BC7, sRGB. It multiplies a surface's colour, where a linear 0.2 leaves it as it is. Alpha: how rough it is.
+//   NORMAL  BC5: how far the surface leans along the image's x and y, where 128 is not at all.
+//   SHEET   BC7, sRGB, as COLOUR. Alpha: whether there is something, from 0.5 on.
+// It waits for the GPU, so call it while nothing moves. TB_ERR_LIMIT if the graphics card can't read such images, and
+// TB_ERR_GRAPHICS without memory for them; then all stays as it was.
+int32_t tb_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8_t *blocks, size_t blocks_len);
 
-// Draws and presents one frame: the meshes, then the lines and the quads. Returns TB_OK, TB_SKIPPED or an error.
+// Draws and presents one frame: the meshes, then the lines, the mirror and the quads. Returns TB_OK, TB_SKIPPED or an error.
+// `mirror` may be null for none. Of its draws, those with TB_DRAW_UNSEEN are left out.
 // Recreates the swapchain itself.
 //
 // TB_SKIPPED means that nothing was presented, and that the next call tries again. There are two kinds:
@@ -319,7 +344,8 @@ int32_t tb_texture_destroy(int32_t texture);
 // before the input is read.
 int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_count,
                       const TbLineVertex *lines, size_t line_vertex_count,
-                      const TbQuad *quads, size_t quad_count);
+                      const TbQuad *quads, size_t quad_count,
+                      const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count);
 // Waits for the moment to begin a frame, as tb_frame_draw does otherwise; the next tb_frame_draw then doesn't.
 // So the order is: wait, poll, draw. The picture is then as fresh as it can be. Returns TB_OK, an error, or
 // TB_SKIPPED for the same reasons and after the same times as tb_frame_draw. Draw also after TB_SKIPPED, since
@@ -331,6 +357,7 @@ int32_t tb_draw_offscreen(uint32_t width, uint32_t height, const TbCamera *camer
                           const TbDraw *draws, size_t draw_count,
                           const TbLineVertex *lines, size_t line_vertex_count,
                           const TbQuad *quads, size_t quad_count,
+                          const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
                           uint8_t *rgba, size_t rgba_len);
 // Makes one harmless invalid Vulkan call, so that a test can see that validation is on. Returns
 // TB_ERR_STATE without TB_INIT_VALIDATION. The caller checks TbStats.validation_errors.

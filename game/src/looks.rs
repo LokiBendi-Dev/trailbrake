@@ -2,7 +2,7 @@
 //!
 //! The car stands, so a change to the tyres or the engine changes no picture.
 
-use crate::files::{Making, NewCar, NewTrack};
+use crate::files::{Built, Making, NewCar};
 use crate::options::Options;
 use crate::painter::{graphics, turn_to};
 use crate::picture;
@@ -11,7 +11,6 @@ use math::{vec3, Quat, Vec3, LEFT};
 use session::OtherCar;
 use sim::Observer;
 use tb_types::{ControlInput, Graphics, Plane, Quality, Road, Snapshot};
-use track::Piece;
 use view::{Angle, Ghost, Tripod};
 
 const SIZE: (u32, u32) = (640, 360);
@@ -184,13 +183,22 @@ pub fn views() -> Vec<View> {
             others: &PACK,
             ..still("pack")
         },
+        // Seven behind in the mirror, and the two beside on the radar.
+        View {
+            place: at(140.0, -2.4),
+            camera: Eye::Game(Angle::Cockpit),
+            speed: 20.0,
+            others: &PACK,
+            has_display: true,
+            ..still("mirror")
+        },
     ]
 }
 
 pub fn draw_all(
     options: &Options,
     car: NewCar,
-    track: Option<Making<(NewTrack, Vec<Piece>)>>,
+    track: Option<Making<Built>>,
     folder: &str,
 ) -> Result<String, String> {
     let mut stage = Stage::open(options, car, track, options.size.unwrap_or(SIZE))?;

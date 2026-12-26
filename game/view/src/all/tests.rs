@@ -8,6 +8,7 @@ use super::*;
 
 mod ghost;
 mod light;
+mod mirror;
 mod others;
 mod world;
 
@@ -248,7 +249,7 @@ fn shapes_are_whole() {
             assert!((*index as usize) < shape.vertices.len());
         }
         for vertex in &shape.vertices {
-            assert!((length_of(vertex.normal) - 1.0).abs() < 1e-5);
+            assert!((vertex.normal().length() - 1.0).abs() < 1e-5);
             assert!(length_of(vertex.position).is_finite() && length_of(vertex.colour) < 13.0);
         }
     }
@@ -264,7 +265,7 @@ fn triangles_go_round_their_normals() {
             let corner = |k: usize| shape.vertices[corners[k] as usize];
             let wide = |[x, y, z]: [f32; 3]| vec3(x as f64, y as f64, z as f64);
             let at = |k: usize| wide(corner(k).position);
-            let normal = wide(corner(0).normal) + wide(corner(1).normal) + wide(corner(2).normal);
+            let normal = corner(0).normal() + corner(1).normal() + corner(2).normal();
             let around = (at(1) - at(0)).cross(at(2) - at(0));
             // Slivers have no direction.
             assert!(around.dot(normal) >= -1e-7);

@@ -93,7 +93,7 @@ if [ -n "$wants_validation" ]; then
         clang -std=c17 -O1 -Ibackend/include -Ibackend/src -I"$brew/opt/sdl3/include" \
             -I"$brew/opt/vulkan-headers/include" "backend/tests/${name}_test.c" backend/tests/gfx_support.c \
             "${objects[@]}" "$app/Contents/Frameworks/libSDL3.0.dylib" "$folder/libvulkan.1.dylib" \
-            -Wl,-rpath,"$app/Contents/Frameworks" -o "$work/$name"
+            -Wl,-rpath,"$app/Contents/Frameworks" -Wl,-headerpad_max_install_names -o "$work/$name"
         install_name_tool -change @@HOMEBREW_PREFIX@@/opt/vulkan-loader/lib/libvulkan.1.dylib \
             "$folder/libvulkan.1.dylib" "$work/$name" 2> /dev/null
         codesign --force --sign - "$work/$name" 2> /dev/null
@@ -239,7 +239,7 @@ for entry in elementary:sim/elementary math:sim/math tb_types:types tb_text:text
     codec:sim/codec fields:sim/fields replay:sim/replay trace:sim/trace garage:simlab/garage telemetry:simlab/telemetry \
     driver:sim/driver race:sim/race racecraft:sim/racecraft tape:sim/race/tape wheel_limit:game/wheel/limit wheel:game/wheel \
     wire:net/wire guest:net/guest host:net/host link:net/link drives:simlab/physics/drives \
-    model:game/model view:game/view canvas:game/canvas hud:game/hud menu:game/menu input:game/input \
+    model:game/model view:game/view scenery:game/scenery canvas:game/canvas hud:game/hud menu:game/menu input:game/input \
     wheel_seat:game/wheel/seat wheel_file:game/wheel/file wheel_desk:game/wheel/desk audio:game/audio session:game/session \
     store:game/store laps:game/laps settings:game/settings setups:game/setups; do
     crate=${entry%%:*} root=${entry#*:}/src/stock.rs
