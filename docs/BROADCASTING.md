@@ -297,6 +297,16 @@ Built on 2026-12-26 on the Linux PC. `net/wire`, `net/host`, `net/guest`, `serve
 - **What only the broadcaster has to know** stands in the corner that `I` hides: that the connection is lost, or that nobody is there.
 - **Seen on the way:** in a server's practice, one sees the best of a car's sectors from before one came only as far as they belong to its best lap.
 
+**The review** (step 4) was made on the same day by an agent that hadn't worked on it. It found no way for a stranger to stop the server, to fill its memory, or to push out a driver or a broadcaster. It found three small faults, which are mended and have tests:
+
+- On a slow line, the game repeated a wrong code until the answer came, and each repeat counted as another wrong one.
+- If the last driver went silent at the wrong moment, their car stayed in the broadcaster's picture while the server rested.
+- After a server had rested, the sectors of the next practice were compared with those of people who had left.
+
+It also planted 22 bugs, and 14 of them went unnoticed. Each of these was planted again later, and a test notices it now.
+
+**What stays as it is:** somebody behind the same internet address can keep a new broadcaster out by sending wrong codes all the time. And with `--code`, other programs on the same computer can read the code, which the page "Multiplayer" avoids.
+
 NUMBERS
 
 ## 11. How to go on

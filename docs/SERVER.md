@@ -52,9 +52,9 @@ Who loses the connection keeps their place for a while, and gets it back when th
 Somebody can broadcast the race, for a stream or for friends. They join with "Join as broadcaster" on the page "Multiplayer", with the same version of the game, and see all cars from any camera, with graphics for viewers. They never have a car and take no player's place, and OBS or another program films their window.
 
 - **`most_casters`** in `server.txt` says how many may do so at once: 0 to 4, and usually 2. Everybody's table shows how many there are.
-- **Set a `caster_code` for a league.** Without one, anybody who knows the address can take these places. It has 8 to 32 letters, digits and signs, but no `#`. Give it only to those who broadcast.
+- **Set a `caster_code` for a league.** Without one, anybody who knows the address can take these places. It has 8 to 32 letters, digits and signs, but no `#`. Don't take an ordinary word, since programs try those first. Give it only to those who broadcast.
 - **The code isn't encrypted on the way,** like everything else here. It keeps strangers out, but not somebody who listens in on the line. So don't use a password that you use elsewhere.
-- After five wrong codes from one network, the server listens to no further ones from there for ten seconds.
+- After five wrong codes from one network, the server listens to no further ones from there for ten seconds. Until then, nobody else from there can join as a broadcaster either. Whoever is there already stays.
 - Broadcasters see what every player's game gets anyway, and nothing more. While nobody drives, the server rests, even if they are there.
 
 ## Options

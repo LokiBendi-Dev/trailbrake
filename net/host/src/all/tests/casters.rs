@@ -789,6 +789,21 @@ fn no_car_stays_when_the_server_rests() {
         net.run(1200);
         assert!(net.guest(seat).others().count() == 0 && net.guest(seat).standings().is_empty(), "{turn}");
     }
+    // Nor does one from news that were under way for longer than the board.
+    let car = wire::car_bytes(&sim::initial(net.world.garage.car()), &ControlInput::NONE);
+    let late = wire::News {
+        connection: caster(&net, seat).unwrap().connection,
+        tick: net.host.tick() + 1,
+        board: 1,
+        margin: None,
+        own: None,
+        lap: Lap::None,
+        others: vec![wire::Other { place: 0, epoch: 1, is_apart: false, car }],
+        standings: vec![(0, 5.0)],
+    };
+    net.seats[seat].guest.hear(net.now, 0, &ToPlayer::News(late).write());
+    net.run(1200);
+    assert!(net.guest(seat).others().count() == 0 && net.guest(seat).standings().is_empty());
 }
 
 #[test]
