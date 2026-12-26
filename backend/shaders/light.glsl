@@ -124,24 +124,27 @@ struct Look {
     float coat;   // 1: a clear, smooth layer on top
 };
 
-const Look LOOKS[TB_MATERIAL_COUNT] = Look[](
-    Look(1.00, 0.0, 0.0, 0.0),  // plain
-    Look(1.00, 0.0, 0.0, 0.0),  // glow
-    Look(0.50, 0.0, 0.0, 1.0),  // paint, whose coat does the shining
-    Look(0.48, 0.0, 1.0, 0.0),  // plastic
-    Look(0.75, 0.0, 0.7, 0.0),  // rubber
-    Look(0.32, 1.0, 1.0, 0.0),  // metal
-    Look(0.05, 0.0, 1.0, 0.0),  // glass
-    Look(0.85, 0.0, 0.5, 0.0),  // asphalt
-    Look(0.60, 0.0, 0.9, 0.0),  // line
-    Look(0.50, 0.0, 1.0, 0.0),  // kerb
-    Look(0.88, 0.0, 0.7, 0.0),  // concrete
-    Look(0.95, 0.0, 0.4, 0.0),  // gravel
-    Look(0.90, 0.0, 0.25, 0.0), // grass
-    Look(0.80, 0.0, 0.35, 0.0), // leaves
-    Look(0.45, 0.0, 1.0, 0.0),  // steel
-    Look(1.00, 0.0, 0.0, 0.0)   // sky
-);
+// A `switch` and not an array: MoltenVK copies a constant array for every pixel, which took half of the time of an image.
+Look look_of(uint material) {
+    switch (material) {
+        case TB_MATERIAL_PLAIN: return Look(1.00, 0.0, 0.0, 0.0);
+        case TB_MATERIAL_GLOW: return Look(1.00, 0.0, 0.0, 0.0);
+        case TB_MATERIAL_PAINT: return Look(0.50, 0.0, 0.0, 1.0); // its coat does the shining
+        case TB_MATERIAL_PLASTIC: return Look(0.48, 0.0, 1.0, 0.0);
+        case TB_MATERIAL_RUBBER: return Look(0.75, 0.0, 0.7, 0.0);
+        case TB_MATERIAL_METAL: return Look(0.32, 1.0, 1.0, 0.0);
+        case TB_MATERIAL_GLASS: return Look(0.05, 0.0, 1.0, 0.0);
+        case TB_MATERIAL_ASPHALT: return Look(0.85, 0.0, 0.5, 0.0);
+        case TB_MATERIAL_LINE: return Look(0.60, 0.0, 0.9, 0.0);
+        case TB_MATERIAL_KERB: return Look(0.50, 0.0, 1.0, 0.0);
+        case TB_MATERIAL_CONCRETE: return Look(0.88, 0.0, 0.7, 0.0);
+        case TB_MATERIAL_GRAVEL: return Look(0.95, 0.0, 0.4, 0.0);
+        case TB_MATERIAL_GRASS: return Look(0.90, 0.0, 0.25, 0.0);
+        case TB_MATERIAL_LEAVES: return Look(0.80, 0.0, 0.35, 0.0);
+        case TB_MATERIAL_STEEL: return Look(0.45, 0.0, 1.0, 0.0);
+        default: return Look(1.00, 0.0, 0.0, 0.0);
+    }
+}
 const float COAT_ROUGH = 0.09;
 
 // ---- Shadows ---------------------------------------------------------------------------------
@@ -261,7 +264,7 @@ vec4 glass(vec3 normal, vec3 view, vec3 colour, float open, float sunny, float c
     float mirrored = 2.0 * once / (1.0 + once);
     float to_sun = max(dot(normal, frame.sun.xyz), 0.0);
     vec3 sunlight = frame.sunlight.rgb * sunny;
-    Surface s = Surface(normal, view, colour, open, sunny, LOOKS[TB_MATERIAL_GLASS], curve);
+    Surface s = Surface(normal, view, colour, open, sunny, look_of(TB_MATERIAL_GLASS), curve);
     vec3 own = colour * (sunlight * to_sun + around(normal) * open);
     vec3 light = own * OWN * (1.0 - mirrored) + mirrored * reflected(reflect(-view, normal), s.look.rough) * open
         + sunlight * highlight(s, vec3(0.04), s.look.rough, to_sun, to_view);
@@ -318,22 +321,22 @@ struct Weave {
     float bump; // how much of its slopes counts
 };
 
-const Weave NONE = Weave(-1, 1.0, 0.0);
-const Weave WEAVES[TB_MATERIAL_COUNT] = Weave[](
-    NONE, NONE, NONE, NONE, NONE, NONE, NONE,
-    Weave(TB_LAYER_ASPHALT, 4.0, 0.8),  // asphalt
-    Weave(TB_LAYER_ASPHALT, 4.0, 0.5),  // line, which has the stones below it
-    Weave(TB_LAYER_CONCRETE, 4.0, 0.3), // kerb
-    Weave(TB_LAYER_CONCRETE, 4.0, 1.0), // concrete
-    Weave(TB_LAYER_GRAVEL, 2.0, 1.0),   // gravel
-    Weave(TB_LAYER_GRASS, 4.0, 1.0),    // grass
-    NONE, NONE, NONE
-);
+Weave weave_of(uint material) { // see look_of
+    switch (material) {
+        case TB_MATERIAL_ASPHALT: return Weave(TB_LAYER_ASPHALT, 4.0, 0.8);
+        case TB_MATERIAL_LINE: return Weave(TB_LAYER_ASPHALT, 4.0, 0.5); // the stones below it
+        case TB_MATERIAL_KERB: return Weave(TB_LAYER_CONCRETE, 4.0, 0.3);
+        case TB_MATERIAL_CONCRETE: return Weave(TB_LAYER_CONCRETE, 4.0, 1.0);
+        case TB_MATERIAL_GRAVEL: return Weave(TB_LAYER_GRAVEL, 2.0, 1.0);
+        case TB_MATERIAL_GRASS: return Weave(TB_LAYER_GRASS, 4.0, 1.0);
+        default: return Weave(-1, 1.0, 0.0);
+    }
+}
 
 // Puts the material's image onto a surface, along the world's axes: straight from above, or from the side onto what
 // stands. `at` is the place in the world, and the next two its change from pixel to pixel. False if there is no image.
 bool woven(uint material, vec3 at, vec3 to_right, vec3 to_below, inout vec3 colour, inout vec3 normal, inout float rough) {
-    Weave weave = WEAVES[material];
+    Weave weave = weave_of(material);
     if ((int(frame.detail.w) >> TB_IMAGES_COLOUR & 1) == 0 || weave.layer < 0 || weave.layer >= textureSize(colours, 0).z) {
         return false;
     }

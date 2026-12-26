@@ -51,7 +51,7 @@ void main() {
     } else {
         // An unknown number looks like the last material.
         uint kind = min(material, uint(TB_MATERIAL_COUNT - 1));
-        Look look = LOOKS[kind];
+        Look look = look_of(kind);
         if (!woven(kind, place + frame.eye.xyz, to_right, to_below, own, normal, look.rough)) {
             own *= speckle(kind, place + frame.eye.xyz, pixel);
         }
