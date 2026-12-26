@@ -50,6 +50,8 @@ pub struct Build {
     /// Of the front wheels in rad at full steering.
     pub steering_lock: f64,
     pub wheel_inertia: f64,
+    /// Whether the engine turns the front wheels, and not the rear ones.
+    pub is_front_driven: bool,
     /// Greatest torque of one brake of each axle.
     pub brake_torque: [f64; 2],
     /// Of the whole car.
@@ -106,7 +108,7 @@ pub struct AidsState {
     pub wheel_spin: [f64; 4],
     /// What the engine put on both driven wheels in the last tick, in N m.
     pub drive_torque: f64,
-    /// For how long each front brake has been open, in s.
+    /// For how long each brake of the wheels without an engine has been open, in s.
     pub freed: [f64; 2],
     /// Seconds since a wheel last told how fast the car goes. Braked ones don't.
     pub blind: f64,
@@ -175,6 +177,14 @@ fn turning_share(build: &Build, state: &AidsState) -> f64 {
     let (slow, by_square) = build.turning_grip;
     let most = slow + by_square * state.forward * state.forward;
     math::clamp(math::divide_or(state.push_left.abs(), most, 1.0), 0.0, 1.0)
+}
+
+/// A turn from this share of the hardest one on may lift the inner wheel of an axle.
+const LIFTS: f64 = 0.4;
+
+/// How much the outer wheel of an axle has to stand for both, from 0 for a straight line to 1.
+fn firmness(build: &Build, state: &AidsState) -> f64 {
+    (turning_share(build, state) / LIFTS).min(1.0)
 }
 
 /// From the slip for a straight line to the one for the hardest turn, along a circle.

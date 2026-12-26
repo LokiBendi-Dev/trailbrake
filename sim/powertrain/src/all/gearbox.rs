@@ -10,7 +10,7 @@ const BITE_SHARE: f64 = 1.1;
 const ENGINE_SPAN: f64 = 0.06;
 const LAUNCH_SPAN: f64 = 0.44;
 const GEARBOX_SPAN: f64 = 0.06;
-/// The gearbox's side closes the clutch at the speed that the front wheels would give it, up to this share away from
+/// The gearbox's side closes the clutch at the speed that the free wheels would give it, up to this share away from
 /// its own. Driven wheels swing on their tyres, and a clutch that followed them would feed the swing until the car
 /// shudders.
 const STEADY_SPAN: f64 = 0.3;
@@ -49,13 +49,21 @@ pub(super) fn ratio(params: &PowertrainParams, gear: i32) -> f64 {
 }
 
 /// Of the differential's cage.
-fn cage_speed(state: &PowertrainState) -> f64 {
-    0.5 * (state.wheel_spin[2] + state.wheel_spin[3])
+fn cage_speed(params: &PowertrainParams, state: &PowertrainState) -> f64 {
+    let own = params.driven();
+    0.5 * (state.wheel_spin[own] + state.wheel_spin[own + 1])
 }
 
-/// How fast the differential's cage would turn if the rear wheels rolled, in case that they are locked.
-fn rolling_speed(state: &PowertrainState, road_spin: f64) -> f64 {
-    cage_speed(state).max(state.wheel_spin[0]).max(state.wheel_spin[1]).max(road_spin)
+/// The speeds of the free wheels, as the driven ones would have them if they rolled along.
+fn free_speeds(params: &PowertrainParams, state: &PowertrainState) -> (f64, f64) {
+    let free = params.free();
+    (state.wheel_spin[free] * params.free_ratio, state.wheel_spin[free + 1] * params.free_ratio)
+}
+
+/// How fast the differential's cage would turn if the driven wheels rolled, in case that they are locked.
+fn rolling_speed(params: &PowertrainParams, state: &PowertrainState, road_spin: f64) -> f64 {
+    let (left, right) = free_speeds(params, state);
+    cage_speed(params, state).max(left).max(right).max(road_spin)
 }
 
 /// Whether neutral and then reverse may go in. Any wheel will do, since some may be locked. A car that rolls backwards
@@ -87,7 +95,7 @@ fn neighbour(params: &PowertrainParams, state: &PowertrainState, direction: i32,
     let is_safe = if next < 1 {
         may_reverse(params, state, road_spin)
     } else {
-        rolling_speed(state, road_spin) * ratio(params, next) < OVERREV_SHARE * params.speed_limit
+        rolling_speed(params, state, road_spin) * ratio(params, next) < OVERREV_SHARE * params.speed_limit
     };
     if is_safe { Some(next) } else { None }
 }
@@ -154,7 +162,7 @@ pub(super) fn advance(
 
 /// How far the engine is ahead of the gearbox, in rad/s.
 fn lead(params: &PowertrainParams, state: &PowertrainState) -> f64 {
-    state.engine_speed - cage_speed(state) * ratio(params, state.gear)
+    state.engine_speed - cage_speed(params, state) * ratio(params, state.gear)
 }
 
 /// 1 if engine and gearbox turn alike, and 0 if they clearly don't.
@@ -193,7 +201,7 @@ fn wanted(params: &PowertrainParams, state: &PowertrainState, asked: f64) -> f64
 /// engine is as slow as the gearbox, or as slow as it would be at a launch.
 pub(super) fn throttle(params: &PowertrainParams, state: &PowertrainState, asked: f64, cap: f64) -> f64 {
     if is_shifting(state) {
-        let wanted = cage_speed(state) * ratio(params, state.next_gear);
+        let wanted = cage_speed(params, state) * ratio(params, state.next_gear);
         return clamp(BLIP_GAIN * (wanted.min(params.speed_limit) - state.engine_speed), 0.0, 1.0);
     }
     let lead = lead(params, state);
@@ -226,7 +234,8 @@ fn passed_on(params: &PowertrainParams, state: &PowertrainState, asked: f64, cap
 
 /// The gearbox's speed without the swing of the driven wheels on their tyres.
 fn steady_speed(params: &PowertrainParams, state: &PowertrainState, gearbox: f64) -> f64 {
-    let rolling = 0.5 * (state.wheel_spin[0] + state.wheel_spin[1]) * ratio(params, state.gear);
+    let (left, right) = free_speeds(params, state);
+    let rolling = 0.5 * (left + right) * ratio(params, state.gear);
     let span = STEADY_SPAN * gearbox.abs();
     clamp(rolling, gearbox - span, gearbox + span)
 }

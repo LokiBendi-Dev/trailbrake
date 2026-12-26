@@ -132,7 +132,7 @@ At 250 km/h the air presses with 4.3 kN, a third of the weight. For the GT3 car 
 
 | When | Rear-wheel drive, as today | Front-wheel drive |
 |---|---|---|
-| Off the brakes | The mean of the front wheels | The faster rear wheel, since the other one is often in the air |
+| Off the brakes | The mean of the front wheels | The mean of the rear wheels, and in a turn the outer one, since the inner one is often in the air and keeps the speed that it had |
 | On the brakes only | The fastest wheel, and front ones that ABS has let go | The same |
 | Both pedals | The faster front wheel | The faster rear wheel, and rear ones that ABS has let go |
 | All wheels stand | It opens the rear brakes for a moment | The same |
@@ -140,7 +140,7 @@ At 250 km/h the air presses with 4.3 kN, a third of the weight. For the GT3 car 
 | Speed to the side at the front wheels | From a sum that forgets | From how fast the car turns, times the wheelbase |
 
 - **All of it for the front only,** so the other cars keep their bits.
-- **Traction control in a turn** is judged against a limiter that sees the true slip, as `simlab/src/traction.rs` already has one. Without traction control the car speeds up more, but by spinning its wheels and running wider, so that is no measure. The inner front wheel really turns faster in a tight turn because of the locking. Whether the unit should then listen to the outer one is tried in step 1.
+- **Traction control in a turn** is judged against a limiter that sees the true slip, as `simlab/src/traction.rs` already has one. Without traction control the car speeds up more, but by spinning its wheels and running wider, so that is no measure. The inner front wheel really turns faster in a tight turn because of the locking. So there the unit listens to the outer one, and the inner one's slip counts by 40%. Going by the inner one, even a limiter that sees the true slip would take a full stick from 60 to 30 km/h.
 - **The aids stay available** as for the other two cars (decision 3), although the class allows no traction control, and ABS only in long races.
 - **ABS with one side on grass:** the front does 84% of the braking, so unequal front brakes turn this car more. How far apart they may be when they begin to differ is 0.15 for all cars today. It becomes an optional value in `[abs]`.
 

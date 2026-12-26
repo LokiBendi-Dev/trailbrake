@@ -3,8 +3,11 @@
 //! Between two looks at the wheels the accelerometer carries the speed on. A braked wheel never turns faster than the
 //! road, so the fastest one can only pull the speed up at once. Down, the speed follows the wheels no faster than the
 //! accelerometer says, or four wheels that lock together would take it with them.
+//!
+//! What it trusts most are the free wheels, which no engine turns. In front there are always two of them on the road.
+//! Behind, the inner one is often in the air, where it keeps the speed that it had, so in a turn the outer one counts.
 
-use super::{AidsState, Build, Sensors};
+use super::{firmness, AidsState, Build, Sensors};
 use math::{clamp, divide_or};
 
 /// In m/s^2. A wall pushes harder, but wheels don't, not even with a racing car's downforce.
@@ -67,12 +70,17 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
     };
     let rear = Pose { sin: 0.0, cos: 1.0 };
     let poses = [&front, &front, &rear, &rear];
+    // The car's speed to the left. A sum of what the accelerometer shows has to forget, and so it loses a turn that goes
+    // on. A free wheel doesn't mind, but steered ones with an engine would seem to spin. Rear wheels follow their car,
+    // so the turn itself says how fast its middle goes aside.
+    let follows = -sensors.yaw_rate * build.ahead[1];
+    let left = if build.is_front_driven { follows } else { state.left };
     // The car's speed, if each wheel rolled.
     let mut seen = [0.0; 4];
     for wheel in 0..4 {
         let axle = wheel / 2;
         let side = if wheel % 2 == 0 { build.aside[axle] } else { -build.aside[axle] };
-        let across = state.left + sensors.yaw_rate * build.ahead[axle];
+        let across = left + sensors.yaw_rate * build.ahead[axle];
         let edge = sensors.wheel_spin[wheel] * build.radius[axle];
         seen[wheel] = (edge - across * poses[wheel].sin) / poses[wheel].cos + sensors.yaw_rate * side;
     }
@@ -88,21 +96,27 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         are_locked = are_locked && sensors.wheel_spin[wheel].abs() < 0.5;
     }
     let way = if state.forward < 0.0 { -1.0 } else { 1.0 };
-    let mut carried = state.forward + dt * (push + sensors.yaw_rate * state.left);
+    let mut carried = state.forward + dt * (push + sensors.yaw_rate * left);
     if are_locked && carried * way < 0.0 {
         // Standing wheels don't tell when the car turns back.
         carried = 0.0;
     }
+    // The left one of the free wheels, and of the driven ones.
+    let (free, driven) = if build.is_front_driven { (2, 0) } else { (0, 2) };
     for wheel in 0..2 {
-        let is_open = sensors.brake.min(state.caps.brakes[wheel]) < 0.05;
+        let is_open = sensors.brake.min(state.caps.brakes[free + wheel]) < 0.05;
         state.freed[wheel] = if is_open { state.freed[wheel] + dt } else { 0.0 };
     }
     let is_freed = state.freed[0] > SPINS_UP || state.freed[1] > SPINS_UP;
     let is_braked = sensors.brake > 0.02;
     let is_driven = sensors.throttle > 0.02;
     let best = if is_braked {
-        let front = (way * seen[0]).max(way * seen[1]);
-        way * if is_driven { front } else { front.max(way * seen[2]).max(way * seen[3]) }
+        let rolls = (way * seen[free]).max(way * seen[free + 1]);
+        way * if is_driven { rolls } else { rolls.max(way * seen[driven]).max(way * seen[driven + 1]) }
+    } else if build.is_front_driven {
+        let (outer, inner) = if sensors.yaw_rate > 0.0 { (seen[free + 1], seen[free]) } else { (seen[free], seen[free + 1]) };
+        let more = 0.5 + 0.5 * firmness(build, state);
+        more * outer + (1.0 - more) * inner
     } else {
         0.5 * (seen[0] + seen[1])
     };
@@ -144,11 +158,12 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
     let left = clamp(state.push_left, -MOST_PUSH, MOST_PUSH) - sensors.yaw_rate * state.forward;
     state.left += dt * (left - state.left / FORGETS);
 
+    let left = if build.is_front_driven { follows } else { state.left };
     let mut wheels = [0.0; 4];
     for wheel in 0..4 {
         let axle = wheel / 2;
         let side = if wheel % 2 == 0 { build.aside[axle] } else { -build.aside[axle] };
-        let across = state.left + sensors.yaw_rate * build.ahead[axle];
+        let across = left + sensors.yaw_rate * build.ahead[axle];
         wheels[wheel] = (state.forward - sensors.yaw_rate * side) * poses[wheel].cos + across * poses[wheel].sin;
     }
     GroundSpeed { wheels, gain: push, sin: front.sin, cos: front.cos }

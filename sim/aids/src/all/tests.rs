@@ -13,6 +13,7 @@ const BUILD: Build = Build {
     radius: [0.3, 0.3],
     steering_lock: 0.55,
     wheel_inertia: 1.0,
+    is_front_driven: false,
     brake_torque: [1600.0, 700.0],
     mass: 1000.0,
     drag: 0.4,
@@ -421,4 +422,65 @@ fn traction_control_takes_back_more_when_the_tail_comes_out() {
         caps.throttle
     };
     assert!(near(throttle(0.0), throttle(1.0), 0.02) && throttle(-1.0) < throttle(0.0) - 0.05);
+}
+
+/// Steered wheels with an engine in a turn that goes on for 3 s, in which the car's rear wheels follow it. The inner rear
+/// one is in the air and still turns as fast as before.
+#[test]
+fn a_long_turn_doesnt_look_like_wheels_that_spin() {
+    let build = Build { ahead: [1.1, -1.4], aside: [0.6, 0.9], radius: [0.27, 0.34], is_front_driven: true, ..BUILD };
+    let speed = 11.0;
+    for way in [1.0, -1.0] {
+        for (inner_rear, inner_front) in [(1.0, 1.0), (1.3, 1.0), (0.5, 1.0), (1.3, 1.15)] {
+            let (yaw_rate, steering) = (0.8 * way, 0.8 * way);
+            let angle = steering * build.steering_lock;
+            let mut sensors = Sensors { yaw_rate, steering, throttle: 1.0, ..rolling(0.0) };
+            for wheel in 0..4 {
+                let axle = wheel / 2;
+                let side = if wheel % 2 == 0 { build.aside[axle] } else { -build.aside[axle] };
+                let (ahead, left) = (speed - yaw_rate * side, yaw_rate * (build.ahead[axle] - build.ahead[1]));
+                let turned = if axle == 0 { angle } else { 0.0 };
+                let along = ahead * elementary::cos(turned) + left * elementary::sin(turned);
+                let more = if side * way < 0.0 { 1.0 } else if axle == 0 { inner_front } else { inner_rear };
+                sensors.wheel_spin[wheel] = more * along / build.radius[axle];
+            }
+            let mut state = initial();
+            let mut caps = Caps::OPEN;
+            for _ in 0..3000 {
+                state.push_left = yaw_rate * speed;
+                caps = step(&PARAMS, &build, &mut state, Aids::ALL, &sensors, DT);
+            }
+            assert!(near(state.forward, speed, 0.05) && caps.throttle == 1.0);
+            assert!(near(state.drive_slip, 0.4 * (inner_front - 1.0), 0.004));
+            // An outer wheel that spins is held all the same.
+            let outer = if way > 0.0 { 1 } else { 0 };
+            sensors.wheel_spin[outer] *= 1.3;
+            for _ in 0..300 {
+                state.push_left = yaw_rate * speed;
+                caps = step(&PARAMS, &build, &mut state, Aids::ALL, &sensors, DT);
+            }
+            assert!(caps.throttle < 0.1);
+        }
+    }
+}
+
+/// What the engine pushes with is no ground that gives way, and it is the driven wheels' radius that says how much it is.
+#[test]
+fn a_car_that_speeds_up_is_on_firm_ground() {
+    for is_front_driven in [true, false] {
+        // The driven wheels are the larger ones, so that those of the other axle would seem to push more.
+        let (torque, radius) = (2000.0, 0.34);
+        let radii = if is_front_driven { [radius, 0.27] } else { [0.27, radius] };
+        let build = Build { radius: radii, is_front_driven, ..BUILD };
+        let wheel_spin = [20.0 / radii[0], 20.0 / radii[0], 20.0 / radii[1], 20.0 / radii[1]];
+        let mut state = initial();
+        for _ in 0..1000 {
+            (state.is_awake, state.forward, state.slope) = (true, 20.0, 0.0);
+            state.wheel_spin = wheel_spin;
+            state.drive_torque = torque;
+            state.push_forward = (torque / radius - build.drag * 400.0) / build.mass / 0.98;
+            step(&PARAMS, &build, &mut state, Aids::NONE, &Sensors { wheel_spin, throttle: 1.0, ..rolling(0.0) }, DT);
+        }
+        assert!(state.looseness < 0.01);
+    }
 }

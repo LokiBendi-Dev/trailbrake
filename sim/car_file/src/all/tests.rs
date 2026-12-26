@@ -294,6 +294,20 @@ fn refuses_tyres_that_cannot_be() {
     }
 }
 
+/// Its front wheels are smaller, by which the free ones count.
+#[test]
+fn a_car_may_be_driven_by_its_front_wheels() {
+    let text = with_line(line_of("tyre_radius = 0.306"), "tyre_radius = 0.29");
+    let of = |drive: &str| read_car(&text.replace("[powertrain]", &format!("[powertrain]\ndrive = {drive}")));
+    for car in [read_car(VALID).unwrap(), of("rear").unwrap()] {
+        assert!(!car.powertrain.is_front_driven && car.powertrain.free_ratio == 1.0);
+    }
+    let front = of("front").unwrap();
+    assert!(front.powertrain.is_front_driven);
+    assert!(front.powertrain.free_ratio == 0.306 / 0.29);
+    assert!(of("all").is_err());
+}
+
 #[test]
 fn a_car_may_have_power_steering() {
     assert!(read_car(VALID).unwrap().chassis.steering_feel == 1.0);

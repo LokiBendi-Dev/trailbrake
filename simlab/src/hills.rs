@@ -20,7 +20,7 @@ pub fn hills(car: &Car, report: &mut Report) {
 }
 
 /// Where a full stick puts the front wheels at this speed, as a share of the lock. `game/input` has the numbers.
-fn full_stick(car: &Car, speed: f64) -> f64 {
+pub fn full_stick(car: &Car, speed: f64) -> f64 {
     let info = sim::info(car);
     let speed = speed.max(2.0);
     let understeer = 0.86 * info.front.peak_slip_tangent - 0.438 * info.rear.peak_slip_tangent;
