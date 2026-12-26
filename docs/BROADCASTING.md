@@ -1,6 +1,6 @@
 # Broadcasting: showing a race to others
 
-Status: the owner decided the open questions on 2026-12-26, see section 7. Steps 1 to 3 come first, and then the owner looks again. Steps 1 and 2 are built, and what they showed stands in sections 8 and 9. The rest isn't.
+Status: the owner decided the open questions on 2026-12-26, see section 7. Steps 1 to 3 come first, and then the owner looks again. Steps 1 and 2 are built and merged into `main`, and what they showed stands in sections 8 and 9. **Step 3, the place on the server, is next.** Section 10 says how to go on.
 
 ## Overview
 
@@ -272,7 +272,7 @@ Built on 2026-12-26 on a Mac.
 - **All cameras are there,** on a race of the computer's drivers and while watching on a server. A test drives two cars round the Falkenbruchring and sees each of them whole from every camera that follows cars, and both from those for two. It leaves out cockpit, bonnet and the free camera. Another test sees to the ten fixed cameras.
 - **The time for the graphics card isn't settled.** The Mac was busy whenever it was measured, and "pack", the twelve close cars of today, took 7.9 to 10.0 ms in place of 7.1. The new cameras took from 8% less than "pack" to 16% more in the same runs. So some may lie a little over the limit. `--measure` has them by name, and a quiet Mac has to tell.
 - **Seen on the way:** on the long straight, the camera beside the track is so far away that the haze makes the cars pale.
-- **Still to do:** filming the window with OBS, by the owner. `ci.sh` and the proofs, for `game/moment`, `game/session`, `game/view`, `game/hud` and `sim/track`.
+- **Still to do:** filming the window with OBS, by the owner. `ci.sh` and the proofs, for `game/moment`, `game/session`, `game/view`, `game/hud` and `game/scenery`.
 
 ## 9. What step 2 showed
 
@@ -286,3 +286,12 @@ Built on 2026-12-26 on a Mac.
 - **Seen on the way:** a post of the scenery at the start line stands in front of the cars for the camera beside the track. The file with the cameras can correct that.
 - **On a server,** lap times come from the server, and sector times and the running lap time are missing until step 3.
 - **Still to do:** `ci.sh` and the proofs, for `game/caption`, `game/canvas`, `game/moment`, `game/session` and `game/hud`.
+
+## 10. How to go on
+
+- **Next is step 3.** Its rules and cases are in section 4 under "A place on the server", and what has to be shown is in section 5. The owner has agreed to steps 1 to 3 in principle, and to nothing of the second part.
+- **Where it begins:** `net/wire` has the packets, `net/host` the server's places, `net/guest` the player's side, and `server` reads `server.txt`. In the game, `game/src/captions.rs` makes the story that the graphics tell. It has no sector times and no running lap time on a server, because `OtherCar::details` is only filled for a race on this computer.
+- **It changes the packets,** so the game and the server have to be released together. Each release and each change to a server needs the owner's go-ahead.
+- **Then step 4,** the review by somebody who hasn't worked on it, and the owner looks again.
+- **Viewers see no mirror,** since the graphics are in its place.
+- **Still owed** from steps 1 and 2: the last points of sections 8 and 9, and the times of the graphics card on a quiet Mac.
