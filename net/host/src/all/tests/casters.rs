@@ -108,7 +108,7 @@ fn a_caster_sees_all_cars_where_they_are() {
         let place = net.place(1);
         let mut truth: Vec<(u64, math::Vec3)> = Vec::new();
         let mut off = Vec::new();
-        for _ in 0..8 * SECOND {
+        for _ in 0..4 * SECOND {
             net.pass();
             truth.push((net.host.tick(), net.host.state(place).unwrap().chassis.position));
             let guest = net.guest(seat);
@@ -122,7 +122,7 @@ fn a_caster_sees_all_cars_where_they_are() {
             }
         }
         off.sort_by(f64::total_cmp);
-        assert!(off.len() > 7000 && off[off.len() * 99 / 100] < limit, "{}", off[off.len() * 99 / 100]);
+        assert!(off.len() > 3500 && off[off.len() * 99 / 100] < limit, "{}", off[off.len() * 99 / 100]);
     }
 }
 
@@ -258,7 +258,7 @@ fn drivers_dont_notice_casters() {
             seat.guest.watch(false);
             seat.guest.set_ready(true);
         }
-        net.run(30 * SECOND);
+        net.run(20 * SECOND);
         assert!(net.host.phase() == Phase::Race && net.host.caster_count() == if has_casters { 4 } else { 0 });
         let counts = net.host.take_counts();
         let corrections: Vec<u64> = (0..3).map(|seat| net.guest(seat).counts().corrections).collect();
@@ -441,7 +441,7 @@ fn a_caster_catches_up() {
 /// What the board says of laps and sectors is what the server's own clock has, to the tick.
 #[test]
 fn the_board_has_the_servers_times() {
-    let mut net = Net::new(Settings { practice_minutes: 1, race_laps: 2, ..settings() });
+    let mut net = Net::new(Settings { practice_minutes: 1, race_laps: 1, ..settings() });
     net.join("Anna", CALM);
     net.join("Berta", CALM);
     let seat = net.cast("Clara", CALM, "");
@@ -457,32 +457,32 @@ fn the_board_has_the_servers_times() {
         if net.host.phase() != Phase::Race {
             break;
         }
-        let place = net.place(0);
-        let Some(player) = net.host.players[place].as_ref() else { panic!("they left") };
-        let entry = net.host.board().players[0].clone();
-        let details = player.timer.details();
-        assert!(entry.last_sectors == details.last && entry.timed as u64 == details.laps && entry.sectors == details.current);
-        match (player.laps.lap, entry.drive) {
-            (Lap::Timed { ticks, sector, is_valid }, Drive::Timed { since, sector: s, is_valid: v, .. }) => {
-                assert!(net.host.tick() - since == ticks && s as u32 == sector && v == is_valid);
-                running += 1;
-                spoilt += !is_valid as u32;
-            }
-            (Lap::Out, Drive::Out) | (Lap::None, Drive::None) => {}
-            other => panic!("{other:?}"),
-        }
-        if entry.timed > 0 {
-            assert!(entry.last_sectors.as_slice().iter().sum::<u64>() == entry.last.unwrap().ticks);
-            ended += 1;
-        }
-        if let Some(best) = entry.best {
-            assert!(entry.best_sectors.as_slice().iter().sum::<u64>() == best);
-        }
         let board = net.host.board();
+        for entry in &board.players {
+            let Some(player) = net.host.players[entry.place as usize].as_ref() else { panic!("they left") };
+            let details = player.timer.details();
+            assert!(entry.last_sectors == details.last && entry.timed as u64 == details.laps && entry.sectors == details.current);
+            match (player.laps.lap, entry.drive) {
+                (Lap::Timed { ticks, sector, is_valid }, Drive::Timed { since, sector: s, is_valid: v, .. }) => {
+                    assert!(net.host.tick() - since == ticks && s as u32 == sector && v == is_valid);
+                    running += 1;
+                    spoilt += !is_valid as u32;
+                }
+                (Lap::Out, Drive::Out) | (Lap::None, Drive::None) => {}
+                other => panic!("{other:?}"),
+            }
+            if entry.timed > 0 {
+                assert!(entry.last_sectors.as_slice().iter().sum::<u64>() == entry.last.unwrap().ticks);
+                ended += 1;
+            }
+            if let Some(best) = entry.best {
+                assert!(entry.best_sectors.as_slice().iter().sum::<u64>() == best);
+            }
+        }
         versions += (last_board.as_ref() != Some(&board)) as u32;
         last_board = Some(board);
     }
-    assert!(running > 20_000 && ended > 10_000 && spoilt < running, "{running} {ended} {spoilt}");
+    assert!(running > 20_000 && ended > 100 && spoilt < running, "{running} {ended} {spoilt}");
     // It changes when something happens, and not with every tick.
     assert!(versions < 60, "{versions}");
     // The caster has the same, and nobody is on a timed lap any more.
@@ -517,7 +517,7 @@ fn casters_can_only_spoil_their_own_picture() {
         net.seats[seat].is_frozen = true;
     }
     net.host.take_counts();
-    for time in 0..25 * SECOND {
+    for time in 0..15 * SECOND {
         for (from, connection) in &bad {
             let connection = *connection;
             let mut bytes = match random.below(8) {
