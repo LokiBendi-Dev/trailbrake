@@ -727,6 +727,68 @@ fn it_does_not_brake_hard_in_front_of_a_stranger() {
     assert!(hurried < told - 20.0 && beside == told, "{hurried} {told} {beside}");
 }
 
+/// On a straight, a stranger brakes ahead of it, a little to the side. It brakes too, so those behind it have to know.
+#[test]
+fn it_tells_that_it_brakes_behind_a_stranger() {
+    let circuit = oval();
+    let caps = circuit.caps(0.9);
+    let lap = circuit.plan(&circuit.limits, 0.9);
+    let book = Book { circuit: &circuit, limits: &circuit.limits, lap: &lap, caps: &caps };
+    let (distance, speed) = (400.0, 38.0);
+    let offset = circuit.targets[3][circuit.station(distance)];
+    let told = |slows: f64| {
+        let its_offset = offset + circuit.form.width + 1.2;
+        let mut future = Future { is_guess: true, ..Future::standing(0, its_offset) };
+        for step in 0..STEPS {
+            future.way[step + 1] = future.way[step] + (speed - slows * step as f64 * STEP).max(0.0) * STEP;
+        }
+        let rivals = [Rival::of(&Sight { speed, ..standing(0.0, its_offset) }, 15.0, &future, 0)];
+        let own = Situation {
+            tick: 0,
+            distance,
+            offset,
+            speed,
+            gear: 3,
+            air: 1.0,
+            share: 0.9,
+            rivals: &rivals,
+            is_lapped: false,
+            lets_by: false,
+        };
+        // Its way is the one that it keeps, whatever the others are worth.
+        let mut way = Way { left: 1.0, ..Way::along(&circuit, 3) };
+        Desk::new(&circuit).choose(&book, &own, &mut way, &mut lap.clone()).at(1.0).2
+    };
+    let (behind, freely) = (told(8.0), told(0.0));
+    assert!(behind < speed - 4.0 && freely > speed - 1.0, "{behind} {freely}");
+}
+
+/// A stranger comes nearer from the side, or goes away. It leaves the room that they will have taken.
+#[test]
+fn it_makes_room_for_whoever_comes_nearer() {
+    let circuit = oval();
+    let least = |drift: f64| {
+        let mut future = Future { is_guess: true, ..Future::standing(0, -2.4) };
+        (0..STEPS + 1).for_each(|step| future.offset[step] = -2.4 + drift * (step as f64 * STEP / 0.8).min(1.0));
+        let rivals = [Rival::of(&Sight { speed: 30.0, ..standing(0.0, -2.4) }, -1.0, &future, 0)];
+        let own = Situation {
+            tick: 0,
+            distance: 0.0,
+            offset: 0.0,
+            speed: 30.0,
+            gear: 2,
+            air: 1.0,
+            share: 0.9,
+            rivals: &rivals,
+            is_lapped: false,
+            lets_by: false,
+        };
+        sides(&circuit, &own).0
+    };
+    let still = least(0.0);
+    assert!((least(1.0) - still - 0.5).abs() < 1e-9 && least(-1.0) == still, "{still} {}", least(1.0));
+}
+
 /// Behind a car that is a little slower, on a straight.
 #[test]
 fn whom_it_passes() {

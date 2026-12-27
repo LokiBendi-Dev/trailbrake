@@ -200,7 +200,10 @@ pub(super) fn sides(circuit: &Circuit, own: &Situation) -> (f64, f64) {
         if !is_beside {
             continue;
         }
-        let middle = own.offset + 0.5 * aside;
+        // A stranger who comes nearer doesn't look, so it makes room for where they will be.
+        let comes = if rival.future.is_guess { rival.drift(SOON) } else { 0.0 };
+        let comes = if aside > 0.0 { clamp(comes, -aside, 0.0) } else { clamp(comes, 0.0, -aside) };
+        let middle = own.offset + 0.5 * (aside + comes);
         // Nobody is pushed off the road.
         if aside > 0.0 {
             high = high.min(middle.min(left - half).max(right + half) - half);
@@ -396,7 +399,8 @@ impl Desk {
                         let offset = way.offsets[(near + (there / spacing) as usize) % count];
                         its - there < length + 1.0 && (its_offset - offset).abs() < width + 0.2 + rival.future.wide
                     };
-                    if rival.future.is_guess && gap > 0.6 * length && TURNS_IN.iter().any(turns_in) {
+                    let is_behind = rival.future.is_guess && gap > 0.6 * length;
+                    if is_behind && (TURNS_IN.iter().any(turns_in) || rival.shuts(time, offset, width)) {
                         wanted = wanted.min(form.follow(gap, its_speed, speed, true));
                     }
                     continue;

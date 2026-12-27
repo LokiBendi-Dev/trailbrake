@@ -28,13 +28,6 @@ const FOLLOW_GAIN: f64 = 0.7;
 const TOO_NEAR: f64 = 0.25;
 const GIVES_WAY: (&[f64], f64) = (&[0.5], 3.0);
 const GIVES_WAY_GUESSED: (&[f64], f64) = (&[0.5, 1.0, 1.5, 2.0], 6.0);
-/// Somebody brakes hard who gets slower by more than this in m/s^2 over the next `BRAKES_SOON` s.
-const BRAKES_HARD: f64 = 3.0;
-const BRAKES_SOON: f64 = 0.6;
-/// Where they may be by then, in so many s.
-const MOVES_OVER: [f64; 4] = [0.0, 0.3, 0.6, 0.9];
-/// So much more room in m than others has to be beside them, before somebody goes there.
-const BESIDE: f64 = 1.8;
 /// Behind another car, it looks at so many steps of 0.2 s ahead, and this is close in m.
 const CLOSE: f64 = 12.0;
 /// A stranger is also close whom it would reach in so many s, if they stood. That counts from bumper to bumper.
@@ -549,12 +542,7 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
             }
         }
         // A stranger who brakes hard may stay in front of it, or come there. So it brakes too, until there is room beside them.
-        let (_, _, soon) = rival.after(BRAKES_SOON);
-        if rival.future.is_guess && rival.speed - soon > BRAKES_HARD * BRAKES_SOON {
-            let apart = |&time: &f64| (rival.offset + rival.drift(time) - place.offset).abs();
-            least = MOVES_OVER.iter().map(apart).fold(least, |least, apart| least.min(apart - BESIDE));
-        }
-        if rival.stands || least < width + 0.2 + rival.future.wide {
+        if rival.stands || rival.shuts(0.0, place.offset, width) || least < width + 0.2 + rival.future.wide {
             // Behind one who stands it stops where it can still turn out.
             let gap = if rival.stands { gap - TURNS_OUT } else { gap };
             look.allow(form.follow(gap, its_speed, speed, rival.future.is_guess), Yields::Behind(i));
