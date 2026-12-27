@@ -10,7 +10,7 @@ The opponents are quick alone and harmless in a fight. In trials an opponent of 
 2. **First a yardstick, then the plain faults.** A new program lets two cars fight from hundreds of close starts and counts. The first repairs already bring an opponent from 3 s behind to right behind you.
 3. **Then the judgement.** They compare ways by metres made in 6 s, which rewards a late dive and doesn't see its bad exit. They get a score in seconds that knows what the exit is worth on the next straight.
 4. **Right of way is the heart of it.** Today whoever is behind always gives way. Real drivers go by who is beside whom when they turn in. In one study the same planner went from 29% to 96% successful passes with that rule alone.
-5. **New ways to drive:** inside or outside of a rival and back to the line, a late apex to pass on the exit, and waiting in the tow. The best one is then kept, where today they change their mind up to 22 times a minute.
+5. **New ways to drive:** inside or outside of a rival and back to the line, a late apex to pass on the exit, and waiting in the tow. The best one is then kept, where today they choose another way up to 22 times a minute.
 6. **They defend once, early and only where it pays,** and pass back when they are beaten.
 7. **They stay honest and fair:** the same car and physics as you, no help from behind, a car's width for whoever has earned it. All limits of `tools/check_races` keep holding.
 
@@ -30,7 +30,7 @@ Two cars, 2 laps, and an opponent of strength 100 that starts behind. The person
 | An opponent at 90% | 2.6 to 2.9 s | 4 of 4 |
 
 - **It doesn't even press.** Behind a person it is within 1 s for 7 to 11 s of a race of over 3 minutes, loses 4 to 8 s against driving alone, and finishes 2 to 3 s behind.
-- **It dithers:** 25 to 70 changes of mind in 2 laps, which is 8 to 22 a minute. The limit for races is 4.
+- **It dithers:** 25 to 70 changes of way in 2 laps, which is 8 to 22 a minute. The limit of 4 a minute for races can't be compared with that, since it counts only changes there and back within 3 s. `races duel` counts both.
 - **It can't hold a place either.** An attacker of about equal pace, 4 tries each:
 
 | The opponent in front | GT3: passed, ahead at the end | Roadster: passed, ahead at the end |
@@ -229,7 +229,7 @@ Each step is a branch of its own, ends with `tools/check_races` for both cars, w
 | **1. The yardstick** | `races duel`, see section 6. A log that says for each decision why it was taken and for each pedal who pressed it, also for recordings. **Changes nothing about the opponents,** so it can begin now. | It gives the numbers of section 1, notices a planted fault, and a full run takes a minute at most |
 | **2. The plain faults** | A person who accelerates. The real grip off the line: `simlab/lap` practises inside and outside as well, instead of a guess. Following by braking distance. Ways without kinks. | Within 1 s of a person at 96% for half of the race. Braking for nothing at most once in 10 minutes for each car. The safety brake drives for at most 4% of the time. |
 | **First test version** | "They stay with you, and they stop braking for nothing" | The owner has tried it |
-| **3. The score in seconds** | With the end's worth, and near contact hard and far contact soft | At most 4 changes of mind a minute, in duels too. No worse in any number of step 2. |
+| **3. The score in seconds** | With the end's worth, and near contact hard and far contact soft | At most 4 changes there and back a minute, in duels too. No worse in any number of step 2. |
 | **4. Right of way** | One definition, the room that is due, lane and throttle beside somebody, careless people | Two cars side by side into each of the four bends: no contact above 1 m/s in 48 of 50, and no lift by whoever has the right |
 | **5. The ways, and keeping to them** | The table above, the moment to call it off, decisions over several ticks | Past a person at 90% within 3 laps and still ahead 300 m later, in 45 of 50 starts. That is what the limit asks between opponents today, for a car that is 3% quicker. |
 | **Second test version** | "They attack" | The owner has tried it |
@@ -243,20 +243,20 @@ Each step is a branch of its own, ends with `tools/check_races` for both cars, w
 
 ## 6. How it is measured
 
-`races duel` lets two cars race from close starts, at speed and all around the lap, each start also with the places swapped.
+`races duel` lets two cars race for 90 s from close starts, 10 to 25 m apart, at speed and all around the lap. Another opponent can be the one in front, too.
 
 | The person | It finds |
 |---|---|
 | Drives the line and looks at nobody, at 90, 93, 96 and 98% | Whether the opponent presses and passes. A hit by this one after it has lost its right isn't the opponent's fault, and counts by itself. |
-| The same, but leaves room to whoever has the right | Passes under braking, side by side |
+| The same, but leaves a car's width to whoever is beside it, and brakes for whoever is in front | Passes under braking, side by side |
 | Covers the inside before each big stop | Passing on the exit, patience |
 | Attacks under braking, at equal pace | Defending, passing back |
 
-**Counted:** passes, and those still ahead 300 m later. Places won back within two bends. The fastest person who is still passed. Time lost against driving alone. Contacts, by speed and by who had the right. Braking for nothing. Lifting beside somebody without a reason. Changes of mind.
+**Counted:** passes, and those still ahead 300 m later. Places won back within two bends. The fastest person who is still passed. Time lost against driving alone. Contacts, by speed and by who had the right. Braking for nothing. Lifting beside somebody. Changes of way, and those there and back within 3 s.
 
 **Time:** one second of computing drives about 26 s of a duel, measured on the busy PC. So a start with 45 s of driving takes less than 2 s, and 200 of them some 20 s on all 24 threads of a free PC.
 
-- **In `ci.sh`:** 8 starts side by side, about 2 s in all.
+- **Nothing in `ci.sh` yet.** A short run would find nothing there today: following with no distance and hardly any brakes was planted, and 8 duels didn't notice, since the cars are seldom close enough. `races rude` finds that. A limit comes with step 2, when they do get close.
 - **In `tools/check_races`:** 200 starts for each car, as a new limit.
 - **`races chase` gets a person in front,** beside the opponent that it has.
 - **How people really drive:** RaceRoom compared its drivers with recordings of people, for the gap, the place where they pull out, and the room side by side. Whoever wants to can do the same with their own recordings, at home.
@@ -268,6 +268,7 @@ Each step is a branch of its own, ends with `tools/check_races` for both cars, w
 | | |
 |---|---|
 | `race-rules-4` | Changes the same two files, `ways.rs` and `pilot.rs`, for whoever is lapped. **It should be merged before step 2.** Its price for being in a leader's way moves into the new score, in seconds. |
+| The GT3's drivers | They sometimes choose a way whose next bend they can't brake for. The mend changes `ways.rs` and `pilot.rs` and follows `abs-mend`. **Step 2 waits for it too.** |
 | `abs-mend` | Mends the brakes that get weak after a short lift. The opponents' braking in pulses sets that fault off. Merge it first, or step 2 measures the wrong brakes. |
 | `second-track-4`, `touring-car-2` | Bring a track and a car that need practised lanes too. Whoever comes second practises them. |
 | Judge of the races | Decides about contact by its own careful conditions and stays as it is. The logs of `races duel` show where it and the right of way disagree. |
@@ -300,7 +301,7 @@ Made by the owner on 2026-12-27, all as recommended.
 | 2 | **The exit of a bend** | A car's width for somebody beside them, as in GT and touring cars | As in Formula 1: whoever wins the inside may use the whole road |
 | 3 | **A setting for aggression?** | No. Each opponent has a character, and strength stays the only number. After the third test version it can still come. | A row "Fights: fair, hard" on the race page |
 | 4 | **Do they fight you as they fight each other?** | Yes, with a little more room, since nobody can know what you are about to do | More careful with you |
-| 5 | **When does it begin?** | Step 1 now. Step 2 after `race-rules-4` and `abs-mend` are merged. | All of it after the second track and the touring car |
+| 5 | **When does it begin?** | Step 1 now. Step 2 after `race-rules-4`, `abs-mend` and the mend of the GT3's drivers are merged. | All of it after the second track and the touring car |
 
 ## 10. Sources
 
