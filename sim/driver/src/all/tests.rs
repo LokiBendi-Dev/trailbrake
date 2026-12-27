@@ -463,6 +463,24 @@ fn gears_are_shifted_once_each() {
     assert!(input.shift_down == 0);
     let mut driver = Driver::new(&limits(), &info(), Hands::QUICK, DT);
     assert!(driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down == 1);
+    // Driven wheels that turn faster than the road keep the gear, and which these are is the car's own.
+    let mut spinning = driving(MIDDLE, 0.0, 17.0);
+    for wheel in 0..2 {
+        spinning.wheels[wheel].spin *= 1.2;
+    }
+    for is_front_driven in [true, false] {
+        let mut driver = Driver::new(&limits(), &CarInfo { is_front_driven, ..info() }, Hands::QUICK, DT);
+        assert!((driver.drive(&plan, &spinning).shift_down == 0) == is_front_driven);
+        // The same for the throttle, which it takes back for driven wheels that slide.
+        let mut sliding = driving(MIDDLE, 0.0, 10.0);
+        sliding.wheels[0].grip_used = 1.6;
+        sliding.wheels[1].grip_used = 1.6;
+        let mut throttle = 0.0;
+        for _ in 0..1000 {
+            throttle = driver.drive(&plan, &sliding).throttle;
+        }
+        assert!(if is_front_driven { throttle < 0.2 } else { throttle > 0.5 });
+    }
 }
 
 #[test]

@@ -117,6 +117,8 @@ fn car() -> Car {
             differential_preload: 60.0,
             differential_ramp: 0.35,
             differential_coast_ramp: 0.2,
+            is_front_driven: false,
+            free_ratio: 1.0,
             brake_torque: 4200.0,
             brake_bias: 0.68,
             wheel_inertia: 0.9,

@@ -2,10 +2,11 @@
 
 use crate::aided::{DAMP, DRY, GRASS, GRAVEL, Patch, Trip, pedals};
 use crate::drive::{Driver, rolling, speed, yaw_rate};
-use crate::estimate::KMH;
+use crate::estimate::{Estimate, KMH};
+use crate::hills::full_stick;
 use crate::report::Report;
 use math::clamp;
-use sim::Car;
+use sim::{Car, State};
 use tb_types::{Aids, ControlInput, DT, Surface};
 
 const CONTROLLED: Aids = Aids { has_abs: false, has_traction_control: true };
@@ -13,6 +14,7 @@ const CONTROLLED: Aids = Aids { has_abs: false, has_traction_control: true };
 pub fn traction(car: &Car, report: &mut Report) {
     launches(car, report);
     corners(car, report);
+    full_sticks(car, report);
     others(car, report);
 }
 
@@ -94,6 +96,65 @@ fn corners(car: &Car, report: &mut Report) {
     }
 }
 
+/// How much faster the two driven wheels turn than the road below them, by its speed, as no control unit can know it.
+fn true_slips(car: &Car, state: &State, steering: f64) -> (f64, f64) {
+    let own = state.chassis.orientation.inverse().rotate(state.chassis.velocity);
+    let (estimate, yaw) = (Estimate::of(car), yaw_rate(state));
+    let (first, axle, radius, angle) = if car.powertrain.is_front_driven {
+        (0, &car.chassis.front, estimate.front_radius, steering * car.chassis.steering_lock)
+    } else {
+        (2, &car.chassis.rear, estimate.rear_radius, 0.0)
+    };
+    let (sin, cos) = elementary::sin_cos(angle);
+    let of = |wheel: usize, side: f64| {
+        let along = (own.x - yaw * side * 0.5 * axle.track) * cos + (own.y + yaw * axle.position) * sin;
+        (state.powertrain.wheel_spin[wheel] * radius - along) / along.abs().max(2.0)
+    };
+    (of(first, 1.0), of(first + 1, -1.0))
+}
+
+/// As on a keyboard: a full stick to the left and the foot down for 3 s. It gives the car's speed at the end in km/h, with
+/// the car's traction control, or with a limiter that sees the true slip and keeps it at what the car's data say.
+fn full_stick_on(car: &Car, surface: Surface, kmh: f64, is_true: bool) -> f64 {
+    let driver = Driver::new(car);
+    let mut trip = Trip::new(car, Patch::of(surface), rolling(car, kmh * KMH, 2), if is_true { Aids::NONE } else { CONTROLLED });
+    trip.go_on(2.5, |trip| {
+        let hand = full_stick(car, trip.speed()) * (trip.seconds / 0.3).min(1.0);
+        pedals(hand, driver.hold(&trip.state, kmh * KMH), 0.0)
+    });
+    let goal = car.aids.traction_control.slip_turning;
+    let (mut gas, mut last) = (if is_true { 0.0 } else { 1.0 }, 0.0);
+    while trip.seconds < 5.5 {
+        let hand = full_stick(car, trip.speed());
+        if is_true {
+            let (inner, outer) = true_slips(car, &trip.state, hand);
+            // The inner front wheel counts for less, as for the control unit.
+            let slip = if car.powertrain.is_front_driven { outer.max(0.4 * inner) } else { outer.max(inner) };
+            let change = clamp(2.5 * slip / goal - 1.5, 0.0, 1.0) * (slip - last) / DT;
+            gas = clamp(gas + DT * clamp(25.0 * (goal - slip) - 5.0 * change, -40.0, 5.0), 0.0, 1.0);
+            last = slip;
+        }
+        if !trip.step(pedals(hand, gas, 0.0)) {
+            return f64::NAN;
+        }
+    }
+    trip.speed() / KMH
+}
+
+fn full_sticks(car: &Car, report: &mut Report) {
+    report.title("traction: a full stick and full throttle, against a limiter that sees the true slip");
+    for (name, surface, kmh) in [
+        ("asphalt, 40 km/h", DRY, 40.0),
+        ("asphalt, 60 km/h", DRY, 60.0),
+        ("asphalt, 90 km/h", DRY, 90.0),
+        ("damp asphalt, 60 km/h", DAMP, 60.0),
+    ] {
+        let (after, best) = (full_stick_on(car, surface, kmh, false), full_stick_on(car, surface, kmh, true));
+        report.note(&format!("{name}: {best:.0} km/h after 3 s with the true slip"));
+        report.of("Traction control").at_least(&format!("{name}: after 3 s"), after, 0.9 * best, "km/h");
+    }
+}
+
 fn others(car: &Car, report: &mut Report) {
     report.title("traction: shifts, both pedals, reverse and a stalled engine");
     let driver = Driver::new(car);
@@ -124,6 +185,15 @@ fn others(car: &Car, report: &mut Report) {
     trip.brake_to(10.0 * KMH, |_| pedals(0.0, 1.0, 1.0));
     report.at_most("both pedals, with ABS: from 100 to 10 km/h", trip.distance, 60.0, "m");
     report.at_most("  longest that a wheel stood", trip.locked, 0.05, "s");
+
+    // The inner rear wheel of a car that is driven in front is in the air then.
+    let mut trip = Trip::new(car, Patch::of(DRY), rolling(car, 80.0 * KMH, 3), Aids::ALL);
+    let hand = |trip: &Trip<Patch>| 0.8 * full_stick(car, trip.speed());
+    trip.go_on(2.0, |trip| pedals(hand(trip) * trip.seconds.min(1.0), driver.hold(&trip.state, 80.0 * KMH), 0.0));
+    trip.look_anew();
+    trip.brake_to(15.0 * KMH, |trip| pedals(hand(trip), 1.0, 1.0));
+    report.at_most("both pedals in a bend: longest that a wheel stood", trip.locked, 0.05, "s");
+    report.at_most("  greatest error of the control unit's speed", trip.lost, 1.5, "m/s");
 
     let backwards = |aids: Aids| {
         let mut trip = Trip::new(car, Patch::of(DRY), sim::initial(car), aids);

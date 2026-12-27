@@ -1,5 +1,6 @@
 use super::tools::{Chance, Filter, HIGHEST_RATE, LOWEST_RATE};
 use super::others::VOICES;
+use super::scene::{Facts, Scene};
 use super::{example, Other, Others, Pace, Voice, Volumes};
 use math::{vec3, IDENTITY};
 use tb_types::{AidsReport, AxleInfo, Blow, Body, CarInfo, ControlInput, Fault, Ribs, Snapshot, SurfaceKind, Wheel, RPM_PER_RAD_S};
@@ -644,4 +645,15 @@ fn any_others_give_safe_samples() {
     let near = beside(5.0, 3000.0);
     others.play(Some(&beside(0.0, 3000.0)), &[Other { number: 0, snapshot: &near, solid: 1.0 }], &mut samples);
     assert!(samples.iter().all(|x| *x == 0.5));
+}
+
+#[test]
+fn the_gears_whine_with_the_driven_wheels() {
+    let mut made = shot(3000.0, 50.0, 0.3, 10.0);
+    (made.wheels[0].spin, made.wheels[1].spin) = (50.0, 60.0);
+    (made.wheels[2].spin, made.wheels[3].spin) = (20.0, 30.0);
+    for (is_front_driven, spin) in [(true, 55.0), (false, 25.0)] {
+        let facts = Facts::new(&CarInfo { is_front_driven, ..car() });
+        assert!(Scene::of(&made, &facts).wheel_spin == spin);
+    }
 }
