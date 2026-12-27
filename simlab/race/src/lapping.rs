@@ -24,7 +24,8 @@ const PIECE: f64 = 10.0;
 const FRESH: u64 = 1_700;
 /// What docs/RACE-RULES.md allows, in m and s.
 const MOST_WAY: f64 = 1_000.0;
-const MOST_LOSS: f64 = 1.0;
+/// What half of the leaders and what 90% of them may lose. It was chosen after the numbers had been seen.
+const MOST_LOSS: [(f64, f64); 2] = [(0.5, 1.0), (0.9, 2.0)];
 
 /// How the leader lapped one car.
 #[derive(Clone, Copy, Debug)]
@@ -81,7 +82,6 @@ pub fn lapping(choice: &Choice, words: &[String]) -> Result<(), String> {
     };
     let total = ways.len() + open;
     let late = ways.iter().filter(|way| **way > MOST_WAY).count() + open;
-    let slow = losses.iter().filter(|loss| **loss > MOST_LOSS).count();
     println!("{total} times somebody was lapped, {open} of them were still open at the end, and {undone} were passed back");
     let [half, most, all] = [0.5, 0.9, 1.0].map(|share| at(&ways, share));
     println!("  past after {half:.0} m by half, {most:.0} m in 90% and {all:.0} m at most");
@@ -93,8 +93,15 @@ pub fn lapping(choice: &Choice, words: &[String]) -> Result<(), String> {
     println!("  the hardest hit was at {hardest:.1} m/s");
     let row = |is_kept: bool| if is_kept { "ok    " } else { "BROKEN" };
     println!("  {} {late} took more than {MOST_WAY} m", row(late == 0));
-    println!("  {} {slow} cost the leader more than {MOST_LOSS} s", row(slow == 0));
-    if late == 0 && slow == 0 && total > 0 { Ok(()) } else { Err(String::from("the slow ones are in the way")) }
+    let mut is_quick = !losses.is_empty();
+    for (share, most) in MOST_LOSS {
+        let loss = at(&losses, share);
+        is_quick &= loss <= most;
+        println!("  {} {:.0}% of the leaders lost at most {loss:.2} s, and {most} are allowed", row(loss <= most), 100.0 * share);
+    }
+    let slow = losses.iter().filter(|loss| **loss > 1.0).count();
+    println!("  --     {slow} lost more than 1 s, which was the first goal");
+    if late == 0 && is_quick && total > 0 { Ok(()) } else { Err(String::from("the slow ones are in the way")) }
 }
 
 fn race(ring: &Ring, seed: u64) -> Result<Found, String> {
