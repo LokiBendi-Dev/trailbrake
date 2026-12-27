@@ -20,6 +20,8 @@ const FADES_TO: f64 = 500_000.0;
 const NEAR: f64 = 3.0;
 const CLEAR: f64 = 8.0;
 const THINNEST: f64 = 0.25;
+/// As alone in the game.
+pub(super) const HALF_CLEAR: f64 = 0.5;
 
 pub(super) fn freshness(silent: u64) -> f64 {
     ((FADES_TO - silent as f64) / (FADES_TO - FADES_FROM)).clamp(0.0, 1.0)

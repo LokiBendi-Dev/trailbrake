@@ -44,8 +44,8 @@ pub use field::{Fate, Field, Finish, Phase, Runner};
 pub use progress::Progress;
 pub use race::{Entry, Race, Refusal};
 pub use rules::Judged;
-/// What the judge shows a driver.
-pub use stewards::{Flag, Kind, Outing, Reference, Ruling};
+/// What the judge shows a driver, and how it judged.
+pub use stewards::{Account, Against, Flag, Kind, Measure, Outing, Reference, Ruling};
 
 use tb_types::ControlInput;
 

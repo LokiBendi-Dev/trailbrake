@@ -5,6 +5,8 @@ use wire::{hands_off, Inputs, Margin, BLOCK};
 
 /// Ticks for which a car keeps the last input that is known of it.
 const KEEPS: u64 = 250;
+/// After a new epoch, the first input may take so many ticks. It has to go there and back.
+const COMES: u64 = 2_000;
 /// Inputs for later ticks than so many aren't kept. A game is never that far ahead, but for a while after a stall.
 const ROOM: usize = 2048;
 
@@ -15,6 +17,8 @@ pub(super) struct Inbox {
     last: ControlInput,
     /// When it last was the one that had come for that tick. `None` if none has come for this epoch yet.
     last_tick: Option<u64>,
+    /// When the epoch began.
+    since: u64,
     /// Of the block with the least since it was last asked for.
     margin: Option<Margin>,
 }
@@ -25,18 +29,22 @@ pub(super) struct Taken {
     pub(super) input: ControlInput,
     /// Its input hasn't come, so the car goes on with the last one. The game believes something else.
     pub(super) is_late: bool,
+    /// None has come for so long that nobody steers the car.
+    pub(super) is_unsteered: bool,
+    /// So it is, and that isn't just because the car was put somewhere.
+    pub(super) is_stall: bool,
 }
 
 impl Inbox {
     pub(super) fn new() -> Inbox {
-        Inbox { inputs: vec![None; ROOM], last: ControlInput::NONE, last_tick: None, margin: None }
+        Inbox { inputs: vec![None; ROOM], last: ControlInput::NONE, last_tick: None, since: 0, margin: None }
     }
 
-    /// For a new epoch, which goes on from here until the first input comes.
-    pub(super) fn restart(&mut self, from: &ControlInput) {
+    /// For a new epoch, which goes on from here until the first input comes. `tick` is the present one.
+    pub(super) fn restart(&mut self, from: &ControlInput, tick: u64) {
         self.inputs.fill(None);
         self.last = hands_off(from);
-        self.last_tick = None;
+        (self.last_tick, self.since) = (None, tick);
     }
 
     pub(super) fn last(&self) -> &ControlInput {
@@ -71,13 +79,17 @@ impl Inbox {
         if let Some((of, input)) = self.inputs[tick as usize % ROOM] {
             if of == tick {
                 (self.last, self.last_tick) = (input, Some(tick));
-                return Taken { input, is_late: false };
+                return Taken { input, is_late: false, is_unsteered: false, is_stall: false };
             }
         }
-        let Some(last_tick) = self.last_tick else { return Taken { input: self.last, is_late: false } };
-        if tick - last_tick > KEEPS {
+        let Some(last_tick) = self.last_tick else {
+            let waited = tick.saturating_sub(self.since);
+            return Taken { input: self.last, is_late: false, is_unsteered: waited > KEEPS, is_stall: waited > COMES };
+        };
+        let is_unsteered = tick - last_tick > KEEPS;
+        if is_unsteered {
             self.last = hands_off(&self.last);
         }
-        Taken { input: self.last, is_late: true }
+        Taken { input: self.last, is_late: true, is_unsteered, is_stall: is_unsteered }
     }
 }

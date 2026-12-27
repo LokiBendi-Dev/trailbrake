@@ -27,7 +27,8 @@ fn quicker_off_the_road_is_a_gain() {
     // 2 s off, and 1.6 s more until 100 m after it.
     let found = gains(&leave(60.0, |_, _| {}));
     assert!(found.len() == 1 && (found[0] - 0.73).abs() < 0.05);
-    assert!(gains(&leave(53.0, |_, _| {})).is_empty());
+    let quick = leave(53.0, |_, _| {});
+    assert!(gains(&quick).is_empty() && quick.stewards.account(0).is_some_and(|account| !account.is_excused));
     let slower = leave(40.0, |_, _| {});
     assert!(gains(&slower).is_empty() && slower.stewards.last_detour(0).is_some_and(|gained| gained < -0.5));
 }
@@ -52,13 +53,14 @@ fn whoever_was_hit_or_warned_is_excused() {
         world.cars[0].is_off = (1_000..3_000).contains(&tick);
         world.step(&[]);
     }
-    assert!(gains(&world).is_empty());
+    let is_excused = |world: &World| world.stewards.account(0).is_some_and(|account| account.is_excused && account.measure.is_none());
+    assert!(gains(&world).is_empty() && is_excused(&world));
     let warned = leave(60.0, |tick, world| {
         world.cars[0].is_off = (1_000..3_000).contains(&tick);
         world.put(1, world.cars[0].metres + 100.0);
         world.cars[1].along = 0.0;
     });
-    assert!(gains(&warned).is_empty());
+    assert!(gains(&warned).is_empty() && is_excused(&warned));
 }
 
 #[test]

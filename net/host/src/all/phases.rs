@@ -17,8 +17,8 @@
 
 use race::Order;
 use racecraft::field_of;
-use tb_types::ControlInput;
-use wire::{hands_off, Fate, Phase, Stage, Wish};
+use tb_types::{ControlInput, DT};
+use wire::{hands_off, Fate, Phase, Ruling, Stage, Wish};
 
 use super::player::Player;
 use super::running::{Plan, Running};
@@ -53,6 +53,7 @@ impl Host {
             let Some(player) = &mut self.players[place] else { continue };
             player.forget_laps(&self.world);
             player.fate = Fate::None;
+            player.forget_rules();
             player.is_racing = false;
             player.is_ready = false;
             if player.stage == Stage::Away {
@@ -171,10 +172,11 @@ impl Host {
         let car = |place: usize| (is_in(place) && shares[place].is_none()).then(|| self.cars[place].clone());
         let cars: Vec<_> = (0..self.players.len()).map(car).collect();
         let settings = &self.settings;
-        let plan = Plan { grid: &grid, laps: settings.race_laps, seed, has_contact: settings.has_contact };
-        let running = match &self.world.circuit {
+        let plan = Plan { grid: &grid, laps: settings.race_laps, seed, has_contact: settings.has_contact, has_rules: settings.has_rules };
+        let circuit = &self.world.circuit;
+        let running = match circuit {
             Some(circuit) if shares.iter().any(|share| share.is_some()) => Running::mixed(circuit, &cars, &shares, &plan),
-            _ => Running::of_people(self.world.track.clone(), &cars, &plan),
+            _ => Running::of_people(self.world.track.clone(), circuit.as_ref(), &cars, &plan),
         };
         // The track is too short, or a car can't be driven. Neither can happen with files that were checked at the start.
         let Ok(mut running) = running else { return self.enter(Phase::Practice) };
@@ -185,13 +187,14 @@ impl Host {
                 continue;
             }
             let aids = player.inbox.last().aids;
-            player.inbox.restart(&ControlInput { aids, ..ControlInput::NONE });
+            player.inbox.restart(&ControlInput { aids, ..ControlInput::NONE }, self.tick);
             player.epoch = player.epoch.wrapping_add(1);
             player.wants_exact = true;
             player.is_racing = true;
             player.is_apart = false;
             player.is_ready = false;
             player.fate = Fate::Racing;
+            player.forget_rules();
             player.wish = Wish::None;
             player.forget_laps(&self.world);
             player.snapshot = *running.field().runners()[place].snapshot();
@@ -214,6 +217,7 @@ impl Host {
     pub(super) fn race(&mut self) {
         let go_at = self.go_at();
         let Some(running) = &mut self.running else { return };
+        let has_rules = running.race().has_rules();
         let mut orders = [Order::NONE; wire::MOST_PLAYERS];
         for (place, order) in orders.iter_mut().enumerate() {
             let Some(player) = self.players[place].as_mut().filter(|player| player.is_racing) else {
@@ -236,6 +240,18 @@ impl Host {
                     order.wish = race::Wish::PutBack;
                     player.wish = Wish::None;
                 }
+                let is_racing = running.field().runners()[place].fate() == race::Fate::Racing;
+                if has_rules && self.tick >= go_at {
+                    let is_stall = taken.is_stall && is_racing;
+                    if is_stall && !player.has_stalled {
+                        player.stalls += 1;
+                        self.notes.push(Note::Stall { name: player.name.clone(), count: player.stalls });
+                    }
+                    player.has_stalled = is_stall;
+                    if taken.is_unsteered && order.wish == race::Wish::None {
+                        order.wish = race::Wish::Unsteered;
+                    }
+                }
             }
             self.inputs[place] = order.input;
             if self.tick < go_at {
@@ -255,6 +271,20 @@ impl Host {
                 _ => Fate::Racing,
             };
             player.fate = fate;
+            player.is_apart = running.field().is_see_through(place);
+            if let Some(account) = running.field().stewards().and_then(|stewards| stewards.account(place)) {
+                if account.at != player.judged_at {
+                    player.judged_at = account.at;
+                    if let Some(seconds) = account.ruled {
+                        player.ruling = Some(Ruling { tick: self.tick, gained: (seconds / DT).round() as u32 });
+                    }
+                    // Of one that is too short to be told, only a ruling is, and so it is for the computer's drivers.
+                    if (account.is_long && !player.is_computer) || account.ruled.is_some() {
+                        let lap = self.world.track.info().length;
+                        self.notes.push(Note::OffRoad { name: player.name.clone(), account: *account, lap });
+                    }
+                }
+            }
             if !runner.is_on_road() {
                 continue;
             }
@@ -264,7 +294,7 @@ impl Host {
             if has_jumped {
                 // The race takes the shifts so far as seen, so the counts go on from there.
                 let last = orders[place].input;
-                player.inbox.restart(&last);
+                player.inbox.restart(&last, self.tick);
                 player.epoch = player.epoch.wrapping_add(1);
                 player.wants_exact = true;
             }
@@ -291,7 +321,8 @@ impl Host {
             let Some(player) = self.players[place].as_mut().filter(|player| player.is_racing) else { continue };
             // Nobody drives the computer's cars any more.
             player.has_car = runner.is_on_road() && !player.is_computer;
-            player.is_apart = false;
+            // Somebody may be inside it. `drive_freely` makes it solid once there is room.
+            player.is_apart = running.field().is_see_through(place);
             player.recent_faults = [None; 2];
             player.observer.change_car(&self.cars[place]);
             self.states[place] = running.field().states()[place];

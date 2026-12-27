@@ -2,6 +2,16 @@
 
 Each release has a section here, the newest first, written for the people who test the game. `tools/publish` posts the top one to the Discord channel for releases, and stops if it is still the one of the last release.
 
+## Flags and warnings on servers
+
+- **The messages come on servers now, too.** Races there have the same rules as when you race the computer: flags, the wrong way, "Off the track", and how much time you gained off the road. The server decides, so everybody gets the same. There are still no penalties.
+- **Nobody can hit you while you drive the wrong way, stand in the way, or your connection stalls.** Others see your car half transparent then.
+- **For whoever runs a server:** the rules are on, also without a word about them in `server.txt`. `rules = off` leaves them out.
+- **After your first lap, a warning about time gained comes only from 0.5 s on.** Before, it could be wrong for somebody much quicker than the others.
+- Everybody needs the new version to play together, servers too. Races against the computer with "Warnings" that you recorded with an older version, also with the last one, can't be played any more.
+
+I'd like to know: was any warning on the server wrong, and was one missing?
+
 ## A display in the car, and your own paint
 
 - **The display in the GT3 and the touring car works.** It shows gear, speed, shift lights, lap times, tyres, ABS and traction control, and in a race your place and the gap to the car ahead. If that is enough for you, hide the gauges on the screen: Settings, Display, "Gauges in the cockpit".

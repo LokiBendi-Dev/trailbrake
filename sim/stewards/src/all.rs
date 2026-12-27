@@ -22,7 +22,7 @@ mod sum;
 mod tests;
 
 pub use contact::{Contact, Excuse};
-pub use detour::{Measure, Outing};
+pub use detour::{Account, Against, Measure, Outing};
 pub use flags::Flag;
 pub use reference::{pieces, Reference};
 pub use shield::Reasons;
@@ -319,6 +319,11 @@ impl Stewards {
     /// compare it with yet.
     pub fn last_detour(&self, car: usize) -> Option<f64> {
         self.detours.get(car)?.compared
+    }
+
+    /// How the last stretch off the road was judged. It isn't in the hash, since nothing goes by it.
+    pub fn account(&self, car: usize) -> Option<&Account> {
+        self.detours.get(car)?.account.as_ref()
     }
 
     /// What the judge would compare this car with now if it had been off the road between two places, in m since the start

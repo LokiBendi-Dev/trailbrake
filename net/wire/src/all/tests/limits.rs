@@ -166,6 +166,7 @@ fn the_longest_board_fits_into_its_parts() {
         (entry.sectors, entry.last_sectors, entry.best_sectors) =
             (Splits::of(&[year; 8]), Splits::of(&[year; 8]), Splits::of(&[year; 8]));
         entry.fate = Fate::Finished { ticks: year, laps: 1000 };
+        entry.ruling = Some(Ruling { tick: year, gained: u32::MAX });
     }
     let bytes = board.write();
     let parts = Parts::cut(&bytes);
