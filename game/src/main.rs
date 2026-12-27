@@ -20,10 +20,10 @@ mod statistics;
 mod wheel;
 
 // Modules of the packages below, which this program's files know as `crate::files`.
-use content::{bodywork, cars, files, racing, tracks, worn};
+use content::{angles, bodywork, cars, files, racing, tracks, worn};
 pub use content::complain;
 use spectator::{cameras, watching};
-use telling::{captions, nearby, notice, online, paint, servers, standings};
+use telling::{captions, flags, nearby, notice, online, paint, results, servers, standings};
 
 use bodywork::Models;
 use cars::COMMON;

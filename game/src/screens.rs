@@ -22,7 +22,6 @@ mod start;
 mod stopped;
 mod wheel;
 
-pub use results::ordinal;
 
 use crate::bodywork::CarShapes;
 use crate::game::Game;

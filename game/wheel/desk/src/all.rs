@@ -12,7 +12,7 @@ use menu::{Answer, Page};
 use tb_types::{AllWheelAxes, Event, WheelId};
 use wheel::{Failure, Found, Outcome, Tuning, ROOM};
 use wheel_file::{Kept, Known};
-use wheel_seat::{Fitting, Status};
+use wheel_seat::{Bench, Fitting, Status};
 
 /// The strength at first, as a share of a real car's without power steering.
 const FIRST_STRENGTH: f64 = 0.4;
@@ -56,6 +56,18 @@ pub enum Want {
     Drive(Fitting),
     /// Its motor is tested. `base` is its strength in N m.
     Test { rig: Rig, base: f64 },
+}
+
+/// What the backend is asked for: which device, how much, and whether it is for a test.
+pub type Use = (WheelId, f64, bool);
+
+/// The device whose motor is needed for this, and no more of it than that.
+pub fn use_for(want: &Want) -> Option<Use> {
+    match want {
+        Want::Drive(fitting) if fitting.motor.is_some() => Some((fitting.rig.rim.at.wheel, fitting.most(), false)),
+        Want::Test { rig, base } => Some((rig.rim.at.wheel, Bench::most(*base), true)),
+        _ => None,
+    }
 }
 
 /// What to do with the file.
