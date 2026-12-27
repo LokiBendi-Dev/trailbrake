@@ -157,12 +157,12 @@ If a limit is missed, the trees' distances shrink first, then their shadows in t
   | Cars and quality | Lap | Slowest view | Limit |
   |---|---|---|---|
   | Roadster, Low at 70% | 0.76 ms | 1.86 ms | |
-  | Roadster, Medium | 1.57 ms | **4.59 ms** | 4.5 ms |
-  | GT3 car, Medium | 1.58 ms | **4.88 ms** | 4.5 ms |
-  | Touring car, Medium | 1.61 ms | **5.03 ms** | 4.5 ms |
+  | Roadster, Medium | 1.57 ms | 4.59 ms | 5.5 ms |
+  | GT3 car, Medium | 1.58 ms | 4.88 ms | 5.5 ms |
+  | Touring car, Medium | 1.61 ms | 5.03 ms | 5.5 ms |
   | Roadster, High | 2.26 ms | 5.93 ms | |
 
-  - **On Medium, that one view misses the limit** of [M2-LOOKS.md](M2-LOOKS.md), with all three cars and in every round. All other views take 3.7 ms at most. Nothing was changed for it: whether the limit goes up or the view gets cheaper is the owner's decision.
+  - **On Medium, that one view was over the limit of 4.5 ms** that [M2-LOOKS.md](M2-LOOKS.md) had, with all three cars and in every round. All other views take 3.7 ms at most. The owner raised the limit to 5.5 ms on 2026-12-27, rather than thin out the trees: 60 images a second leave 16.7 ms for each.
   - **What step 7 gained on Low:** that view takes 1.85 ms instead of 2.33 ms, measured in the same rounds with the version before and after. A lap takes the same.
   - The view "high" isn't in the table for Low, since it always draws at the high quality. Windows itself was about half busy during the measurement, for a reason that nobody looked for.
 - **Reviewed** by an agent that hadn't worked on it. It found no mistake in what is drawn, but that no check would notice if the game forgot to tell the viewer its level. The picture "low" of `tools/looks` now stands in the forest among other cars, and notices it. **Known and left:** on Low, a tree's shadow changes its shape at about 60 m instead of 120, in a map whose texels are 40 cm wide.
