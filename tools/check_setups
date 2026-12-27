@@ -115,7 +115,14 @@ SPINS = {"none level": 85, "none downhill": 80, "ABS level": 100, "ABS downhill"
 # The GT3 car doesn't spin up to 185 as it is, where the lab ends for it. The touring car doesn't with any setup.
 SPINS_OF = {"gt3": {"none level": 160, "none downhill": 145, "ABS level": 180, "ABS downhill": 175},
             "touring": {"none level": 185, "none downhill": 185, "ABS level": 185, "ABS downhill": 185}}
-# The same with keys, which steer and brake more gently at speed. The lab ends for the roadster at 120, and 125 says that it
+# Setups within the limits that spin sooner than that by stick, and how fast each of them is today. The owner agreed on
+# 2026-12-27 that the limits stay. They go by their values in the order of `setups`, since names change with every drawing.
+KNOWN_SPINS_OF = {"gt3": {
+    (40000, 20000, 115000, 120000, 0.45, 0.05, 0.67, 4.0): {"none level": 145, "none downhill": 135},
+    (45000, 25000, 125000, 150000, 0.6, 0.15, 0.67, 3.7): {"none downhill": 135},
+    (50000, 20000, 110000, 150000, 0.4, 0.1, 0.67, 3.7): {"none downhill": 140},
+}}
+# The same as SPINS with keys, which steer and brake more gently at speed. The lab ends for the roadster at 120, and 125 says that it
 # didn't spin. Of 32 setups the soonest did at 115 and 105 without ABS, and none with it. Neither racing car spins with keys.
 SPINS_WITH_KEYS = {"none level": 115, "none downhill": 105, "ABS level": 125, "ABS downhill": 125}
 SPINS_WITH_KEYS_OF = {car: {way: 185 for way in SPINS_WITH_KEYS} for car in ("gt3", "touring")}
@@ -176,6 +183,9 @@ class Check:
         self.folder = folder
         name = Path(car).stem
         self.spins = SPINS_OF.get(name, SPINS)
+        self.known_spins = KNOWN_SPINS_OF.get(name, {})
+        # Of each setup that `draw` has written.
+        self.values = {}
         self.spins_with_keys = SPINS_WITH_KEYS_OF.get(name, SPINS_WITH_KEYS)
         self.misses = MISSES + MISSES_OF.get(name, [])
         self.lab_misses = LAB_MISSES + LAB_MISSES_OF.get(name, [])
@@ -194,6 +204,12 @@ class Check:
         faults = [line.strip() for line in done.stdout.splitlines() if line.startswith("  a fault ")]
         self.require(not faults, f"{program} {' '.join(Path(word).stem for word in words)}: the simulation fails {len(faults)} times, first with {faults[:1]}")
         return done.stdout
+
+    def draw(self, car, count):
+        """Writes the setups into the folder, and gives their names."""
+        listed = [line.split() for line in self.run("setups", car, str(self.folder), str(count)).splitlines()]
+        self.values = {line[0]: tuple(map(float, line[3:])) for line in listed}
+        return list(self.values)
 
     def path(self, name):
         return str(self.folder / f"{name}.car")
@@ -273,9 +289,12 @@ class Check:
     def tails(self, name, lines):
         tails = hairpin(lines)
         self.require(len(tails) == 8 and max(tails) < MOST_TAIL, f"{name}: the tail comes round in the hairpin: {tails}")
-        for hand, limits in ("stick", self.spins), ("keyboard", self.spins_with_keys):
+        known = self.known_spins.get(self.values.get(name), {})
+        for hand, limits in ("stick", {**self.spins, **known}), ("keyboard", self.spins_with_keys):
             seen = spins(lines, hand)
             self.require(len(seen) == len(limits), f"{name}: the lab doesn't say when it spins by {hand}")
+            if hand == "stick":
+                self.missed["a known setup that spins sooner than asked"] += any(seen[way][0] < self.spins[way] for way in known if way in seen)
             for way, (speed, _) in seen.items():
                 self.require(speed >= limits[way], f"{name}: spins at {speed:.0f} km/h by {hand}, {way}, and may at {limits[way]}")
 
@@ -370,8 +389,7 @@ def main():
         subprocess.run([TOP / "tools/rbuild", "build", f"//{package}"], check=True, cwd=TOP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(max(2, (os.cpu_count() or 4) * 2 // 3)) as pool:
         check = Check(Path(folder), car, is_whole)
-        listed = [line.split() for line in check.run("setups", car, folder, "150" if is_whole else "9").splitlines()]
-        names = [line[0] for line in listed]
+        names = check.draw(car, 150 if is_whole else 9)
         outside = [name for name in names if name.startswith("outside")]
         special = ["standard", "steady", "lively", "softest", "stiffest", "loosest-on-brakes", "loosest-on-throttle"]
         drawn = [name for name in names if re.match(DRAWN, name)]
@@ -382,7 +400,7 @@ def main():
         worse = list(pool.map(check.is_worse, outside if is_whole else []))
         for job in jobs:
             job.result()
-        for row, count in sorted(check.missed.items()):
+        for row, count in sorted((+check.missed).items()):
             print(f"  {count:4} a little past their limit: {row}")
         if is_whole:
             print(f"{sum(worse)} of {len(worse)} cars just outside the limits are worse than a player may have")

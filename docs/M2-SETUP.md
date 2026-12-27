@@ -64,7 +64,7 @@ Read in the code at 6a24a97. About 1,000 changed car files went through `simlab`
 - The weights come from the speeds of 300 cars. A point of the share is worth 3.6 to 4.7 km/h. A point of brake balance is worth 0.35 to 0.39 of that with ABS and 0.52 to 0.67 without, so 0.45 is between the two. The locking on the throttle doesn't matter, and a shorter final drive costs up to 14 km/h for each 1.0.
 - From Standard, one value alone has two or three steps towards loose, and more once the brakes go forward.
 - **A short final drive asks for more of the GT3 car.** Of 150 setups within the old limits, 21 spun sooner than asked when braking into a bend. All had a final ratio of 3.8 or more and a second share of 0.470 to 0.475. So above 3.7 that share has to be 0.48 (`short_drive`), as the owner decided on 2026-12-27. That also refuses 10 of the 129 that didn't spin.
-- **Three setups of the GT3 car within the limits still spin sooner than asked,** without ABS only, among 57 that were driven near the limits. The speeds are by stick:
+- **Three setups of the GT3 car within the limits still spin sooner than asked,** without ABS only, among 57 that were driven near the limits. The owner agreed on 2026-12-27 to leave the limits as they are. `KNOWN_SPINS_OF` in `tools/check_setups` lists the three by their values: each fails only if it spins sooner than here, and any other one fails as before. So a neighbour that another drawing brings up counts as new. The speeds are by stick:
 
   | Bars, springs | Locking on, off | Brakes | Final | Second share | Spins at, and is asked for, in km/h |
   |---|---|---|---|---|---|
