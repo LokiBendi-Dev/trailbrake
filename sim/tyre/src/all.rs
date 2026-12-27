@@ -63,7 +63,7 @@ pub trait TyreModel {
 }
 
 /// A Pacejka-style model with load sensitivity and combined slip.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct MagicFormula {
     /// Peak friction at `nominal_load`, and the fraction of it that is lost when the load doubles.
     pub grip_forward: f64,

@@ -39,16 +39,22 @@
 //!                                         and uphill
 //!     races judge [--few]                 the judge of `sim/stewards` against drivers who are to blame, and against traps in
 //!                                         which nobody is, by the limits of docs/RACE-RULES.md
-//!     races judged FILE...                what the judge says of recorded races
+//!     races clean [COUNT [CAR]]           how often the judge would be wrong if clean drivers had been off the road, and which gains
+//!                                         it would find, over so many races. With a car, three people drive that one in
+//!                                         each race, among opponents in theirs
+//!     races judged FILE...                what the judge says of recorded races, and which places were won off the road,
+//!                                         which the game doesn't say
 //!     races stalls [COUNT]                what somebody wins who fakes a stalled connection, over so many races
 //!     races ticks                         how long a tick with twelve cars takes, with the rules off and on, if the computer has
 //!                                         nothing else to do
 
 mod attacker;
+mod clean;
 mod duel;
 mod judge;
 mod lapping;
 mod limits;
+mod places;
 mod rude;
 mod rules;
 mod slope;
@@ -86,6 +92,7 @@ fn main() -> std::process::ExitCode {
         Some("slope") => slope::slope(&choice),
         Some("strangers") => strangers::strangers(&choice, &words[1..]),
         Some("judge") => judge::judge(&choice, &words[1..]),
+        Some("clean") => clean::clean(&choice, &words[1..]),
         Some("judged") => judge::judged(&choice, &words[1..]),
         Some("stalls") => stalls::stalls(&choice, &words[1..]),
         Some("ticks") => limits::ticks(&choice),

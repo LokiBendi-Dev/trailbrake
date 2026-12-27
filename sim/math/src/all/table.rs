@@ -3,7 +3,7 @@
 /// A piecewise linear function, held constant beyond its ends. NaN gives the first value.
 ///
 /// Its values are finite, unless two neighbours lie further apart than the greatest float.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Lut {
     points: Vec<(f64, f64)>,
 }

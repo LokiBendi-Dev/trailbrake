@@ -116,10 +116,11 @@ impl Contest {
         Contest { race: self.race.without_contact(), ..self }
     }
 
-    /// The same race with a judge, as `race::Race::with_rules` says. Only before the first tick.
-    pub fn with_rules(self) -> Contest {
-        let race = self.race.with_rules();
-        Contest { field: race.begin(), race, ..self }
+    /// The same race with a judge, as `race::Race::with_reference` says. Only before the first tick.
+    pub fn with_rules(self) -> Result<Contest, Refusal> {
+        let reference = self.reference();
+        let race = self.race.with_reference(reference)?;
+        Ok(Contest { field: race.begin(), race, ..self })
     }
 
     /// The same race with all cars under way, as `race::Race::begin_moving` says. For trials, and only before the first

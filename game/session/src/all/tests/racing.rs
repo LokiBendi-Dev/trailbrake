@@ -338,7 +338,7 @@ fn whoever_begins_anew_has_no_old_shifts() {
 /// The player stands on the grid, and then goes backwards.
 #[test]
 fn the_player_hears_of_the_rules() {
-    let mut grids = [Grid::new(&[0.8], 1), Grid::of(contest(&[0.8], 1).with_rules())];
+    let mut grids = [Grid::new(&[0.8], 1), Grid::of(contest(&[0.8], 1).with_rules().unwrap())];
     for (has_rules, grid) in [false, true].into_iter().zip(&mut grids) {
         grid.shared.orders.raw = RawInput { is_automatic: false, ..full_throttle() };
         grid.shared.orders.raw.throttle = 0.0;
