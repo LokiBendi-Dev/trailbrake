@@ -47,6 +47,7 @@ enum Trial {
     Online,
 }
 
+/// How many, and laps.
 const ALL: &[(Trial, u64, u32)] = &[
     (Trial::Reckless, 25, 3),
     (Trial::Careful, 25, 2),
@@ -59,8 +60,10 @@ const ALL: &[(Trial, u64, u32)] = &[
     (Trial::Online, 12, 2),
     (Trial::Jump, 18, 0),
 ];
+/// How many, and laps, from `TUNING` on. They only tell whether the judge still judges as it did.
 const FEW: &[(Trial, u64, u32)] = &[
-    (Trial::Slow, 1, 2),
+    // The sixth one has a ruling.
+    (Trial::Slow, 6, 2),
     (Trial::Reckless, 1, 1),
     (Trial::Brakes, 1, 1),
     (Trial::Dabs, 1, 1),
@@ -450,14 +453,15 @@ fn jump(ring: &Ring, seed: u64) -> Result<Findings, String> {
 pub fn judge(words: &[String]) -> Result<(), String> {
     let has = |name: &str| words.iter().any(|word| word == name);
     let is_few = has("--few");
-    let seed = if has("--tune") { TUNING } else { SEED };
+    let seed = if has("--tune") || is_few { TUNING } else { SEED };
     let ring = Ring::real()?;
-    // How many of each, and laps. The long ones come first, so that none is left at the end.
+    // The long ones come first, so that none is left at the end.
     let plan = if is_few { FEW } else { ALL };
     let names: Vec<&String> = words.iter().filter(|word| !word.starts_with("--")).collect();
     let mut jobs = Vec::new();
     for &(trial, count, laps) in plan.iter().filter(|kind| names.is_empty() || names.iter().any(|name| **name == format!("{:?}", kind.0))) {
-        jobs.extend((0..count).map(|i| (trial, laps, seed + i)));
+        let first = if is_few && trial == Trial::Slow { count - 1 } else { 0 };
+        jobs.extend((first..count).map(|i| (trial, laps, seed + i)));
     }
     // To work out their line takes seconds.
     let careful = jobs.iter().any(|job| job.0 == Trial::Careful).then(|| Stranger::new(&ring));
@@ -477,7 +481,11 @@ pub fn judge(words: &[String]) -> Result<(), String> {
             found.notes.iter().for_each(|note| println!("    {note}"));
         }
     }
-    for &(trial, count, _) in plan {
+    for &(trial, ..) in plan {
+        let count = jobs.iter().filter(|job| job.0 == trial).count();
+        if count == 0 {
+            continue;
+        }
         let Count { hits, ruled, others, others_ruled, gains } = counts[trial as usize];
         let name = format!("{trial:?}");
         println!("  {name:8} {count:2} trials: {ruled:3} of {hits:3} judged; computer's drivers {others_ruled} of {others}; {gains} gains");
