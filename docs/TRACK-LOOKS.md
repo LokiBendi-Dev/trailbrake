@@ -176,7 +176,7 @@ Made by the owner on 2026-12-26:
 
 - **Trees through a long lens** get coarser than close ones from about 120 m on, in trackside cameras. Full detail there took 4 ms instead of 2.3.
 - **Leaves don't shine,** also not in low sun. That made a lap a sixth faster, and in the pictures one hardly sees it.
-- **The brands on the boards** are made up: Schlupf, Knirsch, Ölfink, Zapflust, Spritzig and Radio Waldkauz, beside Falkenbruchring and Trailbrake. Nobody has checked whether a real company has one of these names.
+- **The brands on the boards** are made up: Gummibert, Stehdichein, Schmierulin, Zapflust, Spritzig and Radio Waldkauz, beside Falkenbruchring and Trailbrake. The owner chose the first three on 2026-12-27, after a search of the web found real companies with the names that were there before. No register of trademarks was searched.
 - **Which wall is of what:** rails in the forest, tyres at the end of the braking zones, concrete in the stadium. A row in `falkenbruch.scene` changes it.
 - **The start's lights** hang there and stay dark. To let them count down needs a signal from the race, which can come later.
 - **The forest's floor** is brown with old leaves, and the road looks as before. Grass is a little less green than in step 3, which the owner had accepted.
