@@ -68,6 +68,7 @@ MISSES_OF = {"gt3": [
     ("hills", r"full throttle: slides", MOST, 1.1, "a loose car slides further before traction control holds it"),
     ("reverse", r"on a quarter of the brakes", None, 0.25, "with more brake in front, even a quarter locks the front wheels backwards"),
 ], "touring": [
+    ("skidpad", r"the same, against the car as it is", MOST, 1.02, "with the stiffest rear bar the rear tyres give way first, and a stiffer front bar helps them"),
     ("abs", r"switched on with locked wheels", MOST, 1.2, "with more brake in front, its wheels take longer to roll again"),
     ("traction", r"and its stop", MOST, 1.2, "backwards the rear wheels do most of the braking, and with a long final ratio the car gets faster first"),
 ]}
