@@ -94,11 +94,11 @@ The page has had this text since 2026-12-26, and its three cars since 2026-12-27
 
 ## The next description
 
-**Only a proposal, for the owner to decide with the next release,** except for the pictures, which are decided. It fits a release that has the GT3 car, the Rabenkamm and the new look of the track. If one of them isn't in it, change the text. The parts that aren't here stay as they are.
+**Only a proposal, for the owner to decide with the next release.** It fits a release that has the GT3 car, the Rabenkamm and the new look of the track. If one of them isn't in it, change the text. The parts that aren't here stay as they are.
 
 - Short description: "An early sim racing game: three cars, two tracks, honest physics"
 - Tags: without `low-poly`, which isn't true any more.
-- Cover and screenshots: those in [assets/itch](../assets/itch). They go onto the page together with the next release and not before, since they show the display in the car and the paint schemes. The owner chose them and agreed to that on 2026-12-27. They are real pictures of the game at high quality: screenshots 1, 2 and 5 are single images from races, and for the cover and screenshots 3 and 4 the cars were put in place, as for `--looks`. Only the logo, the name and the darker top of the cover were added.
+- Cover and screenshots: those in [assets/itch](../assets/itch). They are on the page since the release `6b46037` of 2026-12-27, and show the display in the car and the paint schemes. The owner chose them. They are real pictures of the game at high quality: screenshots 1, 2 and 5 are single images from races, and for the cover and screenshots 3 and 4 the cars were put in place, as for `--looks`. Only the logo, the name and the darker top of the cover were added.
 - First two paragraphs:
 
 > **Trailbrake is an early test version of a sim racing game.** An open sports car and a GT3 car, and two tracks: the fast Falkenbruchring, with its forest and its stadium, and the hilly Rabenkamm. A physics engine of its own calculates each car a thousand times a second.
