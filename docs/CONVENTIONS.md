@@ -85,7 +85,7 @@ A tyre that warms and wears changes the car during a test. So `simlab`, its prog
 
 `content/tracks/NAME.cameras` has the fixed cameras of `NAME.track` for whoever watches a race, and says itself how it is written. A camera that doesn't show the car all along its stretch is left out, and the log names its line. The game's tests want none left out for the Falkenbruchring, so run them after a change to it.
 
-`content/tracks/NAME.scene` says what stands beside `NAME.track`: the track's name on the gantry and some boards, what the walls are made of, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels and more trees. Its comments explain each section. It belongs to how things look, never to how a car drives, since recordings and records hold the hash of `.track`. Without it, all walls are of concrete. A bank raises the ground only in the picture, and only behind a wall: trees, vines and chapels stand on it, and marshals, masts, boards and stands don't, so they have to be elsewhere. It needs a wall all along.
+`content/tracks/NAME.scene` says what stands beside `NAME.track`: the track's name on the gantry and some boards, what the walls are made of, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels and more trees. Its comments explain each section. It belongs to how things look, never to how a car drives, since recordings and records hold the hash of `.track`. Without it, all walls are of concrete, and no name stands over the start. A bank raises the ground only in the picture, and only behind a wall: trees, vines and chapels stand on it, and marshals, masts, boards and stands don't, so they have to be elsewhere. It needs a wall all along.
 
 ## Setups of the car
 

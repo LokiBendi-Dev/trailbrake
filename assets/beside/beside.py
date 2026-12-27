@@ -3,13 +3,16 @@
 `tools/trees/build` runs it, since it packs all sheets into one file.
 
     assets/beside/beside.py OUT_FILE
+    assets/beside/beside.py --check     whether the game knows the letters of the alphabet as they are here
 
 Nothing here is a scan or a font. All of it is drawn from circles, lines and boxes.
 """
 
 import concurrent.futures
+import itertools
 import math
 import os
+import re
 import sys
 
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -308,23 +311,25 @@ def write(on, text, x, y, high, colour, stroke=0.19, slant=0.18):
 WHITE, BLACK = (0.80, 0.80, 0.78), (0.012, 0.013, 0.016)
 BLUE = (0.014, 0.065, 0.20)
 
-# In place of the seventh board: what the game puts a track's name together from, in two rows. They begin on the left, and
-# each letter has half a gap on both sides. After the last one there is white, for the line at a name's foot.
-# `game/scenery/src/all/names.rs` knows the letters, their widths and all these numbers.
+# In place of the seventh board: what the game puts a track's name together from, in two rows. Each letter has half a gap on
+# both sides. After the last one there is white, for the line at a name's foot. All around there is a margin of blue, or
+# the neighbours on the sheet would get into the letters, most of all in its smaller copies for the distance.
+# `game/scenery/src/all/names.rs` knows the letters, their widths and all these numbers, and `--check` compares them.
 ALPHABET = ("ABCDEFGHIJKLMNO ", "PQRSTUVWXYZÄÖÜ")
-PIXELS, STROKE, GAP, BELOW = 71, 0.19, 0.17, 0.16  # for a letter that is 1 high
+PIXELS, STROKE, GAP, BELOW = 68, 0.19, 0.17, 0.16  # for a letter that is 1 high
+MARGIN, ROW = 16, 112  # in pixels
 
 
 def alphabet():
     on = Picture(SIDE // 2, SIDE // BOARDS, PIXELS)
     on.lay(on.box(-99, -99, 99, 99), BLUE)
     for row, letters in enumerate(ALPHABET):
-        at = -SIDE / 4 / PIXELS
+        at = (MARGIN - SIDE / 4) / PIXELS
         for letter in letters:
             wide = LETTERS[letter][1] + STROKE + GAP
-            write(on, letter, at + wide / 2, (1 - row) * SIDE / BOARDS / 2 / PIXELS + BELOW, 1 + STROKE, WHITE, STROKE, 0)
+            write(on, letter, at + wide / 2, (MARGIN + (1 - row) * ROW) / PIXELS + BELOW, 1 + STROKE, WHITE, STROKE, 0)
             at += wide
-    on.lay(on.box(at, -1, 99, SIDE / BOARDS / 2 / PIXELS), WHITE)
+    on.lay(on.box(at + MARGIN / PIXELS, -1, 99, (MARGIN + ROW) / PIXELS), WHITE)
     return on.finished()
 
 
@@ -378,7 +383,25 @@ def board(number):
     return on.finished()
 
 
+def check():
+    """The widths and numbers of `names.rs`, which would cut the letters elsewhere if they were others."""
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../game/scenery/src/all/names.rs"), encoding="utf-8").read()
+    there = [(letter, float(wide)) for letter, wide in re.findall(r"\('(.)', ([\d.]+)\)", text.split("const LETTERS")[1].split("];")[0])]
+    here = [(letter, LETTERS[letter][1]) for row in ALPHABET for letter in row]
+    numbers = {"IN_ROW": len(ALPHABET[0]), "STROKE": STROKE, "GAP": GAP, "PIXELS": PIXELS, "BELOW": BELOW, "MARGIN": MARGIN, "ROW": ROW}
+    wrong = [f"{a} in beside.py and {b} in names.rs" for a, b in itertools.zip_longest(here, there) if a != b]
+    for name, value in numbers.items():
+        found = re.search(rf"^const {name}: \w+ = ([\d.]+);", text, re.M)
+        if not found or float(found[1]) != value:
+            wrong.append(f"{name} is {value} in beside.py and {found and found[1]} in names.rs")
+    if wrong:
+        sys.exit("beside: the game would cut the letters wrongly: " + "; ".join(wrong))
+    print("beside: the game knows the letters")
+
+
 def main():
+    if sys.argv[1] == "--check":
+        return check()
     sheet = np.zeros((SIDE, SIDE, 4), np.float32)
     half, high = SIDE // 2, SIDE // ROWS
     with concurrent.futures.ProcessPoolExecutor(8) as pool:

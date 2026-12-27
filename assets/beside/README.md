@@ -2,7 +2,7 @@
 
 What stands beside the track and needs a picture: rows of people on their seats, people who stand at the pits and the marshals' posts, and boards of made-up brands. `tools/trees/build` makes them as the last sheet of [content/images](../../content/images)`/sheet.images`, since all sheets are in one file.
 
-Nothing here is a scan, a photo or a font. [beside.py](beside.py) draws every person and every letter from circles, lines and boxes, so there is no licence to name, and nobody real is shown. The brands are made up too: Gummibert (tyres), Stehdichein (brakes), Schmierulin (oil), Zapflust (fuel), Spritzig (lemonade), Radio Waldkauz, and the Falkenbruchring and Trailbrake themselves.
+Nothing here is a scan, a photo or a font. [beside.py](beside.py) draws every person and every letter from circles, lines and boxes, so there is no licence to name, and nobody real is shown. The brands are made up too: Gummibert (tyres), Stehdichein (brakes), Schmierulin (oil), Zapflust (fuel), Spritzig (lemonade), Radio Waldkauz, and Trailbrake itself.
 
 ## Changing them
 

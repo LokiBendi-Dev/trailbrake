@@ -256,10 +256,10 @@ def small(add, ground, house):
     add("body", "dark plastic", skin if np.sum(skin.normals * (skin.points - middle)) > 0 else skin.flipped(), False)
     inner = [ring((x - by, 0, house.height(x, 0) + 0.007), (0, half, 0), (0, 0, high), 3, 16) for by, half, high in ((0.0, 0.085, 0.020), (0.0, 0.079, 0.015), (0.05, 0.070, 0.012), (0.05, 0.0, 0.0))]
     add("body", "dark plastic", facing(grid(inner, closed=True), (1, 0, 0)), False)
-    place, out = ground.facing(-1.42, 0.800)
+    # The rims go down into the fender, which curves away below them.
     for along in (-0.062, 0.062):
         at = ground.facing(-1.42 + along, 0.800)
-        add("body", "alloy", aimed(lathe([(0.0470, 0.0), (0.0470, 0.0055), (0.0450, 0.0070), (0.0360, 0.0070), (0.0350, 0.0045)], 30, 40), at[0] - 0.0035 * at[1], at[1]), False)
+        add("body", "alloy", aimed(lathe([(0.0470, -0.0080), (0.0470, 0.0055), (0.0450, 0.0070), (0.0360, 0.0070), (0.0350, 0.0045)], 30, 40), at[0] - 0.0035 * at[1], at[1]), False)
         add("body", "steel", aimed(lathe([(0.0350, 0.0050), (0.0310, 0.0040), (0.0140, 0.0040), (0.0140, 0.0085), (0.0, 0.0085)], 26, 30), at[0] - 0.0035 * at[1], at[1]), False)
 
 
