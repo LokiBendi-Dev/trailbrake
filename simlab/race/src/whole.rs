@@ -1,4 +1,4 @@
-//! Whole races on the real track, against the opponents of `sim/racecraft`.
+//! Whole races on the real tracks, against the opponents of `sim/racecraft`.
 
 use std::sync::Arc;
 
@@ -9,22 +9,52 @@ use replay::{CarFile, FileHash, TrackFile};
 use tape::{CircuitFiles, Header, Place, Player, Recorder, Recording};
 use tb_types::{Aids, DT};
 
-const TRACK: &str = "content/tracks/falkenbruch.track";
 /// Half an hour in ticks. No race of the checks takes that long.
 const TOO_LONG: u64 = 1_800_000;
 
 pub struct Ring {
     pub files: CircuitFiles,
     pub circuit: Circuit,
+    pub marks: Marks,
     /// Whether its races have the rules on, if they come from `contest`.
     pub has_rules: bool,
 }
 
+/// Where the trials look at how things stand, in m from the line.
+#[derive(Clone, Copy)]
+pub struct Marks {
+    /// Behind the first bend, when the field has sorted itself out.
+    pub first_bend: f64,
+    /// Before and after the first bend, before the second one, and after the third.
+    pub start: [f64; 4],
+}
+
+impl Marks {
+    /// For a made-up track, where nobody asks.
+    pub const NONE: Marks = Marks { first_bend: 0.0, start: [0.0; 4] };
+
+    /// Both follow the corners that are listed at the top of each track's file.
+    fn of(track: &str) -> Result<Marks, String> {
+        match track {
+            "falkenbruch" => Ok(Marks { first_bend: 550.0, start: [240.0, 494.0, 660.0, 942.0] }),
+            "rabenkamm" => Ok(Marks { first_bend: 453.0, start: [252.0, 397.0, 442.0, 793.0] }),
+            _ => Err(format!("simlab/race/src/whole.rs doesn't know where the first bends of {track} are")),
+        }
+    }
+}
+
 /// What all races of a command have.
 pub struct Choice {
-    /// Of the car, as in `content/cars`.
+    /// Of the car, as in `content/cars`, and with `@TRACK` for another track than the Falkenbruchring.
     pub car: String,
     pub has_rules: bool,
+}
+
+impl Choice {
+    /// The car and the track.
+    fn parts(&self) -> (&str, &str) {
+        self.car.split_once('@').unwrap_or((&self.car, "falkenbruch"))
+    }
 }
 
 pub fn read(path: &str) -> Result<String, String> {
@@ -33,14 +63,15 @@ pub fn read(path: &str) -> Result<String, String> {
 }
 
 impl Ring {
-    /// With the car of this name, which all drive, on the line that was practised with it.
+    /// `choice.car` is `CAR` or `CAR@TRACK`. All drive this car, on the line that was practised with it there.
     pub fn real(choice: &Choice) -> Result<Ring, String> {
-        Ring::on(TRACK, choice)
+        let (_, place) = choice.parts();
+        Ok(Ring { marks: Marks::of(place)?, ..Ring::on(&format!("content/tracks/{place}.track"), choice)? })
     }
 
-    /// The same on the track of this file, which has the line beside it.
+    /// With this car on the track of this file, whatever track the choice names. It has the line beside it. Nobody knows its marks.
     pub fn on(path: &str, choice: &Choice) -> Result<Ring, String> {
-        let name = &choice.car;
+        let (name, _) = choice.parts();
         let line_path = format!("{}.{name}.line", path.strip_suffix(".track").unwrap_or(path));
         let (track_text, car_text, line) = (read(path)?, read(&format!("content/cars/{name}.car"))?, read(&line_path)?);
         let files = files(&track_text, &car_text, FileHash::of(line.as_bytes()))?;
@@ -48,7 +79,7 @@ impl Ring {
         let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
         let origin = Origin::of(&track_text, &car_text);
         let circuit = Circuit::read(Arc::new(track), &car, &line, &origin).map_err(|error| format!("{line_path}: {error}"))?;
-        Ok(Ring { files, circuit, has_rules: choice.has_rules })
+        Ok(Ring { files, circuit, marks: Marks::NONE, has_rules: choice.has_rules })
     }
 
     /// A race, with the rules on if the ring says so.
@@ -225,7 +256,11 @@ pub fn whole(car: &Choice, words: &[String]) -> Result<(), String> {
 pub fn play(car: &Choice, words: &[String]) -> Result<(), String> {
     let path = words.first().ok_or("see src/main.rs")?;
     let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;
-    let player = play_back(&Ring::on(words.get(1).map_or(TRACK, |track| track), car)?, &bytes)?;
+    let ring = match words.get(1) {
+        Some(track) => Ring::on(track, car)?,
+        None => Ring::real(car)?,
+    };
+    let player = play_back(&ring, &bytes)?;
     let field = player.contest().field();
     println!("{} ticks, {:?}, {:?}, order {:?}", player.ticks(), player.recording().end(), field.phase(), field.order());
     if let Some(stewards) = field.stewards() {
@@ -237,11 +272,12 @@ pub fn play(car: &Choice, words: &[String]) -> Result<(), String> {
 /// Writes the calculated line for a track beside it, so that the game can have opponents on a track that nobody practised on.
 pub fn line(car: &Choice, words: &[String]) -> Result<(), String> {
     let path = words.first().ok_or("see src/main.rs")?;
-    let (track_text, car_text) = (read(path)?, read(&format!("content/cars/{}.car", car.car))?);
+    let (name, _) = car.parts();
+    let (track_text, car_text) = (read(path)?, read(&format!("content/cars/{name}.car"))?);
     let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
     let limits = Limits::of(&car_file::parse_car(&car_text).map_err(|error| error.to_string())?);
     let line = PractisedLine::of(&Plan::new(&course_of(&track), &limits, &Style::FAST));
-    let line_path = format!("{}.{}.line", path.strip_suffix(".track").unwrap_or(path), car.car);
+    let line_path = format!("{}.{name}.line", path.strip_suffix(".track").unwrap_or(path));
     std::fs::write(&line_path, line.text(&Origin::of(&track_text, &car_text))).map_err(|error| format!("{line_path}: {error}"))
 }
 

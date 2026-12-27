@@ -105,10 +105,12 @@ fn backwards(course: &Course) -> Course {
 }
 
 /// The hardest hit in m/s of one trial, whether the trial came to what it is about, and how fast the car was that braked.
-fn trial(ring: &Ring, kind: Kind, turn: u64) -> Result<(f64, bool, f64), String> {
+fn trial(ring: &Ring, kind: Kind, turn: u64, traces: bool) -> Result<(f64, bool, f64), String> {
     let car = ring.car();
     let limits = Limits::of(&car);
     let course = course_of(ring.circuit.track());
+    // After the first eight, other speeds bring the cars together in other places.
+    let (round, turn) = ((turn / 8) as f64, turn % 8);
     let share = if kind == Kind::Brakes { 0.95 } else { 0.78 + 0.02 * turn as f64 };
     // Whoever turns round does so behind the opponent, and they meet on the other side of the track.
     let grid = if kind == Kind::WrongWay { vec![1, 0] } else { vec![0, 1] };
@@ -117,17 +119,18 @@ fn trial(ring: &Ring, kind: Kind, turn: u64) -> Result<(f64, bool, f64), String>
         grid,
         laps: 2,
         tyres: Tyres::Warm,
-        seed: turn,
+        seed: turn + 8 * round as u64,
     };
     let contest = ring.contest(&start)?;
     let line = |at: f64| ring.circuit.offset(at);
     let side = if turn % 2 == 0 { 1.0 } else { -1.0 };
-    let place = 800.0 + 330.0 * turn as f64;
+    let place = 800.0 + 330.0 * turn as f64 + 41.0 * round;
     let own = match kind {
-        Kind::WrongWay => plan(&backwards(&course), &limits, 0.7, 30.0, |_| side * 3.0),
+        // Never slower than what counts as met below.
+        Kind::WrongWay => plan(&backwards(&course), &limits, 0.7, (30.0 - 1.3 * round).max(20.9), |_| side * 3.0),
         Kind::Weaves => {
             let turn = std::f64::consts::TAU / (38.0 * 4.0);
-            plan(&course, &limits, 0.8, 38.0, |at| 2.0 * elementary::sin(at * turn))
+            plan(&course, &limits, 0.8, 38.0 - 0.7 * round, |at| 2.0 * elementary::sin(at * turn))
         }
         _ => plan(&course, &limits, 0.92, 99.0, line),
     };
@@ -160,7 +163,7 @@ fn trial(ring: &Ring, kind: Kind, turn: u64) -> Result<(f64, bool, f64), String>
                     }
                     let speeds = [54.0, 52.0, 50.0, 47.0, 45.0, 40.0, 35.0, 30.0];
                     // If the two never are as close at that speed, a lower one will do: 5% for each km.
-                    let driven = person.progress().metres() - 900.0;
+                    let driven = person.progress().metres() - 900.0 - 200.0 * round;
                     let wanted = speeds[turn as usize % 8] * (1.0 - 0.00005 * driven);
                     if !has_begun && driven > 0.0 && speed >= wanted && gap > 10.0 && gap < 25.0 {
                         (has_begun, braked_at) = (true, speed);
@@ -188,16 +191,26 @@ fn trial(ring: &Ring, kind: Kind, turn: u64) -> Result<(f64, bool, f64), String>
     // Some of these cars look at nobody, so what they run into from behind is their own fault.
     let is_its_own = |contact: &&Contact| contact.behind == 0 && kind != Kind::WrongWay;
     let hits = found.contacts.iter().filter(|contact| !is_its_own(contact));
+    if traces {
+        for hit in hits.clone() {
+            let place = hit.at.rem_euclid(course.length);
+            println!("  {kind:?}, trial {turn} of round {round}, at {place:.0} m of the lap: {hit:.1?}");
+        }
+    }
     Ok((hits.fold(0.0_f64, |most, contact| most.max(contact.speed)), state.get(), braked_at))
 }
 
-/// `races rude`: nobody may be hit, only the one that weaves at up to 2 m/s.
-pub fn rude(car: &Choice) -> Result<(), String> {
+/// `races rude [COUNT] [trace]`: nobody may be hit, only the one that weaves at up to 2 m/s. There are 8 trials of each kind, or
+/// so many.
+pub fn rude(car: &Choice, words: &[String]) -> Result<(), String> {
+    let traces = words.last().is_some_and(|word| word == "trace");
+    let numbers = &words[..words.len() - traces as usize];
+    let count = numbers.first().map_or(Ok(8), |word| word.parse::<u64>()).map_err(|_| "see src/main.rs")?.max(8);
     let ring = Ring::real(car)?;
     let kinds = [Kind::Brakes, Kind::Stands, Kind::WrongWay, Kind::Weaves];
-    let results = side_by_side(32, |i| trial(&ring, kinds[i as usize / 8], i % 8));
+    let results = side_by_side(4 * count, |i| trial(&ring, kinds[(i / count) as usize], i % count, traces));
     let mut is_good = true;
-    for (kind, results) in kinds.iter().zip(results.chunks(8)) {
+    for (kind, results) in kinds.iter().zip(results.chunks(count as usize)) {
         let mut row = String::new();
         let most = if *kind == Kind::Weaves { 2.0 } else { 0.0 };
         let mut met = 0;
@@ -211,7 +224,7 @@ pub fn rude(car: &Choice) -> Result<(), String> {
             met += is_met as u32;
             row.push_str(&if is_met { format!(" {speed:.1}") } else { format!(" ({speed:.1})") });
         }
-        is_good &= met > 5;
+        is_good &= met as u64 > 5 * count / 8;
         println!("{kind:?}: hit at{row} m/s");
         if !speeds.is_empty() {
             println!("  they braked at {speeds:?} m/s");

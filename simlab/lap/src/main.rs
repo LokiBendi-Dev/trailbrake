@@ -164,7 +164,7 @@ fn go<L: Layout + Sync>(wishes: &Wishes, car: &Car, layout: &L, origin: Option<O
         if wishes.style.uses_kerbs {
             check::kerbs(&mut report, &driven);
         }
-        check::more(&mut report, car, layout, &wishes.style, &practised, &driven);
+        check::more(&mut report, car, layout, &wishes.style, &practised, &driven, name_of(&wishes.track));
         is_well &= report.finish();
     }
     is_well
@@ -184,6 +184,7 @@ fn keep(path: &str, practised: &practice::Practised, origin: &Origin) -> Result<
 
 /// Without the folders and the ending.
 fn name_of(path: &str) -> &str {
-    let file = path.rsplit('/').next().unwrap_or(path);
+    // Windows takes both.
+    let file = path.rfind(|c: char| c == '/' || c == '\\').map_or(path, |at| &path[at + 1..]);
     file.split('.').next().unwrap_or(file)
 }

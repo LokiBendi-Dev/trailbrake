@@ -1,6 +1,6 @@
 # A second track
 
-Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 are done, and "As built in step 2" in section 4 has what the menu does. Section 8 has what was decided that night, for the owner to confirm.
+Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 are done, and "As built in step 2" in section 4 has what the menu does. The owner likes the layout as it is, so step 4 has begun: "Step 4 so far" in section 4 has what it found. Section 8 has what was decided that night, for the owner to confirm.
 
 ## Overview
 
@@ -135,7 +135,7 @@ Read in the code at 5e594a0. Tried in copies outside the repository, with stock 
 
 ### Why cold tyres cost so little here
 
-`lap check` starts the roadster once on tyres as cold as the air and once on warm ones, by the same plan. It expects the first lap to lose 0.3 to 1.2 s. On the Rabenkamm that is 0.063 s, so this check fails and is left as it is until the owner has decided.
+`lap check` starts the roadster once on tyres as cold as the air and once on warm ones, by the same plan. It expects the first lap to lose 0.3 to 1.2 s. On the Rabenkamm that is 0.063 s. The owner has decided that this track alone expects 0.03 to 1.2 s there.
 
 The laps compared every 50 m show that it is the track and no mistake:
 
@@ -147,7 +147,7 @@ The laps compared every 50 m show that it is the track and no mistake:
 | The first braking from over 200 km/h to below 100 | at 2,000 m, after a long straight | at 2,500 m, after seven corners |
 | A front tread and its grip there | 33 degrees and 98.5% | 39 degrees and 100% |
 
-Into Köhlerkehre the car brakes too late for its cold tyres, is 3 m off its line after the apex and loses the exit. The rest costs the same on both tracks. On the Rabenkamm the bends of the climb warm the front tyres, so Schmiede finds them warm. A range of 0.03 to 1.2 s for this track would still notice tyres whose cold start costs nothing.
+Into Köhlerkehre the car brakes too late for its cold tyres, is 3 m off its line after the apex and loses the exit. The rest costs the same on both tracks. On the Rabenkamm the bends of the climb warm the front tyres, so Schmiede finds them warm. So 0.03 to 1.2 s still notices tyres whose cold start costs nothing.
 
 ### What the trials found
 
@@ -239,7 +239,18 @@ What one sees is as for the car, whose pattern is in `main`:
 - **The grid's side stands in the track file:** `pole = right` under `[track]`, and left without it. The grid and the painted boxes both go by it. It can't come from the practised line, since a server without opponents has none, and each car has another. The Falkenbruchring's file stays as it is. Done in step 3.
 - **A line for each track and car:** `rabenkamm.roadster.line` and `rabenkamm.gt3.line`, named as GT3 step 4 does. The touring car adds one for each track. They are made only once the owner accepts the layout.
 - **Following downhill gets a test first:** one car behind another, the same speed and gap, on the level and at 9% down. Only if the slope alone makes it fail do the brakes get the slope, in `Form` and in `Desk::judge`, so that following and choosing a way reckon alike. That would change races on both tracks and end older recordings of races, so it would belong in one release with the opponents' changes of GT3 step 4.
-- **`races`, `net` and `crowd` take a track,** and what they expect of it is written beside each other for both, with the reason.
+- **`races`, `net` and `crowd` take a track,** and what they expect of it is written beside each other for both, with the reason. As built, `net` doesn't: see below.
+
+**Step 4 so far:**
+
+- **`CAR@TRACK` names a car on another track** in `races`, `check_races` and `crowd`: `races car gt3@rabenkamm starts`. Without a track it is the Falkenbruchring. The places where the trials look at a race, such as the end of the first bend, stand beside each other for both tracks in `simlab/race/src/whole.rs`. `check_races` without names takes every line that lies beside a track.
+- **`simlab/net` and `simlab/wheel` stay on the Falkenbruchring.** They test the net and the steering wheel, and another track would find nothing new.
+- **A race of twelve plays back on the Rabenkamm** with each car, and is refused on the other track.
+- **The practised lines aren't in the repository yet.** As soon as one is, "Race" can be chosen on that track, and `check_races` has to keep its limits there first. A lap with them passes all checks of `lap check` with both cars.
+- **The slope isn't what makes following fail.** `races slope` lets a car brake as hard as it can ahead of an opponent that can't pass it, on the level, at 9% down and at 9% up. The roadster never hits it, and stops 0.9 m behind it each time. The GT3 car hits it from 50 m/s on, also on the level: at 2.0 and 2.3 m/s there, at 2.2 and 2.9 downhill, and at 1.2 uphill. So the brakes don't get the slope. What is wrong is how the GT3 car follows at high speed: in a copy where it kept 0.4 s behind a stranger instead of 0.3 s, it hit nobody. What that costs in races wasn't tried. That is for whoever mends the opponents, and until then `races car gt3 slope` fails, rightly. So `check_races` doesn't run it yet.
+- **The car that comes the wrong way:** the opponents in the GT3 car saw only 120 m ahead, too little for two cars that near each other at 65 m/s and more. Over 64 trials with more speeds and places than the 8 of `races rude`, 9 ended in a hit with that sight, and none with the longer one that GT3 step 4 gave them. **It isn't gone everywhere:** with that longer sight, the GT3 car still has 4 of 64 on the Falkenbruchring, and the roadster 6 of 64 on the Rabenkamm. In the two that were looked at, the opponent brakes in the way of the other car instead of getting out of it.
+- **Whole races go well there,** with the opponents of 172c293: in 20 races of 5 laps from seed 101 each car keeps all limits that so few races judge. No opponent left the road or was put back, and the hardest contact was 3.77 m/s with the roadster and 3.89 with the GT3 car, where 5 are allowed. They changed their mind 2.6 and 2.4 times a minute, where 4 are allowed. An attacker wins 0.68 and 0.51 places by the third bend, and all 50 quicker cars got past. `check_races` drives 150 such races with each car, which is still to do. So of its parts, only `rude` is known to fail there, with the roadster.
+- **`races rude COUNT` drives more trials than 8,** and with `trace` it tells where each hit was. It shows what 8 don't. On the Rabenkamm, of 40 trials each, the roadster hit a car that braked once, at 8.9 m/s. Beside a car that weaves, where 2 m/s are allowed, it had one hit at 3.5 m/s, and the GT3 car three at up to 3.1. On the Falkenbruchring there was none of these. The causes are open.
 
 ### Server
 
@@ -295,9 +306,9 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 | Check | Finds | Time |
 |---|---|---|
 | `track.py --check` for each track, in `ci.sh` as now | A crest that throws the car, steep ground, pits without room, a wall too close | 13 s for the whole tool with its drawings, beside other parts |
-| `lap check` on the new track, in `ci.sh laps` | A layout or physics that the cars can't drive | 14 to 20 s for each car, beside the laps that run there already |
+| `lap check` on the new track, by hand until step 4 puts it into `ci.sh laps` | A layout or physics that the cars can't drive | 14 to 20 s for each car, beside the laps that run there already |
 | A test of the grid with `pole = right` | The first place, or its painted box, on the wrong side | none to speak of |
-| The test behind a braking car, level and downhill | Following too closely downhill | about 1 s |
+| `races slope` | Following too closely from high speed, on the level or on a slope | 30 s for each car on a busy PC, by hand |
 | `check_races` on the new track | Opponents that race badly there | Minutes, so only after changes to them, as now. The four races of `ci.sh` stay on the first track. |
 | A new part `tracks` in `game/check.sh`, as `cars` is | Laps, map or ghost of the wrong track, a lap lost in the change, a bad file | Aim: 10 s, beside other parts. It changes the track two or three times and counts the meshes exactly. The ten changes back and forth are done once, and not each time. |
 | Five places in `tools/looks` | Broken scenery | Under 5 s, and 0.6 MB of pictures |
@@ -310,7 +321,7 @@ The times are from a busy PC, and what counts is how much longer the whole run t
 
 - **It drives well for the computer and badly for a person.** That is why the first test version comes right after step 1. The layout may still change then, and the lines are only made afterwards.
 - **The GT3 car off the road is a hard hit** at some places, though none is worse than on the first track. The places are in section 1.
-- **A car that comes the wrong way** was hit head-on by a GT3 opponent in 3 of 8 trials with the final layout, each time between Hang and Viadukt, where the road is narrow and fast. In the roadster it never was. Step 4 has to look into it.
+- **A car that comes the wrong way** was hit head-on by a GT3 opponent in 3 of 8 trials with the final layout, each time between Hang and Viadukt, where the road is narrow and fast. In the roadster it never was. Step 4 found the cause, and that it isn't gone everywhere (section 4).
 - **The dip at Talsohle** may press the outer wheels onto their bump stops, in both cars. That was an estimate, and step 1 has measured it: the dip stays as it is. On a practised lap a wheel uses at most 64% of its way to the stop in the roadster and 76% in the GT3 car, and 73% and 87% with the softest springs. Only with the softest anti-roll bars too does one wheel of the GT3 car touch its stop, for 0.14 s and by 0.5 mm. With that setup the roadster leans on a stop for 1.0 s in Kessel, by 1.2 mm, which is the long bend and not the dip.
 - **The new beginning in the same window** ends and starts the car's thread, sound and wheel, which today happens once for each run. A steering wheel must not jerk, and the sound must not crack.
 - **Speed of the picture:** from the ridge one sees more of the track at once than anywhere on the Falkenbruchring. `--measure` has to get places of its own there, and tells in step 1.
@@ -319,7 +330,7 @@ The times are from a busy PC, and what counts is how much longer the whole run t
 
 **One promise of the plan didn't hold.** It said that no car that goes straight on hits a wall faster than 60 km/h. That holds for the roadster. The GT3 car may now hit as hard as at the worst place of the Falkenbruchring, 167 km/h. On the Rabenkamm its worst places are Schmiede with 158, Kapelle with 136, Talsohle with 130 and Kamm with 124. Instead, the GT3 car could get tyre barriers that take more, or the fast bends could get slower.
 
-The owner was asleep, so the option that seemed best was taken for each. All of them can still be changed, the first six at the least cost before step 4.
+The owner has since agreed to the layout and to when players get it, and the others stay as decided. The owner was asleep, so the option that seemed best was taken for each. All of them can still be changed, the first six at the least cost before step 4.
 
 | | Decided | Instead |
 |---|---|---|
@@ -331,4 +342,4 @@ The owner was asleep, so the option that seemed best was taken for each. All of 
 | 6. Pits later | Best times on this track then begin again | Build the lane, its entry and exit and the final walls now, which nobody uses yet |
 | 7. Changing the track | The game begins anew in the same window, with the bar for a moment | Only from the next start on, which is less work, but clumsy |
 | 8. The server's car and track | Only for that visit, and the player's own choice stays | They become the player's choice |
-| 9. When players get it | After step 6, with its own scenery. Until then only test versions show it. | After step 5, with trees and stands like those of the first track |
+| 9. When players get it | After step 6, with its own scenery. Until then only test versions show it. **The owner agreed on 2026-12-27.** | After step 5, with trees and stands like those of the first track |
