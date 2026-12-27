@@ -9,7 +9,7 @@ use crate::flags::{banner_of, outing_text, ruling_text};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
-use crate::paint::livery;
+use crate::paint::Paints;
 use crate::places::{same_place, Place};
 use crate::painter::{graphics, Look, Painted, Painter, Seen, Told, Watch};
 use crate::racing::{self, GridPlace, Prepared, RaceOptions, Ring};
@@ -45,7 +45,7 @@ use std::time::{Duration, Instant};
 use store::Store;
 use tb_backend::{Backend, Error, MouseMode, Stats};
 use tb_types::{Aids, CarInfo, Command, Event, PadId, PadKind, Phase, RawInput, Snapshot, Source, DT};
-use view::Ghost;
+use view::{Ghost, Tripod};
 use wire::{content_of, Phase as OnlinePhase};
 
 /// How long the end waits for the settings to be saved, and then for all other files.
@@ -58,6 +58,12 @@ const RECALL_MS: u64 = 500;
 const STAY: u64 = 10;
 /// How many cameras there are.
 const CAMERAS: usize = 4;
+/// For choosing the car and its paint. The car is on the right of the picture, since the page is on the left.
+const BEFORE_THE_CAR: Tripod = Tripod {
+    eye: math::Vec3 { x: 5.8, y: 3.8, z: 1.1 },
+    target: math::Vec3 { x: 0.95, y: -1.2, z: 0.1 },
+    field: 40.0,
+};
 
 /// Another car on its way: first its file is read beside the game, and then the session has to take it.
 enum Reload {
@@ -460,8 +466,18 @@ impl<'a> Game<'a> {
         shown
     }
 
+    /// Which car has which livery, for all that shows one.
+    fn paints(&self, reading: &Reading) -> Paints {
+        // Who only watches has no car among the others.
+        let player = match &self.online {
+            Some(now) => now.place,
+            None => reading.race.filter(|_| !self.is_show).map(|race| race.player),
+        };
+        Paints::new(player, self.settings.present().choice(Setting::Livery))
+    }
+
     /// `lights` are those of the race.
-    fn watch_of_picture(&self, race: Option<&RaceNow>, lights: Lights, length: f64) -> Option<Watch> {
+    fn watch_of_picture(&self, race: Option<&RaceNow>, paints: Paints, lights: Lights, length: f64) -> Option<Watch> {
         let sight = self.sight.as_ref()?;
         let name = self.players.iter().find(|(number, _)| *number == sight.number);
         let name = match name {
@@ -485,6 +501,7 @@ impl<'a> Game<'a> {
                 latest: if sight.is_missing { None } else { Some(sight.latest) },
                 info: &self.info,
                 sectors: &self.sectors,
+                paints,
             }
             .story()
         });
@@ -895,6 +912,11 @@ impl<'a> Game<'a> {
         }
     }
 
+    /// The camera is before the car, which stands beside the page then, until this is called with `false`.
+    pub fn face_car(&mut self, is_faced: bool) {
+        self.painter.viewer().set_tripod(is_faced.then_some(BEFORE_THE_CAR));
+    }
+
     pub fn open_setups(&mut self) {
         self.setups.open(&self.store);
     }
@@ -1013,6 +1035,7 @@ impl<'a> Game<'a> {
         self.painter.style.has_frame_rate = now.is_on(Setting::FrameRate);
         self.painter.has_radar = now.is_on(Setting::Radar);
         self.painter.has_mirror = now.is_on(Setting::Mirror);
+        self.painter.has_gauges = now.choice(Setting::Gauges) == 0;
         self.rumble.set_strength(now.share(Setting::Rumble));
         devices.set_mouse_speed(now.share(Setting::MouseSpeed));
         devices.set_controls(*now.controls());
@@ -1583,6 +1606,7 @@ impl<'a> Game<'a> {
         }
         let has_ghost = self.settings.present().is_on(Setting::Ghost);
         let length = self.painter.track().as_ref().map_or(0.0, |track| track.info().length);
+        let paints = self.paints(reading);
         let standings = &mut self.standings;
         // Who watches sees the race of the car in the picture.
         let followed = self.sight.as_ref().map(|sight| sight.number);
@@ -1590,10 +1614,10 @@ impl<'a> Game<'a> {
         self.painter.set_angle(angle);
         let race_view = reading.race.map(|mut race| {
             race.player = followed.unwrap_or(race.player);
-            standings.look(&race, &reading.latest, &self.others, length, &self.info)
+            standings.look(&race, &reading.latest, &self.others, &paints, length, &self.info)
         });
         let lights = race_view.as_ref().map_or(Lights::None, |view| view.lights);
-        let watch = self.watch_of_picture(reading.race.as_ref(), lights, length);
+        let watch = self.watch_of_picture(reading.race.as_ref(), paints, lights, length);
         let has_display = has_display && !(watch.is_some() && self.watching.extent() == Extent::Nothing);
         let seen = match shown {
             Some(Shown { reading, aids, is_automatic, .. }) if self.has_guest => Seen {
@@ -1606,10 +1630,11 @@ impl<'a> Game<'a> {
                 names: &[],
                 table: None,
                 aids: *aids,
+                followed: None,
                 is_automatic: *is_automatic,
                 force: None,
                 rim: None,
-                livery: None,
+                paints,
                 has_display: true,
                 watch: None,
             },
@@ -1623,10 +1648,11 @@ impl<'a> Game<'a> {
                 names: &self.players,
                 table: self.online.as_ref().and_then(|now| online::table(now, &reading.race)),
                 aids: self.aids(),
+                followed,
                 is_automatic: self.is_automatic() && followed.is_none(),
                 force: self.force(),
                 rim: self.driven_wheel().map(|wheel| wheel.hands.angle),
-                livery: followed.map(livery),
+                paints,
                 has_display,
                 watch,
             },

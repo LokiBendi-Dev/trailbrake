@@ -172,7 +172,13 @@ fn driven(
             outcome = run.take_picture(backend, path).map(|()| Over::End);
         }
         // Also after a failure, which mustn't cost what the player has just set.
-        let body = format!("\nbody: {}, {} meshes of cars", game.painter.body().name(), game.painter.car_meshes());
+        let (livery, has_gauges) = game.painter.shown;
+        let body = format!(
+            "\nbody: {}, {} meshes of cars\nlivery: {livery}, gauges {}",
+            game.painter.body().name(),
+            game.painter.car_meshes(),
+            if has_gauges { "on the screen" } else { "only in the car" }
+        );
         pages.leave_track(&game);
         let left = game.leave();
         kept = left.kept;
@@ -540,6 +546,7 @@ impl Run<'_, '_> {
         let times = (frame_time, self.statistics.frames_per_second());
         // Behind a page, the gauges of a car that waits only disturb.
         let has_display = !self.pages.is_open();
+        self.game.face_car(self.pages.shows_car());
         let mut painted = self.game.paint(reading, shown, has_display, times, size);
         // The display has it only while the car drives.
         if self.pages.is_open() || reading.phase != Phase::Running {

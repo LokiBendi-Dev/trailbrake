@@ -6,6 +6,7 @@ Lengths are in m, x from the centre of mass and z from the ground.
 import numpy as np
 
 from . import surface
+from .paint import Zones
 from .surface import FROM_ABOVE, FROM_AHEAD, FROM_THE_SIDE, Mesh, Outline, clip, joined, rounded, rounded_edge, smooth, spline
 
 # --- The skin -------------------------------------------------------------------------------------------------------
@@ -253,7 +254,9 @@ def lamp_line(whole):
 
 # --- Panels ---------------------------------------------------------------------------------------------------------
 
-STRIPE = (0.050, 0.170)  # From the car's middle to both edges of the left stripe.
+# From the car's middle to both edges of the left stripe, from the mouth over bonnet and boot down to the tail's panel. The
+# skin below these heights stays plain, behind and in front.
+STRIPES, STRIPES_END = ((0.050, 0.170),), (0.60, 0.30)
 SEAM, ROUND = 0.0045, 0.0035  # The width of a shut line, and the radius of the edges beside it.
 
 
@@ -302,7 +305,11 @@ def deeper(mesh, depth):
     return Mesh(mesh.points - mesh.normals * depth, mesh.triangles, mesh.normals)
 
 
-def build(car, add, level=4, share=1.0):
+# The panels get so many of the triangles that they had before the paint had zones, whose cuts add the rest again.
+SHARE = 0.865
+
+
+def build(car, add, level=4, share=SHARE):
     """Adds all of the outside. `add(part, material, mesh, is_mirrored)` takes the left half of what is on both sides.
     `share` scales the numbers of triangles."""
     whole = skin(ROADSTER, lambda points, normals: swell(car, points, normals), level)
@@ -322,18 +329,9 @@ def build(car, add, level=4, share=1.0):
     walls = {"mouth": 0.09, "slot": 0.05, "rear slot": 0.05, "sill": 0.012, "tail panel": 0.014, "diffuser": 0.05, "intake": 0.045, "lamp": 0.045, "cockpit": 0.05,
              "handle": 0.017, "gill": 0.045, "bonnet vent": 0.036}
 
-    def paint(mesh):
-        """With two stripes from the mouth over bonnet and boot down to the tail's panel."""
-        x, y, z = mesh.points[mesh.triangles].mean(axis=1).T
-        # The skin below the mouth and below the panel stays plain.
-        is_top = z > np.where(x > 0, 0.30, 0.60)
-        top, below = (Mesh(mesh.points, mesh.triangles[which], mesh.normals) for which in (is_top, ~is_top))
-        beside, middle = surface.divided(top, top.points[:, 1] - STRIPE[0])
-        outside, stripe = surface.divided(beside, beside.points[:, 1] - STRIPE[1])
-        for material, part in (("stripe", stripe), ("paint", joined([below, middle, outside]))):
-            if len(part.triangles):
-                add("body", material, part)
-
+    # The low band falls towards the nose, where it meets the stripes' ends. Else they would stick into it.
+    zones = Zones(car, STRIPES, STRIPES_END, 0.342, 0.50, -0.02)
+    paint = lambda mesh: zones.add(add, mesh)
     for name in ("body", "bonnet", "boot", "door"):
         paint(panels.pieces[name])
         mesh = panels.pieces[name]

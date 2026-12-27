@@ -37,6 +37,17 @@ Noted on 2026-12-27. The display shows live values, but nothing shows a whole la
 - **The kept laps have what the first page needs:** 50 times a second they hold what the display shows ([M2-TIME-TRIAL.md](M2-TIME-TRIAL.md)), and they survive changes of the physics. A recording gives every channel, since it drives again, but only with the same physics and track file.
 - **Live data for other programs,** such as SimHub, dashboards and motion rigs, would be a piece of its own.
 
+## The hour after sunset, with headlamps that light the road
+
+Tried on 2026-12-27 with throwaway shaders, and put off by the owner. [GT3-EXTRAS.md](GT3-EXTRAS.md), section 2, has the measurements. By day nobody would see the light of the lamps, so it needs another time of day.
+
+- **It would draw faster than the afternoon,** 1.61 ms instead of 2.25 at the slowest view, and 1.74 with the lamps' light. That is only so if the shader leaves out the sun by a branch. The shadow maps, about 0.5 ms, could go too.
+- **A "Time of day" on the start page,** afternoon or after sunset, and the lamps' light goes with it. Everybody could choose their own, also online, since the physics doesn't know it.
+- **What it needs:** a second set of numbers in `light.rs`; a second mesh for hills and forests in `sky.rs`, which has the afternoon's colours; two lamps in `Light` in `types`, with their places from the car's model; and tail lamps that glow weakly.
+- **Only the lamps of the car in the picture light the road.** Those of four cars took 0.6 ms more. Without shadows of their own, their light goes through cars and fences.
+- **In one trial, faint rings showed in the lamps' light,** where the picture is darkest.
+- **A deep night is much more work:** lamps along the track, lit pits and stands, light of all cars, glare, and a picture that adapts to the dark.
+
 ## A road that isn't perfectly smooth
 
 Noted on 2026-12-23, with the kerbs of M2. Kerbs have ribs now, and the rest of the road is as smooth as glass. The same means could give it small bumps: a shape in the track file, already smoothed as a tyre's footprint does it, that the wheels feel and the body doesn't.

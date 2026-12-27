@@ -6,6 +6,7 @@ use tb_types::{AidsReport, AxleInfo, Body, ControlInput, Quality, Ribs, SurfaceK
 use super::pose::blend_snapshots;
 use super::*;
 
+mod dash;
 mod ghost;
 mod light;
 mod mirror;
@@ -158,7 +159,7 @@ fn moved(snapshot: &Snapshot, by: Vec3) -> Snapshot {
 fn mesh_of(part: Part) -> Mesh {
     match part {
         Part::Body => BODY_MESH,
-        Part::Livery => LIVERY,
+        Part::Livery(_) => LIVERY,
         Part::Cabin => CABIN,
         Part::Driver => DRIVER,
         Part::DriverLivery => DRIVER_LIVERY,
@@ -172,8 +173,8 @@ fn mesh_of(part: Part) -> Mesh {
 }
 
 fn meshes_of(car: &CarInfo) -> CarShapes<Mesh> {
-    let CarShapes { pieces, places, livery } = generated(car);
-    CarShapes { pieces: pieces.iter().map(|(part, _)| (*part, mesh_of(*part))).collect(), places, livery }
+    let CarShapes { pieces, places } = generated(car);
+    CarShapes { pieces: pieces.iter().map(|(part, _)| (*part, mesh_of(*part))).collect(), places }
 }
 
 fn viewer_of(car: &CarInfo) -> Viewer {
@@ -193,7 +194,7 @@ fn shape_of(car: &CarInfo, wanted: Part) -> Shape {
 /// The body with its paint, for its vertices only.
 fn outside_of(car: &CarInfo) -> Shape {
     let mut body = shape_of(car, Part::Body);
-    body.vertices.extend(shape_of(car, Part::Livery).vertices);
+    body.vertices.extend(shape_of(car, Part::Livery(0)).vertices);
     body
 }
 

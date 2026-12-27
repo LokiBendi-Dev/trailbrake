@@ -1,13 +1,14 @@
 //! What is on the screen while driving. Numbers here are units of the design: see `Grid`.
 
 use super::lamps;
+use super::revs::Revs;
 use canvas::fixed;
 use super::tyre::{self, Grip, Warmth};
 use super::{Force, Hud};
 use canvas::{faded, Align, Area, Canvas, Colour, Grid, DIAL_INNER};
 pub(super) use canvas::{AMBER, CORNER, DARK, GREEN, INK, PANEL, QUIET, TRACK};
 use math::clamp_finite;
-use tb_types::{Snapshot, SurfaceKind, GRAVITY, KMH_PER_M_S, RPM_PER_RAD_S};
+use tb_types::{AxleInfo, Snapshot, SurfaceKind, Wheel, GRAVITY, KMH_PER_M_S, RPM_PER_RAD_S};
 
 /// Linear, and only for what is worse than amber says.
 pub(super) const RED: Colour = [1.0, 0.07, 0.04, 1.0];
@@ -51,7 +52,7 @@ const FULL_SLIP: f64 = 2.0;
 const LITTLE_TREAD: f64 = 0.2;
 
 /// A share of a bar: 0 if the value isn't finite.
-fn share(value: f64) -> f64 {
+pub(super) fn share(value: f64) -> f64 {
     clamp_finite(value, 0.0, 1.0)
 }
 
@@ -76,16 +77,18 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, hud: &Hud, snapshot: &Snapshot, scal
     g_meter(canvas, &left, snapshot);
 }
 
-fn is_at_limiter(hud: &Hud, snapshot: &Snapshot) -> bool {
-    // The engine hangs about the limit, so a little less counts too, or the colour would flicker.
-    RPM_PER_RAD_S * snapshot.engine_speed >= 0.995 * hud.revs.limit
+/// Of the engine's speed: white, amber from where to shift up, and red at the limiter.
+pub(super) fn rev_colour(revs: &Revs, snapshot: &Snapshot) -> Colour {
+    if revs.is_at_limiter(snapshot) {
+        RED
+    } else if revs.wants_shift(snapshot) {
+        AMBER
+    } else {
+        INK
+    }
 }
 
-fn wants_shift(hud: &Hud, snapshot: &Snapshot) -> bool {
-    hud.revs.wants_shift(snapshot)
-}
-
-/// The fill is white, amber from where to shift up, and red at the limiter. It is dim below idle speed.
+/// The fill is dim below idle speed.
 fn rev_bar(canvas: &mut Canvas<'_>, grid: &Grid, hud: &Hud, snapshot: &Snapshot) {
     let (x, y, width, height) = (PAD, PAD, PANEL_WIDTH - 2.0 * PAD, 14.0);
     let revs = &hud.revs;
@@ -94,13 +97,7 @@ fn rev_bar(canvas: &mut Canvas<'_>, grid: &Grid, hud: &Hud, snapshot: &Snapshot)
     canvas.fill(grid.area(x, y, limit, height), TRACK);
     canvas.fill(grid.area(x + limit, y, width - limit, height), faded(RED, 0.45));
 
-    let colour = if is_at_limiter(hud, snapshot) {
-        RED
-    } else if wants_shift(hud, snapshot) {
-        AMBER
-    } else {
-        INK
-    };
+    let colour = rev_colour(revs, snapshot);
     let rpm = RPM_PER_RAD_S * snapshot.engine_speed;
     let now = at(rpm);
     let idle = at(revs.idle).min(now);
@@ -131,9 +128,10 @@ fn rev_bar(canvas: &mut Canvas<'_>, grid: &Grid, hud: &Hud, snapshot: &Snapshot)
 /// The gear in, or during a shift the one to come, which is dim until it is in.
 fn gear(canvas: &mut Canvas<'_>, grid: &Grid, hud: &Hud, snapshot: &Snapshot) {
     let place = grid.area(PAD, 70.0, SPEED, SPEED);
-    let (back, front) = if is_at_limiter(hud, snapshot) && wants_shift(hud, snapshot) {
+    let wants_shift = hud.revs.wants_shift(snapshot);
+    let (back, front) = if hud.revs.is_at_limiter(snapshot) && wants_shift {
         (RED, INK)
-    } else if wants_shift(hud, snapshot) {
+    } else if wants_shift {
         (AMBER, DARK)
     } else if snapshot.next_gear != snapshot.gear {
         (TRACK, QUIET)
@@ -159,11 +157,16 @@ pub(super) fn gear_name(gear: i32) -> String {
     }
 }
 
-fn speed(canvas: &mut Canvas<'_>, grid: &Grid, snapshot: &Snapshot, is_mph: bool) {
+/// The number and its unit.
+pub(super) fn speed_text(snapshot: &Snapshot, is_mph: bool) -> (String, &'static str) {
     let (unit, name) = if is_mph { (KMH_PER_M_S / KM_PER_MILE, "mph") } else { (KMH_PER_M_S, "km/h") };
-    let speed = unit * snapshot.body.velocity.length();
+    (fixed(unit * snapshot.body.velocity.length(), 0, 999.0), name)
+}
+
+fn speed(canvas: &mut Canvas<'_>, grid: &Grid, snapshot: &Snapshot, is_mph: bool) {
+    let (speed, name) = speed_text(snapshot, is_mph);
     let baseline = grid.down(70.0 + SPEED);
-    canvas.text(grid.across(268.0), baseline, Align::Right, grid.scale * SPEED, &fixed(speed, 0, 999.0), INK);
+    canvas.text(grid.across(268.0), baseline, Align::Right, grid.scale * SPEED, &speed, INK);
     canvas.text(grid.across(272.0), baseline, Align::Left, grid.scale * LABEL, name, QUIET);
 }
 
@@ -198,6 +201,16 @@ fn push(canvas: &mut Canvas<'_>, grid: &Grid, force: &Force) {
     canvas.fill(grid.area(PAD, y, 2.0 * half, height), TRACK);
     let (left, right) = (half * share(force.share), half * share(-force.share));
     canvas.fill(grid.area(middle - left, y, left + right, height), if force.is_at_limit { RED } else { AMBER });
+}
+
+/// A tyre's temperature, and the colour that says whether that is right.
+pub(super) fn temperature(wheel: &Wheel, axle: &AxleInfo) -> (String, Colour) {
+    let colour = match tyre::warmth(wheel, axle) {
+        Warmth::Cold => BLUE,
+        Warmth::Right => INK,
+        Warmth::Hot => AMBER,
+    };
+    (fixed(wheel.tread_temperature, 0, 999.0), colour)
 }
 
 /// Seen from above, so the front wheels are at the top. Each picture fills with the load, and a thin line across it is
@@ -263,12 +276,7 @@ fn tyres(canvas: &mut Canvas<'_>, grid: &Grid, hud: &Hud, snapshot: &Snapshot) {
 
         let (x, align) = if is_left { (66.0, Align::Right) } else { (168.0, Align::Left) };
         let x = grid.across(x);
-        let warmth = match tyre::warmth(wheel, axle) {
-            Warmth::Cold => BLUE,
-            Warmth::Right => INK,
-            Warmth::Hot => AMBER,
-        };
-        let degrees = fixed(wheel.tread_temperature, 0, 999.0);
+        let (degrees, warmth) = temperature(wheel, axle);
         canvas.text(x, grid.down(y + 0.5 * height), align, grid.scale * VALUE, &degrees, warmth);
         canvas.text(x, grid.down(y + 0.5 * height + 18.0), align, grid.scale * LABEL, word, colour);
         canvas.text(x, grid.down(y + 0.5 * height - 21.0), align, grid.scale * LABEL, below, QUIET);

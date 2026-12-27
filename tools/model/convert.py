@@ -26,15 +26,15 @@ TOP = Path(__file__).resolve().parents[2]
 # --- How it looks: the game's material and a linear colour for each material of the glTF file ---------------------------
 # From game/view/src/all/{body,wheel,cabin}.rs, whose names are behind the lines. The others are the model's own.
 LOOKS = {
-    "paint": ("Livery", (0.78, 0.245, 0.007)),  # PAINT
-    "stripe": ("Paint", (0.016, 0.016, 0.018)),  # STRIPE
+    # The game colours each zone of the paint itself.
+    **{zone: (f"Zone {i}", (1.0, 1.0, 1.0)) for i, zone in enumerate(fit.ZONES)},
     "dark plastic": ("Plastic", (0.030, 0.030, 0.034)),  # DARK
     "alloy": ("Metal", (0.42, 0.43, 0.46)),  # METAL
     "rubber": ("Rubber", (0.030, 0.030, 0.033)),  # TYRE
     "brake disc": ("Metal", (0.30, 0.29, 0.28)),  # DISC
     "caliper": ("Paint", (0.70, 0.03, 0.02)),  # CALIPER
     "glass": ("Glass", (0.10, 0.12, 0.12)),  # GLASS
-    "lamp": ("Paint", (0.55, 0.60, 0.66)),  # LAMP_GLASS
+    "lamp": ("Glow", (2.4, 2.5, 2.6)),  # The headlamps shine, always and in every car.
     "brake lamp": ("Paint", (0.42, 0.012, 0.010)),  # REAR_LAMP, while not braking
     "mirror": ("Metal", (0.75, 0.78, 0.80)),
     "cloth": ("Plain", (0.085, 0.080, 0.080)),
@@ -53,9 +53,9 @@ LOOKS = {
 
 # --- The format, as in game/model/src/all.rs ----------------------------------------------------------------------------
 MAGIC = b"TBCM"
-VERSION = 2
-# The file's own numbers, which the reader turns into the game's. Livery is the paint that each car has in its own colour.
-MATERIALS = {"Plain": 0, "Glow": 1, "Paint": 2, "Plastic": 3, "Rubber": 4, "Metal": 5, "Glass": 6, "Steel": 7, "Livery": 8}
+VERSION = 3
+# The file's own numbers, which the reader turns into the game's. The zones are the paint, which each car has in its own colours.
+MATERIALS = {"Plain": 0, "Glow": 1, "Paint": 2, "Plastic": 3, "Rubber": 4, "Metal": 5, "Glass": 6, "Steel": 7, **{f"Zone {i}": 8 + i for i in range(len(fit.ZONES))}}
 # The cars with a roof, as in assets/cars/modelling/dimensions.py. All others are open.
 CLOSED = ("gt3", "touring")
 # The reader refuses more.
@@ -70,6 +70,7 @@ def encode(nodes):
         tyre = nodes[f"tyre_{end}"]
         places += [*tyre.place, *fit.size(tyre)]
     places += [*nodes["driver_eye"].place, *nodes["bonnet_camera"].place, *axis.place, *axis.axes[0]]
+    shown = display(nodes)
     table, vertices, indices = [], [], []
     for number, name in enumerate(gltf.PARTS):
         pieces = nodes[name].pieces
@@ -82,9 +83,26 @@ def encode(nodes):
             indices += [struct.pack("<3I", *triangle) for triangle in piece.triangles]
     refuse_if(len(vertices) > MOST_VERTICES or 3 * len(indices) > MOST_INDICES, "the model has too many vertices or triangles")
     head = MAGIC + struct.pack("<HII22f", VERSION, len(vertices), 3 * len(indices), *places)
+    head += struct.pack("<B", shown is not None) + struct.pack(f"<{len(shown or ())}f", *(shown or ()))
     data = b"".join([head, *table, *vertices, *indices])
     refuse_if(len(data) > MOST_BYTES, "the model has too many bytes")
     return data
+
+
+def display(nodes):
+    """Its middle, the ways to the driver's right and up, and half its width and height. None if the car has no display."""
+    if "display" not in nodes:
+        return None
+    middle, (out, right, up) = nodes["display"].place, nodes["display"].axes
+    refuse_if(gltf.dot(gltf.cross(out, right), up) < 0.99999, "the display's axes aren't at right angles")
+    # The game refuses twice as much.
+    refuse_if(abs(gltf.dot(right, up)) > 0.0005, "the display's edges aren't at right angles")
+    refuse_if(gltf.dot(out, gltf.minus(nodes["driver_eye"].place, middle)) <= 0, "the display looks away from the driver")
+    corner = gltf.minus(nodes["display_corner"].place, middle)
+    refuse_if(abs(gltf.dot(corner, out)) > 0.0001, "the display's corner isn't in its plane")
+    half = gltf.dot(corner, right), gltf.dot(corner, up)
+    refuse_if(min(half) < 0.01, "the display has no size, or its corner isn't the upper right one")
+    return [*middle, *right, *up, *half]
 
 
 def agree(nodes):
@@ -92,6 +110,12 @@ def agree(nodes):
     for name, node in nodes.items():
         for piece in node.pieces:
             refuse_if((piece.material == "glass") != (name == "glass"), f"`{name}` has the material `{piece.material}`")
+            is_right = name in ("body", "cabin") or name == "driver" and piece.material == fit.ZONES[0]
+            refuse_if(piece.material in fit.ZONES and not is_right, f"`{name}` has paint of the zone `{piece.material}`")
+        refuse_if(all(piece.material in fit.ZONES for piece in node.pieces) and node.pieces, f"`{name}` is nothing but paint")
+    zones = {piece.material for name in ("body", "cabin") for piece in nodes[name].pieces}
+    for zone in fit.ZONES:
+        refuse_if(zone not in zones, f"nothing has paint of the zone `{zone}`")
     centres = [("steering_wheel", "steering_axis")]
     centres += [(f"{part}_{end}", f"tyre_{end}") for part in ("rim", "caliper") for end in ("front", "rear")]
     for own, other in centres:

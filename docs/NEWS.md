@@ -2,14 +2,29 @@
 
 Each release has a section here, the newest first, written for the people who test the game. `tools/publish` posts the top one to the Discord channel for releases, and stops if it is still the one of the last release.
 
-## A second car, and best times begin again
+## A display in the car, and your own paint
 
-- **A GT3 car.** Choose it at the top of the start screen. It has slicks, a V8 and a wing that presses it down harder the faster it goes. Laps, the ghost and setups are kept for each car. The computer's drivers race you in the same car, whichever you choose. A server can have it too: with `car = gt3` in `server.txt`, everybody drives it, and your game changes to it by itself when you join. It has a body, a cockpit and a sound of its own.
-- **A track that looks real.** Forests, grass and gravel, worn asphalt with rubber where everybody brakes, guard rails, fences, tyre walls, people on the stands and boards of brands that don't exist. The road, the walls and the grip are as before. The download is larger for it. If the game is slow now, choose the low quality under Settings, Display: it has simpler trees and no bushes.
-- **Your best times begin again,** since the car drives a little differently: ABS and traction control now follow it better when it brakes hard. Your old laps stay in the list, and the best of them is your ghost until there is a new one.
-- **ABS no longer lets go of the brakes** when you come off the pedal for a moment and press it again. For a second or more, the car then hardly braked, and from high speed it needed 15 m more, and sometimes twice that. The computer's drivers had the same trouble.
-- **The computer's drivers take more care around you.** They brake earlier when you brake or stand in the way, and give you room when you come back onto the road. In return, they pass you less often when you defend.
-- Drives and races recorded with an older version can't be played any more. Everybody needs the new version, servers too.
+- **The display in the GT3 and the touring car works.** It shows gear, speed, shift lights, lap times, tyres, ABS and traction control, and in a race your place and the gap to the car ahead. If that is enough for you, hide the gauges on the screen: Settings, Display, "Gauges in the cockpit".
+- **Choose the paint of your car** from 13 liveries, on the start screen below the car. In a race no two cars have the same. On a server, only you see your choice for now.
+- **See your car from the front** on the start screen while you choose it or its paint.
+- **The lamps of all cars shine.** They don't light the road, since it is always day.
+
+I'd like to know: can you read the display while you drive, and which liveries do you like or not?
+
+## Two new cars, and a track that looks real
+
+- **A GT3 car,** on slicks, with a V8 and a wing that presses it down harder the faster it goes. The computer's drivers race you in the same car. A server can have it too, with `car = gt3` in `server.txt`.
+- **A touring car,** whose front wheels do the driving. It isn't finished: in races your opponents drive roadsters for now, and its best times may begin again later.
+- **Choose the car** at the top of the start screen. Laps, the ghost and setups are kept for each one.
+- **A track that looks real,** with forests, gravel, worn asphalt, guard rails and people on the stands. If the game is slow now, choose the low quality under Settings, Display.
+- **Flags and warnings** when you race the computer: yellow and blue flags, the wrong way, "Off the track", and how much time you gained off the road. There are no penalties yet.
+- **ABS no longer lets go of the brakes** when you come off the pedal for a moment and press it again.
+- **The computer's drivers take more care around you.** They brake earlier when you brake or stand in the way. In return, they pass you less often when you defend.
+- **Your best times begin again,** since the car brakes a little differently. Your old laps stay in the list, and the best of them is your ghost until there is a new one.
+- **Known:** if you don't start in a race, the car behind you stays there too.
+- Everybody needs the new version, servers too. Drives and races recorded with an older version can't be played any more.
+
+I'd like to know: how do the new cars feel, are the warnings fair, and are the opponents too tame now when you defend?
 
 ## A mirror, a radar, and the computer fills the grid on a server
 

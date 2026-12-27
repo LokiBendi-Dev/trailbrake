@@ -1,7 +1,7 @@
 //! From how a race is to what viewers are told of it: `caption::Story`, from a race on this computer or on a server.
 
 use crate::online;
-use crate::paint::livery;
+use crate::paint::Paints;
 use caption::{Driven, Gap, Line, Part, Rank, Sector, State, Story};
 use hud::Lights;
 use moment::{Car, Gaps, Moment};
@@ -35,6 +35,7 @@ pub struct Facts<'a> {
     /// Of every car.
     pub info: &'a CarInfo,
     pub sectors: &'a Sectors,
+    pub paints: Paints,
 }
 
 impl Facts<'_> {
@@ -94,7 +95,7 @@ impl Facts<'_> {
         Line {
             number,
             name: known.map_or(format!("Driver {}", number.saturating_add(1)), |(_, name)| name.clone()),
-            colour: livery(number),
+            colour: self.paints.colour(number),
             state: if car.is_some_and(Car::is_off) { State::Off } else { State::Driving },
             to_leader: None,
             to_ahead: None,
@@ -378,6 +379,7 @@ mod tests {
             latest,
             info: &info,
             sectors: &sectors,
+            paints: Paints::new(None, 0),
         }
         .story()
     }

@@ -19,6 +19,8 @@ type Seen = Option<(u64, u64)>;
 
 pub(super) struct Lamps {
     aids: Aids,
+    /// Whose car the lamps are for: somebody else's by its number, or the driver's own.
+    other: Option<usize>,
     abs: Seen,
     traction_control: Seen,
 }
@@ -32,11 +34,19 @@ pub(super) enum Lamp {
 
 impl Lamps {
     pub(super) fn new() -> Lamps {
-        Lamps { aids: Aids::NONE, abs: None, traction_control: None }
+        Lamps { aids: Aids::NONE, other: None, abs: None, traction_control: None }
     }
 
-    /// Once a frame.
+    /// What the aids of another car did doesn't count for this one, also if both are in the same tick.
+    pub(super) fn set_other(&mut self, other: Option<usize>) {
+        if self.other != other {
+            *self = Lamps { other, ..Lamps::new() };
+        }
+    }
+
+    /// Once a frame. `aids` are the driver's own, which count only in their own car.
     pub(super) fn set(&mut self, aids: Aids, snapshot: &Snapshot) {
+        let aids = if self.other.is_some() { snapshot.control.aids } else { aids };
         let (control, report) = (&snapshot.control, &snapshot.aids);
         let now = Some((snapshot.epoch, snapshot.tick));
         if report.brakes.iter().any(|cap| *cap < control.brake - HELD) {

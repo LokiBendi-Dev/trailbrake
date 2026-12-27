@@ -91,30 +91,42 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, view: &RaceView, times: Option<&LapT
     }
 }
 
+/// The place, and of how many cars.
+pub(super) fn place(view: &RaceView) -> (String, String) {
+    (format!("{}", view.place.min(99)), format!("/{}", view.cars.min(99)))
+}
+
+pub(super) fn lap(view: &RaceView) -> (String, Colour) {
+    if view.has_finished { (String::from("FINISHED"), GREEN) } else { (format!("{}/{}", view.lap.min(99), view.laps.min(99)), INK) }
+}
+
+/// To the car ahead or behind, or a dash if there is none.
+pub(super) fn gap(gap: Option<f64>) -> (String, Colour) {
+    let text = gap.map_or(String::from("-"), |gap| fixed(gap, 1, GREATEST));
+    let colour = if text.starts_with('-') { QUIET } else { INK };
+    (text, colour)
+}
+
 fn panel(canvas: &mut Canvas<'_>, view: &RaceView, times: Option<&LapTimes>, scale: f64) {
     let grid = Grid { x: scale * MARGIN, y: scale * MARGIN, scale };
     canvas.panel(grid.area(0.0, 0.0, laps::WIDTH, HEIGHT), scale * CORNER, PANEL);
     let (left, right) = (grid.across(PAD), grid.across(laps::WIDTH - PAD));
     canvas.text(left, grid.down(33.0), Align::Left, scale * LABEL, "PLACE", QUIET);
-    let place = format!("{}", view.place.min(99));
+    let (place, cars) = place(view);
     canvas.text(left, grid.down(92.0), Align::Left, scale * PLACE, &place, INK);
     let beside = left + canvas.measure(&place, scale * PLACE) + scale * 6.0;
-    canvas.text(beside, grid.down(92.0), Align::Left, scale * OF, &format!("/{}", view.cars.min(99)), QUIET);
-    if view.has_finished {
-        canvas.text(right, grid.down(92.0), Align::Right, scale * OF, "FINISHED", GREEN);
-    } else {
+    canvas.text(beside, grid.down(92.0), Align::Left, scale * OF, &cars, QUIET);
+    if !view.has_finished {
         canvas.text(right, grid.down(33.0), Align::Right, scale * LABEL, "LAP", QUIET);
-        let lap = format!("{}/{}", view.lap.min(99), view.laps.min(99));
-        canvas.text(right, grid.down(92.0), Align::Right, scale * LAP, &lap, INK);
     }
-    let gap = |gap: Option<f64>| gap.map_or(String::from("-"), |gap| fixed(gap, 1, GREATEST));
+    let (lap, colour) = lap(view);
+    canvas.text(right, grid.down(92.0), Align::Right, scale * if view.has_finished { OF } else { LAP }, &lap, colour);
     let last = match times.and_then(|times| times.last) {
-        Some(lap) => clock(lap.ticks),
-        None => String::from(NO_TIME),
+        Some(lap) => (clock(lap.ticks), INK),
+        None => (String::from(NO_TIME), QUIET),
     };
-    for (y, name, text) in [(125.0, "AHEAD", gap(view.ahead)), (150.0, "BEHIND", gap(view.behind)), (175.0, "LAST LAP", last)] {
+    for (y, name, (text, colour)) in [(125.0, "AHEAD", gap(view.ahead)), (150.0, "BEHIND", gap(view.behind)), (175.0, "LAST LAP", last)] {
         let baseline = grid.down(y);
-        let colour = if text.starts_with('-') { QUIET } else { INK };
         canvas.text(left, baseline, Align::Left, scale * LABEL, name, QUIET);
         canvas.text(right, baseline, Align::Right, scale * ROW, &text, colour);
     }

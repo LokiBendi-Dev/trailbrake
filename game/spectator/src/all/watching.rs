@@ -790,8 +790,8 @@ mod tests {
 
     fn viewer() -> Viewer {
         let info = info();
-        let CarShapes { pieces, places, livery } = view::generated(&info);
-        let meshes = CarShapes { pieces: pieces.iter().map(|(part, _)| (*part, Mesh(1))).collect(), places, livery };
+        let CarShapes { pieces, places } = view::generated(&info);
+        let meshes = CarShapes { pieces: pieces.iter().map(|(part, _)| (*part, Mesh(1))).collect(), places };
         let world = World { ground: Mesh(1), cone: Mesh(2), sky: Mesh(3), land: Mesh(4) };
         Viewer::new(&info, meshes, world)
     }
@@ -838,7 +838,7 @@ mod tests {
                         previous: car.previous,
                         latest: car.latest,
                         solid: 1.0,
-                        livery: [1.0; 3],
+                        livery: view::usual(),
                     }));
                     viewer.set_shot(sight.shot);
                     let picture = viewer.look_on(&track, &sight.previous, &sight.latest, 1.0, FRAME, SIZE);
