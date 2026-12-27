@@ -76,8 +76,6 @@ pub fn parse(text: &str) -> Result<ServerFile, TextError> {
             race_laps,
             has_contact,
             has_rules,
-            // Whether that is fair to honest players isn't decided yet.
-            drops_stalled: false,
             opponents: has_opponents.then_some(strength),
             most_casters,
             caster_code,
@@ -97,7 +95,7 @@ mod tests {
         assert_eq!((shipped.port, shipped.track.as_str(), shipped.car.as_str()), (47800, "falkenbruch.track", "roadster"));
         assert_eq!((shipped.host.most_players, shipped.host.most_per_address), (12, 4));
         assert_eq!((shipped.host.practice_minutes, shipped.host.race_laps, shipped.host.has_contact), (10, 5, true));
-        assert_eq!((shipped.host.has_rules, shipped.host.drops_stalled, shipped.host.opponents), (true, false, None));
+        assert_eq!((shipped.host.has_rules, shipped.host.opponents), (true, None));
         assert_eq!((shipped.host.most_casters, shipped.host.caster_code), (2, None));
     }
 

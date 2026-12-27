@@ -57,10 +57,6 @@ pub struct Settings {
     /// Whether races have a judge, who shows flags, makes cars see-through that nobody should run into, and says who gained
     /// time off the road.
     pub has_rules: bool,
-    /// With the rules on: from the third time in a race that a player's inputs stay out, the car is off the road until they
-    /// come again. While they stay out nobody can touch it, so somebody could do that on purpose. `server.txt` doesn't
-    /// have it, since honest players with a bad connection lose time by it too.
-    pub drops_stalled: bool,
     /// The strength from 0 to 100 of the computer's drivers, who take the places in a race that no player has, up to
     /// `most_players`. `None` is a race of people alone. It needs a `circuit` in the `World`.
     pub opponents: Option<f64>,

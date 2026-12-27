@@ -141,25 +141,6 @@ fn a_stalled_player_is_see_through() {
     assert!(stalls(&net) == [1, 2] && net.drives(1));
 }
 
-/// Whoever does it often has nothing of it, if the server's owner wants that.
-#[test]
-fn from_the_third_stall_on_the_car_is_off_the_road() {
-    for drops_stalled in [true, false] {
-        let mut net = started(Net::new(Settings { drops_stalled, ..three_laps() }), CALM);
-        net.run(2 * SECOND);
-        for count in 1..=4 {
-            net.seats[1].is_mute = true;
-            net.run(600);
-            let is_there = field(&net).runners()[1].is_on_road();
-            assert!(is_there == (count < 3 || !drops_stalled) && stalls(&net).len() == count, "{count}");
-            net.seats[1].is_mute = false;
-            net.run_until(8 * SECOND, |net| net.drives(1) && field(net).runners()[1].is_on_road());
-            net.run(3 * SECOND);
-            assert!(net.went(1) > 0.002);
-        }
-    }
-}
-
 /// Neither stalls nor rulings do. And a car that is see-through at the end stays so while somebody may be inside it.
 #[test]
 fn nothing_goes_over_into_the_next_race() {

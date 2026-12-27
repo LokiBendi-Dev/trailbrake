@@ -29,8 +29,6 @@ const COUNTDOWN: u64 = 10_000;
 const RESULTS: u64 = 30_000;
 const MOST_FOR_A_LAP: u64 = 300_000;
 const MINUTE: u64 = 60_000;
-/// So often in a race a player's inputs may stay out, if `Settings::drops_stalled`.
-const FREE_STALLS: u32 = 2;
 /// In microseconds: without a packet for so long, a connection counts as gone, and a place in a race is given up.
 pub(super) const SILENCE: u64 = 5_000_000;
 const PATIENCE: u64 = 60_000_000;
@@ -249,11 +247,9 @@ impl Host {
                         player.stalls += 1;
                         self.notes.push(Note::Stall { name: player.name.clone(), count: player.stalls });
                     }
-                    // Off the road it only goes on until inputs come again.
-                    player.has_stalled = is_stall || (player.has_stalled && taken.is_unsteered);
+                    player.has_stalled = is_stall;
                     if taken.is_unsteered && order.wish == race::Wish::None {
-                        let is_dropped = self.settings.drops_stalled && player.has_stalled && player.stalls > FREE_STALLS;
-                        order.wish = if is_dropped { race::Wish::Away } else { race::Wish::Unsteered };
+                        order.wish = race::Wish::Unsteered;
                     }
                 }
             }

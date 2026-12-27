@@ -62,7 +62,6 @@ fn settings() -> Settings {
         race_laps: 1,
         has_contact: true,
         has_rules: true,
-        drops_stalled: false,
         opponents: None,
         most_casters: 2,
         caster_code: None,

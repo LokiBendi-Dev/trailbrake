@@ -347,7 +347,7 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 | Stops on the road for 5.2 s once | 1.8 s | 0, and 0.6 lost | 10.9 |
 | Lets the connection stall for 0.3 s behind others, 4.2 times in a race, and drives through them | 11.8 s | 3.6 | **3.3** |
 
-Each stall of 0.3 s is worth about 3 s without contact, since the car only gets solid again once there is room. Nothing alone in the game can stall, so it matters from step 5 on. A stall of an honest player must stay harmless for others, so the way out isn't to leave the car solid. **Proposed for step 5:** from the third stall of a race on, the car is off the road at once and then put back, as today after 5 s. That costs more than it wins. Step 5 has tried it, and proposes to leave it off: see "What step 5 found".
+Each stall of 0.3 s is worth about 3 s without contact, since the car only gets solid again once there is room. Nothing alone in the game can stall, so it matters from step 5 on. A stall of an honest player must stay harmless for others, so the way out isn't to leave the car solid. **Proposed for step 5:** from the third stall of a race on, the car is off the road at once and then put back, as today after 5 s. That costs more than it wins. Step 5 has tried it, and it was dropped: see "What step 5 found".
 
 - **Recordings stay as they are.** They have no mark for a race with rules, and a stall isn't written down. A race with rules can be recorded, but doesn't play back. Nothing does that today, and step 4 adds the mark for the rules. A stall needs none, since only races alone are recorded.
 - **Planted mistakes:** 11 of 12 in the race were noticed by its tests. The twelfth was that a car at a wall isn't reported to the judge, which only counts for who drove into whom.
@@ -418,7 +418,7 @@ What changed since the plan:
 | The board has the last 4 rulings, with names | Each player's own row has their last one | Only time gained is told, and only to the player whom it is about. It is shorter, and names nobody. If contact ever gets a message, that needs more. |
 | Flags in the news | "Off the track" as well | It came with step 4b |
 | A line in the log for each ruling | One for each stretch off the road | One can't check a judge by its rulings alone |
-| From the third stall on, the car is off the road | It can, but no server does it: `Settings::drops_stalled` in `net/host` is off, and `server.txt` has no word for it | It takes time from a player. See below. |
+| From the third stall on, the car is off the road | Nothing. The server's log counts each player's stalls. | It was built and measured, and taken out again. See below. |
 
 **What counts as a stall:** after 250 ms without an input, nobody steers the car, and it becomes see-through. That is one stall, however long it lasts. After the start and after being put back, the first input may take 2 s before that counts, since it has to go there and back first.
 
@@ -447,7 +447,7 @@ These connections are made up, and nobody has measured the players' real ones. T
 | Honest, and stalls for 0.3 s every 20 s, wherever it is | 12.5 | 0.6 | 5.7 |
 | The same, off the road from the third one on | 15.3 | 0.2 | **12.0, always last** |
 
-**Proposed: leave the rule off.** It ruins the race of an honest player with a bad connection, and doesn't stop a cheat, since two free stalls win as much as five. A stall costs an honest player nothing today. Faked ones show in the log, by name. 12 races are few, but the differences that matter here are large. Whether the code for it goes out again is open.
+**Decided on 2026-12-27: there is no such rule,** and its code is gone, so `races stalls` no longer has the two rows with it. It ruins the race of an honest player with a bad connection, and doesn't stop a cheat, since two free stalls win as much as five. A stall costs an honest player nothing. Faked ones show in the log, by name. If an evening on a server shows that something is needed, another rule gets designed from these numbers. 12 races are few, but the differences that matter here are large.
 
 **Found by the review of an agent that hadn't worked on it:** at the end of a race, a see-through car got solid in the same tick, also with another car inside it. Now it waits for room, as in practice. Two more things stay as they are:
 
@@ -465,7 +465,7 @@ These connections are made up, and nobody has measured the players' real ones. T
 | `races judge --few` in `ci.sh`: 10 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps. The two that 4c added are 2 s of work. |
 | `races judge`, by hand: all 232 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | `races clean`, by hand: whole races, whose clean stretches are judged as if they had been off the road | A reference or a limit that blames clean drivers, after a change of cars, drivers or numbers | 1 to 2 minutes for 8 races |
-| Seven tests in `net/host` with real guests on the made-up net, where one packet in five gets lost | A ruling or a flag that doesn't arrive or goes to somebody else, a car that others don't see through, `rules = off` that is ignored, a reference that is missing, stalls that are counted wrongly, and anything of a race that goes over into the next one | About 40 s of work in all, spread over the 12 parts of that test, so a few seconds more in `ci.sh`. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
+| Six tests in `net/host` with real guests on the made-up net, where one packet in five gets lost | A ruling or a flag that doesn't arrive or goes to somebody else, a car that others don't see through, `rules = off` that is ignored, a reference that is missing, stalls that are counted wrongly, and anything of a race that goes over into the next one | About 35 s of work in all, spread over the 12 parts of that test, so a few seconds more in `ci.sh`. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
 | Tests in `game/session` with a made-up board | A ruling that is told again with each board, or to somebody who has joined since | None that one could measure |
 | `game/check.sh rules`, with `--fast`: goes backwards, is lapped, cuts across over the grass, and plays the recording back | A flag, "Off the track" or a ruling that doesn't reach the driver, and a recording that leaves the rules out | 27 s, beside three other parts. So about 7 s more in all. |
 
