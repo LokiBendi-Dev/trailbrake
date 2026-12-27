@@ -117,10 +117,10 @@ struct Findings {
 }
 
 /// One person's hands and plan.
-struct Hand {
-    driver: Driver,
-    plan: Plan,
-    stood: u32,
+pub struct Hand {
+    pub driver: Driver,
+    pub plan: Plan,
+    pub stood: u32,
 }
 
 impl Hand {
@@ -129,7 +129,7 @@ impl Hand {
     }
 
     /// `None` if the car isn't there. Whoever stood for 5 s asks to be put back.
-    fn order(&mut self, contest: &Contest, seat: usize) -> Option<Order> {
+    pub fn order(&mut self, contest: &Contest, seat: usize) -> Option<Order> {
         let runner = &contest.field().runners()[seat];
         if runner.fate() == Fate::Held || !runner.is_on_road() {
             return None;
@@ -480,9 +480,10 @@ fn jump(ring: &Ring, seed: u64) -> Result<Findings, String> {
     Ok(found)
 }
 
-/// The road goes round a meadow, and one person drives straight on across it, all at the speed at which that gains as much
-/// as the trial wants against the judge's reference. It is no jump, since nobody drives at 100 m/s, and nobody has a clean
-/// lap yet. It tells whether the judge says so if it was 1.2 s, and says nothing if it was none.
+/// The road goes round a meadow. One person comes to it behind an opponent and drives straight on across it, at the speed
+/// at which that gains as much as the trial wants against the judge's reference. It is no jump, since nobody drives at
+/// 100 m/s, and nobody has a clean lap yet. It tells whether the judge says so if it was 2 s, which also wins the place, and
+/// says nothing if it was none.
 fn cut(ring: &Ring, seed: u64) -> Result<Findings, String> {
     const STRAIGHT: f64 = 1_100.0;
     /// How long the way round is, and how far it goes to the side.
@@ -491,7 +492,7 @@ fn cut(ring: &Ring, seed: u64) -> Result<Findings, String> {
     /// So far on, the way across has left it, and as far before its end it is back.
     const LEAVES: f64 = 26.0;
     let begins = 500.0 + 40.0 * (seed / 2 % 6) as f64;
-    let wanted = if seed % 2 == 0 { 1.2 } else { 0.0 };
+    let wanted = if seed % 2 == 0 { 2.0 } else { 0.0 };
     let round = 2.0 * STRAIGHT + std::f64::consts::TAU * 30.0;
     let mut text = String::from("[track]\nname = Meadow\nsector_starts = 1000\nstart = -12\n\n[centreline]\ncolumns = x, y, z\n");
     let count = (round / 8.0) as usize;
@@ -514,7 +515,8 @@ fn cut(ring: &Ring, seed: u64) -> Result<Findings, String> {
         driver::Station { distance, position, forward, left, width_left: 5.0, width_right: 5.0 }
     });
     let plan = Plan::along(&course, &limits, &vec![0.0; course.stations.len()], 0.9);
-    let start = Start { seats: vec![Seat::Person(car.clone())], grid: vec![0], laps: 1, tyres: Tyres::Warm, seed };
+    let seats = vec![Seat::Person(car.clone()), Seat::Driver(0.9)];
+    let start = Start { seats, grid: vec![1, 0], laps: 1, tyres: Tyres::Warm, seed };
     let mut contest = Contest::new(&circuit, &start).map_err(|refusal| refusal.to_string())?;
     // The road is so much longer than the straight way, and the stretch goes on for 100 m after it.
     let (longer, reference) = (contest.race().track().info().length - round, contest.reference());
@@ -537,7 +539,9 @@ fn cut(ring: &Ring, seed: u64) -> Result<Findings, String> {
     found.notes.push(format!("{name}: gained {gained:.2?} s, and {wanted} were wanted"));
     note_gains(&watcher, &name, &mut found);
     let is_as_wanted = gained.is_some_and(|gained| (gained - wanted).abs() < 0.15);
-    (found.count.hits, found.count.ruled) = (1, (is_as_wanted && found.count.gains == (wanted > 0.0) as u32) as u32);
+    let is_gain = wanted > 0.0;
+    let is_right = (found.count.gains == 1) == is_gain && (watcher.places.won.len() == 1) == is_gain;
+    (found.count.hits, found.count.ruled) = (1, (is_as_wanted && is_right) as u32);
     Ok(found)
 }
 
@@ -643,6 +647,7 @@ pub fn judged(car: &Choice, files: &[String]) -> Result<(), String> {
         let mut watcher = Watcher::new(player.contest());
         let mut notes = Vec::new();
         let mut was = vec![(stewards::Flag::None, false); player.contest().race().count()];
+        let mut gained = vec![None; was.len()];
         while player.advance() {
             watcher.see(player.contest());
             for &person in player.contest().people() {
@@ -653,6 +658,15 @@ pub fn judged(car: &Choice, files: &[String]) -> Result<(), String> {
                     notes.push(format!("{time:6.1} s: {:?}, see-through {}", is.0, is.1));
                 }
                 was[person] = is;
+                // Each time off the road that could be compared, also without a ruling.
+                let last = judge.last_detour(person);
+                if let Some(seconds) = last.filter(|_| last != gained[person]) {
+                    let field = player.contest().field();
+                    let (time, metres) = (field.time() as f64 * DT, field.runners()[person].progress().metres());
+                    let what = if seconds > 0.0 { "quicker" } else { "slower" };
+                    notes.push(format!("{time:6.1} s: at {metres:.0} m, off the road before: {:.2} s {what} than on it", seconds.abs()));
+                }
+                gained[person] = last;
             }
         }
         println!("  {:?} are people; {:.0} s", player.contest().people(), player.contest().field().time() as f64 * DT);

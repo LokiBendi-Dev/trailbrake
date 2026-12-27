@@ -52,7 +52,7 @@ pub struct Places {
     length: f64,
     lengths: Vec<f64>,
     reference: Reference,
-    last: Vec<Shown>,
+    pub last: Vec<Shown>,
     /// The tick in which each was last troubled.
     troubles: Vec<Option<u64>>,
     spells: Vec<Option<Spell>>,

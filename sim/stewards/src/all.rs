@@ -21,7 +21,7 @@ mod sum;
 mod tests;
 
 pub use contact::{Contact, Excuse};
-pub use detour::Outing;
+pub use detour::{Measure, Outing};
 pub use flags::Flag;
 pub use reference::{pieces, Reference};
 pub use shield::Reasons;
@@ -318,6 +318,12 @@ impl Stewards {
     /// compare it with yet.
     pub fn last_detour(&self, car: usize) -> Option<f64> {
         self.detours.get(car)?.compared
+    }
+
+    /// What the judge would compare this car with now if it had been off the road between two places, in m since the start
+    /// of the race. For trials.
+    pub fn measure(&self, car: usize, from: f64, to: f64) -> Option<Measure> {
+        if car < self.known.len() { Measure::of(&self.pace, car, from, to) } else { None }
     }
 
     /// The shortest way from one distance along the track to another in m, positive forward.
