@@ -177,8 +177,8 @@ columns = at, side, offset, turn, size
 1090, 1, 31, 257, 2.7
 
 [ground]
-# How far from the centreline the ground is paved instead of grown over.
-paved = 56
+# How far from the centreline the ground is paved instead of grown over. Quays near the road are paved as well.
+paved = 63
 
 [shores]
 # The land ends here. Each row is a straight shore through a point of the map, and `out` is where the sea lies, in degrees

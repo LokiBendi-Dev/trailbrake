@@ -126,7 +126,7 @@ pub(super) fn grown(track: &Parts, scene: &Scene) -> Vec<Tree> {
             trees.push(Tree { kind, foot, turn: dice(use_of + 6) * TAU, size: 0.7 + 0.7 * dice(use_of + 7), tint: [bright; 3] });
         }
     });
-    trees.extend(country::chapel_trees(track, scene));
+    trees.extend(country::chapel_trees(track, scene, &plots));
     // The trees shade each other, and what is low below them.
     let canopy = Canopy::new(track, &trees);
     for tree in &mut trees {

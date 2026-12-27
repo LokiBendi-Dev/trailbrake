@@ -9,7 +9,7 @@ use super::build::{Builder, Coat, noise};
 use super::canopy::{self, Canopy};
 use super::trees;
 use super::scene::Scene;
-use super::sea::Shore;
+use super::sea::{Shore, inland};
 use super::CHUNK;
 use super::speed::Pace;
 use math::{UP, Vec3, blend, clamp, smooth_step, vec3};
@@ -28,6 +28,9 @@ const GRASS: Finish = Finish::new(Material::Grass, [0.090, 0.168, 0.034]);
 const PAVING: Finish = Finish::new(Material::Paving, [0.300, 0.285, 0.262]);
 /// Over so many m on both sides of its end, it wears into the grass.
 const WORN: f64 = 5.0;
+/// So far from a shore a quay is paved too, in m, where the road is less than `HARBOUR` away.
+const QUAY: f64 = 34.0;
+const HARBOUR: f64 = 190.0;
 const MEADOW: Finish = Finish::new(Material::Grass, [0.135, 0.205, 0.045]);
 
 /// A cell of the land below trees or on a hillside has so many parts along each side.
@@ -573,7 +576,9 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
         let point = vec3(x, y, height.unwrap_or(lie.height));
         let finish = meadow(track, point).seeing(stations.canopy.open_at(x, y));
         let over = if stations.paved > 0.0 {
-            (Material::Paving, stations.paving_at(line.search(x, y).across.abs()))
+            let offset = line.search(x, y).across.abs();
+            let quay = 1.0 - smooth_step(QUAY - WORN, QUAY + WORN, inland(&stations.shores, x, y));
+            (Material::Paving, stations.paving_at(offset).max(quay * (1.0 - smooth_step(HARBOUR - WORN, HARBOUR + WORN, offset))))
         } else {
             (Material::Dirt, FLOOR * stations.canopy.floor_at(x, y))
         };

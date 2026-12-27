@@ -240,6 +240,13 @@ fn houses_stand_clear_of_roads_and_the_sea() {
     let lots = town::lots(&track.parts(), &scene);
     assert!((0..scene.houses.len()).all(|row| lots.iter().any(|lot| lot.row == row)));
     assert!(lots.len() > 1140 && count > 600_000);
+    // Nothing cuts into anything else, and no tree grows through a roof.
+    let plots = plots::all(&track.parts(), &scene);
+    for (i, plot) in plots.iter().enumerate() {
+        assert!(plots[..i].iter().all(|other| plot.overlap(other) < 0.4));
+    }
+    let trees = crate::all::trees::grown(&track.parts(), &scene);
+    assert!(trees.len() > 1000 && trees.iter().all(|tree| plots::is_free(&plots, tree.foot.x, tree.foot.y, 2.9)));
     // Without room for it, a landmark or the cathedral would be left out, and nobody told.
     for landmark in std::mem::take(&mut scene.landmarks) {
         scene.landmarks = vec![landmark];

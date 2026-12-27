@@ -4,7 +4,7 @@
 use super::Piece;
 use super::build::{Builder, Coat, chance, noise};
 use super::furniture::axes;
-use super::plots::Plot;
+use super::plots::{self, Plot};
 use super::scene::{Bank, Scene, Vines};
 use super::trees::{self, OAK, Tree};
 use math::{UP, Vec3, smooth_step, vec3};
@@ -406,15 +406,16 @@ pub(super) fn chapel_plots(track: &Parts, scene: &Scene) -> Vec<Plot> {
 }
 
 /// Old oaks beside it.
-pub(super) fn chapel_trees(track: &Parts, scene: &Scene) -> Vec<Tree> {
+pub(super) fn chapel_trees(track: &Parts, scene: &Scene, plots: &[Plot]) -> Vec<Tree> {
     let mut trees = Vec::new();
     for site in sites(track, scene) {
         for (i, (front, left, size)) in [(-3.0, 11.5, 1.35), (-14.0, -8.0, 1.15), (-4.0, -11.5, 0.95)].into_iter().enumerate() {
             let place = site.at(front, left, 0.0);
-            if !trees::has_room(track, place.x, place.y, trees::WALL_GAP) {
-                continue;
+            let tree = Tree { kind: OAK + i % 2, foot: land(track, scene, place.x, place.y), turn: 1.7 * i as f64, size: size * site.size.sqrt(), tint: [1.0; 3] };
+            // They are large, so only the outer part of a crown may be over a roof.
+            if trees::has_room(track, place.x, place.y, trees::WALL_GAP) && plots::is_free(plots, place.x, place.y, 0.6 * trees::reach(&tree)) {
+                trees.push(tree);
             }
-            trees.push(Tree { kind: OAK + i % 2, foot: land(track, scene, place.x, place.y), turn: 1.7 * i as f64, size: size * site.size.sqrt(), tint: [1.0; 3] });
         }
     }
     trees
