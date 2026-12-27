@@ -368,3 +368,51 @@ As of 2026-12-27, on the Falkenbruchring.
 - **The planned speed wasn't the cause.** The plan leaves out what the driven wheels push against the air and the rolling tyres. Counting it in changed nothing: 3.05 and 17.57 m.
 - **`races rules check` has a race with front-wheel drive,** so a change to these drivers can't pass unnoticed and leave old recordings that come out differently.
 - **The margin at strength 0 is thin.** 0.2 s of it are the time that this driver waits on purpose, and the rest is what the steering still costs.
+
+### Open: two limits that the 150 races break
+
+The 150 races of `tools/check_races` with this car, on 2026-12-27, from the seeds 101, 201 and 501. Seven limits hold, and two don't. Limits, seeds and drivers stay as they are until the owner has decided.
+
+| | Seed 101 | 201 | 501 | Allowed |
+|---|---|---|---|---|
+| Longest time off the road | **3.00 s** | **2.37 s** | **2.03 s** | 1 s |
+| Hardest contact after the first bend | 3.35 m/s | **9.67 m/s** | **5.04 m/s** | 5 m/s |
+
+**The stranger causes every case above 1 s off the road.** It drives a line of its own and brakes only for cars in its own lane. At the first bend it comes in on the outer lane at 45 m/s, and turns in on a car that has been ahead on the inner lane for a while and brakes to about 30 m/s. The last race is one of the four of `ci.sh`, whose step `touring` therefore fails:
+
+| Race | Lap | Speed of the hit | Off the road |
+|---|---|---|---|
+| 113 | 1 | 16.0 m/s | 2.89 s |
+| 131 | 3 | 18.4 m/s | 3.00 s |
+| 212 | 4 | 18.0 m/s | 2.37 s |
+| 512 | 5 | 10.4 m/s | 2.03 s |
+| 4, over three laps | 3 | 19.2 m/s | 9.93 s |
+
+**The hardest contacts** are races 218 and 504. There the stranger comes past at higher speed and turns in across the other car's nose. That one is then behind, so the hit counts as the opponent's.
+
+**The other two cars** in the same 150 races, with the program of `main` at 6b46037:
+
+| | Touring car | Roadster | GT3 |
+|---|---|---|---|
+| Races with an opponent off the road for more than 1 s, per 100 | 2.7 | 0 | 0 |
+| Longest time off the road | 3.00 s | 0.00 s | 0.64 s |
+| Hits by the stranger above 2 m/s, per 100 races | 57 | 51 | 27 |
+| The hardest of them | 18.4 m/s | 9.9 m/s | 8.9 m/s |
+
+**Two ways out, for the owner to choose between.** Neither is built.
+
+1. **Count time off the road separately after a hit by the stranger:** if it hit that car from behind at more than 2 m/s, without having been beside it in the 2 s before, and the car left the road within 10 s. All five cases would move into the second number, which needs a limit of its own. The hardest contact would still fail, with 5.04 m/s.
+2. **Let the stranger also brake for cars on the lane that its own line reaches within 2 s.** This was tried outside the branch, in the same 150 races with this car. "Old mistakes" are opponents who expect of people what they did before `aca3e86`:
+
+| | Today's stranger | The other one | Old mistakes, today's | Old mistakes, the other one |
+|---|---|---|---|---|
+| Hardest contact, 5 m/s allowed | **5.04 m/s** | 2.98 m/s | **19.51 m/s** | **5.30 m/s** |
+| Longest time off the road, 1 s allowed | **3.00 s** | 0.00 s | 0.67 s | 0.67 s |
+| Times the stranger was hit from behind, none allowed | 0 | 0 | **1** | **1** |
+| Hits by the stranger above 2 m/s | 85 | 5 | 49 | 8 |
+| Those from behind, without having been beside | 26 | 0 | 9 | 0 |
+| Contacts above 2 m/s that count against the opponents | 22 | 3 | 27 | 12 |
+
+- **It still gets in the way, but less.** In the 50 races from seed 101, somebody is close behind it in its lane for 8.3 s a race instead of 10.0, it cuts in 0.7 times instead of 1.2, and it is beside somebody for 4.6 s instead of 6.1.
+- **What the check would lose:** the other stranger never drove into anybody's tail. So nothing would show any more what the others do when somebody has just been rammed. The 19.51 m/s are such a case: in race 543 the stranger rammed a car, and a third one drove into that. The other stranger didn't find it.
+- **Not tried:** the roadster and the GT3 with the other stranger. `races judge`, `strangers`, `stalls` and `clean` use the same stranger, so they would have to be judged again as well.
