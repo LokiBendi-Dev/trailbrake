@@ -1,6 +1,6 @@
 # A touring car
 
-Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 3 and 5 are built, and the owner has driven the car and accepted its feel and its shape. Step 4 is next. `content/cars/touring.car` has the values, which replace those of sections 3 and 10. Section 11 has what step 2 decided, and section 12 what step 5 did. Section 9 has what was decided overnight, for the owner to confirm.
+Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 5 are built, but for races on the Rabenkamm, and the owner has driven the car and accepted its feel and its shape. Step 6 is next. `content/cars/touring.car` has the values, which replace those of sections 3 and 10. Section 11 has what step 2 decided, section 12 what step 5 did, and section 13 is about races. Section 9 has what was decided overnight, for the owner to confirm.
 
 ## Overview
 
@@ -204,7 +204,7 @@ One branch for each step, each on its own useful and safe to merge. After every 
 | 3. Choosing, and **first test drive** | Step 2 | Third in the list of cars and its two arrays, the name in the title and on a kept lap's page, the made-up body | It can be chosen, with its own laps, ghost and setups. `game/check/parts/cars.sh` also takes a third car before the second has come, and a file that can't be read: the old car and its setup stay together, and the setting goes back. The ghost isn't looked at: the laps hear of a car only once it has come. The owner has driven it and says what to change. Steps 2 and 3 repeat until it feels right. **Then the size is fixed.** |
 | 4. Races and server | Step 3 and **GT3 step 4** | Line, opponents, the server's `car` | `check_races` keeps its limits with this car. `online.py` joins a server that has it. |
 | 5. Model and sound | Step 3 and **GT3 step 5** | `touring.py`, `touring.model`, the voice | First a grey shape to accept, then the whole. `tools/looks` has pictures of it, and the other cars' don't change. |
-| 6. Finish | Steps 4 and 5 | The reference drive with front-wheel drive; `CONVENTIONS.md`, `M4-OPPONENTS.md`, `NEWS.md`, the page on itch.io | Merged. The release and the owner's server need their own go-ahead. |
+| 6. Finish | Steps 4 and 5 | The reference drive with front-wheel drive, and a race with such a car for `races rules check`, whose two cars are driven at the rear; `CONVENTIONS.md`, `M4-OPPONENTS.md`, `NEWS.md`, the page on itch.io | Merged. The release and the owner's server need their own go-ahead. |
 
 **A lap between 100 and 104 s is plausible, and not a goal.** Tuning the grip to reach it would only hide another mistake.
 
@@ -345,7 +345,7 @@ As of 2026-12-27. The owner accepted the shape: longer and flatter than a compac
 As of 2026-12-27, on the Falkenbruchring.
 
 - **The line** is `content/tracks/falkenbruch.touring.line`. `ci.sh` makes it again and compares it, as for the other two cars. After a change to the car, copy the new one from `target/touring`.
-- **The start was lost by the driver, not by the car.** The front wheels slip more than driven rear ones, so the engine asks for second gear at 17.9 m/s, where first would still do by the driver's own rule. It shifted straight back down, and up again. And it steered towards its line while the front wheels were spinning, which costs push. Now a driver with driven front wheels never shifts down before the start is over, and steers less the more its wheels spin. With driven rear wheels it does what it always did.
+- **The start was lost by the driver, not by the car.** The front wheels slip more than driven rear ones, so the engine asks for second gear at 17.9 m/s, where first would still do by the driver's own rule. It shifted straight back down, and up again. And it steered towards its line while the front wheels were spinning, which costs push. Now a driver with driven front wheels never shifts down before the start is over, and steers less the more its wheels spin, unless somebody much slower is less than 40 m ahead. With driven rear wheels it does what it always did.
 
 | 60 m from the grid | Before | Now | Allowed |
 |---|---|---|---|
@@ -353,4 +353,5 @@ As of 2026-12-27, on the Falkenbruchring.
 | Strength 100 | 0.023 s later | 0.001 s earlier | 0.01 s later |
 | Strength 0 | 0.255 s later | 0.208 s later | 0.21 s later |
 
+- **When somebody stays on the grid,** the others have to turn out of the queue at once, and holding the wheels straight cost them 15 m. So then they don't: 11 opponents behind a car that stands get 294 m far in 12 s on average, over 10 grids, as far as if they always steered in full.
 - **The margin at strength 0 is thin.** 0.2 s of it are the time that this driver waits on purpose, and the rest is what the steering still costs.

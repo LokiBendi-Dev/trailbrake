@@ -467,17 +467,23 @@ fn gears_are_shifted_once_each() {
     // driven rear ones it does what it always does.
     for is_front_driven in [true, false] {
         let mut driver = Driver::new(&limits(), &CarInfo { is_front_driven, ..info() }, Hands::QUICK, DT);
-        driver.launch(true);
-        assert!((driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down == 0) == is_front_driven);
+        for launch in [Launch::Clear, Launch::HeldUp] {
+            driver.launch(launch);
+            assert!((driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down == 0) == is_front_driven);
+        }
+        driver.launch(Launch::Over);
+        assert!(driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down > 0);
     }
-    let steered = |is_front_driven: bool, is_launching: bool| {
+    let steered = |is_front_driven: bool, launch: Launch| {
         let mut driver = Driver::new(&limits(), &CarInfo { is_front_driven, ..info() }, Hands::QUICK, DT);
-        driver.launch(is_launching);
+        driver.launch(launch);
         let mut spinning = driving(MIDDLE, 1.0, 10.0);
         (spinning.wheels[0].grip_used, spinning.wheels[1].grip_used) = (1.4, 1.4);
         (0..1000).fold(0.0, |_, _| driver.drive(&plan, &spinning).steering)
     };
-    assert!(steered(true, true).abs() < 0.5 * steered(true, false).abs() && steered(false, true) == steered(false, false));
+    assert!(steered(true, Launch::Clear).abs() < 0.5 * steered(true, Launch::Over).abs());
+    assert!(steered(true, Launch::HeldUp) == steered(true, Launch::Over));
+    assert!(steered(false, Launch::Clear) == steered(false, Launch::Over));
     // Driven wheels that turn faster than the road keep the gear, and which these are is the car's own.
     let mut spinning = driving(MIDDLE, 0.0, 17.0);
     for wheel in 0..2 {

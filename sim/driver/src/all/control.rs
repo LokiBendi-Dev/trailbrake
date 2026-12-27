@@ -25,9 +25,21 @@ impl Hands {
     pub const QUICK: Hands = Hands { steering: 2.5, pedal: 10.0 };
 }
 
-/// How much straighter driven front wheels are held at the start for what they ask of the road beyond their grip. Traction
-/// control keeps that at 1.4 times the grip, and a third of the steering is left there.
+/// How much straighter driven front wheels are held at the start for what they ask of the road beyond their grip. They ask
+/// for 2.4 to 3.7 times the grip in the first 0.75 s, where a tenth of the steering is left, and later for 1.4 times, where a
+/// third is.
 const SPINS_STRAIGHT: f64 = 6.0;
+
+/// Whether the car gets away from the grid just now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Launch {
+    Over,
+    /// Nobody holds it up.
+    Clear,
+    /// Somebody ahead is much slower, so it has to get round them.
+    HeldUp,
+}
+
 /// What the driver is up to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -71,8 +83,8 @@ pub struct Driver {
     info: CarInfo,
     hands: Hands,
     mode: Mode,
-    /// Whether the car pulls itself away from the grid with its front wheels in this tick.
-    is_pulling_away: bool,
+    /// As `launch` said for this tick, with driven front wheels, and `Over` with rear ones.
+    launch: Launch,
     /// The mark nearest to the car, or `None` before the first tick and after a jump.
     near: Option<usize>,
     epoch: u64,
@@ -110,7 +122,7 @@ impl Driver {
             info: info.clone(),
             hands,
             mode: Mode::Racing,
-            is_pulling_away: false,
+            launch: Launch::Over,
             near: None,
             epoch: 0,
             given: ControlInput::NONE,
@@ -143,11 +155,12 @@ impl Driver {
         }
     }
 
-    /// Whether this is the start of a race, which only matters with driven front wheels. They slip more than rear ones, so
-    /// the engine comes to its shift speed while the car is still so slow that the lower gear would seem to be the right
-    /// one: until the start is over, it never shifts down. And it steers less while they spin.
-    pub fn launch(&mut self, is_launching: bool) {
-        self.is_pulling_away = is_launching && self.info.is_front_driven;
+    /// To be called before each `drive`, as long as the car may still be at the start. It only matters with driven front
+    /// wheels. They slip more than rear ones, so the engine comes to its shift speed while the car is still so slow that the
+    /// lower gear would seem to be the right one: until the start is over, it never shifts down. And with nobody to get
+    /// round, it steers less while they spin.
+    pub fn launch(&mut self, launch: Launch) {
+        self.launch = if self.info.is_front_driven { launch } else { Launch::Over };
     }
 
     /// Takes the wheel from somebody else, whose last input this was.
@@ -157,7 +170,7 @@ impl Driver {
         self.still = 0.0;
     }
 
-    /// All that `drive` goes by besides its arguments, as bits, for a hash.
+    /// All that `drive` goes by besides its arguments and what `launch` was told, as bits, for a hash.
     pub fn memory(&self) -> [u64; 12] {
         let ControlInput { steering, throttle, brake, shift_up, shift_down, aids } = self.given;
         [
@@ -275,7 +288,7 @@ impl Driver {
             bend = clamp(to_turn, -1.0, 1.0) * 0.25;
         }
         let mut steering = self.steer(seen, snapshot, bend, &ahead);
-        if self.is_pulling_away {
+        if self.launch == Launch::Clear {
             // Front wheels that spin hardly turn the car, and the more they are turned, the less they push.
             steering /= 1.0 + SPINS_STRAIGHT * (axle_used(snapshot, 0) - 1.0).max(0.0);
         }
@@ -372,7 +385,7 @@ impl Driver {
         let index = gear as usize - 1;
         if index < speeds.len() && snapshot.engine_speed >= speeds[index] && !is_braking {
             input.shift_up = input.shift_up.wrapping_add(1);
-        } else if index >= 1 && index < self.limits.gears.len() && !self.is_pulling_away {
+        } else if index >= 1 && index < self.limits.gears.len() && self.launch == Launch::Over {
             // Not so early that the next bend's exit begins with a shift up.
             let [left, right] = self.info.driven_wheels();
             let turned = 0.5 * (snapshot.wheels[left].spin + snapshot.wheels[right].spin) * self.info.driven_axle().wheel_radius;
