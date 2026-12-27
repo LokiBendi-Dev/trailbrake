@@ -14,7 +14,7 @@ The page can only be made in a browser that is signed in as StrikeSide, by the o
    |---|---|
    | Title | Trailbrake |
    | Project URL | `strikeside.itch.io/trailbrake` |
-   | Short description | An early sim racing game: one car, one track, honest physics |
+   | Short description | An early sim racing game: three cars, one track, honest physics |
    | Classification, kind | Game, downloadable |
    | Release status | In development |
    | Pricing | No payments |
@@ -67,9 +67,9 @@ It uses a webhook, which can only write to that one channel. So Trailbrake Bot n
 
 ## The description
 
-The page has had this text since 2026-12-26. Changing it needs the owner's go-ahead.
+The page has had this text since 2026-12-26, and its three cars since 2026-12-27. Changing it needs the owner's go-ahead.
 
-> **Trailbrake is an early test version of a sim racing game.** One open sports car and one track, the Falkenbruchring, with a physics engine of its own that calculates the car a thousand times a second.
+> **Trailbrake is an early test version of a sim racing game.** Three cars, from an open roadster to a GT3, and one track, the Falkenbruchring, with a physics engine of its own that calculates the car a thousand times a second.
 >
 > Drive alone against your own ghost, race up to 11 computer opponents, or, as an experiment, drive with others on a server that anybody can run. What I'd like to know is how the car feels, and whether the game runs on your computer.
 >
@@ -96,7 +96,7 @@ The page has had this text since 2026-12-26. Changing it needs the owner's go-ah
 
 **Only a proposal, for the owner to decide with the next release.** It fits a release that has the GT3 car, the Rabenkamm and the new look of the track. If one of them isn't in it, change the text. The computer's drivers can't race on the Rabenkamm before it has a practised line, so say then that opponents are only on the Falkenbruchring. The parts that aren't here stay as they are.
 
-- Short description: "An early sim racing game: two cars, two tracks, honest physics"
+- Short description: "An early sim racing game: three cars, two tracks, honest physics"
 - Tags: without `low-poly`, which isn't true any more.
 - Cover and screenshots: new ones, since the old ones show the track with the old, plain trees.
 - First two paragraphs:
