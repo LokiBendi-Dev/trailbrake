@@ -28,9 +28,6 @@ const FOLLOW_GAIN: f64 = 0.7;
 const TOO_NEAR: f64 = 0.25;
 const GIVES_WAY: (&[f64], f64) = (&[0.5], 3.0);
 const GIVES_WAY_GUESSED: (&[f64], f64) = (&[0.5, 1.0, 1.5, 2.0], 6.0);
-/// Somebody brakes hard who gets slower by more than this in m/s^2 over the next `BRAKES_SOON` s.
-const BRAKES_HARD: f64 = 3.0;
-const BRAKES_SOON: f64 = 0.6;
 /// Where they may be by then, in so many s.
 const MOVES_OVER: [f64; 4] = [0.0, 0.3, 0.6, 0.9];
 /// So much more room in m than others has to be beside them, before somebody goes there.
@@ -523,8 +520,7 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
             }
         }
         // A stranger who brakes hard may stay in front of it, or come there. So it brakes too, until there is room beside them.
-        let (_, _, soon) = rival.after(BRAKES_SOON);
-        if rival.future.is_guess && rival.speed - soon > BRAKES_HARD * BRAKES_SOON {
+        if rival.future.is_guess && rival.brakes_hard() {
             let apart = |&time: &f64| (rival.offset + rival.drift(time) - place.offset).abs();
             least = MOVES_OVER.iter().map(apart).fold(least, |least, apart| least.min(apart - BESIDE));
         }

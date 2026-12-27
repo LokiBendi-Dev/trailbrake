@@ -408,6 +408,9 @@ fn guesses() {
     assert!(circuit.pull(25.0) > 2.0 && (1..5).all(|step| gain(step) > 1.0 && gain(step) <= circuit.pull(25.0) + 1e-6));
     let away = |step: usize| (future.offset[step] - line(straight + future.way[step])).abs();
     assert!(away(1) > 0.8 && away(STEPS) < 0.4);
+    // Whoever is ahead of it reckons that it keeps its speed, and whoever is behind that it gets quicker.
+    let made = |gap: f64| Rival::of(&moving, gap, &future, 7).after(2.0).0 - gap;
+    assert!((made(-20.0) - 50.0).abs() < 1e-6 && made(20.0) > 54.0);
     let quick = guess(&Sight { speed: 90.0, ..moving });
     assert!((1..STEPS).all(|step| {
         quick.way[step + 1] - quick.way[step] <= caps[circuit.station(straight + quick.way[step])] * STEP + 1e-9

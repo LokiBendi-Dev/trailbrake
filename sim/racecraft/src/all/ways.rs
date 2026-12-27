@@ -24,6 +24,10 @@ const SIDE_TIME: f64 = 2.0;
 const FREE_TIME: f64 = 2.0;
 /// So many s before it gets to a stranger, it stays on the side of them on which it is.
 const KEEPS_ITS_SIDE: f64 = 2.5;
+/// Whoever brakes hard, and in a second will be slower than this share of what the next bend allows, may be about to stop.
+/// They are reached sooner then than their speed says. Without the bend it kept them from following somebody into every
+/// braking zone: the roadster was near a person for 41 instead of 95% of a race.
+const BRAKES_FOR_NO_BEND: f64 = 0.9;
 /// The sideways acceleration of a move in m/s^2, for the roadster, and more by `Form::vigour`: into a bend, a GT3 car has
 /// left the braking zone before a slow move is over, beside a car that still brakes. Then a move's least and greatest time
 /// in s.
@@ -178,7 +182,10 @@ pub(super) fn sides(circuit: &Circuit, own: &Situation) -> (f64, f64) {
         let is_beside = rival.gap.abs().min(soon.abs()) < length + 1.0 || rival.gap * soon < 0.0;
         // A stranger who is ahead may turn in at any time, so it never comes nearer to them, and doesn't cross over behind
         // them any more. It has to be free to get out of the way of one who comes towards it.
-        let is_near = rival.gap - length < KEEPS_ITS_SIDE * (own.speed - rival.speed);
+        let soon_slow = rival.after(1.0).2;
+        let may_stop = rival.future.is_guess && rival.brakes_hard() && soon_slow < BRAKES_FOR_NO_BEND * rival.future.bend;
+        let its_speed = if may_stop { soon_slow.min(rival.speed) } else { rival.speed };
+        let is_near = rival.gap - length < KEEPS_ITS_SIDE * (own.speed - its_speed);
         let is_soon_beside = is_near && aside.abs() > width && rival.speed >= 0.0;
         let keeps_away = rival.future.is_guess && rival.gap > 0.0 && (is_beside || is_soon_beside);
         if !(is_beside || keeps_away) || aside.abs() < 0.7 * width {
