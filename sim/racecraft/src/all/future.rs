@@ -6,6 +6,7 @@ use tb_types::DT;
 
 use super::circuit::Circuit;
 use super::sights::Sight;
+use super::Form;
 
 /// How far a driver looks ahead, in steps of `STEP` s.
 pub(super) const STEPS: usize = 30;
@@ -127,12 +128,25 @@ pub(super) struct Rival<'a> {
     pub(super) age: f64,
     /// It is about a lap further, and the rules are on: it is let past, and stays past.
     pub(super) laps: bool,
+    /// It has no speed, although the lights have long been out, and this car is slow. So there is time to go round it.
+    pub(super) stands: bool,
 }
 
 impl Rival<'_> {
+    /// Whether a way with these offsets leads past this car, which stands, with so much `room` in m between the sides.
+    pub(super) fn is_passed(&self, circuit: &Circuit, offsets: &[f64], distance: f64, room: f64) -> bool {
+        let Form { length, width, .. } = circuit.form;
+        let (from, to) = ((self.gap - length - 0.5).max(0.0), self.gap + length);
+        let steps = ((to - from).max(0.0) / circuit.spacing()) as usize + 1;
+        (0..steps + 1).all(|k| {
+            let there = distance + from + k as f64 * circuit.spacing();
+            (offsets[circuit.station(there)] - self.offset).abs() > width + room
+        })
+    }
+
     pub(super) fn of<'a>(sight: &Sight, gap: f64, future: &'a Future, tick: u64) -> Rival<'a> {
         let age = tick.saturating_sub(future.tick) as f64 * DT;
-        Rival { gap, offset: sight.offset, speed: sight.speed, future, age, laps: false }
+        Rival { gap, offset: sight.offset, speed: sight.speed, future, age, laps: false, stands: false }
     }
 
     /// Its gap from where the driver is now, its offset and its speed in `time` s: by what it is up to, and in the
