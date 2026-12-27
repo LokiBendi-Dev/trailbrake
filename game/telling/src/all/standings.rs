@@ -1,7 +1,7 @@
 //! From how the race is to what the display shows of it.
 
 use crate::nearby;
-use crate::paint;
+use crate::paint::Paints;
 use hud::{Dot, Lights, RaceView, LAMPS};
 use math::clamp;
 use moment::Gaps;
@@ -33,7 +33,15 @@ impl Standings {
 
     /// Once a frame. `length` is that of a lap in m, `car` is what all drive, and `others` are from the same
     /// tick as `own`.
-    pub fn look(&mut self, race: &RaceNow, own: &Snapshot, others: &[OtherCar], length: f64, car: &CarInfo) -> RaceView {
+    pub fn look(
+        &mut self,
+        race: &RaceNow,
+        own: &Snapshot,
+        others: &[OtherCar],
+        paints: &Paints,
+        length: f64,
+        car: &CarInfo,
+    ) -> RaceView {
         let is_lit = race.phase == Phase::Lights;
         self.lit_since = if is_lit { self.lit_since.filter(|since| *since <= own.tick).or(Some(own.tick)) } else { None };
 
@@ -70,7 +78,7 @@ impl Standings {
             is_see_through: race.rules.is_see_through,
             dots: others
                 .iter()
-                .map(|other| Dot { place: other.latest.body.position, colour: paint::colour(other.number) })
+                .map(|other| Dot { place: other.latest.body.position, colour: paints.colour(other.number) })
                 .collect(),
         }
     }
@@ -139,10 +147,10 @@ mod tests {
     fn follow(standings: &mut Standings, until: u64) -> RaceView {
         let mut time = 16;
         while time < until {
-            standings.look(&race(time), &at(time, 0.0, 0.0), &[], LENGTH, &info());
+            standings.look(&race(time), &at(time, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info());
             time += 17;
         }
-        standings.look(&race(until), &at(until, 0.0, 0.0), &[], LENGTH, &info())
+        standings.look(&race(until), &at(until, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info())
     }
 
     fn is_near(gap: Option<f64>, seconds: f64) -> bool {
@@ -171,7 +179,7 @@ mod tests {
         let gaps = |ahead: Fate, behind: Fate| {
             let mut standings = Standings::new();
             follow(&mut standings, 14_990);
-            let view = standings.look(&race(15_000, ahead, behind), &at(15_000, 0.0, 0.0), &[], LENGTH, &info());
+            let view = standings.look(&race(15_000, ahead, behind), &at(15_000, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info());
             (view.ahead.is_some(), view.behind.is_some())
         };
         assert!(gaps(home, Fate::Racing) == (true, true));
@@ -184,7 +192,7 @@ mod tests {
     fn another_race_begins_with_no_gaps() {
         let mut standings = Standings::new();
         follow(&mut standings, 15_000);
-        let view = standings.look(&race(4000), &at(4000, 0.0, 0.0), &[], LENGTH, &info());
+        let view = standings.look(&race(4000), &at(4000, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info());
         assert!(view.ahead.is_none() && view.behind.is_none());
         assert!(is_near(follow(&mut standings, 15_000).ahead, 2.0));
     }
@@ -194,7 +202,7 @@ mod tests {
         let mut standings = Standings::new();
         let mut lights = |phase: Phase, time: u64, tick: u64| {
             let race = RaceNow::new(phase, time, 3, 2, &[]);
-            standings.look(&race, &at(tick, 0.0, 0.0), &[], LENGTH, &info()).lights
+            standings.look(&race, &at(tick, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info()).lights
         };
         assert!(lights(Phase::Lights, 0, 40) == Lights::Red(1) && lights(Phase::Lights, 0, 539) == Lights::Red(1));
         assert!(lights(Phase::Lights, 0, 540) == Lights::Red(2) && lights(Phase::Lights, 0, 9000) == Lights::Red(5));
@@ -208,7 +216,7 @@ mod tests {
         let is_told = |is_see_through: bool| {
             let mut race = race(1000);
             race.rules.is_see_through = is_see_through;
-            Standings::new().look(&race, &at(1000, 0.0, 0.0), &[], LENGTH, &info()).is_see_through
+            Standings::new().look(&race, &at(1000, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info()).is_see_through
         };
         assert!(is_told(true) && !is_told(false));
     }
@@ -217,8 +225,8 @@ mod tests {
     #[test]
     fn a_car_beside_the_players_is_on_its_side() {
         let sides = |own: &Snapshot, other: OtherCar| {
-            let view = Standings::new().look(&race(0), own, &[other], LENGTH, &info());
-            assert!(view.dots.len() == 1 && view.dots[0].colour == paint::colour(4));
+            let view = Standings::new().look(&race(0), own, &[other], &Paints::new(None, 0), LENGTH, &info());
+            assert!(view.dots.len() == 1 && view.dots[0].colour == Paints::new(None, 0).colour(4));
             (view.is_beside_left, view.is_beside_right)
         };
         let own = at(0, 10.0, 0.0);

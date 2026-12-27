@@ -16,7 +16,7 @@ use crate::bodywork::{Body, CarShapes};
 use crate::complain;
 use crate::nearby;
 use crate::online;
-use crate::paint::livery;
+use crate::paint::Paints;
 
 /// One car's camera, display and meshes.
 pub struct Look {
@@ -298,11 +298,11 @@ impl Painter {
             previous: car.previous,
             latest: car.latest,
             solid: car.solid,
-            livery: livery(car.number),
+            livery: seen.paints.livery(car.number),
         };
         look.viewer.set_others(seen.others.iter().map(other));
         look.viewer.set_rim(seen.rim);
-        look.viewer.set_livery(seen.livery.unwrap_or_else(view::usual));
+        look.viewer.set_livery(seen.followed.map_or(seen.paints.players(), |number| seen.paints.livery(number)));
         // A lap's last tick is already at the beginning of the next one.
         let post = previous.place.filter(|_| look.is_beside).and_then(|place| post_for(&self.posts, place.distance));
         let beside = post.map(|post| Shot::Beside { eye: post.eye, other: None });
@@ -376,8 +376,7 @@ pub struct Seen<'a> {
     /// Of the driver's steering wheel: its force, and its angle in rad. `None` if they drive with something else.
     pub force: Option<Force>,
     pub rim: Option<f64>,
-    /// The paint of the car itself, if it is somebody else's.
-    pub livery: Option<view::Livery>,
+    pub paints: Paints,
     pub has_display: bool,
     /// `None` unless somebody watches a race.
     pub watch: Option<Watch>,

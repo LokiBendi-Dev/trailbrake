@@ -292,6 +292,11 @@ impl Pages {
         self.stack.top().is_some_and(|screen| matches!(screen, Screen::Start(_)))
     }
 
+    /// Whether the player chooses how the car looks, and has to see it.
+    pub fn shows_car(&self) -> bool {
+        self.is_at_start() && self.stack.menu.focus().is_some_and(start::is_of_the_look)
+    }
+
     /// Another track takes the place of the present one, while the start screen stays. What is held down doesn't repeat then.
     pub fn leave_track(&mut self, game: &Game) {
         if let Some(screen) = self.stack.top() {

@@ -132,6 +132,10 @@ const PACK: [Place; 11] = [
     ahead(-15.0, 4.8),
 ];
 
+/// Beside the car and behind it.
+const SIX: [Place; 6] =
+    [ahead(0.0, 2.6), ahead(0.0, 5.2), ahead(-5.2, 0.0), ahead(-5.2, 2.6), ahead(-5.2, 5.2), ahead(0.0, -2.6)];
+
 fn on(quality: Quality) -> Option<Graphics> {
     Some(Graphics { quality: Some(quality), scale: None })
 }
@@ -234,6 +238,13 @@ fn views_of_a_car() -> Vec<View> {
     let mut all: Vec<View> = views().into_iter().filter(|view| own.contains(&view.name)).collect();
     // Its letters are too small in the others for a comparison to notice a wrong one.
     all.push(View { camera: Eye::Display, speed: 40.0, ..still("display") });
+    // Six patterns of the paint from near, on every zone.
+    all.push(View {
+        place: at(140.0, -3.0),
+        camera: beside(vec3(6.5, 4.6, 3.4), vec3(-2.2, 1.6, -0.2), 60.0),
+        others: &SIX,
+        ..still("liveries")
+    });
     all
 }
 

@@ -539,6 +539,7 @@ impl Run<'_, '_> {
         let times = (frame_time, self.statistics.frames_per_second());
         // Behind a page, the gauges of a car that waits only disturb.
         let has_display = !self.pages.is_open();
+        self.game.face_car(self.pages.shows_car());
         let mut painted = self.game.paint(reading, shown, has_display, times, size);
         // The display has it only while the car drives.
         if self.pages.is_open() || reading.phase != Phase::Running {

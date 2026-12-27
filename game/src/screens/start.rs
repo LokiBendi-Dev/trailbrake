@@ -4,7 +4,7 @@ use super::sample::Sample;
 use super::{controls, laps, plain, setups, side, Screen, Step};
 use crate::game::Game;
 use menu::{Answer, Id, Item, Kind, Page};
-use settings::Sheet;
+use settings::{Setting, Sheet, LIVERIES};
 
 const DRIVE: Id = 1;
 const SAMPLE: Id = 2;
@@ -16,6 +16,7 @@ const RACE: Id = 7;
 const MULTIPLAYER: Id = 8;
 const CAR: Id = 9;
 const TRACK: Id = 10;
+const LIVERY: Id = 11;
 
 pub struct Start {
     /// The player has chosen it while another car or track was on its way, and gets there once that has come.
@@ -73,6 +74,17 @@ fn car(game: &Game) -> Item {
     Item::new(CAR, "Car", Kind::Choice { options, at }).with_help(cars.about(at))
 }
 
+/// Whether this item changes what the car looks like.
+pub(super) fn is_of_the_look(item: Id) -> bool {
+    matches!(item, CAR | LIVERY)
+}
+
+fn livery(game: &Game) -> Item {
+    let options = LIVERIES.iter().map(|name| String::from(*name)).collect();
+    let at = game.settings.present().choice(Setting::Livery);
+    Item::new(LIVERY, "Livery", Kind::Choice { options, at }).with_help("The paint of your car. In a race, no two are the same.")
+}
+
 /// `None` if there is nothing to choose from.
 fn track(game: &Game) -> Option<Item> {
     let tracks = &game.options.tracks;
@@ -82,7 +94,7 @@ fn track(game: &Game) -> Option<Item> {
 }
 
 pub(super) fn page(game: &Game) -> Page {
-    let mut items = vec![car(game)];
+    let mut items = vec![car(game), livery(game)];
     items.extend(track(game));
     items.push(Item::button(DRIVE, "Drive"));
     if game.options.track.is_some() {
@@ -120,6 +132,10 @@ fn answer(answer: &Answer, game: &mut Game) -> Step {
     match answer {
         Answer::Picked(CAR, at) => {
             game.choose_car(*at);
+            Step::Stay
+        }
+        Answer::Picked(LIVERY, at) => {
+            game.settings.choose(Setting::Livery, *at as f64);
             Step::Stay
         }
         Answer::Picked(TRACK, at) => {
