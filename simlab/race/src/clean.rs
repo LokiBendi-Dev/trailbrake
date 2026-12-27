@@ -30,6 +30,7 @@ struct Stretch {
     part: usize,
     /// Of whom, for a look at the greatest one.
     who: String,
+    is_person: bool,
     /// In m.
     at: f64,
     /// How much it was quicker than what it is compared with, and how much of that is free, in s.
@@ -46,7 +47,7 @@ struct Way {
 }
 
 impl Way {
-    fn stretches(&self, size: f64, lap: f64, who: &str) -> Vec<Stretch> {
+    fn stretches(&self, size: f64, lap: f64, who: &str, is_person: bool) -> Vec<Stretch> {
         let mut found = Vec::new();
         for &(from, long, measure) in &self.measures {
             let (begins, ends) = ((from + 1).saturating_sub(AROUND), from + long + AROUND);
@@ -56,7 +57,7 @@ impl Way {
             let at = (self.first + from as i64) as f64 * size;
             let part = if at >= lap { 3 } else { PARTS.iter().filter(|&&part| at >= part).count() };
             let gained = measure.time - (self.times[from + long].0 - self.times[from].0);
-            found.push(Stretch { long, part, who: String::from(who), at, gained, free: measure.free });
+            found.push(Stretch { long, part, who: String::from(who), is_person, at, gained, free: measure.free });
         }
         found
     }
@@ -81,9 +82,10 @@ fn quickest(garage: &Garage, time: impl Fn(&sim::Car) -> f64) -> sim::Car {
     best.1
 }
 
-/// By turns: only the computer's drivers, twice, then with a careful person, and with three who look at nobody.
-fn race(ring: &Ring, own: &[sim::Car; 3], careful: &Stranger, seed: u64) -> Result<Vec<Stretch>, String> {
-    let kind = seed % 4;
+/// By turns: only the computer's drivers, twice, then with a careful person, and with three who look at nobody. People who
+/// have a car of their own are always these three.
+fn race(ring: &Ring, own: &[sim::Car; 3], is_other: bool, careful: &Stranger, seed: u64) -> Result<Vec<Stretch>, String> {
+    let kind = if is_other { 3 } else { seed % 4 };
     let tyres = if seed % 8 < 4 { Tyres::Cold } else { Tyres::Warm };
     let people = [0, 0, 1, 3][kind as usize];
     let grips = [0.70 + 0.02 * (seed / 4 % 5) as f64, 0.84, 0.96];
@@ -149,7 +151,7 @@ fn race(ring: &Ring, own: &[sim::Car; 3], careful: &Stranger, seed: u64) -> Resu
         _ if seat < people => format!("a hand at {:.2}", grips[seat]),
         _ => format!("a driver at {:.2}", shares[seat - people]),
     };
-    let found = ways.iter().enumerate().flat_map(|(seat, way)| way.stretches(size, course.length, &format!("{} in {seed}", who(seat))));
+    let found = ways.iter().enumerate().flat_map(|(seat, way)| way.stretches(size, course.length, &format!("{} in {seed}", who(seat)), seat < people));
     Ok(found.collect())
 }
 
@@ -172,7 +174,7 @@ pub fn clean(choice: &Choice, words: &[String]) -> Result<(), String> {
     let own = [garage.car().clone(), lively, quick];
     let careful = Stranger::new(&ring);
     let mut found = Vec::new();
-    for race in side_by_side(count, |i| race(&ring, &own, &careful, SEED + i)) {
+    for race in side_by_side(count, |i| race(&ring, &own, words.len() > 1, &careful, SEED + i)) {
         found.extend(race?);
     }
     let parts = ["the first 500 m", "to 1,000 m", "the first lap", "later laps"];
@@ -189,6 +191,13 @@ pub fn clean(choice: &Choice, words: &[String]) -> Result<(), String> {
                 "  {name:15} {:3} m: {:6} stretches, {:3} wrong, at most {gained:5.2} s; of 1, 2 and 3 s it finds {shares}; {who} at {at:.0} m",
                 20 * long, all.len(), ruled(0.0)
             );
+        }
+    }
+    for (is_person, name) in [(true, "people"), (false, "the computer's drivers")] {
+        for is_first in [true, false] {
+            let all: Vec<&Stretch> = found.iter().filter(|it| it.is_person == is_person && (it.part < 3) == is_first).collect();
+            let ruled = all.iter().filter(|stretch| stretch.gained > stretch.free).count();
+            println!("  {name}, {}: {ruled} of {} wrong", if is_first { "first lap" } else { "later laps" }, all.len());
         }
     }
     println!("  {wrong} of {} clean stretches in {count} races were ruled", found.len());

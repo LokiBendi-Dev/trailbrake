@@ -64,6 +64,7 @@ impl Watcher {
         let forward = contest.race().track().centre(runner.place().map_or(0.0, |place| place.distance)).forward;
         Shown {
             is_racing: runner.is_on_road() && runner.fate() == Fate::Racing && runner.place().is_some(),
+            is_home: matches!(runner.fate(), Fate::Finished(_)),
             is_off: snapshot.wheels.iter().any(|wheel| wheel.is_touching()) && !snapshot.wheels.iter().any(|wheel| is_on(wheel.surface)),
             is_solid: !stewards.is_see_through(seat),
             epoch: snapshot.epoch,

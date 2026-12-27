@@ -40,7 +40,8 @@
 //!     races judge [--few]                 the judge of `sim/stewards` against drivers who are to blame, and against traps in
 //!                                         which nobody is, by the limits of docs/RACE-RULES.md
 //!     races clean [COUNT [CAR]]           how often the judge would be wrong if clean drivers had been off the road, and which gains
-//!                                         it would find, over so many races. With a car, people drive that one
+//!                                         it would find, over so many races. With a car, three people drive that one in
+//!                                         each race, among opponents in theirs
 //!     races judged FILE...                what the judge says of recorded races, and which places were won off the road,
 //!                                         which the game doesn't say
 //!     races stalls [COUNT]                what somebody wins who fakes a stalled connection, over so many races

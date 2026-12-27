@@ -155,15 +155,15 @@ Judged in the tick of the blow. **All of these must hold,** or it is a racing in
 
 ### Time gained off the road
 
-This is how it is built. Section 9 proposes a ready reference lap where there is no clean lap to compare with.
+This is how it is built, since step 4c with the reference lap of section 9.
 
 | | |
 |---|---|
 | Begins | When the car touches the ground and no wheel is over asphalt or kerb, as `sim/timing` says it |
 | Ends | 100 m after a wheel is back on the road and has stayed there |
-| Compared with | The better one of the car's own clean time for that stretch in an earlier lap, and the sum of the least clean times of all cars for each piece of 20 m. **Without a clean lap of its own, nothing is judged,** since a quick driver is quicker than slow opponents everywhere. |
+| Compared with | The sum of the least clean times for each piece of 20 m, of all cars of the same kind. **Without a clean lap of its own, a car is compared with the reference lap,** since a quick driver is quicker than slow opponents everywhere. |
 | Clean | Not off the road in the 3 s before or after, and not in the first 1,000 m after the start |
-| Gained | If it was faster than that by more than 0.3 s |
+| Gained | If it was faster than that by more than 0.3 s, or than the reference by more than 0.5 s and 5% |
 | A jump | A stretch in less time than at 100 m/s is always a gain, also in the first lap. That is a cut across an infield. |
 | Not judged | If the car was hit in the 2 s before it left the road, or was shown a yellow flag in the 3 s before. What happens later doesn't make it quicker. A jump always counts. |
 
@@ -410,7 +410,7 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 | `races lapping`, by hand and in `tools/check_races --rules`: 54 passes of slow opponents. | Opponents who hold up whoever laps them | About a minute on a quiet PC |
 | `races rules check`, in `ci.sh` with both compilers: two races with the rules on as well, against `racecraft::JUDGE` | A race with rules that isn't the same everywhere, and a change of the judge that nobody wanted | 31 to 43 s beside other steps on a busy PC. The two races with the rules on are 11 s of its 75 s of work. The comparison that `same-rules` made before is gone. |
 | `races judge --few` in `ci.sh`: 10 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps. The two that 4c added are 2 s of work. |
-| `races judge`, by hand: all 220 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
+| `races judge`, by hand: all 232 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | `races clean`, by hand: whole races, whose clean stretches are judged as if they had been off the road | A reference or a limit that blames clean drivers, after a change of cars, drivers or numbers | 1 to 2 minutes for 8 races |
 | A test in `net/host` with real guests on the made-up net | A ruling or a flag that doesn't arrive | Under a second. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
 | `game/check.sh rules`, with `--fast`: goes backwards, is lapped, cuts across over the grass, and plays the recording back | A flag, "Off the track" or a ruling that doesn't reach the driver, and a recording that leaves the rules out | 27 s, beside three other parts. So about 7 s more in all. |
@@ -564,7 +564,7 @@ While step 4 was built, these came up:
 | | |
 |---|---|
 | What it is | How long the car needs for each piece of 20 m of the track, on the line that the opponents have practised, with all of its own grip and power |
-| For whom | One for each kind of car in the race: the car's file as it comes with the game, without the player's setup, if the opponents drive this kind of car. If they don't, the setup counts: see "What step 4c found". Between the setups of a car lies up to 0.7 s a lap, by its file, so mostly less than 0.1 s for a bend. |
+| For whom | One for each kind of car in the race: the car's file as it comes with the game, without the player's setup, if the opponents drive this kind of car. If they don't, the setup counts: see "What step 4c found". A final drive 7% longer or shorter, or 5% more or less brake in front, changes a lap by up to 0.7 s, so mostly less than 0.1 s for a bend. All eight values together change it by more. |
 | Where from | **Worked out when the race loads,** in about 1.5 ms for each kind of car. Every race alone in the game has such a line, since the opponents need it. The car needs none of its own: the touring car takes that of the GT3 car or the roadster. |
 | On a track without a practised line | A smooth line, which is worked out in 10 to 22 ms, and 3 ms on the oval. So it works on the narrow test track too, and on the Rabenkamm until somebody has practised there. |
 | Files | None that are new, and nothing to renew when a car changes |
@@ -663,6 +663,8 @@ Against their own later laps, the best of these gained 0.05 s. Ten more times of
 | 100 m later | It is still more than a length behind |
 | The other car | Was on the road all the time, raced, was solid, and drove at half of its reference's speed or more. So a jam or a crash doesn't count. |
 | Contact and yellow | None of the two was hit, and none saw a yellow flag, from 2 s before until coming back |
+| Off again within the 100 m | It is still the same time off, but whoever is ahead then can be passed too |
+| At the line | It is judged there, as time is |
 
 In 19 times off the road in the owner's six races that could be compared, this holds once: with the GT3 car in the first lap, from 2,660 m on, past a car in the queue. They went from 0.4 s behind to 0.3 s ahead while off the road. In a second case they were beside the other car and came by after they were back, so it doesn't count. In 36 times off by the drivers in the trials, nobody won a place from somebody who stayed on the road.
 
@@ -753,12 +755,23 @@ It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it p
 | People in touring cars, among roadsters, 4 races | 0 of 20,880 | 0.11 s | 142 of 37,893 | 0.90 s |
 | Rabenkamm, roadster on a calculated line, 4 races | 0 of 22,847 | −0.00 s | 132 of 42,780 | 0.68 s |
 
-- **A race never sees a car without its setup.** Neither does a recording: both have only the car as it is driven. So two cars are of one kind if they differ at most in the eight values of a setup, and the opponents' car stands for its kind as it comes with the game. Only a kind that no opponent drives, today the touring car among roadsters, has the reference of the first such car with its setup. That is fairer to that car and changes a lap by 1.5 s at most.
+- **A race never sees a car without its setup.** Neither does a recording: both have only the car as it is driven. So two cars are of one kind if they differ at most in the eight values of a setup, and the opponents' car stands for its kind as it comes with the game. Only a kind that no opponent drives, today the touring car among roadsters, has the reference of the first such car with its setup. From its own setup, the touring car can get 1.1 s a lap quicker. Between the extremes of all setups lie 1.7 s with that car, 4.0 with the GT3 car and 4.4 with the roadster. **That is fine for a message, and has to be settled before 6a,** since it can change a ruling. The simplest way: the recording and the race keep the car's file and the setup apart, or a reference is made for each car with its own setup.
 - **A cut in the first lap gets its message.** In `races judge`, somebody drives straight on over a meadow where the road goes round. At the speed that should gain 2 s against the reference, the judge says 2.0 s. At the speed that should gain nothing, it says 0.0 s, and there is no ruling. The first one also wins a place, and is listed for it.
 - **The owner's races: no ruling and no place won.** In the two of section 9, the judge gives the list above, to the last tenth of a second but for two that differ by 0.1 s. In a third one, of the same afternoon, they were off four times and 0.2 to 2.1 s slower each time.
 - **There is no switch for recordings of another `JUDGE`.** Its idea was to play for as long as the hashes agree. But the hash of a race has all in it that the judge remembers, so they part in the first second whenever that changes, as in 4b and 4c. The two races also have older opponents. So their list was made once, with the new judge in a copy of the program that recorded them. The cars were the same there in every second.
 - **"No penalty" comes in the first lap now.** The owner would have seen it in place of a line that only goes away.
-- **Today's rule for later laps is wrong more often than the table above says,** over long stretches and when somebody quick was held up before: with the touring car, a careful driver was up to 1.39 s quicker over 800 m than the best clean pieces of a weak field, and 1.16 s over 400 m, without leaving the road. That costs nothing as long as it is only a message. **Step 6a has to settle it before a second is at stake.**
+- **Today's rule for later laps is wrong more often than the table above says,** over long stretches and when somebody quick was held up before, or drives among weak opponents. **No player sees any of it who stays on the road:** the judge compares only somebody who had all wheels off it, and in the trial every clean stretch is judged as if they had been. Whoever really goes off could read "You gained 0.4 s off the road" in place of "No penalty", but only if they were quicker over the whole stretch than all clean laps so far.
+
+**Proposal for 6a: in later laps a car has to be 0.3 s quicker than both,** the least clean times and the reference. The same clean stretches of later laps, where the car has a clean lap, in 48 races with the three cars on the Falkenbruchring:
+
+| Later laps, compared with | Wrong of 412,650 | Greatest gain | Of 1 s it finds, over 200 m | Of 2 s |
+|---|---|---|---|---|
+| The least clean times, 0.3 s free, as today | 1,428 | 1.82 s | 85 to 88% | 99 to 100% |
+| The same, with at least 5% free | 270 | 1.82 s | 84 to 88% | 99% |
+| The reference, 0.5 s and 5% free | 0 | 0.34 s | 59 to 62% | 91 to 92% |
+| **Whichever of the two is quicker, 0.3 s free** | **0** | **0.13 s** | **68 to 71%** | **94 to 95%** |
+
+So the reference is the safer measure in later laps too, but alone it finds less. Both together were never wrong, and find more than the reference alone. Over 800 m they find 44 to 48% of the gains of 2 s, where today's rule finds 71 to 78%. For a message, today's rule can stay.
 
 ### Decided
 
