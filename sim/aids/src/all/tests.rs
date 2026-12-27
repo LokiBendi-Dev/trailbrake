@@ -403,6 +403,30 @@ fn a_freed_wheel_puts_the_speed_and_the_slope_right() {
     assert!(near(state.forward, speed, 0.2) && near(state.slope, 1.0, 0.2));
 }
 
+/// In a hard turn, ABS holds the inner front wheel with next to no brake, and it slips all the same. That is no slope.
+#[test]
+fn a_light_wheel_in_a_turn_tells_nothing() {
+    for (push_left, is_told) in [(9.0, false), (-9.0, false), (0.0, true)] {
+        let mut state = initial();
+        run(&mut state, Aids::NONE, &rolling(20.0), 1);
+        let mut speed = 20.0;
+        // The left one is the inner one in a turn to the left, which pushes the car to the left.
+        let inner = if push_left < 0.0 { 1 } else { 0 };
+        for _ in 0..400 {
+            speed -= 6.0 * DT;
+            (state.push_forward, state.push_left) = (-6.0 * (1.0 + BUILD.dive * tb_types::GRAVITY), push_left);
+            state.caps.brakes = [0.5; 4];
+            state.caps.brakes[inner] = 0.04;
+            let mut sensors = Sensors { brake: 1.0, ..rolling(0.8 * speed) };
+            sensors.wheel_spin[inner] = 0.87 * speed / 0.3;
+            // Its gyroscope shows the turn, or the car would seem to slide aside.
+            sensors.yaw_rate = push_left / speed;
+            run(&mut state, Aids::NONE, &sensors, 1);
+        }
+        assert!((state.slope.abs() > 0.5) == is_told, "{push_left} {} {}", state.slope, state.forward - speed);
+    }
+}
+
 /// The light tail of a front-driven car jumps while ABS has let go of its brakes. Its wheels left the road with 15% of slip.
 #[test]
 fn a_freed_wheel_tells_nothing_until_it_rolls() {

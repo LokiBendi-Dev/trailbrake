@@ -109,8 +109,15 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         let is_open = sensors.brake.min(state.caps.brakes[free + wheel]) < 0.05;
         state.freed[wheel] = if is_open { state.freed[wheel] + dt } else { 0.0 };
     }
+    // In a turn, hardly any load is on the inner front wheel. It slips even with what counts as an open brake.
+    let light = if firmness(build, state) < 0.5 { None } else { Some(if is_right_outer(state) { 0 } else { 1 }) };
     let is_told = |wheel: usize| {
-        state.freed[wheel] > SPINS_UP && (!build.is_front_driven || rolls_on_road(build, state, sensors, free + wheel, push * way))
+        let is_rolling = if build.is_front_driven {
+            rolls_on_road(build, state, sensors, free + wheel, push * way)
+        } else {
+            light != Some(wheel)
+        };
+        state.freed[wheel] > SPINS_UP && is_rolling
     };
     let is_freed = is_told(0) || is_told(1);
     let is_braked = sensors.brake > 0.02;
