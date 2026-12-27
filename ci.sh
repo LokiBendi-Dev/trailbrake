@@ -122,28 +122,25 @@ step() {
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
-            local track=content/tracks/falkenbruch
-            local lap=bazel-bin/simlab/lap/lap car job jobs=()
-            last lap-kerbs $lap $track.track kerbs laps 4 check & jobs+=($!)
+            local tracks=content/tracks lap=bazel-bin/simlab/lap/lap car line job jobs=() failed=
+            last lap-kerbs $lap $tracks/falkenbruch.track kerbs laps 4 check & jobs+=($!)
+            last lap $lap $tracks/falkenbruch.track check line target/falkenbruch.roadster.line & jobs+=($!)
             # Whether each car can be driven on the Rabenkamm, with its hills.
             for car in roadster gt3 touring; do
-                last lap-rabenkamm-$car $lap content/tracks/rabenkamm.track car content/cars/$car.car check line target/rabenkamm.$car.line & jobs+=($!)
+                last lap-rabenkamm-$car $lap $tracks/rabenkamm.track car content/cars/$car.car check line target/rabenkamm.$car.line & jobs+=($!)
             done
-            last lap $lap $track.track check line target/falkenbruch.roadster.line
-            # The opponents drive this line, so it has to be the one of today's track, car and driver.
-            cmp target/falkenbruch.roadster.line $track.roadster.line || {
-                echo "the practised line has changed: copy target/falkenbruch.roadster.line to content/tracks/ and commit it"
-                return 1
-            }
             for job in "${jobs[@]}"; do
-                wait "$job"
+                wait "$job" || failed=1
             done
-            for car in roadster gt3 touring; do
-                cmp target/rabenkamm.$car.line content/tracks/rabenkamm.$car.line || {
-                    echo "the practised line has changed: copy target/rabenkamm.$car.line to content/tracks/ and commit it"
-                    return 1
+            [ -z "$failed" ] || return 1
+            # The opponents drive these lines, so they have to be those of today's tracks, cars and driver.
+            for line in falkenbruch.roadster rabenkamm.roadster rabenkamm.gt3 rabenkamm.touring; do
+                cmp target/$line.line $tracks/$line.line || {
+                    echo "the practised line has changed: copy target/$line.line to $tracks/ and commit it"
+                    failed=1
                 }
             done
+            [ -z "$failed" ] || return 1
             ;;
         # Whether recorded races can still be played. If not, it says what to do.
         rules) bazel-bin/simlab/race/races rules check ;;

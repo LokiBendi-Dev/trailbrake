@@ -360,8 +360,8 @@ fn wide(ring: &Ring, seed: u64) -> Result<Findings, String> {
     let start = Start { seats, grid: (0..6).collect(), laps: 3, tyres, seed };
     let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
     let clean = practised(ring, &course, &limits, 0.98);
-    let ends = [744.0, 916.0, 2_176.0, 2_536.0, 3_012.0, 3_272.0, 3_608.0, 4_236.0];
-    let from = ends[seed as usize / 2 % ends.len()];
+    let exits = ring.marks.exits;
+    let from = exits[seed as usize / 2 % exits.len()];
     let side = if (seed / 2 + seed) % 2 == 0 { 1.0 } else { -1.0 };
     let beyond = 1.2 + (seed % 5) as f64 * 0.5;
     let mut offsets = Vec::new();

@@ -27,17 +27,27 @@ pub struct Marks {
     pub first_bend: f64,
     /// Before and after the first bend, before the second one, and after the third.
     pub start: [f64; 4],
+    /// Where eight bends end, with room for running wide after them.
+    pub exits: [f64; 8],
 }
 
 impl Marks {
     /// For a made-up track, where nobody asks.
-    pub const NONE: Marks = Marks { first_bend: 0.0, start: [0.0; 4] };
+    pub const NONE: Marks = Marks { first_bend: 0.0, start: [0.0; 4], exits: [0.0; 8] };
 
-    /// Both follow the corners that are listed at the top of each track's file.
+    /// All follow the corners that are listed at the top of each track's file.
     fn of(track: &str) -> Result<Marks, String> {
         match track {
-            "falkenbruch" => Ok(Marks { first_bend: 550.0, start: [240.0, 494.0, 660.0, 942.0] }),
-            "rabenkamm" => Ok(Marks { first_bend: 453.0, start: [252.0, 397.0, 442.0, 793.0] }),
+            "falkenbruch" => Ok(Marks {
+                first_bend: 550.0,
+                start: [240.0, 494.0, 660.0, 942.0],
+                exits: [744.0, 916.0, 2_176.0, 2_536.0, 3_012.0, 3_272.0, 3_608.0, 4_236.0],
+            }),
+            "rabenkamm" => Ok(Marks {
+                first_bend: 453.0,
+                start: [252.0, 397.0, 442.0, 793.0],
+                exits: [397.0, 596.0, 793.0, 1_354.0, 2_387.0, 2_706.0, 3_425.0, 3_706.0],
+            }),
             _ => Err(format!("simlab/race/src/whole.rs doesn't know where the first bends of {track} are")),
         }
     }
