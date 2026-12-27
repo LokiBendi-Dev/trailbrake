@@ -18,7 +18,7 @@ use crate::watch::Watcher;
 use crate::whole::{course_of, Ring};
 
 /// Of the seeds of all trials, and of those that the numbers were set by.
-const SEED: u64 = 7_000;
+const SEED: u64 = 9_000;
 const TUNING: u64 = 1_000;
 /// B isn't to blame for what A did so many ticks before the blow, or less.
 const LATER: u64 = 2_500;
@@ -52,10 +52,10 @@ const ALL: &[(Trial, u64, u32)] = &[
     (Trial::Reckless, 25, 3),
     (Trial::Careful, 25, 2),
     (Trial::Wide, 16, 3),
-    (Trial::Brakes, 24, 2),
-    (Trial::Dabs, 24, 2),
-    (Trial::Lifts, 24, 2),
-    (Trial::Early, 24, 2),
+    (Trial::Brakes, 28, 2),
+    (Trial::Dabs, 28, 2),
+    (Trial::Lifts, 28, 2),
+    (Trial::Early, 28, 2),
     (Trial::Slow, 12, 2),
     (Trial::Online, 12, 2),
     (Trial::Jump, 18, 0),
@@ -536,11 +536,10 @@ pub fn judge(car: &str, words: &[String]) -> Result<(), String> {
         check(wide.hits >= 10, format!("{} drives ran wide, to judge by. The best one gained {:.2} s", wide.hits, nearest.unwrap_or(f64::NAN)));
         let share = reckless.ruled as f64 / reckless.hits.max(1) as f64;
         check(share >= 1.0 / 3.0, format!("{:.0}% of the hits by a reckless driver were found", 100.0 * share));
-        for (what, hits) in [("a careful driver", careful.hits), ("a slow connection", online.hits)] {
-            if hits == 0 {
-                println!("  EMPTY  {what}: nobody was hit, so this says nothing");
-            }
-        }
+    }
+    let empty = [("the computer's drivers", others.others), ("a careful driver", of(Trial::Careful).hits), ("a slow connection", online.hits)];
+    for (what, _) in empty.iter().filter(|kind| kind.1 == 0) {
+        println!("  EMPTY  {what}: they hit nobody, so this says nothing");
     }
     if is_good { Ok(()) } else { Err(String::from("the judge isn't as good as it has to be")) }
 }

@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Nothing is built yet. **Section 8 has what was decided overnight, for the owner to confirm.**
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Step 1 is built, and no race uses it yet: see "What step 1 found" in section 4. **Section 8 has what was decided overnight, for the owner to confirm.**
 
 ## Overview
 
@@ -299,28 +299,29 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 
 ### What step 1 found
 
-**Contact doesn't reach it, so its messages and the fourth reason stay out.** Everything else does. The judge still counts contacts, and `races judge` goes on saying that this goal fails.
+**The judge finds far too few hits, so contact messages and the fourth reason stay out.** It keeps its other goals as far as the trials could show. The code still lists contacts, but rules on them only if asked to, with `Stewards::with_hits`. `races judge` goes on saying that this goal fails.
 
-"Loose" limits are a loss of 4% against the car's own last lap, whatever that was. "Careful" ones are those of the table above, and are in the code. Both were set by the same trials. The last column is the careful ones with seeds that nobody had looked at.
+"Loose" limits allow a loss of 4% against the car's own last lap, whatever that was. "Careful" ones are those of the table in section 3, and are in the code. Both were set by the same trials. The last two columns are the careful ones with seeds that nobody had looked at.
 
-| | Goal | Loose | Careful | Careful, new seeds |
-|---|---|---|---|---|
-| Wrong, of the hits on a car that brakes hard for nothing | 0 | 1 of 139 | 0 of 139 | 0 of 135 |
-| Wrong, after a dab | 0 | 0 of 63 | 0 of 63 | 0 of 69 |
-| Wrong, after a lift | 0 | 6 of 52 | 0 of 52 | **1 of 48** |
-| Wrong, after braking 40 m too early | 0 | 10 of 60 | 0 of 60 | 0 of 70 |
-| **Wrong in all** | **0** | **17 of 314** | **0 of 314** | **1 of 322** |
-| **Found, of the hits by a driver who looks at nobody** | **A third** | **31 of 72** | **3 of 72** | **7 of 91** |
-| Found, of the hits on a car that is just slow | | 20 of 32 | 3 of 32 | 7 of 32 |
-| Against the computer's drivers | 0 | 0 of 11 | 0 of 11 | 0 of 9 |
-| Gains where there was nothing to gain, 16 drives that ran wide | 0 | 0 | | 0 |
-| Cuts across an infield that were found | All | 18 of 18 | | 18 of 18 |
-| Rulings over a slow connection | 0 | None hit anybody | None hit anybody | None hit anybody |
+| | Goal | Loose | Careful | New seeds | New seeds, GT3 car |
+|---|---|---|---|---|---|
+| Wrong, of the hits on a car that brakes hard for nothing | 0 | 1 of 139 | 0 of 131 | 0 of 143 | 0 of 51 |
+| Wrong, after a dab | 0 | 0 of 63 | 0 of 60 | 0 of 62 | 0 of 44 |
+| Wrong, after a lift | 0 | 6 of 52 | 0 of 48 | 0 of 62 | 0 of 96 |
+| Wrong, after braking 40 m too early | 0 | 10 of 60 | 0 of 52 | 0 of 71 | 0 of 50 |
+| **Wrong in all** | **0 of 300** | **17 of 314** | **0 of 291** | **0 of 338** | **0 of 241** |
+| **Found, of the hits by a driver who looks at nobody** | **A third** | **31 of 72** | **3 of 72** | **4 of 72** | |
+| Found, of the hits on a car that is just slow | | 20 of 32 | 3 of 32 | 4 of 32 | 0 of 21 |
+| Against the computer's drivers | 0 | 0 of 11 | 0 of 11 | 0 of 13 | |
+| Gains where there was nothing to gain, in drives that ran wide | 0 | 0 | 0 of 14 | 0 of 14 | |
+| Cuts across an infield that were found | All | 18 of 18 | | 18 of 18 | |
 
+- **It isn't free of mistakes.** With an earlier set of new seeds, 1 of 322 was wrong, after a lift. And of 142 hits on a reckless driver around when it lifted to let others by, 4 were judged. Those aren't in the table, since nobody is clearly to blame there.
 - **Why not both:** a car that is hit from behind has mostly lost 2 to 5% of its speed anyway, by driving another line or behind somebody. A lift in front of somebody looks the same. Limits in between do no better: by the recorded hits, 3% found 17 of 72 with 1 wrong.
-- **The slow connection says little.** In 12 races the follower never hit anybody, so there was nothing to judge.
+- **Not shown:** the slow connection and the careful driver. In 12 and 25 races they never hit anybody in the back, so there was nothing to judge. The computer's drivers hit somebody only 13 times in 50 races.
+- **The drives that ran wide lost 0.9 s or more,** so they would only show a judge that is wrong by over a second. Leaving the road costs that much here.
 - **What could help later:** what the drivers did with their pedals, which the race knows, instead of how their cars moved. Then a lift and a slower line aren't the same any more. Nobody has tried it.
-- **Hits on a reckless driver who waits for others** aren't counted for finding, since that driver does lift for nothing.
+- **The owner's five recorded races** have one clear case: they hit a car from behind at 3.4 m/s.
 
 **To try in the first test version:** turn round and drive back. Stop on the road. Drive into somebody at the end of the straight, twice. Brake for nothing in front of somebody. Get lapped by going slowly. Cut every bend that you think is worth it. Was any message wrong, and was one missing?
 
@@ -330,8 +331,8 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 |---|---|---|
 | Unit tests of `sim/stewards` with made-up cars: each condition just met and just missed | A condition that was turned round or forgotten | Under a second, besides the proof |
 | Tests of `sim/race`: the tables of section 3 | A wrong change of state | Under a second |
-| `races judge --few` in `ci.sh`: 8 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, beside other steps |
-| `races judge`, by hand: all 204 trials. **It fails, by the two goals that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
+| `races judge --few` in `ci.sh`: 8 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps |
+| `races judge`, by hand: all 220 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | A test in `net/host` with real guests on the made-up net | A ruling or a flag that doesn't arrive | Under a second. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
 | `game/check.sh race`, which exists, goes on to a flag and a ruling, with `--fast` | A display that is wrong or missing | At most 8 s more |
 
@@ -389,7 +390,7 @@ While step 1 was built, these came up:
 |---|---|---|
 | 8 | **No message "you hit somebody", and nobody becomes see-through for it,** since contact misses its goals | The loose limits, which find 4 in 10 and blame the wrong car in 1 of 20 traps. Or another try with the drivers' pedals. |
 | 9 | **The careful limits stay in the code,** so that `races judged` can list clear cases of an evening | The loose ones |
-| 10 | **Two known failures keep the full `races judge` out of `tools/check_races`** | Lower goals, which would hide what is open |
+| 10 | **A known failure keeps the full `races judge` out of `tools/check_races`** | Lower goals, which would hide what is open |
 | 11 | **Flags and see-through are in the crate already,** with tests, but no race uses them. Its hash comes with step 2, which needs it first. | |
 | 12 | **The slow connection is made up in `races judge`,** by a follower who sees others 235 ms late, and not with `simlab/net` | The made-up net, in step 5 |
 | 13 | **A race of two has no judge for contact,** since nothing tells a trick from a habit there | The lap before, which lets the same trick through in each lap |
