@@ -20,13 +20,13 @@ _sharded_test = rule(
     test = True,
 )
 
-def rattle_sharded_test(name, crate, shards, **kwargs):
+def rattle_sharded_test(name, crate, shards, o3 = False, proved = True):
     """A rattle_test whose tests run in so many processes side by side, as far as Bazel has processors free.
 
     It is worth it for a crate whose tests take minutes. NAME_in_one_row is the same without shards, which `//...` leaves out.
     """
     row = name + "_in_one_row"
-    rattle_test(name = row, crate = crate, tags = ["manual"], **kwargs)
+    rattle_test(name = row, crate = crate, tags = ["manual"], o3 = o3, proved = proved)
     _sharded_test(
         name = name,
         crate = crate + ".tests",

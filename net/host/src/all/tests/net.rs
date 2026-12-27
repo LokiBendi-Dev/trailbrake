@@ -241,14 +241,6 @@ impl Net {
         }
     }
 
-    /// No player sees the others from now on, which takes most of the time. For a long way to something that has nothing to
-    /// do with what they see.
-    pub(super) fn look_away(&mut self) {
-        for seat in &mut self.seats {
-            seat.guest.watch(false);
-        }
-    }
-
     pub(super) fn guest(&self, seat: usize) -> &Guest {
         &self.seats[seat].guest
     }

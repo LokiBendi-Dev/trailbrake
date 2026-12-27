@@ -119,7 +119,9 @@ def problems(package, text, folder):
     own, allowed = next((own, allowed) for own, allowed in RULES if is_in(package, own))
     if own and not own.endswith("/"):
         allowed = (own, *allowed)
-    for label in sorted(set(re.findall(r'"//([^":]*)', re.sub(r"^load\(.*", "", text, flags=re.M)))):
+    # A macro from elsewhere could hide what a package depends on, so only this one may be loaded.
+    labels = set(re.findall(r'"//([^"]*)"', text)) - {"tools/shards:shards.bzl"}
+    for label in sorted({label.partition(":")[0] for label in labels}):
         if label not in (package, "visibility") and not any(is_in(label, prefix) for prefix in allowed):
             yield f"can't depend on //{label}"
 
