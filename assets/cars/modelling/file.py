@@ -8,7 +8,7 @@ import bpy
 import numpy as np
 
 from . import dimensions, fit, pictures, shade, steering
-from .surface import joined
+from .surface import Mesh, joined
 
 # Colour, roughness and metal of each material. The game has its own; these are for whoever opens the file.
 MATERIALS = {
@@ -49,7 +49,9 @@ class Parts:
 
     def add(self, part, material, mesh, is_mirrored=True):
         assert material in MATERIALS, material
-        mesh = mesh.compacted()
+        # Blender doesn't take a triangle that has a corner twice.
+        a, b, c = mesh.triangles.T
+        mesh = Mesh(mesh.points, mesh.triangles[(a != b) & (b != c) & (c != a)], mesh.normals).compacted()
         self.meshes.setdefault(part, []).append((material, mesh.both_sides() if is_mirrored else mesh))
 
     def put(self, part, place, turn=None):
@@ -149,6 +151,16 @@ def export(parts, car, path):
                               export_morph=False, export_cameras=False, export_lights=False, export_extras=False)
 
 
+# How Blender thins out triangles depends on how many threads it has, so all cars' own files are made with the same number.
+THREADS = "8"
+
+
+def has_threads():
+    """Whether Blender was started with that number."""
+    before = sys.argv[: sys.argv.index("--")] if "--" in sys.argv else sys.argv
+    return any(name in ("-t", "--threads") and number == THREADS for name, number in zip(before, before[1:]))
+
+
 def main(name, build, checks=fit.check):
     """What each car's script does: `build(car)` gives its parts, and `checks(parts, car)` what is wrong with them."""
     here = os.path.join(dimensions.ROOT, "assets", "cars")
@@ -162,6 +174,8 @@ def main(name, build, checks=fit.check):
     parser.add_argument("--size", type=int, default=100, help="of the pictures, in percent")
     parser.add_argument("--draft", action="store_true", help="also writes a model that doesn't fit, but only with --out")
     options = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
+    if os.path.abspath(options.out) == own and not has_threads():
+        sys.exit(f"{script}: start Blender with -t {THREADS} to write the car's own file, or some triangles move for no reason")
     car = dimensions.car(name)
     parts = build(car)
     faults = checks(parts, car)

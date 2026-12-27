@@ -1,7 +1,8 @@
 //! Races without a picture. Run it at the top of the repository.
 //!
-//!     races car NAME ...                  any of the following with the car `content/cars/NAME.car`, for all. `hashes` and
-//!                                         `rules` have cars of their own
+//!     races car NAME ...                  any of the following with the car `content/cars/NAME.car`, for all, on the
+//!                                         Falkenbruchring. With `NAME@TRACK`, on another track that it has practised.
+//!                                         `hashes` and `rules` have cars and a track of their own
 //!     races [car NAME] with-rules ...     `limits`, `starts`, `chase` or `lapping` with the rules on. In
 //!                                         `rude`, others drive through most of those cars then
 //!     races lapping [RACES [SEED]] [trace]
@@ -26,13 +27,16 @@
 //!     races starts [COUNT]                whether opponents get away from the grid as a person at full throttle does, and
 //!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one
-//!     races rude                          one that brakes hard, stands on the line, comes the wrong way, and weaves
 //!     races strangers [COUNT [FROM]] [trace]
 //!                                         three opponents come up behind somebody who brakes early, or who drives back onto
 //!                                         the road in front of them: how hard they hit each other. FROM is the first trial
 //!     races duel [few|KIND]               one opponent against one other car, from close starts at speed: whether it presses,
 //!                                         gets past, holds its place and drives fairly, as docs/RACECRAFT.md wants
 //!     races duel trace KIND SHARE TURN    one of them, with what the opponent does and why every 0.1 s
+//!     races rude [COUNT] [trace]          one that brakes hard, stands on the line, comes the wrong way, and weaves. `trace`
+//!                                         tells of each hit
+//!     races slope                         whether an opponent keeps off one that brakes hard ahead of it, on the level, downhill
+//!                                         and uphill
 //!     races judge [--few]                 the judge of `sim/stewards` against drivers who are to blame, and against traps in
 //!                                         which nobody is, by the limits of docs/RACE-RULES.md
 //!     races judged FILE...                what the judge says of recorded races
@@ -47,6 +51,7 @@ mod lapping;
 mod limits;
 mod rude;
 mod rules;
+mod slope;
 mod stalls;
 mod starts;
 mod strangers;
@@ -77,7 +82,8 @@ fn main() -> std::process::ExitCode {
         Some("chase") => rude::chase(&choice, &words[1..]),
         Some("starts") => starts::starts(&choice, &words[1..]),
         Some("duel") => duel::duel(&choice, &words[1..]),
-        Some("rude") => rude::rude(&choice),
+        Some("rude") => rude::rude(&choice, &words[1..]),
+        Some("slope") => slope::slope(&choice),
         Some("strangers") => strangers::strangers(&choice, &words[1..]),
         Some("judge") => judge::judge(&choice, &words[1..]),
         Some("judged") => judge::judged(&choice, &words[1..]),

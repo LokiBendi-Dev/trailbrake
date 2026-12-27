@@ -1,6 +1,6 @@
 # A touring car
 
-Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 3 are built, and the first test drive is next: `content/cars/touring.car` has the values, which replace those of sections 3 and 10. Section 11 has what step 2 decided. Section 9 has what was decided overnight, for the owner to confirm.
+Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 3 and 5 are built, and the owner has driven the car and accepted its feel and its shape. Step 4 is next. `content/cars/touring.car` has the values, which replace those of sections 3 and 10. Section 11 has what step 2 decided, and section 12 what step 5 did. Section 9 has what was decided overnight, for the owner to confirm.
 
 ## Overview
 
@@ -181,7 +181,7 @@ The eight values stay. Their texts, remedies and limits depend on the driven axl
 
 ### The body that is made up
 
-`coupe.rs` told a racing car by its downforce, of which this one has little. Slicks are the better sign: what a car holds in a slow turn, which is 9.4 m/s² for the roadster, 12.2 for this car and 12.9 for the GT3 car. The sound goes by the same. The centre of mass lies 0.38 m further forward here, so the roof, the driver and all that is inside are placed from the axles. A roofline of its own comes only with the model.
+`coupe.rs` told a racing car by its downforce, of which this one has little. Slicks are the better sign: what a car holds in a slow turn, which is 9.4 m/s² for the roadster, 12.2 for this car and 12.9 for the GT3 car. The sound goes by the same. The centre of mass lies 0.38 m further forward here, so the roof, the driver and all that is inside are placed from the axles. That body is now only for a car file without a model of its own.
 
 ### Races, server, model and sound
 
@@ -287,8 +287,8 @@ As of 2026-12-27, with `tools/check_car content/cars/touring.car` passing.
 
 | | Best possible stop | The car | Allowed: 10% more |
 |---|---|---|---|
-| Stop from 250 km/h, touring car | 141.1 m | 144.9 m | 155.2 m |
-| The same, GT3 car | 116.8 m | 121.9 m | 128.5 m |
+| Stop from 250 km/h, touring car | 141.1 m | 142.7 m | 155.2 m |
+| The same, GT3 car | 116.8 m | 119.4 m | 128.5 m |
 | The same, roadster | 192.4 m | 194.7 m | 211.6 m |
 
 `simlab` works out the best one for each car. Before, 140 m were allowed for both racing cars, and nobody asked it of the roadster. And the spin with the brakes held begins at 2.0 rad/s for this car in place of 3.0, so that it turns once and has speed left, like the others.
@@ -320,7 +320,7 @@ The brake balance goes from 0.78 to 0.85, which is 0.03 more than the car's own,
 
 **E. Thin margins**
 
-- One side on grass, furthest aside: 1.448 m, where 1.5 are allowed. The loosest setups reach 1.54, within the 5% that `check_setups` gives them.
+- One side on grass, furthest aside: 1.481 m, where 1.5 are allowed. It was 1.448 before ABS was mended. The loosest setups reach 1.55, within the 5% that `check_setups` gives them. For that, the limits of this car's setups became narrower, 0.367 and 0.343 in place of 0.355 and 0.331.
 - Change of lane on the brakes: 1.926 m, at least 1.9.
 - Stop in reverse: 2.145 s, at most 2.2.
 - Grip lost in a locked stop: 5.2%, at least 5.
@@ -329,3 +329,13 @@ The brake balance goes from 0.78 to 0.85, which is 0.03 more than the car's own,
 **F. The seven differences in `handling.py` are solved.** The simulation is right, and the second model lacked something. Spinning wheels resist being turned with the car, which leans it out of the bend: 4 wheels of 1.5 kg m² at 60 rad/s and 0.49 rad/s are 177 N m. It mattered most here, since the stiff rear takes most of it. With that moment in the model all three cars agree. It leaves up to 93 N for this car and 97 for the GT3 car, where about 100 and 113 are allowed. That comes from this model turning 2 to 3% less with this car, and from the weight that shifts as the body rolls, which `handling.py` leaves out and says so.
 
 **G. For step 4:** with a practised line, the strongest opponent gets to 60 m from the grid 0.023 s after somebody who holds the throttle down, where 0.01 are allowed, and the weakest 0.255 s, where 0.21 are. The other two cars are at 0.001 and 0.2.
+
+## 12. What step 5 decided
+
+As of 2026-12-27. The owner accepted the shape: longer and flatter than a compact hatchback. The rest was decided without them, and each is a few lines to change.
+
+- **Paint:** the colour is the game's, as for every car. One wide dark stripe runs over the middle, with a thin one on each side.
+- **Lamps:** two lenses with a line of light below them in front. Behind, a band of light round two cells, which goes round the car's corners.
+- **Inside,** the tub and the roll cage are its own. Dashboard, display, seat and steering wheel are the GT3 car's. The driver sits on the left, 0.33 m further back than in the GT3 car.
+- **`[body]` in the car file** follows the accepted shape: the deck is 0.93 m high in place of 0.95, and the roof is wider and its middle further back. These are the points that touch walls and the ground, so the car's laps from before don't count any more.
+- **The turbo** whistles from about 2 to 5.4 kHz as it spools up, over about a second, and hisses for a moment when the driver lifts. Under full load at high engine speeds the engine covers it. A racing car with four cylinders or fewer has one, which needs no new line in the car file. The roadster and the GT3 car sound the same to the last bit. The other cars in a race are heard without it.

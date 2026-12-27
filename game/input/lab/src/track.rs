@@ -223,36 +223,74 @@ pub fn hairpin(car: &Car, report: &mut Report) {
     }
 }
 
+const ABS: Aids = Aids { has_abs: true, has_traction_control: false };
+
+/// How a car brakes into a bend: with which aids and their name, how the road climbs and what it is called, and the speed
+/// in km/h up to which the roadster shouldn't spin.
+const WAYS: [(Aids, &str, f64, &str, f64); 4] = [
+    (Aids::NONE, "none", 0.0, "level   ", 80.0),
+    (Aids::NONE, "none", -0.08, "downhill", 75.0),
+    (ABS, "ABS ", 0.0, "level   ", 100.0),
+    (ABS, "ABS ", -0.08, "downhill", 90.0),
+];
+
+/// The furthest that the tail comes out with any share of the brakes, whether something failed, and whether the car came
+/// round each time.
+fn worst_tail(car: &Car, source: Source, aids: Aids, climb: f64, turn_in: f64) -> (f64, bool, bool) {
+    let (mut worst, mut has_fault, mut is_round) = (0.0_f64, false, true);
+    for share in [0.3, 0.5, 0.6, 0.7, 0.8, 0.9] {
+        let approach = Approach { source, aids, climb, from: turn_in + 60.0, turn_in, least: turn_in - 30.0, share };
+        let result = round(car, &approach);
+        worst = worst.max(result.tail);
+        has_fault = has_fault || result.has_fault;
+        is_round = is_round && result.turned > 0.0;
+    }
+    (worst, has_fault, is_round)
+}
+
+/// With its tail this far out, nobody holds a car.
+const SPUN: f64 = 45.0;
+
+/// Whether a racing car spins on the brakes, for `lab all`. It isn't meant to at any speed, so three tell, and `trail`
+/// would drive 17. A spin at speeds between these only, so within 105 to 135 or 145 to 175 km/h, isn't found here.
+/// `check_setups` runs `trail`, for the stick only, and lets the GT3 car spin from some speeds on.
+pub fn trail_of_racing_car(car: &Car, report: &mut Report) {
+    const SPEEDS: [f64; 3] = [100.0, 140.0, 180.0];
+    report.title("trail: braking into a turn of 150 degrees at three speeds, with the worst share of the brakes");
+    report.line("  aids  road      source    tail at 100 km/h   140   180");
+    for (aids, aids_name, climb, road_name, _) in WAYS {
+        for source in SOURCES {
+            let (mut tails, mut holds) = (String::new(), true);
+            for turn_in in SPEEDS {
+                let (tail, has_fault, is_round) = worst_tail(car, source, aids, climb, turn_in);
+                tails.push_str(&format!("{tail:6.1}"));
+                holds = holds && tail <= SPUN && is_round && !has_fault;
+            }
+            report.line(&format!("  {aids_name}  {road_name}  {}  {:10}{tails}", name_of(source), ""));
+            let label = format!("{} {}, {}", aids_name.trim_end(), road_name.trim_end(), name_of(source).trim_end());
+            report.check(holds, &format!("trail with {label}: round without a spin at 100, 140 and 180 km/h"));
+        }
+    }
+}
+
 /// Turning in faster and faster with some of the brakes, until the car spins. How fast that is tells a loose setup from a
 /// calm one, and every car spins at last, since nobody answers the slide.
 pub fn trail(car: &Car, report: &mut Report) {
-    const ABS: Aids = Aids { has_abs: true, has_traction_control: false };
     // With downforce a car doesn't slide at the speeds that tell road cars apart.
     let (slowest, looks_at) = (garage::expected(car, 75.0, 100.0), garage::expected(car, 80.0, 140.0));
     let fastest = garage::expected(car, 120.0, 180.0);
     report.title("trail: braking into a turn of 150 degrees, faster and faster until the car spins, with the worst share of the brakes");
     report.line(&format!("  aids  road      source    spins at km/h  tail at {looks_at:.0} km/h  tail at the last speed before"));
-    // The last number is the speed up to which nobody should spin.
-    for (aids, aids_name, climb, road_name, least) in [
-        (Aids::NONE, "none", 0.0, "level   ", 80.0),
-        (Aids::NONE, "none", -0.08, "downhill", 75.0),
-        (ABS, "ABS ", 0.0, "level   ", 100.0),
-        (ABS, "ABS ", -0.08, "downhill", 90.0),
-    ] {
+    for (aids, aids_name, climb, road_name, least) in WAYS {
         for source in SOURCES {
             let (mut turn_in, mut looked, mut last, mut has_spun, mut has_fault) = (slowest, 0.0, 0.0, false, false);
             while !has_spun && turn_in <= fastest {
-                let mut worst = 0.0_f64;
-                for share in [0.3, 0.5, 0.6, 0.7, 0.8, 0.9] {
-                    let approach = Approach { source, aids, climb, from: turn_in + 60.0, turn_in, least: turn_in - 30.0, share };
-                    let result = round(car, &approach);
-                    worst = worst.max(result.tail);
-                    has_fault = has_fault || result.has_fault;
-                }
+                let (worst, fails, _) = worst_tail(car, source, aids, climb, turn_in);
+                has_fault = has_fault || fails;
                 if turn_in == looks_at {
                     looked = worst;
                 }
-                if worst > 45.0 {
+                if worst > SPUN {
                     has_spun = true;
                 } else {
                     last = worst;

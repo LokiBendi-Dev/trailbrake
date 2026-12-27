@@ -8,11 +8,11 @@ use session::{Reading, Session, TestNow, WheelNow};
 use store::{Answer, Kind, Problem, Store, Ticket};
 use tb_backend::{Backend, WheelForce, WheelPort, WheelStats};
 use tb_types::{AllWheelAxes, Phase, WheelId};
-use wheel_desk::{Desk, Filing, Motor, Present, Want};
+use wheel_desk::{use_for, Desk, Filing, Motor, Present, Use, Want};
 use wheel_file::Known;
 use wheel::Outcome;
 use wheel_limit::Phase as Limit;
-use wheel_seat::{Bench, Fitting, Line};
+use wheel_seat::{Fitting, Line};
 
 const FILE: Kind = Kind { ending: ".txt", most_bytes: 16_384 };
 /// What the setup found out.
@@ -46,24 +46,13 @@ enum Told {
     Test,
 }
 
-/// What the backend was asked for last: which device, how much, and whether it is for a test.
-type Use = (WheelId, f64, bool);
-
-/// The device whose motor is needed for this, and no more of it than that.
-fn use_for(want: &Want) -> Option<Use> {
-    match want {
-        Want::Drive(fitting) if fitting.motor.is_some() => Some((fitting.rig.rim.at.wheel, fitting.most(), false)),
-        Want::Test { rig, base } => Some((rig.rim.at.wheel, Bench::most(*base), true)),
-        _ => None,
-    }
-}
-
 pub struct Wheel {
     pub desk: Desk,
     way: Way,
     /// The devices that the desk knows.
     met: Vec<WheelId>,
     told: Told,
+    /// What the backend was asked for last.
     used: Option<Use>,
     /// Seconds since then.
     since: f64,
@@ -347,35 +336,6 @@ impl Wheel {
             Some(Filing::Write(bytes)) => self.saving = Some(store.write(&FILE, SETUP, bytes)),
             Some(Filing::Delete) => self.saving = Some(store.delete(&FILE, SETUP)),
             None => {}
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use input::{AxisAt, PedalAxis, Rig, RimAxis};
-    use wheel::{Found, Tuning};
-
-    #[test]
-    fn the_backend_gives_no_more_than_is_needed() {
-        let at = |axis| AxisAt { wheel: WheelId(4), axis };
-        let pedal = |axis| PedalAxis { at: at(axis), rest: 0, end: 32767, from: 0.0, to: 1.0 };
-        let rig = Rig {
-            rim: RimAxis { at: at(0), left: -32768, right: 32767, half_turn: 7.0 },
-            throttle: pedal(1),
-            brake: pedal(2),
-        };
-        let tuning = Tuning { half_range: 7.0, strength: 0.4, damping: 1.0, base: 20.0, inertia: 0.05, delay: 0.005 };
-        let found = Found { is_reversed: false, inertia: 0.05, delay: 0.005, friction: 0.1 };
-        let fitting = Fitting { rig, tuning, motor: Some(found) };
-        // 40% of 16 N m on a base of 20, and 1.5 N m for the test.
-        let Some((wheel, most, false)) = use_for(&Want::Drive(fitting)) else { panic!() };
-        assert!(wheel == WheelId(4) && (most - 0.32).abs() < 1e-9);
-        let Some((wheel, most, true)) = use_for(&Want::Test { rig, base: 20.0 }) else { panic!() };
-        assert!(wheel == WheelId(4) && (most - 0.075).abs() < 1e-9);
-        for want in [Want::Nothing, Want::Look, Want::Drive(Fitting { motor: None, ..fitting })] {
-            assert!(use_for(&want).is_none());
         }
     }
 }

@@ -132,7 +132,7 @@ Simulation faults. A panic aborts the game, and a check after the step cannot ca
 
 | Piece | Choice |
 |---|---|
-| Language | Rattle. Each library has a plain `src/lib.rt` root that re-exports a module marked `#![dialect(Rust)]`. |
+| Language | Rattle. Each library has a plain `src/lib.rt` root that re-exports a module marked `#![dialect(Rust)]`. The exceptions are the parts of the program that read clocks and files: [CONVENTIONS.md](CONVENTIONS.md) names them under "Adding a package". |
 | Build | Bazel 9. Rattle is pulled in with `local_path_override` and an absolute path, so that worktrees anywhere resolve it. |
 | Platform backend | `backend/`, our own C library over SDL3 3.4 and Vulkan 1.3 |
 | Shaders | GLSL compiled to SPIR-V by `glslc` in a Bazel rule, loaded from files by the backend |

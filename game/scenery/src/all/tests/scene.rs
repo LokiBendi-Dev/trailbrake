@@ -9,6 +9,8 @@ fn scene_of(text: &str) -> Scene {
 
 /// What an oval has with all kinds of things beside it. `oval()` has walls on both sides.
 pub(super) const FULL: &str = "\
+[signs]
+name = Oval
 [barriers]
 columns = from, to, side, kind
 700, 300, 1, 1
@@ -36,6 +38,19 @@ columns = at, side
 [bridges]
 columns = at
 150
+[vines]
+columns = from, to, side, offset, depth, turn
+520, 620, -1, 20, 40, 10
+[banks]
+columns = from, to, side, height, wide
+500, 640, -1, 8, 30
+500, 640, 1, 6, 4
+[trees]
+columns = from, to, side, offset, depth, density
+520, 620, 1, 18, 10, 0.05
+[chapels]
+columns = at, side, offset, turn, size
+560, -1, 90, 90, 1.5
 ";
 
 #[test]
@@ -66,6 +81,97 @@ fn a_mistake_in_a_scene_is_told_with_its_line() {
     assert!(read_scene(&file(&"0, 5, 1, 1\n".repeat(201)), LENGTH).unwrap_err().line == 203);
     let boards = |count: usize| format!("[boards]\ncolumns = from, to, side, up\n{}", "0, 900, 1, 2\n".repeat(count));
     assert!(read_scene(&boards(3), LENGTH).is_ok() && read_scene(&boards(4), LENGTH).is_err());
+}
+
+/// The gantry over the start of one track once had the other's name.
+#[test]
+fn the_boards_of_each_shipped_track_have_its_name() {
+    for (track, scene) in [
+        (include_str!("falkenbruch.track"), include_str!("falkenbruch.scene")),
+        (include_str!("rabenkamm.track"), include_str!("rabenkamm.scene")),
+    ] {
+        let length = parse_track(track).unwrap().info().length;
+        let name = read_scene(scene, length).unwrap().name;
+        assert!(!name.is_empty() && track.contains(&format!("\nname = {name}\n")), "{name}");
+    }
+    let scene = |name: &str| read_scene(&format!("[signs]\nname = {name}\n"), LENGTH);
+    assert!(scene("Am Öden See").is_ok() && scene("").is_err());
+    // The last one is an O and a mark that belongs to it.
+    for name in ["Kurs 2", "Süd-Kurs", "Straße", &"a".repeat(25), "O\u{308}d"] {
+        assert!(scene(name).unwrap_err().line == 2);
+    }
+}
+
+/// Each number of a row in turn is one that it can't be. The first row is good, so all others are wrong for this alone.
+#[test]
+fn land_that_cannot_be_is_told_with_its_line() {
+    for (section, columns, good, bad) in [
+        ("vines", "from, to, side, offset, depth, turn", "0, 100, 1, 20, 40, 10", &["-1", "901", "0", "4", "301", "61"][..]),
+        ("banks", "from, to, side, height, wide", "0, 100, 1, 8, 30", &["-1", "901", "0", "31", "1"]),
+        ("trees", "from, to, side, offset, depth, density", "0, 100, 1, 20, 40, 0.1", &["-1", "901", "0", "1", "501", "1.1"]),
+        ("chapels", "at, side, offset, turn, size", "10, 1, 90, 90, 1.5", &["901", "2", "9", "361", "3.1"]),
+    ] {
+        let read = |rows: &str| read_scene(&format!("[{section}]\ncolumns = {columns}\n{good}\n{rows}\n"), LENGTH);
+        assert!(read("").is_ok());
+        for (i, one) in bad.iter().enumerate() {
+            for word in [*one, "nan", "inf"] {
+                let mut parts: Vec<&str> = good.split(", ").collect();
+                parts[i] = word;
+                assert!(read(&parts.join(", ")).unwrap_err().line == 4, "{section} {parts:?}");
+            }
+        }
+    }
+    // Too many would take forever.
+    let vines = "[vines]\ncolumns = from, to, side, offset, depth, turn\n";
+    assert!(read_scene(&format!("{vines}0, 501, 1, 20, 40, 10\n"), LENGTH).unwrap_err().line == 3);
+    // Short fields in a bend fan out, so each counts with the land around it.
+    assert!(read_scene(&format!("{vines}{}", "0, 5, 1, 5, 295, 0\n".repeat(9)), LENGTH).unwrap_err().line == 11);
+    let banks = "[banks]\ncolumns = from, to, side, height, wide\n";
+    assert!(read_scene(&format!("{banks}{}", "0, 900, 1, 8, 30\n".repeat(3)), LENGTH).unwrap_err().line == 5);
+    assert!(read_scene(&format!("{banks}{}", "0, 50, 1, 8, 30\n".repeat(3)), LENGTH).is_ok());
+    assert!(read_scene(&format!("{banks}{}", "0, 50, 1, 8, 30\n".repeat(4)), LENGTH).is_err());
+}
+
+#[test]
+fn a_chapel_needs_room() {
+    let track = oval();
+    for (offset, count) in [(90, 1), (10, 0)] {
+        let scene = read_scene(&format!("[chapels]\ncolumns = at, side, offset, turn, size\n560, -1, {offset}, 90, 1\n"), LENGTH).unwrap();
+        let mut pieces = Vec::new();
+        country::chapels(&track.parts(), &scene, &mut pieces);
+        assert!(pieces.len() == count);
+    }
+}
+
+/// A bank rises behind the wall alone, and what grows there stands on it.
+#[test]
+fn trees_stand_on_banks_and_wheels_never_do() {
+    let track = oval();
+    let scene = read_scene(FULL, track.info().length).unwrap();
+    let length = track.info().length;
+    let height = |distance: f64, offset: f64| {
+        let place = super::beside(&track, distance, offset);
+        country::rise(&track.parts(), &scene, place.x, place.y)
+    };
+    let mut distance = 0.0;
+    while distance < length {
+        for (side, wall) in [1.0, -1.0].into_iter().zip(track.walls(distance)) {
+            for share in [0.0, 0.5, 0.9, 1.0] {
+                assert!(height(distance, side * share * wall.unwrap_or(20.0)) == 0.0);
+            }
+        }
+        distance += 5.0;
+    }
+    let [left, right] = track.walls(570.0).map(|wall| wall.unwrap());
+    assert!((height(570.0, -right - 31.0) - 8.0).abs() < 1.0 && height(570.0, left + 5.0) > 3.0 && height(300.0, left + 5.0) == 0.0);
+    let mut higher = 0;
+    for tree in trees(&track, &scene) {
+        let ground = track.ground(tree.foot, &mut Segment::UNKNOWN.clone()).point.z;
+        let rise = country::rise(&track.parts(), &scene, tree.foot.x, tree.foot.y);
+        assert!((tree.foot.z - ground - rise).abs() < 0.02);
+        higher += (rise > 2.0) as usize;
+    }
+    assert!(higher > 5);
 }
 
 /// Without sheets, people would be solid squares.

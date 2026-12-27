@@ -10,7 +10,7 @@ use replay::FileHash;
 use tape::{Header, Place};
 use tb_types::{Aids, ControlInput, Snapshot};
 
-use crate::whole::{drive, files, play_back, read, Driven, Ring};
+use crate::whole::{drive, files, play_back, read, Driven, Marks, Ring};
 
 const CAR: &str = "simlab/physics/reference.car";
 const TRACK: &str = "simlab/physics/reference.track";
@@ -56,7 +56,8 @@ fn oval(is_quicker: bool) -> Result<Ring, String> {
     }
     let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
     let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
-    Ok(Ring { files: files(&track_text, &car_text, FileHash(0))?, circuit: Circuit::unpractised(Arc::new(track), &car), has_rules: false })
+    let circuit = Circuit::unpractised(Arc::new(track), &car);
+    Ok(Ring { files: files(&track_text, &car_text, FileHash(0))?, circuit, marks: Marks::NONE, has_rules: false })
 }
 
 /// Seven opponents and two people. The first one begins in the middle, turns into the cars beside it on the way to the
@@ -126,7 +127,7 @@ fn judged() -> Result<(Driven, Told), String> {
     let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
     let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
     let files = files(&track_text, &car_text, FileHash(0))?;
-    let ring = Ring { files, circuit: Circuit::unpractised(Arc::new(track), &car), has_rules: true };
+    let ring = Ring { files, circuit: Circuit::unpractised(Arc::new(track), &car), marks: Marks::NONE, has_rules: true };
     let mut places = vec![Place::Person(ring.files.car.clone()), Place::Person(ring.files.car.clone())];
     places.extend(racecraft::field_of(80.0, 3, 1).iter().map(|share| Place::Driver(*share)));
     let header = Header {

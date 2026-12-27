@@ -1,6 +1,6 @@
 //! The laps with this car on this track, and what one can do with each.
 
-use super::player::Player;
+use pages::player::Player;
 use super::{plain, side, Screen, Step};
 use crate::game::Game;
 use crate::recording::ago;

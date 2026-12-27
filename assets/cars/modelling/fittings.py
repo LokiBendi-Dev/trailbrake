@@ -24,8 +24,9 @@ def build(car, add, panels, ground, lamp_frame):
     fuel_cap(add, ground)
 
 
-def wells(car, add, panels, inners=(0.455, 0.53)):
-    """Dark tunnels behind the arches, which stay below the skin."""
+def wells(car, add, panels, inners=(0.455, 0.53), is_even=False):
+    """Dark tunnels behind the arches, which stay below the skin. With `is_even`, each triangle of the flat inner walls looks
+    at the wheel, also the slivers at their foot."""
     mesh = panels.pieces["body"]
     lines = {name: line for name, line in panels.borders("body") if "arch" in name}
     for name, axle, inner in (("front arch", car.front, inners[0]), ("rear arch", car.rear, inners[1])):
@@ -49,7 +50,13 @@ def wells(car, add, panels, inners=(0.455, 0.53)):
         for part in (grid(rows), grid([rows[-1], foot])):
             hub = np.array([axle.x, axle.y, axle.z])
             inward = np.sum(part.normals * (hub - part.points)) > 0
-            add("body", "dark plastic", part if inward else part.flipped())
+            part = part if inward else part.flipped()
+            if is_even and np.ptp(part.points[:, 1]) < 1e-6:
+                a, b, c = (part.points[part.triangles[:, k]] for k in range(3))
+                is_wrong = np.cross(b - a, c - a)[:, 1] < 0
+                triangles = np.where(is_wrong[:, None], part.triangles[:, ::-1], part.triangles)
+                part = surface.Mesh(part.points, triangles, np.tile((0.0, 1.0, 0.0), (len(part.points), 1)))
+            add("body", "dark plastic", part)
 
 
 def floor(car, add, panels):
@@ -128,6 +135,11 @@ class Skin:
         found, _, face, _ = self.tree.ray_cast(start.tolist(), self.way.tolist())
         if found is None:
             found, _, face, _ = self.tree.find_nearest((np.asarray(place) + self.way * ((self.mesh.points[0] - place) @ self.way)).tolist())
+        return np.array(found) + high * unit(self.mesh.normals[self.mesh.triangles[face]].sum(axis=0))
+
+    def near(self, place, high=0.0):
+        """What is so high above the skin where that is nearest to the place."""
+        found, _, face, _ = self.tree.find_nearest(np.asarray(place, float).tolist())
         return np.array(found) + high * unit(self.mesh.normals[self.mesh.triangles[face]].sum(axis=0))
 
     def raised(self, lines, is_filled=False):

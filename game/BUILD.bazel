@@ -1,21 +1,24 @@
-load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_test")
+load("@rattle//bazel:rules.bzl", "rattle_binary")
 
 _DEPS = [
     "//backend/tb_backend",
     "//game/audio",
     "//game/canvas",
     "//game/caption",
+    "//game/content",
     "//game/hud",
     "//game/input",
     "//game/laps",
     "//game/menu",
-    "//game/model",
     "//game/moment",
+    "//game/pages",
     "//game/scenery",
     "//game/session",
     "//game/settings",
     "//game/setups",
+    "//game/spectator",
     "//game/store",
+    "//game/telling",
     "//game/view",
     "//game/wheel",
     "//game/wheel/desk:wheel_desk",
@@ -23,10 +26,7 @@ _DEPS = [
     "//game/wheel/limit:wheel_limit",
     "//game/wheel/seat:wheel_seat",
     "//net/guest",
-    "//net/link",
     "//net/wire",
-    "//sim/car_file",
-    "//sim/driver",
     "//sim/math",
     "//sim/race",
     "//sim/race/tape",
@@ -34,9 +34,7 @@ _DEPS = [
     "//sim/replay",
     "//sim/sim",
     "//sim/timing",
-    "//sim/trace",
     "//sim/track",
-    "//text:tb_text",
     "//types:tb_types",
     "@rattle//library/std",
 ]
@@ -49,10 +47,13 @@ rattle_binary(
     const_eval = True,
     foreign_stack = 4 << 20,
     o3 = True,
+    # The verdict takes 3,900 of the 5,300 MB that a tree has beside Bazel's server. With this, one other crate's
+    # contracts may run beside it, but not two.
+    proof_megabytes = 4500,
     deps = _DEPS,
 )
 
-# The same program without proofs, for quick runs.
+# The same program without proofs, for quick runs. It has no tests: they would prove all of it a second time.
 rattle_binary(
     name = "game_fast",
     cc_deps = [],
@@ -61,12 +62,4 @@ rattle_binary(
     o3 = True,
     proved = False,
     deps = _DEPS,
-)
-
-rattle_test(
-    name = "test",
-    cc_deps = [],
-    crate = ":game_fast",
-    foreign_stack = 4 << 20,
-    proved = False,
 )

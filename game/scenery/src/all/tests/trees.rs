@@ -104,7 +104,7 @@ fn trees_stand_on_the_ground_and_beside_the_road() {
         [trees]\ncolumns = from, to, side, offset, depth, density\n0, 290, -1, 7, 30, 0.05\n0, 290, 1, 7, 30, 0.05\n";
     for track in [oval(), parse_track(&hairpins(60.0, more)).unwrap()] {
         let mut counts = [0; KINDS];
-        for tree in trees(&track) {
+        for tree in trees(&track, &Scene::default()) {
             counts[tree.kind] += 1;
             let mut near = Segment::UNKNOWN;
             let ground = track.ground(tree.foot, &mut near).point;
@@ -128,7 +128,7 @@ fn trees_stand_on_the_ground_and_beside_the_road() {
 fn a_forest_shades_the_ground_below_it() {
     let more = "[trees]\ncolumns = from, to, side, offset, depth, density\n0, 290, -1, 12, 40, 0.05\n";
     let track = parse_track(&hairpins(60.0, more)).unwrap();
-    let trees = trees(&track);
+    let trees = trees(&track, &Scene::default());
     let away = |one: Vec3, two: Vec3| (one.x - two.x).hypot(one.y - two.y);
     let (mut road, mut floor, mut meadow) = ([0.0; 2], [0.0; 2], [0.0; 2]);
     for piece in only_ground(&track) {

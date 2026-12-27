@@ -56,9 +56,9 @@ MAGIC = b"TBCM"
 VERSION = 2
 # The file's own numbers, which the reader turns into the game's. Livery is the paint that each car has in its own colour.
 MATERIALS = {"Plain": 0, "Glow": 1, "Paint": 2, "Plastic": 3, "Rubber": 4, "Metal": 5, "Glass": 6, "Steel": 7, "Livery": 8}
-# The reader refuses more.
 # The cars with a roof, as in assets/cars/modelling/dimensions.py. All others are open.
-CLOSED = ("gt3",)
+CLOSED = ("gt3", "touring")
+# The reader refuses more.
 MOST_BYTES, MOST_VERTICES, MOST_INDICES = 20_000_000, 300_000, 1_000_000
 
 

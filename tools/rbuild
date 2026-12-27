@@ -62,7 +62,8 @@ TREES = 3
 TREE_MB = 6000
 ALL_MB = 14000
 # What Bazel lets a build's steps reserve. Rattle's rules reserve 3,520 MB for a theorem and 4,000 MB for a verdict.
-TREE_STEPS_MB = 8000
+# So a tree does one of them at a time: two of the game's don't fit into its memory.
+TREE_STEPS_MB = 7000
 ALONE_STEPS_MB = 11000
 SWAP_MB = 2000
 

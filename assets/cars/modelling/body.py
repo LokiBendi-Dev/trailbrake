@@ -272,10 +272,10 @@ class Panels:
         self.pieces[source] = clip(self.pieces[source], far - away)
         self.outlines[name] = outline
 
-    def thin(self, budget, tolerance=0.0004):
+    def thin(self, budget, tolerance=0.0004, heed=None):
         for name, most in budget.items():
             self.thick[name] = self.pieces[name]
-            self.pieces[name] = surface.thin(self.pieces[name], int(most), tolerance)
+            self.pieces[name] = surface.thin(self.pieces[name], int(most), tolerance, heed=heed)
 
     def dense(self, name):
         """A piece as it was before it was thinned."""

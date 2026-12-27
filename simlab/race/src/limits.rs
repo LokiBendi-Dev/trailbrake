@@ -10,8 +10,6 @@ use tb_types::{Aids, SurfaceKind, DT};
 use crate::whole::{Choice, course_of, Ring};
 
 pub const CARS: usize = 12;
-/// The end of the first bend in m from the line.
-const FIRST_BEND: f64 = 550.0;
 /// Two blows of the same cars within so many ticks are one contact.
 const ONE_CONTACT: u64 = 1_000;
 /// With fewer races, too few pairs come into a bend side by side to judge how many hit each other.
@@ -249,7 +247,7 @@ pub fn follow(
                 let (front, back) = (order[i - 1], order[i]);
                 if metres(back) > metres(front) + car_length {
                     order.swap(i - 1, i);
-                    found.passes += (metres(front) > FIRST_BEND) as u32;
+                    found.passes += (metres(front) > ring.marks.first_bend) as u32;
                 }
             }
         }
@@ -378,7 +376,7 @@ pub fn limits(car: &Choice, words: &[String]) -> Result<(), String> {
             group.add(found);
         }
         println!("{count} races of {laps} laps from seed {seed}, {}", told(&group, *count));
-        groups.push(judged(&group, *count));
+        groups.push(judged(&group, *count, ring.marks.first_bend));
         whole.add(group);
     }
     let mut limits = groups[0].clone();
@@ -386,7 +384,7 @@ pub fn limits(car: &Choice, words: &[String]) -> Result<(), String> {
         let races = count * groups.len() as u64;
         println!("all {races} races together, {}", told(&whole, races));
         println!("  Of a greatest number, the middle one of the groups counts, and none may be over {MOST_ALONE} times the limit.");
-        limits = judged(&whole, races);
+        limits = judged(&whole, races, ring.marks.first_bend);
         for (at, limit) in limits.iter_mut().enumerate().filter(|(_, limit)| limit.is_greatest) {
             let each: Vec<f64> = groups.iter().map(|group| group[at].found).collect();
             println!("  --     {each:.2?} {}", limit.what);
@@ -463,9 +461,9 @@ fn pairs(all: &Findings) -> f64 {
 }
 
 /// The limits of docs/M4-OPPONENTS.md for so many races.
-fn judged(all: &Findings, count: u64) -> Vec<Limit> {
+fn judged(all: &Findings, count: u64, first_bend: f64) -> Vec<Limit> {
     let hard = hard(all);
-    let late: Vec<&Contact> = hard.iter().copied().filter(|contact| contact.at >= FIRST_BEND).collect();
+    let late: Vec<&Contact> = hard.iter().copied().filter(|contact| contact.at >= first_bend).collect();
     let races = count as f64;
     let minutes = all.time / 60.0 * (CARS - 1) as f64;
     let limit = |what: &'static str, found: f64, most: f64| Limit { what, found, most, is_greatest: false };
@@ -561,12 +559,12 @@ mod tests {
     fn only_the_two_greatest_numbers_are_judged_by_group() {
         let hit = Contact { behind: 3, ahead: STRANGER, at: 900.0, speed: 3.0, is_from_behind: true, was_beside: false, last: 0 };
         let found = Findings { contacts: vec![hit], worst_off: 0.5, time: 60.0, ..Findings::default() };
-        let limits = judged(&found, 1);
+        let limits = judged(&found, 1, 550.0);
         let greatest: Vec<f64> = limits.iter().filter(|limit| limit.is_greatest).map(|limit| limit.found).collect();
         assert!(greatest == [3.0, 0.5]);
         assert!(limits.iter().any(|limit| limit.most == 0.0 && limit.found == 1.0 && !limit.is_greatest));
         let mut two = found.clone();
         two.add(found);
-        assert!(judged(&two, 2).iter().any(|limit| limit.most == 0.0 && limit.found == 2.0));
+        assert!(judged(&two, 2, 550.0).iter().any(|limit| limit.most == 0.0 && limit.found == 2.0));
     }
 }

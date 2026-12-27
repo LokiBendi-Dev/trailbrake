@@ -249,7 +249,7 @@ fn pieces_are_sound() {
             let across = (at(1) - at(0)).cross(at(2) - at(0));
             let normal = shape.vertices[corners[0] as usize].normal();
             let is_turned = across.dot(normal) < -1e-3 * across.length();
-            assert!(!is_turned || across.length() < 1e-4 || (normal.z > 0.99 && across.length() < 1.5));
+            assert!(!is_turned || across.length() < 1e-4 || (normal.z > 0.99 && across.length() < 1.5), "{:?} {normal:?} {across:?} material {}", piece.origin + at(0), one & 255);
         }
     }
     assert!(mixed > 1000);
@@ -301,7 +301,7 @@ fn the_grid_is_painted_where_cars_stand() {
     for (text, first) in [(String::from(OVAL), 1.0), (OVAL.replace("[track]\n", "[track]\npole = right\n"), -1.0)] {
         let track = parse_track(&text).unwrap();
         let mut pieces = Vec::new();
-        super::super::furniture::start(&track.parts(), &mut pieces);
+        super::super::furniture::start(&track.parts(), &Scene::default(), &mut pieces);
         let mut boxes = [0, 0];
         for piece in pieces.iter().filter(|piece| !piece.casts) {
             for vertex in &piece.shape.vertices {

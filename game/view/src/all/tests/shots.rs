@@ -145,3 +145,17 @@ fn a_car_that_is_away_is_not_in_the_picture() {
     viewer.set_absent(false);
     assert!(count(&look(&mut viewer, &own, FRAME), BODY_MESH) == 1);
 }
+
+/// A camera that looks along x, as wide as high, with 1 m at a distance of 1 m to the edge.
+#[test]
+fn a_place_is_where_the_camera_shows_it() {
+    let mut camera = Camera::blank([0.0; 4]);
+    // To the right is -y, down is -z, and the depth is x.
+    camera.view_projection = [0.0; 16];
+    camera.view_projection[4] = -1.0;
+    camera.view_projection[9] = -1.0;
+    camera.view_projection[3] = 1.0;
+    let at = |x: f64, y: f64, z: f64| in_window(&camera, vec3(x, y, z));
+    assert!(at(10.0, 0.0, 0.0) == Some((0.0, 0.0)) && at(10.0, -5.0, 2.0) == Some((0.5, -0.2)));
+    assert!(at(-10.0, 1.0, 0.0).is_none() && at(0.0, 0.0, 0.0).is_none() && at(f64::NAN, 0.0, 0.0).is_none());
+}
