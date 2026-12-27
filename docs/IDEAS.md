@@ -28,6 +28,15 @@ Left out of [M2-SETUP.md](M2-SETUP.md) on 2026-12-23, where the measurements beh
 - **Setups per track,** names that are typed, and taking over the setup of an old lap or of a ghost.
 - **A calmer Standard.** It spins if one brakes halfway into a bend from 110 km/h with ABS, or from 90 without, at nearly full stick and never answers the slide. Steady does so from 105, and with ABS not at all up to 120.
 
+## Telemetry for players
+
+Noted on 2026-12-27. The display shows live values, but nothing shows a whole lap. Only the developers' `simlab/lap` makes plots and tables, and only of the test driver.
+
+- **First, a page that compares two laps,** such as the last one with the best: speed, throttle, brake and steering along the track, and where the time was lost.
+- **Then perhaps more channels,** such as each tyre's grip and temperature, and a CSV file to take along. `simlab/telemetry` already has the channels and writes CSV.
+- **The kept laps have what the first page needs:** 50 times a second they hold what the display shows ([M2-TIME-TRIAL.md](M2-TIME-TRIAL.md)), and they survive changes of the physics. A recording gives every channel, since it drives again, but only with the same physics and track file.
+- **Live data for other programs,** such as SimHub, dashboards and motion rigs, would be a piece of its own.
+
 ## A road that isn't perfectly smooth
 
 Noted on 2026-12-23, with the kerbs of M2. Kerbs have ribs now, and the rest of the road is as smooth as glass. The same means could give it small bumps: a shape in the track file, already smoothed as a tyre's footprint does it, that the wheels feel and the body doesn't.
