@@ -6,7 +6,7 @@ use math::{Vec3, blend, clamp, smooth_step};
 use track::parts::{Parts, SIGNS};
 
 /// Between two places of the map, in m.
-const CELL: f64 = 3.0;
+pub(super) const CELL: f64 = 3.0;
 /// No place is darker, since light also comes from the side.
 const LEAST: f64 = 0.25;
 /// What is above a place takes this share of the sky, and what is beside it less. Further away than `WIDE` in m, it takes

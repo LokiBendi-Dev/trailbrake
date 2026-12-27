@@ -166,29 +166,30 @@ pub fn start_track(path: &str, looks: LooksFrom) -> Making<Result<Built, String>
 }
 
 fn build(track: NewTrack, looks: LooksFrom) -> Built {
-    let mut pieces = scenery::pieces(&track.track, &track.scene);
-    if pieces.len() > MOST_PIECES {
-        complain(&format!("the track's scene has {} parts, which is too many, so there is little beside it", pieces.len()));
-        pieces = scenery::pieces(&track.track, &scenery::Scene::default());
-    }
-    let (looks, has_woods) = match looks {
-        LooksFrom::Card { has_woods } => (None, has_woods),
+    let (looks, has_sheets, has_woods) = match looks {
+        // What the card can't show is left out later.
+        LooksFrom::Card { has_woods } => (None, true, has_woods),
         LooksFrom::Folder(folder) => {
             let images = read_images(&folder);
             // Without the holes of their sheets, leaves and people would be solid squares.
             let has_sheets = images.iter().any(|file| file.kind == Images::Sheet && file.layers == scenery::SHEETS);
-            if !has_sheets {
-                scenery::leave_out_sheets(&mut pieces);
-            }
             let shapes = if has_sheets { read_trees(&folder) } else { None };
             let has_woods = shapes.is_some();
-            (Some(NewLooks { images, shapes }), has_woods)
+            (Some(NewLooks { images, shapes }), has_sheets, has_woods)
         }
     };
     let trees = if has_woods { scenery::trees(&track.track) } else { Vec::new() };
-    if !has_woods {
-        pieces.append(&mut scenery::plain_trees(&track.track));
+    let mut plain = if has_woods { Vec::new() } else { scenery::plain_trees(&track.track) };
+    let mut pieces = scenery::pieces(&track.track, &track.scene);
+    let count = pieces.len() + plain.len();
+    if count > MOST_PIECES {
+        complain(&format!("the track has {count} parts, which is too many, so there is little beside it"));
+        pieces = scenery::pieces(&track.track, &scenery::Scene::default());
     }
+    if !has_sheets {
+        scenery::leave_out_sheets(&mut pieces);
+    }
+    pieces.append(&mut plain);
     Built { track, pieces, trees, looks }
 }
 

@@ -89,7 +89,8 @@ pub(super) fn boards(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
             let (mut builder, mut pictures) = (Builder::new(), Builder::new());
             for i in first..(first + GROUP).min(places.len()) {
                 let half = 0.5 * BOARD.0;
-                let Some(post) = post(track, places[i], along.side, half, half) else { continue };
+                // The wall may begin or end a little closer than half a board on the road, and still have room for it.
+                let Some(post) = post(track, places[i], along.side, half - 0.01, half - 0.01) else { continue };
                 // Three of a brand in a row, as whoever pays for them wants it.
                 let brand = (chance((i / 3) as i64, number as i64, 70) * sheet::BOARDS as f64) as usize;
                 if along.value == 0.0 {
@@ -111,28 +112,36 @@ pub(super) fn boards(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
     }
 }
 
+/// `behind` a wall's face in m.
+pub(super) fn behind_wall(track: &Parts, distance: f64, side: usize, behind: f64) -> Option<Vec3> {
+    let line = &track.lay.line;
+    let foot = face(track, distance, side)?.0;
+    Some(foot + axes(&line.frame_at(line.wrapped(distance))).1 * (SIGNS[side] * behind))
+}
+
 /// Distances of the middles of all boards, which stand `behind` the wall's face in m. They are `APART` there and not on the
 /// road, since the inside of a bend is shorter.
-fn middles(track: &Parts, along: &Along, behind: f64) -> Vec<f64> {
+pub(super) fn middles(track: &Parts, along: &Along, behind: f64) -> Vec<f64> {
     const STEP: f64 = 0.25;
-    let line = &track.lay.line;
+    // A row of exactly one board has room for it, also where a straight isn't quite straight.
+    const CLOSE: f64 = 1e-3;
     let mut middles = Vec::new();
     // How far it is to the next one, along the boards.
     let mut left = 0.5 * BOARD.0;
     let mut last = None;
     let mut past = 0.0;
-    while past < along.range.reach - 0.5 * BOARD.0 {
+    while past <= along.range.reach - 0.5 * BOARD.0 + CLOSE {
         let distance = along.range.from + past;
-        let place = face(track, distance, along.side).map(|(foot, _)| {
-            foot + axes(&line.frame_at(line.wrapped(distance))).1 * (SIGNS[along.side] * behind)
-        });
+        let place = behind_wall(track, distance, along.side, behind);
         if let (Some(from), Some(to)) = (last, place) {
-            let way: Vec3 = to - from;
-            left -= way.length();
-        }
-        if left <= 0.0 {
-            middles.push(distance);
-            left += APART;
+            let step: Vec3 = to - from;
+            let step = step.length();
+            left -= step;
+            // The place is within the last step on the road, by the same share as here.
+            while left <= CLOSE {
+                middles.push(distance + STEP * (left / step).min(0.0));
+                left += APART;
+            }
         }
         last = place;
         past += STEP;
