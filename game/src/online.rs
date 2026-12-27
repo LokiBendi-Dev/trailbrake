@@ -10,6 +10,7 @@ use std::sync::Arc;
 use tb_types::{Camera, Lap, LapTimes};
 use timing::Details;
 use track::Track;
+use view::in_window;
 use wire::{clean_name, content_of, Board, Drive, Entry, Phase, Refusal, Role, Stage, MOST_CODE, MOST_NAME, MOST_TEXT};
 
 use crate::options::Options;
@@ -274,16 +275,6 @@ pub fn tags(names: &[(usize, String)], cars: &[OtherCar], share: f64, camera: &C
     tags.into_iter().map(|(_, tag)| tag).collect()
 }
 
-/// To the right and down from the middle, each -1 to 1 in the window. `None` behind the camera.
-pub fn in_window(camera: &Camera, from_eye: Vec3) -> Option<(f64, f64)> {
-    let m = &camera.view_projection;
-    let row = |i: usize| {
-        m[i] as f64 * from_eye.x + m[4 + i] as f64 * from_eye.y + m[8 + i] as f64 * from_eye.z + m[12 + i] as f64
-    };
-    let depth = row(3);
-    if depth > 0.5 { Some((row(0) / depth, row(1) / depth)) } else { None }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,20 +375,6 @@ mod tests {
         assert!(details == Details { is_whole: true, current: entry.sectors, last: entry.last_sectors, laps: 2 });
         // The car in the picture is a little behind the news.
         assert!(matches!(at(&entry, 990).0.lap, Lap::Timed { ticks: 0, .. }));
-    }
-
-    /// A camera that looks along x, as wide as high, with 1 m at a distance of 1 m to the edge.
-    #[test]
-    fn a_place_is_where_the_camera_shows_it() {
-        let mut camera = Camera::blank([0.0; 4]);
-        // To the right is -y, down is -z, and the depth is x.
-        camera.view_projection = [0.0; 16];
-        camera.view_projection[4] = -1.0;
-        camera.view_projection[9] = -1.0;
-        camera.view_projection[3] = 1.0;
-        let at = |x: f64, y: f64, z: f64| in_window(&camera, math::vec3(x, y, z));
-        assert!(at(10.0, 0.0, 0.0) == Some((0.0, 0.0)) && at(10.0, -5.0, 2.0) == Some((0.5, -0.2)));
-        assert!(at(-10.0, 1.0, 0.0).is_none() && at(0.0, 0.0, 0.0).is_none() && at(f64::NAN, 0.0, 0.0).is_none());
     }
 
     #[test]

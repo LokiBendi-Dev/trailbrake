@@ -533,7 +533,7 @@ impl Free {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::online::in_window;
+    use view::in_window;
     use math::{Quat};
     use tb_types::{AidsReport, Body, CarInfo, ControlInput, Mesh, PadId, Ribs, Road, Segment, SurfaceKind, Wheel};
     use track::Track;

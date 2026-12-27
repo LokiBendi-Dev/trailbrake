@@ -1,7 +1,7 @@
 //! Cameras for those who watch: beside the track, in the air, still, and for two cars at once.
 
 use math::{clamp, vec3, Vec3, FORWARD, UP};
-use tb_types::{Body, Road, Segment};
+use tb_types::{Body, Camera, Road, Segment};
 
 use super::camera::{degrees, Eye};
 use super::follow::Follow;
@@ -119,4 +119,14 @@ fn fight<R: Road>(body: &Body, other: Vec3, is_ahead: bool, follow: &Follow, sit
     let across = 0.5 * (way - ahead * way.dot(ahead)).length() + 1.6;
     let field = 2.0 * (across / (SHAPE * BEHIND)).atan();
     Eye::new(position, site.height(position), forward, UP, clamp(field, degrees(42.0), degrees(75.0)))
+}
+
+/// To the right and down from the middle, each -1 to 1 in the window. `None` behind the camera.
+pub fn in_window(camera: &Camera, from_eye: Vec3) -> Option<(f64, f64)> {
+    let m = &camera.view_projection;
+    let row = |i: usize| {
+        m[i] as f64 * from_eye.x + m[4 + i] as f64 * from_eye.y + m[8 + i] as f64 * from_eye.z + m[12 + i] as f64
+    };
+    let depth = row(3);
+    if depth > 0.5 { Some((row(0) / depth, row(1) / depth)) } else { None }
 }

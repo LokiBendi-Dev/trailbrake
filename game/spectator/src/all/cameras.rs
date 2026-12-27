@@ -61,7 +61,7 @@ pub fn read(track: &Track, path: &str) -> (Vec<Fixed>, Vec<String>) {
     if !Path::new(&path).exists() {
         return (Vec::new(), Vec::new());
     }
-    match crate::racing::read(&path) {
+    match content::racing::read(&path) {
         Ok(text) => {
             let (cameras, problems) = parse(track, &text);
             (cameras, problems.iter().map(|problem| format!("{path}, {problem}")).collect())

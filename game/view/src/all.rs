@@ -44,7 +44,7 @@ use shadows::Shadows;
 use site::{Footing, Site};
 pub use car::{generated, lit, split, CarShapes, Part, Places, FRONT, REAR};
 pub use others::Other;
-pub use shot::Shot;
+pub use shot::{in_window, Shot};
 pub use woods::{Kind, Tree, Woods, DISTANCES};
 use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Mirror, Plane, Quality, Road, Segment, Shape, Snapshot};
 

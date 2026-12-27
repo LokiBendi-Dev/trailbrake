@@ -2,7 +2,6 @@
 //!
 //! Everything that is only for tests is an option, and `options.rs` lists them.
 
-mod cameras;
 mod captions;
 mod game;
 mod loading;
@@ -24,12 +23,12 @@ mod sound;
 mod stage;
 mod standings;
 mod statistics;
-mod watching;
 mod wheel;
 
 // Modules of the packages below, which this program's files know as `crate::files`.
 use content::{bodywork, cars, files, racing, tracks, worn};
 pub use content::complain;
+use spectator::{cameras, watching};
 
 use bodywork::Models;
 use cars::COMMON;

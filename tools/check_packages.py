@@ -91,6 +91,8 @@ RULES = [
     ("game/setups", ("game/menu", "game/store", "sim/car_file", "text")),
     # What the game reads from files: cars and tracks as the physics, the opponents and the picture want them.
     ("game/content", ("game/laps", "game/model", "game/scenery", "game/session", "game/settings", "game/setups", "game/store", "game/view", "sim", "types", *LOWEST)),
+    # The cameras for who watches a race. Only its tests need a car.
+    ("game/spectator", ("game/caption", "game/content", "game/moment", "game/scenery", "game/session", "game/view", "sim/car_file", "sim/sim", "sim/track", *PLAIN)),
     # It has a page, a file and the player's keys, and so it uses the packages for these.
     ("game/settings", ("game/menu", "game/store", "game/input", "types", "text", *LOWEST)),
     # The screen, the sound and the devices, which know neither the physics nor the backend.
