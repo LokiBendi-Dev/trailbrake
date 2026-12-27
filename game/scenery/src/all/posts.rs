@@ -49,7 +49,9 @@ pub fn post_for(posts: &[Post], distance: f64) -> Option<&Post> {
 /// Once round the track, the first one from its start on.
 pub(super) fn all(track: &Track) -> Vec<Post> {
     let length = track.info().length;
-    let boards = super::board_feet(track);
+    let mut boards = super::board_feet(track);
+    // A leg of the gantry is narrower than a board, but it hides a car from right behind it as well.
+    boards.extend(super::gate_feet(track));
     let mut posts = Vec::new();
     let mut from = 0.0;
     while from < length {

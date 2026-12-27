@@ -43,6 +43,9 @@ CLOSE = {
     "hands": ((0.95, 0.75, 1.25), (0.25, 0.33, 0.70), 30),
 }
 
+# Those of `CLOSE` that go with the driver.
+INSIDE = ("cockpit", "inside", "passenger", "driver", "hands", "hood")
+
 
 def from_the_eye(eyes):
     """The cockpit camera of the game, which looks down by 0.085 for each metre ahead and sees 56 degrees from top to
@@ -82,7 +85,7 @@ GREY = {
     "thread": ((0.40, 0.40, 0.40), 0.90, 0.0),
 }
 # The roughness of the game's materials, and whether they are metal, from backend/shaders/light.glsl.
-ROUGH = {"Plain": (1.0, 0), "Paint": (0.5, 0), "Plastic": (0.48, 0), "Rubber": (0.75, 0), "Metal": (0.32, 1), "Glass": (0.05, 0), "Steel": (0.45, 0)}
+ROUGH = {"Plain": (1.0, 0), "Livery": (0.5, 0), "Paint": (0.5, 0), "Plastic": (0.48, 0), "Rubber": (0.75, 0), "Metal": (0.32, 1), "Glass": (0.05, 0), "Steel": (0.45, 0)}
 
 
 def place(x, y, z):
@@ -106,9 +109,9 @@ def dressed(own, name, look):
 
         kind, colour = LOOKS[name]
         rough, metal = ROUGH[kind]
-        shader.inputs["Coat Weight"].default_value = 1.0 if kind == "Paint" else 0.0
+        shader.inputs["Coat Weight"].default_value = 1.0 if kind in ("Livery", "Paint") else 0.0
         shader.inputs["Coat Roughness"].default_value = 0.09
-        shader.inputs["Specular IOR Level"].default_value = 0.0 if kind in ("Plain", "Paint") else 0.5
+        shader.inputs["Specular IOR Level"].default_value = 0.0 if kind in ("Plain", "Livery", "Paint") else 0.5
     shader.inputs["Base Color"].default_value = (*colour, 1)
     shader.inputs["Roughness"].default_value = rough
     shader.inputs["Metallic"].default_value = metal
@@ -150,6 +153,12 @@ def draw(path, car, folder, samples, views=None, size=100, look="grey"):
     drawn = []
     for name in views or VIEWS:
         eye, target, field = {**VIEWS, **CLOSE, **from_the_eye(car.eyes)}[name]
+        if name in INSIDE:
+            eye, target = (tuple(a + b for a, b in zip(own, car.moved)) for own in (eye, target))
+        if name in VIEWS:
+            # The middle of the car isn't at its centre of mass.
+            ahead = 0.5 * (car.body.nose + car.body.tail) - 0.13
+            eye, target = (eye[0] + ahead, *eye[1:]), (target[0] + ahead, *target[1:])
         camera.location = place(*eye)
         way = place(*target) - place(*eye)
         camera.rotation_euler = way.to_track_quat("-Z", "Y" if name != "top" else "X").to_euler()
@@ -159,7 +168,8 @@ def draw(path, car, folder, samples, views=None, size=100, look="grey"):
         # The fields are for the roadster, and a longer car needs more.
         is_whole = name in VIEWS and car.body.nose - car.body.tail > 4.3
         camera.data.angle = math.radians(field * (1.2 if is_whole else 1.0))
-        scene.objects["driver"].hide_render = name.startswith("eye")
+        if "driver" in scene.objects:
+            scene.objects["driver"].hide_render = name.startswith("eye")
         scene.render.filepath = os.path.join(folder, name + ".png")
         bpy.ops.render.render(write_still=True)
         drawn.append(scene.render.filepath)

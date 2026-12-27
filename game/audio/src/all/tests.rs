@@ -1,4 +1,5 @@
-use super::tools::{Chance, Filter, HIGHEST_RATE, LOWEST_RATE};
+use super::tools::{Chance, Filter, CHUNK, HIGHEST_RATE, LOWEST_RATE};
+use super::turbo::Turbo;
 use super::others::VOICES;
 use super::scene::{Facts, Scene};
 use super::{example, Other, Others, Pace, Tone, Voice, Volumes};
@@ -28,6 +29,11 @@ fn car() -> CarInfo {
         shift_speeds: vec![750.0; 5],
         gear_ratios: vec![13.5, 9.2, 6.9, 5.4, 4.3, 3.3],
     }
+}
+
+/// The same as a racing car, which has a turbo.
+fn racing_four() -> CarInfo {
+    CarInfo { turning_grip: 13.0, ..car() }
 }
 
 fn shot(rpm: f64, torque: f64, throttle: f64, speed: f64) -> Snapshot {
@@ -109,7 +115,7 @@ fn is_silent(samples: &[f32]) -> bool {
 #[test]
 fn any_snapshot_gives_safe_samples() {
     let bad = [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1e300, -1e300, 0.0, 1e-300, 5000.0, -5000.0];
-    let mut voice = Voice::new(&car(), RATE);
+    let mut voice = Voice::new(&racing_four(), RATE);
     for (i, x) in bad.iter().enumerate() {
         for (j, y) in bad.iter().enumerate() {
             let mut all = shot(*x, *y, *x, *y);
@@ -284,7 +290,7 @@ fn any_car_and_rate_give_safe_samples() {
 fn stays_calm_at_any_rate_and_speed() {
     for rate in [LOWEST_RATE, 22050, 44100, 96000, HIGHEST_RATE] {
         for rpm in [0.0, 300.0, 3000.0, 9000.0, 19000.0] {
-            let mut voice = Voice::new(&car(), rate);
+            let mut voice = Voice::new(&racing_four(), rate);
             let mut samples = vec![0.0f32; rate as usize / 3];
             voice.play(Some(&shot(rpm, 200.0, 1.0, 20.0)), &mut samples);
             assert!(is_safe(&samples));
@@ -300,9 +306,9 @@ fn blocks_of_any_length_give_the_same_sound() {
     sliding.wheels[0].grip_used = 1.5;
     sliding.wheels[0].slip_tangent = 0.3;
     let mut whole = vec![0.0f32; 24000];
-    Voice::new(&car(), RATE).play(Some(&sliding), &mut whole);
+    Voice::new(&racing_four(), RATE).play(Some(&sliding), &mut whole);
     for lengths in [[1, 1, 1], [7, 0, 480], [31, 32, 33], [960, 241, 5]] {
-        let mut voice = Voice::new(&car(), RATE);
+        let mut voice = Voice::new(&racing_four(), RATE);
         let mut pieces = vec![0.0f32; 24000];
         let (mut at, mut i) = (0, 0);
         while at < pieces.len() {
@@ -408,6 +414,48 @@ fn a_racing_car_is_louder_and_brighter_and_its_gears_whine() {
     };
     let bursts = lifted(&racing) / lifted(&CarInfo { turning_grip: 9.4, ..racing.clone() });
     assert!(bursts > 1.1 * louder.sqrt() as f32, "{bursts}");
+}
+
+#[test]
+fn a_racing_four_has_a_turbo_that_spools_up_and_hisses_when_the_driver_lifts() {
+    let racing = racing_four();
+    for (car, has_turbo) in [(car(), false), (CarInfo { cylinders: 8, ..racing.clone() }, false), (racing.clone(), true)] {
+        assert!(Facts::new(&car).has_turbo == has_turbo && Voice::new(&car, RATE).turbo.is_some() == has_turbo);
+    }
+    let facts = Facts::new(&racing);
+    let mut turbo = Turbo::new(&facts, RATE as f64);
+    let mut chance = Chance::new(5, RATE as f64);
+    let mut sound = |torque: f64, throttle: f64, seconds: f64| -> Vec<f32> {
+        let scene = Scene::of(&shot(6500.0, torque, throttle, 40.0), &facts);
+        let mut samples = Vec::new();
+        for _ in 0..(seconds * RATE as f64) as usize / CHUNK {
+            turbo.control(&scene);
+            samples.extend((0..CHUNK).map(|_| turbo.next(&mut chance) as f32));
+        }
+        samples
+    };
+    let loaded = sound(200.0, 1.0, 3.0);
+    let (first, last) = (power(&loaded[..9600]), power(&loaded[134_400..]));
+    assert!(last > 20.0 * first && band(&loaded[134_400..], 5200.0) > 0.3 * last, "{first} and {last}");
+    let lifted = sound(-40.0, 0.0, 3.0);
+    let (hiss, rest) = (power(&lifted[2400..9600]), power(&lifted[96_000..]));
+    assert!(hiss > 5.0 * last && rest < 0.1 * last, "{hiss}, {last} and {rest}");
+    // While a shift or the limiter cuts the fuel, the driver's foot stays down.
+    let _ = sound(200.0, 1.0, 3.0);
+    assert!(power(&sound(-40.0, 1.0, 0.3)) < 2.0 * last);
+
+    // The voice has it: a lift is brighter with one. Nothing of it is left when the car is put back.
+    let bright = |has_turbo: bool, is_put_back: bool| {
+        let mut voice = Voice::new(&racing, RATE);
+        voice.set_volumes(Volumes { engine: 1.0, tyres: 0.0, around: 0.0 });
+        voice.turbo = voice.turbo.take().filter(|_| has_turbo);
+        let _ = play(&mut voice, Some(&shot(6500.0, 200.0, 1.0, 40.0)), 2.0);
+        let mut next = if is_put_back { shot(900.0, 5.0, 0.0, 0.0) } else { shot(6500.0, -40.0, 0.0, 40.0) };
+        next.epoch += u64::from(is_put_back);
+        band(&play(&mut voice, Some(&next), 0.3)[4800..], 2600.0)
+    };
+    let (lift, back) = (bright(true, false) / bright(false, false), bright(true, true) / bright(false, true));
+    assert!(lift > 3.0 && back < 1.5, "{lift} and {back}");
 }
 
 #[test]

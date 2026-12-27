@@ -45,13 +45,19 @@ fn post_offset(track: &Parts, at: &Frame, side: usize, wanted: f64) -> f64 {
 /// A lamp of the start that is off.
 const LAMP: Finish = Finish::new(Material::Plastic, [0.10, 0.008, 0.008]);
 
+/// Where the gantry over the start line stands, on the left and on the right.
+pub(super) fn gate_feet(track: &Parts) -> [Vec3; 2] {
+    let at = track.lay.line.frame_at(0.5 * START_LINE);
+    [0, 1].map(|side| on_ground(track, &at, SIGNS[side] * post_offset(track, &at, side, 1.8)).0)
+}
+
 /// The gantry over the start line, and the boxes where a race would start.
 pub(super) fn start(track: &Parts, pieces: &mut Vec<Piece>) {
     let line = &track.lay.line;
     let (mut builder, mut pictures) = (Builder::new(), Builder::new());
     let at = line.frame_at(0.5 * START_LINE);
     let (ahead, left) = axes(&at);
-    let feet = [0, 1].map(|side| on_ground(track, &at, SIGNS[side] * post_offset(track, &at, side, 1.8)).0);
+    let feet = gate_feet(track);
     let base = feet[0].z.max(feet[1].z) + 5.6;
     let level = feet.map(|foot| vec3(foot.x, foot.y, base));
     let across = level[1] - level[0];

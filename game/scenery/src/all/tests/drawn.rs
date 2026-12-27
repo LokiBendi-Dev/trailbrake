@@ -249,7 +249,7 @@ fn pieces_are_sound() {
             let across = (at(1) - at(0)).cross(at(2) - at(0));
             let normal = shape.vertices[corners[0] as usize].normal();
             let is_turned = across.dot(normal) < -1e-3 * across.length();
-            assert!(!is_turned || across.length() < 1e-4 || (normal.z > 0.99 && across.length() < 1.5));
+            assert!(!is_turned || across.length() < 1e-4 || (normal.z > 0.99 && across.length() < 1.5), "{:?} {normal:?} {across:?} material {}", piece.origin + at(0), one & 255);
         }
     }
     assert!(mixed > 1000);
