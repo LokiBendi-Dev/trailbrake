@@ -2,7 +2,7 @@
 
 use super::Piece;
 use super::build::{Builder, chance};
-use super::furniture::{BAND, CONCRETE, FOOT, ORANGE, STEEL, axes};
+use super::furniture::{BAND, CONCRETE, FOOT, ORANGE, axes};
 use super::ground::{Stations, on_ground};
 use super::scene::{Barrier, Scene, value_at};
 use math::{UP, Vec3, blend, vec3};

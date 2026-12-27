@@ -9,6 +9,7 @@ mod keeper;
 mod names;
 mod sheet;
 mod table;
+mod tracks;
 #[cfg(test)]
 mod tests;
 mod values;
@@ -18,4 +19,5 @@ pub use keeper::{Keeper, Opened};
 pub use names::Names;
 pub use sheet::{change, race_items, Sheet, WHEEL};
 pub use table::Setting;
+pub use tracks::{Track, TRACKS};
 pub use values::{Settings, Values};

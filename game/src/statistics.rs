@@ -156,8 +156,16 @@ impl Statistics {
         self.start = Start { pieces, vertices, longest_frame, ..self.start };
     }
 
+    /// Only the program's very first one counts, and not that of a later track.
     pub fn first_frame(&mut self, at: f64) {
-        self.start.first_frame = at;
+        if self.start.first_frame == 0.0 {
+            self.start.first_frame = at;
+        }
+    }
+
+    /// Another session begins, whose car is elsewhere.
+    pub fn change_session(&mut self) {
+        self.before = None;
     }
 
     /// Once per frame, with the seconds of sound that were still queued. `None` is without sound.

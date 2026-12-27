@@ -6,8 +6,8 @@ use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
 use tb_types::{Aids, CarInfo, Finish, Images, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
-use crate::files::NewWoods;
-use scenery::{post_for, ImageFile, Piece, Post};
+use crate::files::NewLooks;
+use scenery::{post_for, ImageFile, Piece, Post, Tree, TreeShape};
 use track::Track;
 use view::{Angle, Ghost, Kind, Other, Picture, Placed, Shot, Viewer, Woods, World};
 
@@ -44,6 +44,28 @@ pub struct Look {
     pub body: Body,
     /// The camera is beside the track.
     is_beside: bool,
+}
+
+/// What every picture needs, whatever the car and the track.
+#[derive(Clone, Copy)]
+pub struct Common {
+    letters: Texture,
+    world: World<Mesh>,
+}
+
+/// What the graphics card has of the world for any track.
+#[derive(Clone)]
+pub struct Looks {
+    /// Without the holes of their sheets, people and leaves would be solid squares.
+    has_sheets: bool,
+    /// Empty if trees are plain.
+    kinds: Vec<Kind>,
+}
+
+impl Looks {
+    pub fn has_woods(&self) -> bool {
+        !self.kinds.is_empty()
+    }
 }
 
 pub struct Painter {
@@ -85,6 +107,12 @@ impl Painter {
         let letters = canvas::letters();
         let letters = backend.create_texture(letters.width, letters.height, &letters.rgba).map_err(graphics)?;
         let world = view::world().try_map(|shape| upload(backend, &shape))?;
+        Painter::with(backend, Common { letters, world }, car, shapes)
+    }
+
+    /// With what the one before gave back.
+    pub fn with(backend: &mut Backend, common: Common, car: &CarInfo, shapes: CarShapes) -> Result<Painter, String> {
+        let Common { letters, world } = common;
         let mut car_meshes = 0;
         let CarShapes { shapes, body } = shapes;
         let meshes = upload_car(backend, &mut car_meshes, shapes, None).map_err(graphics)?;
@@ -110,9 +138,27 @@ impl Painter {
         Ok(painter)
     }
 
+    /// Takes the cars and the track from the graphics card. What any track needs stays there.
+    pub fn give_back(self, backend: &mut Backend) -> Result<Common, String> {
+        let Painter { own, guest, rivals, letters, world, mut car_meshes, scenery, .. } = self;
+        for look in [Some(own), guest, rivals].into_iter().flatten() {
+            destroy(backend, &mut car_meshes, &look.meshes).map_err(graphics)?;
+        }
+        if car_meshes > 0 {
+            complain(&format!("{car_meshes} meshes of cars are left over"));
+        }
+        discard_track(backend, &scenery)?;
+        Ok(Common { letters, world })
+    }
+
     /// The texture of `canvas::letters()`.
     pub fn letters(&self) -> Texture {
         self.letters
+    }
+
+    /// Whether trees have their own shapes, and not plain ones.
+    pub fn has_woods(&self) -> bool {
+        !self.woods.kinds.is_empty()
     }
 
     /// `None` for the plane.
@@ -400,29 +446,43 @@ pub fn upload(backend: &mut Backend, shape: &Shape) -> Result<Mesh, String> {
     create(backend, shape).map_err(graphics)
 }
 
-/// The world's images and the trees that need them, with the number of the trees' vertices. Where the graphics card can't
-/// take the images, it goes on without, and the plain trees join the `pieces` that are still to be uploaded.
-pub fn upload_looks(
-    backend: &mut Backend,
-    track: &Track,
-    images: Vec<ImageFile>,
-    woods: Option<NewWoods>,
-    pieces: &mut Vec<Piece>,
-) -> Result<(Woods, usize), String> {
+/// The meshes of a track that isn't to be shown any more.
+pub fn discard_track(backend: &mut Backend, scenery: &[Placed]) -> Result<(), String> {
+    for placed in scenery {
+        backend.destroy_mesh(placed.mesh).map_err(graphics)?;
+    }
+    Ok(())
+}
+
+/// The world's images and the shapes of trees, with the number of their vertices. Where the graphics card can't take the
+/// images, it goes on without.
+pub fn upload_looks(backend: &mut Backend, looks: NewLooks) -> Result<(Looks, usize), String> {
+    let NewLooks { images, shapes } = looks;
     let has_sheets = upload_images(backend, images)?;
-    if !has_sheets {
-        // Without the holes of their sheets, people would be solid squares.
+    let (kinds, vertices) = match shapes {
+        Some(shapes) if has_sheets => upload_kinds(backend, &shapes)?,
+        _ => (Vec::new(), 0),
+    };
+    Ok((Looks { has_sheets, kinds }, vertices))
+}
+
+/// The track's trees. If the graphics card hasn't what they are made of, plain ones join the `pieces` that are still to be
+/// uploaded.
+pub fn plant(looks: &Looks, track: &Track, trees: Vec<Tree>, pieces: &mut Vec<Piece>) -> Woods {
+    if !looks.has_sheets {
         scenery::leave_out_sheets(pieces);
     }
-    match woods {
-        Some(woods) if has_sheets => upload_woods(backend, woods),
-        // And so would leaves.
-        Some(_) => {
+    if !looks.has_woods() {
+        if !trees.is_empty() {
             pieces.append(&mut scenery::plain_trees(track));
-            Ok((Woods::default(), 0))
         }
-        None => Ok((Woods::default(), 0)),
+        return Woods::default();
     }
+    let trees = trees.into_iter().map(|tree| {
+        let Tree { kind, foot, turn, size, tint } = tree;
+        view::Tree { kind, foot, turn, size, tint }
+    });
+    Woods { kinds: looks.kinds.clone(), trees: trees.collect() }
 }
 
 /// Whether the graphics card has the sheets now.
@@ -430,7 +490,7 @@ fn upload_images(backend: &mut Backend, images: Vec<ImageFile>) -> Result<bool, 
     let mut has_sheets = false;
     for file in &images {
         match backend.set_images(file.kind, file.side, file.layers, file.blocks()) {
-            Ok(()) => has_sheets |= file.kind == Images::Sheet,
+            Ok(()) => has_sheets |= file.kind == Images::Sheet && file.layers == scenery::SHEETS,
             Err(error @ (Error::Limit | Error::Graphics)) => {
                 complain(&format!("the graphics card doesn't take the images, so surfaces are plain: {error:?}"));
             }
@@ -440,11 +500,10 @@ fn upload_images(backend: &mut Backend, images: Vec<ImageFile>) -> Result<bool, 
     Ok(has_sheets)
 }
 
-fn upload_woods(backend: &mut Backend, woods: NewWoods) -> Result<(Woods, usize), String> {
-    let mut result = Woods::default();
+fn upload_kinds(backend: &mut Backend, shapes: &[TreeShape]) -> Result<(Vec<Kind>, usize), String> {
+    let mut kinds = Vec::new();
     let mut vertices = 0;
-    let NewWoods { shapes, trees } = woods;
-    for kind in &shapes {
+    for kind in shapes {
         let mut meshes = [None; view::DISTANCES];
         for (mesh, shape) in meshes.iter_mut().zip(&kind.shapes) {
             if !shape.indices.is_empty() {
@@ -452,13 +511,9 @@ fn upload_woods(backend: &mut Backend, woods: NewWoods) -> Result<(Woods, usize)
                 vertices += shape.vertices.len();
             }
         }
-        result.kinds.push(Kind { meshes, height: kind.height, reach: kind.reach });
+        kinds.push(Kind { meshes, height: kind.height, reach: kind.reach });
     }
-    for tree in trees {
-        let scenery::Tree { kind, foot, turn, size, tint } = tree;
-        result.trees.push(view::Tree { kind, foot, turn, size, tint });
-    }
-    Ok((result, vertices))
+    Ok((kinds, vertices))
 }
 
 fn create(backend: &mut Backend, shape: &Shape) -> Result<Mesh, Error> {

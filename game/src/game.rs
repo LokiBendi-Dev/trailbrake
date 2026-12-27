@@ -4,7 +4,7 @@
 use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
 use crate::captions::{Facts, Sectors};
-use crate::files::{self, stem, Making, NewCar};
+use crate::files::{self, stem, Built, LooksFrom, Making, NewCar};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
@@ -16,6 +16,7 @@ use crate::servers::Servers;
 use crate::screens::{ordinal, Shown};
 use crate::sound::Sound;
 use crate::standings::Standings;
+use crate::tracks::NextTrack;
 use crate::watching::{self, Extent, Places, Sight, Watching};
 use crate::wheel::Wheel;
 use crate::worn::Worn;
@@ -31,7 +32,7 @@ use racecraft::Contest;
 use session::{
     Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, Session, Timing, WheelNow, NOBODY,
 };
-use settings::{Keeper, Names, Opened, Setting, Settings, Values};
+use settings::{Keeper, Names, Setting, Settings, Values};
 use setups::{Dressed, Outcome, Setups};
 use std::sync::Arc;
 use std::thread;
@@ -80,6 +81,38 @@ enum Next {
     Online(Box<Invitation>),
 }
 
+/// What stays when another track takes the place of the present one.
+pub struct Kept {
+    pub store: Store,
+    pub keeper: Keeper,
+    pub settings: Settings,
+    pub servers: Servers,
+    pub wheel: Wheel,
+}
+
+impl Kept {
+    /// Waits until all files are written.
+    pub fn finish(mut self) {
+        let most = Duration::from_millis(LAST_SAVE_MS);
+        let is_saved = self.keeper.finish(&self.store, &mut self.settings, most);
+        if !self.store.finish(most) || !is_saved {
+            complain("the last changes of the settings or the car's setup weren't saved");
+        }
+    }
+}
+
+/// What a game leaves behind.
+pub struct Left {
+    pub kept: Kept,
+    /// The graphics card still has its cars and its track.
+    pub painter: Painter,
+    /// The one that the player has chosen last, as in `Cars`.
+    pub car: usize,
+    pub timing: Timing,
+    /// Of the recordings.
+    pub paths: Vec<String>,
+}
+
 pub struct Game<'a> {
     pub options: &'a Options,
     /// The number of the session's car, as in `Cars`.
@@ -88,6 +121,8 @@ pub struct Game<'a> {
     base: usize,
     /// Chosen on the start screen, and not on its way yet.
     wanted: Option<usize>,
+    /// Chosen there too. This game ends once it is there.
+    next_track: NextTrack,
     /// Until then, a drive waits for the car's setup.
     recalls_until: Instant,
     pub session: Session,
@@ -202,13 +237,12 @@ impl<'a> Game<'a> {
         info: CarInfo,
         laps: Laps,
         writer: Option<Writer>,
-        store: Store,
-        opened: Opened,
         setups: Setups,
-        servers: Servers,
-        wheel: Wheel,
+        kept: Kept,
+        complaint: Option<String>,
     ) -> Game<'a> {
-        let Opened { keeper, settings, complaint } = opened;
+        let Kept { store, keeper, settings, servers, mut wheel } = kept;
+        wheel.change_session(&session);
         let has_track = painter.track().is_some();
         let sound = if options.mute { None } else { Some(Sound::new(&info, volumes(settings.present()))) };
         let rumble = Rumble::new(&info);
@@ -219,6 +253,7 @@ impl<'a> Game<'a> {
             car,
             base: car,
             wanted: None,
+            next_track: NextTrack::nothing(),
             recalls_until: Instant::now(),
             session,
             next: None,
@@ -304,14 +339,13 @@ impl<'a> Game<'a> {
         self.notice.show(self.painter.hud(), message, LONG);
     }
 
-    /// Ends the session, and gives its timing and the paths of the recordings.
-    pub fn end(mut self) -> (Timing, Vec<String>) {
-        let most = Duration::from_millis(LAST_SAVE_MS);
+    /// Ends the session, and saves all that is to be saved.
+    pub fn leave(mut self) -> Left {
         // A page that is still open closes now. The next game gives the car what is chosen there.
         self.setups.close(&self.store);
         self.wheel.save(&self.store, true);
-        let is_saved = self.keeper.finish(&self.store, &mut self.settings, most);
-        let Game { session, mut notes, writer, mut old_writers, mut laps, store, timing, .. } = self;
+        let Game { session, mut notes, writer, mut old_writers, mut laps, timing, painter, base, .. } = self;
+        let Game { store, keeper, settings, servers, wheel, .. } = self;
         let timing = timing.and(session.stop(&mut notes));
         log_laps(&notes);
         // The last notes may end a lap, so the laps come before the store ends.
@@ -326,12 +360,10 @@ impl<'a> Game<'a> {
         } else if laps.is_saving() {
             complain("the last laps weren't saved");
         }
-        if !store.finish(most) || !is_saved {
-            complain("the last changes of the settings or the car's setup weren't saved");
-        }
         // The session has dropped its tape, so the last recording is complete.
         old_writers.extend(writer);
-        (timing, old_writers.into_iter().flat_map(|writer| writer.finish()).collect())
+        let paths = old_writers.into_iter().flat_map(|writer| writer.finish()).collect();
+        Left { kept: Kept { store, keeper, settings, servers, wheel }, painter, car: base, timing, paths }
     }
 
     /// How things are now, with all cars.
@@ -739,6 +771,41 @@ impl<'a> Game<'a> {
     pub fn is_changing_car(&self) -> bool {
         let is_on_its_way = self.wanted.is_some() || !matches!(self.reload, Reload::Idle);
         is_on_its_way || (self.setups.is_recalling() && Instant::now() < self.recalls_until)
+    }
+
+    /// The one that the player has chosen, also while it is still on its way. `None` on the plane.
+    pub fn chosen_track(&self) -> Option<usize> {
+        self.next_track.number().or(self.options.track_number())
+    }
+
+    /// Another track, on the start screen. It is read and built beside the game, and the player may choose again meanwhile.
+    pub fn choose_track(&mut self, number: usize) {
+        let options = self.options;
+        let Some(present) = options.track_number() else { return };
+        let looks = LooksFrom::Card { has_woods: self.painter.has_woods() };
+        self.next_track.choose(number, present, || files::start_track(options.tracks.path(number), looks));
+    }
+
+    /// Whether the car or the track is another one soon, so that a drive would begin with the wrong one.
+    pub fn is_changing(&self) -> bool {
+        self.next_track.number().is_some() || self.is_changing_car()
+    }
+
+    /// The track that the player has chosen, by its number in `Tracks`, once it can take the place of the present one. A car
+    /// on its way comes first. If the track can't be read, the present one stays.
+    pub fn take_track(&mut self) -> Option<(usize, Built)> {
+        if self.is_changing_car() {
+            return None;
+        }
+        let (number, made) = self.next_track.take()?;
+        match made {
+            Ok(built) => Some((number, built)),
+            Err(message) => {
+                complain(&format!("the old track stays: {message}"));
+                self.notice.show(self.painter.hud(), short(&message, self.options.tracks.path(number)), LONG);
+                None
+            }
+        }
     }
 
     pub fn open_setups(&mut self) {

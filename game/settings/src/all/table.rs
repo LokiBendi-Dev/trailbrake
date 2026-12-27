@@ -3,12 +3,13 @@
 //! To add a setting, add it to `Setting` and to `Setting::ALL`, and give it a row here. Then it is in the file, on its page
 //! and has a default. A name in the file never gets another meaning: what means something else needs a new name.
 
-use super::cars::{FILES, NAMES};
+use super::{cars, tracks};
 
 /// Something with one number: 0 or 1 for a switch, a place in a list for a choice, and percent for a slider.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Setting {
     Car,
+    Track,
     Abs,
     TractionControl,
     Automatic,
@@ -34,12 +35,13 @@ pub enum Setting {
     GridPlace,
 }
 
-pub(super) const COUNT: usize = 24;
+pub(super) const COUNT: usize = 25;
 
 impl Setting {
     /// In the order of the pages and the file.
     pub const ALL: [Setting; COUNT] = [
         Setting::Car,
+        Setting::Track,
         Setting::Abs,
         Setting::TractionControl,
         Setting::Automatic,
@@ -87,7 +89,15 @@ impl Setting {
                 name: "car",
                 label: "Car",
                 help: "",
-                range: Range::Choice { names: &FILES, labels: &NAMES },
+                range: Range::Choice { names: &cars::FILES, labels: &cars::NAMES },
+                default: 0.0,
+            },
+            Setting::Track => Row {
+                tab: Tab::Start,
+                name: "track",
+                label: "Track",
+                help: "",
+                range: Range::Choice { names: &tracks::FILES, labels: &tracks::NAMES },
                 default: 0.0,
             },
             Setting::Abs => Row {
