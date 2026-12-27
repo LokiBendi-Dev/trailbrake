@@ -306,25 +306,26 @@ def board(number):
     whole = on.box(-3, -1, 3, 2)
     if number == 0:
         on.lay(whole, (0.72, 0.50, 0.010))
-        write(on, "SCHLUPF", -0.42, 0.26, 0.52, BLACK, 0.22)
+        write(on, "GUMMIBERT", -0.33, 0.29, 0.43, BLACK, 0.21)
         for i in range(3):  # a tyre's marks
             on.lay(on.line([(1.35 + 0.2 * i, 0.22), (1.52 + 0.2 * i, 0.78)], 0.055), BLACK)
         write(on, "REIFEN", 1.52, 0.05, 0.09, BLACK)
     elif number == 1:
         on.lay(whole, (0.48, 0.012, 0.014))
-        write(on, "KNIRSCH", 0.25, 0.32, 0.50, WHITE, 0.21)
-        write(on, "BREMSEN", 0.25, 0.10, 0.14, WHITE)
-        disc = on.oval(-1.52, 0.5, 0.36, 0.36)
+        write(on, "STEHDICHEIN", 0.31, 0.38, 0.39, WHITE, 0.20)
+        write(on, "BREMSEN", 0.31, 0.14, 0.15, WHITE)
+        disc = on.oval(-1.60, 0.5, 0.30, 0.30)
         on.lay(disc, WHITE)
-        on.lay(on.oval(-1.52, 0.5, 0.17, 0.17), (0.48, 0.012, 0.014))
+        on.lay(on.oval(-1.60, 0.5, 0.14, 0.14), (0.48, 0.012, 0.014))
         for i in range(8):
-            on.lay(on.oval(-1.52 + 0.265 * math.cos(i * math.pi / 4), 0.5 + 0.265 * math.sin(i * math.pi / 4), 0.030, 0.030), (0.48, 0.012, 0.014))
+            on.lay(on.oval(-1.60 + 0.22 * math.cos(i * math.pi / 4), 0.5 + 0.22 * math.sin(i * math.pi / 4), 0.026, 0.026), (0.48, 0.012, 0.014))
     elif number == 2:
         on.lay(whole, (0.008, 0.12, 0.075))
-        write(on, "ÖLFINK", -0.30, 0.20, 0.62, (0.75, 0.55, 0.03), 0.20)
+        write(on, "SCHMIERULIN", -0.25, 0.38, 0.40, (0.75, 0.55, 0.03), 0.20)
+        write(on, "MOTORÖL", -0.25, 0.14, 0.15, (0.75, 0.55, 0.03))
         # A drop.
-        on.lay(np.minimum(on.oval(1.50, 0.38, 0.22, 0.22), on.line([(1.50, 0.44), (1.50, 0.88)], (0.19, 0.0))), (0.75, 0.55, 0.03))
-        on.lay(on.oval(1.43, 0.36, 0.06, 0.09), (0.80, 0.72, 0.30))
+        on.lay(np.minimum(on.oval(1.67, 0.37, 0.19, 0.19), on.line([(1.67, 0.42), (1.67, 0.84)], (0.165, 0.0))), (0.75, 0.55, 0.03))
+        on.lay(on.oval(1.61, 0.35, 0.05, 0.08), (0.80, 0.72, 0.30))
     elif number == 3:
         on.lay(whole, WHITE)
         on.lay(on.y - 0.20, (0.010, 0.05, 0.30))
