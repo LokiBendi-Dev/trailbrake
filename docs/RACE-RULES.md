@@ -331,7 +331,7 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 |---|---|
 | With the rules off, all as before | `races hashes` gives the same 405 lines as before step 2, and `RULES` is the same |
 | With them on, both compilers give the same | `races hashes judged`: one race in which cars are see-through, flags are shown and a car stalls. Nothing is ruled in it. `ci.sh same-rules` compares it. |
-| At most 3 µs more for a tick with 12 cars | **2.2 µs on average, but 3.8 µs in the slowest tick.** That is the judge's own work, timed once with a program that isn't kept, as the least of seven tries for each tick. `races ticks` now measures whole ticks with the rules off and on, three times each. It said 81 and 97 µs, but the PC was too busy for that to mean anything, so **it has to be run once on a quiet PC.** |
+| At most 3 µs more for a tick with 12 cars | **1.4 µs more on average,** by `races ticks` on a quiet PC: 66.1 µs instead of 64.7. The slowest ticks take as long as before: 237 µs with the rules and 239 without. |
 | A test for each row of the tables, also two at once | The judge's own tests have the rows, and those of `sim/race` show that the race does it. **Without a test in the race:** "drove into others" and a pile of cars, since races don't rule on contact, and who really drives a car after its finish. |
 | Places won by see-through cars | See below |
 
