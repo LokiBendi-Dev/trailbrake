@@ -261,10 +261,11 @@ What one sees is as for the car, whose pattern is in `main`:
 
 **As built in step 5:**
 
-- **The guest compares names and content.** If the car's name is another one, or if the content and the track's name are, the game learns the server's place, `Why::Elsewhere`. A track with the same content in a file with another name is no reason, so tracks of one's own work as before.
+- **The guest compares names and content.** If the car's name is another one, or if the content and the track's name are, the game learns the server's place, `Why::Elsewhere`. A track with the same content in a file with another name is no reason, so tracks of one's own work as before. With another car, the content can't show that, so a track from the command line is first tried with the server's car. A file of one's own with the server's name is tried first too, and the game's own after it. So there are at most two changes for one wish.
 - **A track that isn't offered yet** counts as one that the game doesn't have. So players can't get onto the Rabenkamm by a server before its release, and test versions with `--all-tracks` can.
-- **Cancel** on the way keeps what is there already and drops the rest.
-- **The game's output says why it didn't get in,** in the words that the player reads, and `online.py` looks for them. It has a server with the GT3 on the Rabenkamm and four players with the roadster on the Falkenbruchring: one gets there, one has no Rabenkamm, one has another GT3 with the same name, and one can't read the track. The part `online` takes 29 s, on a busy PC.
+- **A server that begins anew with another car or track** takes along whoever was on it for 10 s.
+- **Cancel** on the way keeps what is there already and drops the rest. While the graphics card gets the new track, for about a second, no key is heard, as with each change of the track.
+- **The game's output says why it didn't get in,** in the words that the player reads, and `online.py` looks for them. It has a server with the GT3 on the Rabenkamm and another with it on a track that doesn't come with the game. Five players begin with the roadster: one gets to the Rabenkamm, one has the other track under another name, one lacks it, one has another GT3 with the same name, and one can't read the Rabenkamm.
 - **Opponents of the computer on a server's Rabenkamm** need the practised lines, which come with the races.
 
 ### Scenery

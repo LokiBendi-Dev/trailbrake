@@ -67,6 +67,11 @@ impl Tracks {
         (0..self.count()).find(|number| stem(self.path(*number)) == name)
     }
 
+    /// Whether it comes with the game, so that the settings can name it.
+    pub fn is_shipped(&self, number: usize) -> bool {
+        self.entries.get(number).is_some_and(|entry| entry.shipped.is_some())
+    }
+
     /// Of `--track`.
     pub fn given(&self) -> Option<usize> {
         self.given

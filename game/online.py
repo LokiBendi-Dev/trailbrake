@@ -79,6 +79,14 @@ class Program:
         with open(self.path) as file:
             return file.read()
 
+    def quit_after(self, words):
+        """Tells the game to quit once it has written this, or after 30 s."""
+        patience = time.monotonic() + 30
+        while time.monotonic() < patience and words not in self.text() and self.process.poll() is None:
+            time.sleep(0.05)
+        self.process.send_signal(signal.SIGTERM)
+        return self.end(10)
+
     def end(self, seconds):
         try:
             return self.process.wait(timeout=seconds)
@@ -132,6 +140,8 @@ def main():
     race_port, race = serve("race", "race_laps = 1", "practice_minutes = 5", f"caster_code = {CODE}")
     solo_port, solo = serve("solo", "race_laps = 1", "practice_minutes = 5", "opponents = yes", "car = gt3")
     far_port, far = serve("far", "car = gt3", "track = rabenkamm.track")
+    # That track doesn't come with the game.
+    own_port, own = serve("own", "car = gt3", "track = test-oval.track")
     time.sleep(0.5)
     paula = play("pages", by_the_pages(quiet_port))
     # Its content has no version beside it, so it isn't the one that the server has.
@@ -151,15 +161,20 @@ def main():
     while time.monotonic() < patience and not all("Server: Online" in game.text() for game in (anna, tilda)):
         time.sleep(0.1)
     others = robots("crowd", race_port, 3, 24)
-    # Everybody else is on the way by now. These have the roadster and the first track, and the server has neither.
-    to_far = ("--join", f"localhost:{far_port}")
-    offers_all = (*to_far, "--all-tracks")
-    follower = play("follower", List(9000).do("quit"), *offers_all)
-    lacking = play("lacking", List(4000).do("quit"), *to_far)
+    # Everybody else is on the way by now. These have the roadster and the first track, and the servers have neither. Each
+    # is told to quit once it has written its last line, however long that takes.
+    to_far = ("--join", f"localhost:{far_port}", "--all-tracks")
+    to_own = ("--join", f"localhost:{own_port}")
+    stays = lambda: List(60000).do("quit")
     altered_content = other_content(folder, "altered", lambda text: text + "\n# Mine.\n", "cars/gt3.car")
-    altered = play("altered", List(9000).do("quit"), *offers_all, content=altered_content)
     broken_content = other_content(folder, "broken", lambda text: "nothing", "tracks/rabenkamm.track")
-    broken = play("broken", List(9000).do("quit"), *offers_all, content=broken_content)
+    shutil.copy("content/tracks/test-oval.track", f"{folder}/renamed.track")
+    follower = play("follower", stays(), *to_far)
+    altered = play("altered", stays(), *to_far, content=altered_content)
+    broken = play("broken", stays(), *to_far, content=broken_content)
+    # Nobody can tell that it is the server's, as long as the car is another one.
+    renamed = play("renamed", stays(), *to_own, "--track", f"{folder}/renamed.track")
+    lacking = play("lacking", stays(), *to_own)
     # The race runs by then.
     time.sleep(16)
     late = play("late", List(5000).keys(KEY_T).do("quit", wait=0), "--join", f"localhost:{race_port}", "--player", "Late")
@@ -182,26 +197,28 @@ def main():
         check(name, code == 0 and words in out and "Server: Online" not in out, f"the game says why, and goes on: {words}")
 
     print("== a server with another car on another track")
-    named = 'Elsewhere { car: "gt3", track: "rabenkamm" }'
-    code = follower.end(20)
+    to_rabenkamm, to_oval = (f'Elsewhere {{ car: "gt3", track: "{track}" }}' for track in ("rabenkamm", "test-oval"))
+    code = follower.quit_after("Server: Online")
     out = follower.text()
     check("follower", code == 0 and " 0 faults," in out, f"the game ends well: {code}")
-    asked = [out.find(words) for words in (named, "track: rabenkamm", "Server: Online")]
+    asked = [out.find(words) for words in (to_rabenkamm, "track: rabenkamm", "Server: Online")]
     check("follower", -1 < asked[0] < asked[1] < asked[2], "it changes to both, begins anew, and joins")
-    check("follower", out.count(named) == 1, "it asks twice and not more often")
+    check("follower", out.count(to_rabenkamm) == 1, "it asks twice and not more often")
     # It is there only if there is something to keep.
     chosen = ""
     if os.path.exists(f"{folder}/follower/settings.txt"):
         with open(f"{folder}/follower/settings.txt") as file:
             chosen = file.read()
     check("follower", "gt3" not in chosen and "rabenkamm" not in chosen, "the settings keep the player's own choice")
+    code = renamed.quit_after("Server: Online")
+    check("renamed", code == 0 and "Server: Online" in renamed.text(), "the server's track in a file with another name will do")
     ends = (
-        ("lacking", lacking, 1, "and your game has no Rabenkamm."),
-        ("altered", altered, 1, "The server has another car or track than your game, though the version is the same."),
-        ("broken", broken, 2, "and your game couldn't change to that."),
+        ("lacking", lacking, to_oval, 1, "and your game has no test-oval."),
+        ("altered", altered, to_rabenkamm, 1, "The server has another car or track than your game, though the version is the same."),
+        ("broken", broken, to_rabenkamm, 2, "and your game couldn't change to that."),
     )
-    for name, game, times, words in ends:
-        code = game.end(20)
+    for name, game, named, times, words in ends:
+        code = game.quit_after("Not connected: ")
         out = game.text()
         is_right = code == 0 and out.count(named) == times and out.count("Not connected: ") == 1 and words in out
         check(name, is_right and "Server: Online" not in out, f"the game says why, and goes on: {words}")
@@ -232,7 +249,7 @@ def main():
     check("alone", -1 < asked[0] < asked[1] < asked[2], "the server says what everybody drives, and the game changes to it")
     check("alone", "Server: Race at tick" in out, "one player is enough for a race")
 
-    for name, one in (("quiet", quiet), ("race", race), ("solo", solo), ("far", far)):
+    for name, one in (("quiet", quiet), ("race", race), ("solo", solo), ("far", far), ("own", own)):
         check(name, one.process.poll() is None, "the server still runs")
         one.process.send_signal(signal.SIGTERM)
         one.end(5)

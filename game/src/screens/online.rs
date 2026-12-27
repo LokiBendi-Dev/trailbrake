@@ -1,7 +1,6 @@
 //! On the way to a server, and the pause there, which is none: the others drive on.
 
 use super::{controls, graphics, plain, setups, side, to_start_screen, Screen, Step};
-use crate::files::stem;
 use crate::game::{Game, Joins};
 use crate::online::reason;
 use crate::places::told;
@@ -27,9 +26,8 @@ const GRAPHICS: Id = 11;
 /// Until the driver has a place there, and again when the connection has ended.
 pub(super) fn connecting(game: &Game) -> Page {
     let address = game.wish().map_or(String::new(), |wish| wish.address.clone());
-    if let Some(Joins { place, .. }) = game.joins() {
-        let (car, track) = (game.options.garage.stem(place.car), stem(game.options.tracks.path(place.track)));
-        let text = format!("{}, so your game changes to that.", told(car, track));
+    if let Some(Joins { names: (car, track), .. }) = game.joins() {
+        let text = format!("{}, so your game changes to that.", told(&car, &track));
         let items = vec![Item::button(CANCEL, "Cancel")];
         return Page { subtitle: address, text, place: Place::Centre, back: Some(String::from("Cancel")), ..side("Connecting", items) };
     }
