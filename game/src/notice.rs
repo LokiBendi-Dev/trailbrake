@@ -23,8 +23,8 @@ struct Ruling {
     is_seen: bool,
 }
 
-/// While the car drives, a flag comes before a ruling, and that before all others. In a pause the first two wait, and the
-/// page may have the rest.
+/// While the car drives, a flag comes before a ruling, that before what is said of being off the road, and that before all
+/// others. In a pause the first two wait, and the page may have the rest.
 pub struct Notice {
     text: Option<String>,
     /// In seconds.
@@ -39,6 +39,8 @@ pub struct Notice {
     /// What should show now. A lesser one waits until the other has been there for `LEAST`.
     next_flag: Option<Banner>,
     ruling: Option<Ruling>,
+    /// That the car is off the road, or how that ended. Whoever sets it takes it back.
+    outing: Option<&'static str>,
     is_driving: bool,
     /// Something new came that the driver has to look at.
     rings: bool,
@@ -55,6 +57,7 @@ impl Notice {
             flag_age: 0.0,
             next_flag: None,
             ruling: None,
+            outing: None,
             is_driving: false,
             rings: false,
         }
@@ -108,9 +111,15 @@ impl Notice {
         self.repeat(hud);
     }
 
+    /// What to say of being off the road from now on. It makes no sound, since the driver knows it.
+    pub fn stray(&mut self, hud: &mut Hud, text: Option<&'static str>) {
+        self.outing = text;
+        self.repeat(hud);
+    }
+
     /// Another race begins, or none.
     pub fn forget_rules(&mut self, hud: &mut Hud) {
-        (self.flag, self.next_flag, self.ruling, self.rings) = (None, None, None, false);
+        (self.flag, self.next_flag, self.ruling, self.outing, self.rings) = (None, None, None, None, false);
         self.repeat(hud);
     }
 
@@ -124,10 +133,11 @@ impl Notice {
         self.is_driving && self.flag.is_none() && self.ruling.is_some()
     }
 
-    fn current(&self) -> Option<&String> {
-        match &self.ruling {
-            Some(ruling) if self.has_ruling() => Some(&ruling.text),
-            _ => self.text.as_ref().or(self.lasting.as_ref()),
+    fn current(&self) -> Option<&str> {
+        match (&self.ruling, self.outing) {
+            (Some(ruling), _) if self.has_ruling() => Some(&ruling.text),
+            (_, Some(outing)) if self.is_driving => Some(outing),
+            _ => self.text.as_deref().or(self.lasting.as_deref()),
         }
     }
 
@@ -135,7 +145,7 @@ impl Notice {
     pub fn repeat(&self, hud: &mut Hud) {
         // The display leaves it out in a pause.
         hud.set_banner(self.flag.clone());
-        hud.set_notice(self.current().cloned());
+        hud.set_notice(self.current().map(String::from));
     }
 
     /// Once per frame.
@@ -154,7 +164,7 @@ impl Notice {
             has_changed |= self.change_flag();
         }
         // What the driver has just done is no news later on. The rest can still be read after a flag.
-        let is_covered = is_driving && (self.flag.is_some() || self.ruling.is_some());
+        let is_covered = is_driving && (self.flag.is_some() || self.ruling.is_some() || self.outing.is_some());
         if self.text.is_some() && (!is_covered || self.is_brief) {
             self.left -= frame_time;
             if self.left <= 0.0 {
@@ -213,7 +223,7 @@ mod tests {
     }
 
     fn is_shown(notice: &Notice, text: &str) -> bool {
-        notice.current().is_some_and(|shown| shown == text)
+        notice.current() == Some(text)
     }
 
     #[test]
@@ -273,6 +283,26 @@ mod tests {
         pass(&mut notice, hud, 55, true);
         notice.fly(hud, None);
         assert!(pass(&mut notice, hud, 10, true) == 0 && notice.current().is_none());
+    }
+
+    #[test]
+    fn being_off_the_road_goes_between_a_ruling_and_the_rest() {
+        let (mut notice, hud) = (Notice::new(), &mut hud());
+        notice.show(hud, String::from("other"), SHORT);
+        notice.stray(hud, Some("off"));
+        assert!(pass(&mut notice, hud, 50, true) == 0 && is_shown(&notice, "off"));
+        notice.rule(hud, String::from("ruling"));
+        assert!(pass(&mut notice, hud, 40, true) == 1 && is_shown(&notice, "ruling"));
+        pass(&mut notice, hud, 20, true);
+        assert!(is_shown(&notice, "off"));
+        // The page in a pause has the rest, which can still be read afterwards too.
+        pass(&mut notice, hud, 1, false);
+        assert!(is_shown(&notice, "other"));
+        notice.stray(hud, None);
+        assert!(pass(&mut notice, hud, 30, true) == 0 && is_shown(&notice, "other"));
+        notice.stray(hud, Some("off"));
+        notice.forget_rules(hud);
+        assert!(is_shown(&notice, "other"));
     }
 
     #[test]

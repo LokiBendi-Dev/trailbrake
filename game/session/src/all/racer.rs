@@ -5,7 +5,7 @@
 //! alone counts there.
 
 use math::{smooth_step, Vec3};
-use race::{Fate, Field, Flag, Order, Phase, Ruling, Wish, MOST_CARS};
+use race::{Fate, Field, Flag, Order, Outing, Phase, Ruling, Wish, MOST_CARS};
 use racecraft::Contest;
 use tb_types::{LapTimes, RawInput, Snapshot};
 use timing::{Details, Timer};
@@ -58,12 +58,15 @@ pub struct RulesNow {
     pub is_wrong_way: bool,
     /// Nobody can touch the player's car.
     pub is_see_through: bool,
+    /// Its ticks count as `RaceNow::time` does.
+    pub outing: Outing,
     /// The last one about the player.
     pub ruling: Option<Ruling>,
 }
 
 impl RulesNow {
-    pub const NONE: RulesNow = RulesNow { flag: Flag::None, is_wrong_way: false, is_see_through: false, ruling: None };
+    pub const NONE: RulesNow =
+        RulesNow { flag: Flag::None, is_wrong_way: false, is_see_through: false, outing: Outing::None, ruling: None };
 
     fn of(field: &Field, player: usize) -> RulesNow {
         let (Some(stewards), Some(runner)) = (field.stewards(), field.runners().get(player)) else { return RulesNow::NONE };
@@ -72,6 +75,7 @@ impl RulesNow {
             flag: if is_racing { stewards.flag(player) } else { Flag::None },
             is_wrong_way: is_racing && stewards.is_wrong_way(player),
             is_see_through: runner.is_on_road() && field.is_see_through(player),
+            outing: if is_racing { stewards.outing(player) } else { Outing::None },
             ruling: last_about(stewards.rulings(), player),
         }
     }

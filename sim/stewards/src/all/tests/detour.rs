@@ -132,3 +132,95 @@ fn without_a_clean_time_only_a_jump_counts() {
     let found = gains(&world);
     assert!(found.len() == 1 && (found[0] - 4.0).abs() < 0.05);
 }
+
+/// What the driver of car 0 could be told after each change, with the tick of `leave` in which it came.
+fn told(speed: f64, change: impl Fn(u64, &mut World)) -> Vec<(u64, Outing)> {
+    let mut world = World::after(2, 7_000.0);
+    world.run(4_000);
+    let start = world.time;
+    let mut told = vec![(0, Outing::None)];
+    for tick in 0..8_000 {
+        world.cars[0].is_off = tick < 2_000;
+        world.cars[0].along = if tick < 4_000 { speed } else { SPEED };
+        change(tick, &mut world);
+        world.step(&[]);
+        let outing = match world.stewards.outing(0) {
+            Outing::Back { since } => Outing::Back { since: since - start - 1 },
+            Outing::Cleared { at } => Outing::Cleared { at: at - start - 1 },
+            other => other,
+        };
+        if told[told.len() - 1].1 != outing {
+            told.push((tick, outing));
+        }
+    }
+    told.remove(0);
+    told
+}
+
+const OFF: (u64, Outing) = (299, Outing::Off);
+const BACK: (u64, Outing) = (2_000, Outing::Back { since: 2_000 });
+
+#[test]
+fn being_off_is_told_until_it_was_nothing() {
+    // It is slower, and the 100 m take 2.4 s.
+    let told = told(40.0, |_, _| {});
+    assert!(told[..2] == [OFF, BACK] && told.len() == 3, "{told:?}");
+    assert!(matches!(told[2], (tick, Outing::Cleared { at }) if tick == at && (4_399..4_402).contains(&at)), "{told:?}");
+}
+
+#[test]
+fn a_ruling_says_enough() {
+    let told = told(60.0, |_, _| {});
+    assert!(told[..2] == [OFF, BACK] && told.len() == 3 && told[2].1 == Outing::None, "{told:?}");
+}
+
+#[test]
+fn a_short_time_off_is_nothing() {
+    let after = |ticks: u64| told(SPEED, move |tick, world| world.cars[0].is_off = tick < ticks || (1_000..1_000 + ticks).contains(&tick));
+    assert!(after(299).is_empty());
+    // Within the 100 m it is the same time off, so it is told at once.
+    let twice = after(300);
+    let expected = [OFF, (300, Outing::Back { since: 300 }), (1_000, Outing::Off), (1_300, Outing::Back { since: 1_300 })];
+    assert!(twice[..4] == expected && twice.len() == 5 && matches!(twice[4].1, Outing::Cleared { .. }), "{twice:?}");
+}
+
+/// Hit just before, nothing to compare with, put back, or over the finish. An older time off that was nothing says nothing
+/// about this one.
+#[test]
+fn what_is_not_judged_ends_in_silence() {
+    let again = |tick: u64, world: &mut World| world.cars[0].is_off = tick < 400 || (5_000..5_400).contains(&tick);
+    // Still off the road, and just back on it.
+    let put_back = |at: u64| told(SPEED, move |tick, world| {
+        again(tick, world);
+        world.cars[0].is_off &= tick < at;
+        if tick == at {
+            world.put_back(0, world.cars[0].metres - 1.0);
+        }
+    });
+    let endings = [
+        told(SPEED, move |tick, world| {
+            again(tick, world);
+            // A flag for the car that stands ahead.
+            if (4_000..5_400).contains(&tick) {
+                world.put(1, world.cars[0].metres + 100.0);
+                world.cars[1].along = 0.0;
+            }
+        }),
+        put_back(5_350),
+        put_back(5_450),
+        told(SPEED, move |tick, world| {
+            again(tick, world);
+            world.cars[0].is_racing = tick < 5_450;
+        }),
+    ];
+    for told in endings {
+        assert!(matches!(told[2].1, Outing::Cleared { .. }) && told[told.len() - 1].1 == Outing::None, "{told:?}");
+    }
+    let mut world = World::after(2, 1_500.0);
+    for tick in 0..8_000 {
+        world.cars[0].is_off = tick < 2_000;
+        world.step(&[]);
+        assert!(!matches!(world.stewards.outing(0), Outing::Cleared { .. }));
+    }
+    assert!(world.stewards.outing(0) == Outing::None);
+}

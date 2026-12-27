@@ -27,7 +27,7 @@ use input::{Control, Devices};
 use laps::{Film, Laps, Opening};
 use menu::{Answer, Device};
 use moment::{Car as Seat, Moment};
-use race::{Fate, Flag, Kind, Phase as RacePhase, Ruling};
+use race::{Fate, Flag, Kind, Outing, Phase as RacePhase, Ruling};
 use racecraft::Contest;
 use session::{
     Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, RulesNow, Session, Timing, WheelNow,
@@ -215,6 +215,7 @@ pub struct Game<'a> {
     /// The one that the driver is shown, and the number of the last ruling that they were told.
     flag: Option<Banner>,
     ruling: u32,
+    outing: Option<&'static str>,
     /// The wheel had run away in the last frame, and has no force.
     was_locked: bool,
     /// Of the graphics card, and the driver has been told.
@@ -268,6 +269,7 @@ impl<'a> Game<'a> {
             race: None,
             flag: None,
             ruling: 0,
+            outing: None,
             is_show: false,
             watching: Watching::new(),
             sight: None,
@@ -716,7 +718,7 @@ impl<'a> Game<'a> {
         self.lost_recording = None;
         self.reloads = 0;
         self.race = None;
-        (self.flag, self.ruling) = (None, 0);
+        (self.flag, self.ruling, self.outing) = (None, 0, None);
         self.notice.forget_rules(self.painter.hud());
     }
 
@@ -1303,6 +1305,13 @@ impl<'a> Game<'a> {
             say(&format!("Ruling at tick {}: {text}", reading.latest.tick));
             self.notice.rule(self.painter.hud(), text);
         }
+        let time = reading.race.map_or(0, |race| race.time);
+        let outing = if reading.has_rolled_over { None } else { outing_text(rules.outing, time) };
+        if outing != self.outing {
+            say(&format!("Off the road at tick {}: {}", reading.latest.tick, outing.unwrap_or("none")));
+            self.notice.stray(self.painter.hud(), outing);
+            self.outing = outing;
+        }
     }
 
     /// What the driver is told as long as it holds.
@@ -1689,6 +1698,17 @@ fn ruling_text(ruling: &Ruling) -> String {
     }
 }
 
+/// What to say of being off the road. `time` is the race's, in ticks.
+fn outing_text(outing: Outing, time: u64) -> Option<&'static str> {
+    let is_within = |then: u64, ticks: u64| time.saturating_sub(then) < ticks;
+    match outing {
+        Outing::Off => Some("Off the track"),
+        Outing::Back { since } if is_within(since, 1_000) => Some("Off the track"),
+        Outing::Cleared { at } if is_within(at, 2_000) => Some("No penalty"),
+        _ => None,
+    }
+}
+
 fn on_or_off(is_on: bool) -> &'static str {
     if is_on { "on" } else { "off" }
 }
@@ -1720,5 +1740,15 @@ mod tests {
         // The notice that says how to get up needs the place.
         let rules = RulesNow { flag: Flag::Blue, is_wrong_way: true, ..RulesNow::NONE };
         assert!(banner_of(&rules, true).is_none());
+    }
+
+    #[test]
+    fn being_off_the_road_is_told_for_a_while() {
+        let (off, clear) = (Some("Off the track"), Some("No penalty"));
+        let back = |time: u64| outing_text(Outing::Back { since: 5_000 }, time);
+        let cleared = |time: u64| outing_text(Outing::Cleared { at: 5_000 }, time);
+        assert!(outing_text(Outing::Off, 90_000) == off && outing_text(Outing::None, 0).is_none());
+        assert!([back(5_000), back(5_999), back(6_000)] == [off, off, None]);
+        assert!([cleared(5_000), cleared(6_999), cleared(7_000)] == [clear, clear, None]);
     }
 }

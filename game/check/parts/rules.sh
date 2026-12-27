@@ -1,4 +1,4 @@
-# The rules of a race: the wrong way, a blue flag, a ruling, and a recording that has them
+# The rules of a race: the wrong way, a blue flag, off the track, a ruling, and a recording that has them
 
 # The script goes backwards at the start, waits until the others come round, and cuts across to the other straight.
 cp simlab/race/narrow.track "$out/narrow.track"
@@ -7,9 +7,9 @@ start rules 60 --script rules --fast --mute --race 3 --track "$out/narrow.track"
 finish rules 70000
 # Each of the others brings the blue flag along, unless two are close together. On its way across, the car may go the wrong
 # way for a moment.
-told=$(sed -n 's/^\(Flag\|Ruling\) at tick [0-9]*: //p' "$out/rules" | sed 's/[0-9.]\{1,\}/N/' | tr '\n' ';' |
+told=$(sed -n 's/^\(Flag\|Off the road\|Ruling\) at tick [0-9]*: //p' "$out/rules" | sed 's/[0-9.]\{1,\}/N/' | tr '\n' ';' |
     sed -E 's/(Blue: let them past;none;)+/\1/; s/;Wrong way;none;You/;You/')
-expected="Wrong way;none;Blue: let them past;none;You gained N s off the road;"
+expected="Wrong way;none;Blue: let them past;none;Off the track;none;You gained N s off the road;"
 [ "$told" = "$expected" ] || fail "the driver was told: $told"
 bazel-bin/simlab/race/races play "$(recording_of rules)" "$out/narrow.track" > "$out/played" || fail "the race comes out differently"
 grep -qx "with the rules on, and 1 rulings" "$out/played" || fail "the recording hasn't the ruling: $(cat "$out/played")"
