@@ -9,13 +9,16 @@
 //!                                         docs/RACE-RULES.md, which only races with the rules on have to keep
 //!     races whole CARS LAPS SEED [FILE]   a race from the grid to the end, with a person who doesn't look out for others.
 //!                                         It is recorded, into the file if there is one, and has to play back.
-//!     races play FILE [SEAT FROM TO]      such a file, or one of the game's. With a seat, it tells what this opponent does
-//!                                         and why, between these times in s
+//!     races play FILE [SEAT FROM TO] [TRACK]
+//!                                         such a file, or one of the game's, on the real track or the one of this file.
+//!                                         With a seat, it tells what this opponent does and why, between these times in s
+//!     races line TRACK                    writes a line beside this file that is only calculated, for tests with opponents
 //!     races check                         some short races, whose results have to make sense
-//!     races hashes [judged]               what two compilers or two systems have to agree on. `judged` is a race with the
-//!                                         rules on
-//!     races rules check|write             whether opponents and rules are as before; `write` puts what they are now into
-//!                                         `racecraft::RULES`, and older recordings of races can't be played any more
+//!     races hashes [judged]               what two compilers or two systems have to agree on. `judged` are the two
+//!                                         races with the rules on
+//!     races rules check|write             whether opponents, rules and judge are as before; `write` puts what they are now
+//!                                         into `racecraft::RULES` and `JUDGE`, and older recordings of races can't be played
+//!                                         any more, or only those with the rules on
 //!     races limits RACES LAPS SEED... [trace]
 //!                                         twelve cars against the limits of docs/M4-OPPONENTS.md. One is a stranger, who
 //!                                         drives otherwise and doesn't look to the side. With several seeds, so many races
@@ -66,6 +69,7 @@ fn main() -> std::process::ExitCode {
         Some("lapping") => lapping::lapping(&choice, &words[1..]),
         Some("whole") => whole::whole(&choice, &words[1..]),
         Some("play") => whole::play(&choice, &words[1..]),
+        Some("line") => whole::line(&choice, &words[1..]),
         Some("chase") => rude::chase(&choice, &words[1..]),
         Some("starts") => starts::starts(&choice, &words[1..]),
         Some("duel") => duel::duel(&choice, &words[1..]),

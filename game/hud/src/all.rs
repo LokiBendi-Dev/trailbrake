@@ -9,6 +9,7 @@
 //! cars around the player's. The rest of the middle stays free but for messages. In a race, the place and the gaps to
 //! others replace the lap times, and the starting lights the mirror for a moment.
 
+mod banner;
 mod corner;
 mod gauges;
 mod lamps;
@@ -34,6 +35,7 @@ use math::Vec3;
 use revs::Revs;
 use tb_types::{Aids, CarInfo, Lap, LapTimes, Phase, Quad, Snapshot, Texture};
 
+pub use banner::{Banner, BannerKind};
 pub use canvas::{clock, short};
 pub use race::{Race, Rival, Sector};
 pub use race_view::{Dot, Lights, RaceView, LAMPS};
@@ -71,6 +73,8 @@ pub struct Hud {
     style: Style,
     /// It holds only characters that the typeface has.
     notice: Option<String>,
+    /// The same holds for its text.
+    banner: Option<Banner>,
     tags: Vec<Tag>,
     table: Option<Table>,
     force: Option<Force>,
@@ -121,6 +125,7 @@ impl Hud {
             is_automatic: false,
             style: Style { is_mph: false, has_frame_rate: true, throttle: String::from("right trigger") },
             notice: None,
+            banner: None,
             tags: Vec::new(),
             table: None,
             force: None,
@@ -226,6 +231,11 @@ impl Hud {
         };
     }
 
+    /// The flag that is shown to the driver, until the next call. It takes the place of the notice while the car runs.
+    pub fn set_banner(&mut self, banner: Option<Banner>) {
+        self.banner = banner.map(|banner| Banner { text: cleaned(&banner.text).unwrap_or_default(), ..banner });
+    }
+
     /// The names above other cars, the nearest one last, until the next call.
     pub fn set_tags(&mut self, tags: Vec<Tag>) {
         self.tags = tags;
@@ -285,7 +295,10 @@ impl Hud {
                 _ => below_mirror.unwrap_or(0.0),
             };
             let at_the_sides = self.table.as_ref().map_or(0.0, table::bottom);
-            let top = self.draw_notice(&mut canvas, above, at_the_sides, scale);
+            let top = match &self.banner {
+                Some(flag) => banner::draw(&mut canvas, flag, above, at_the_sides, scale),
+                None => self.draw_notice(&mut canvas, above, at_the_sides, scale),
+            };
             if snapshot.is_stalled {
                 let radar = self.radar.as_ref().map_or(0.0, |radar| radar::bottom(radar, self.car.length, below_mirror, width));
                 let taken = scale * radar.max(below_mirror.unwrap_or(0.0));

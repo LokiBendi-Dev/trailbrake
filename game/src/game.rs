@@ -22,15 +22,16 @@ use crate::wheel::Wheel;
 use crate::worn::Worn;
 use crate::{complain, say};
 use audio::Volumes;
-use hud::{Force, Lights, Race, Rival, Sector};
+use hud::{Banner, BannerKind, Force, Lights, Race, Rival, Sector};
 use input::{Control, Devices};
 use laps::{Film, Laps, Opening};
 use menu::{Answer, Device};
 use moment::{Car as Seat, Moment};
-use race::{Fate, Phase as RacePhase};
+use race::{Fate, Flag, Kind, Phase as RacePhase, Ruling};
 use racecraft::Contest;
 use session::{
-    Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, Session, Timing, WheelNow, NOBODY,
+    Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, RulesNow, Session, Timing, WheelNow,
+    NOBODY,
 };
 use settings::{Keeper, Names, Setting, Settings, Values};
 use setups::{Dressed, Outcome, Setups};
@@ -49,6 +50,8 @@ const LAST_SAVE_MS: u64 = 1000;
 const LAST_LAPS_MS: u64 = 5000;
 /// How long a drive waits for the setup of a car that has just been chosen.
 const RECALL_MS: u64 = 500;
+/// The distance to a yellow flag's car is told in steps of so many m.
+const STEP: f64 = 50.0;
 /// How many cameras there are.
 const CAMERAS: usize = 4;
 
@@ -209,6 +212,9 @@ pub struct Game<'a> {
     notes: Vec<Note>,
     /// What the notices say as long as it holds.
     lasting: Option<String>,
+    /// The one that the driver is shown, and the number of the last ruling that they were told.
+    flag: Option<Banner>,
+    ruling: u32,
     /// The wheel had run away in the last frame, and has no force.
     was_locked: bool,
     /// Of the graphics card, and the driver has been told.
@@ -260,6 +266,8 @@ impl<'a> Game<'a> {
             next: None,
             is_race: false,
             race: None,
+            flag: None,
+            ruling: 0,
             is_show: false,
             watching: Watching::new(),
             sight: None,
@@ -674,7 +682,7 @@ impl<'a> Game<'a> {
                 self.dress_opponents(backend, self.has_rivals_car());
                 let (tape, writer) =
                     recording::start_race(&self.options.recordings, &self.label.track_name, &header);
-                (Session::start_race(contest, tape, self.wheel.way(), true), writer)
+                (Session::start_race(contest, tape, self.wheel.way(), true, self.options.is_fast), writer)
             }
             // Nobody could watch its recording, since that holds only what people did.
             Next::Show(contest) => {
@@ -708,6 +716,8 @@ impl<'a> Game<'a> {
         self.lost_recording = None;
         self.reloads = 0;
         self.race = None;
+        (self.flag, self.ruling) = (None, 0);
+        self.notice.forget_rules(self.painter.hud());
     }
 
     /// The others look and sound like the player's car, unless they have another one. That is uploaded before the first race
@@ -737,7 +747,7 @@ impl<'a> Game<'a> {
     /// The names of the track and the car, and of its setup if it has one.
     pub fn title(&self) -> String {
         let track = self.options.track.as_ref().map_or("Endless plane", |path| stem(path));
-        let title = format!("{track}, {}", self.options.garage.stem(self.car));
+        let title = format!("{track}, {}", self.options.garage.name(self.car));
         if self.setups.has_changes() { format!("{title}, {}", self.setups.name()) } else { title }
     }
 
@@ -1183,10 +1193,12 @@ impl<'a> Game<'a> {
         self.notice_online();
         self.rejoin();
         self.notice_race(reading);
+        self.notice_rules(reading);
         self.notice_lasting(reading);
         self.notice_jumps(backend, reading)?;
         self.notice_lost_recording();
         self.notice_lack_of_memory(stats);
+        self.painter.quality = stats.quality();
         self.session.take_notes(&mut self.notes);
         log_laps(&self.notes);
         self.laps.hear(&self.notes, &recording::now());
@@ -1202,7 +1214,10 @@ impl<'a> Game<'a> {
         }
         self.follow_setups(is_before_drive);
         self.follow_new_tyres(is_before_drive);
-        self.notice.pass(self.painter.hud(), frame_time);
+        self.notice.pass(self.painter.hud(), frame_time, reading.phase == Phase::Running);
+        if let (true, Some(sound)) = (self.notice.takes_ring(), &mut self.sound) {
+            sound.ring();
+        }
         Ok(())
     }
 
@@ -1269,6 +1284,27 @@ impl<'a> Game<'a> {
         }
     }
 
+    /// The flags and what the judge has decided about the player.
+    fn notice_rules(&mut self, reading: &Reading) {
+        let rules = reading.race.map_or(RulesNow::NONE, |race| race.rules);
+        let flag = banner_of(&rules, reading.has_rolled_over);
+        if flag != self.flag {
+            let kind = |flag: &Option<Banner>| flag.as_ref().map(|flag| flag.kind);
+            if kind(&flag) != kind(&self.flag) {
+                let text = flag.as_ref().map_or("none", |flag| &flag.text);
+                say(&format!("Flag at tick {}: {text}", reading.latest.tick));
+            }
+            self.notice.fly(self.painter.hud(), flag.clone());
+            self.flag = flag;
+        }
+        if let Some(ruling) = rules.ruling.filter(|ruling| ruling.number > self.ruling) {
+            self.ruling = ruling.number;
+            let text = ruling_text(&ruling);
+            say(&format!("Ruling at tick {}: {text}", reading.latest.tick));
+            self.notice.rule(self.painter.hud(), text);
+        }
+    }
+
     /// What the driver is told as long as it holds.
     fn notice_lasting(&mut self, reading: &Reading) {
         let text = self.lasting(reading);
@@ -1330,7 +1366,10 @@ impl<'a> Game<'a> {
     fn notice_jumps(&mut self, backend: &mut Backend, reading: &Reading) -> Result<(), String> {
         if reading.reloads != self.reloads {
             self.reloads = reading.reloads;
-            if let Reload::Waiting { info, look, which } = std::mem::replace(&mut self.reload, Reload::Idle) {
+            // The last car's own setup may come while the next car is still being read, which has to go on.
+            let is_there = matches!(self.reload, Reload::Waiting { .. });
+            let arrived = if is_there { std::mem::replace(&mut self.reload, Reload::Idle) } else { Reload::Idle };
+            if let Reload::Waiting { info, look, which } = arrived {
                 self.car = which.number;
                 if which.is_chosen {
                     self.base = which.number;
@@ -1610,6 +1649,7 @@ fn race_options(values: &Values) -> RaceOptions {
             1 => GridPlace::Middle,
             _ => GridPlace::Front,
         },
+        has_rules: values.choice(Setting::Rules) > 0,
     }
 }
 
@@ -1627,6 +1667,28 @@ fn volumes(values: &Values) -> Volumes {
     }
 }
 
+/// What the driver is shown first, if there is anything. On the roof, they have to read how to get up.
+fn banner_of(rules: &RulesNow, has_rolled_over: bool) -> Option<Banner> {
+    if has_rolled_over {
+        return None;
+    }
+    let (kind, text) = match rules.flag {
+        _ if rules.is_wrong_way => (BannerKind::WrongWay, String::from("Wrong way")),
+        Flag::Yellow { ahead } => (BannerKind::Yellow, format!("Yellow: car in {:.0} m", (ahead / STEP).ceil().max(1.0) * STEP)),
+        Flag::Blue => (BannerKind::Blue, String::from("Blue: let them past")),
+        Flag::None => return None,
+    };
+    Some(Banner { kind, text })
+}
+
+fn ruling_text(ruling: &Ruling) -> String {
+    match ruling.kind {
+        Kind::Gain { seconds } => format!("You gained {seconds:.1} s off the road"),
+        // Races don't ask the judge for this yet.
+        Kind::Hit { .. } => String::from("You hit somebody from behind"),
+    }
+}
+
 fn on_or_off(is_on: bool) -> &'static str {
     if is_on { "on" } else { "off" }
 }
@@ -1639,3 +1701,24 @@ fn short(message: &str, path: &str) -> String {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_flag_is_told_with_its_distance() {
+        let told = |flag: Flag, is_wrong_way: bool| {
+            banner_of(&RulesNow { flag, is_wrong_way, ..RulesNow::NONE }, false).map(|banner| (banner.kind, banner.text))
+        };
+        for (ahead, metres) in [(0.0, 50), (50.0, 50), (51.0, 100), (299.0, 300)] {
+            assert!(told(Flag::Yellow { ahead }, false) == Some((BannerKind::Yellow, format!("Yellow: car in {metres} m"))));
+        }
+        assert!(told(Flag::Blue, false).is_some_and(|(kind, _)| kind == BannerKind::Blue));
+        assert!(told(Flag::Yellow { ahead: 90.0 }, true).is_some_and(|(kind, _)| kind == BannerKind::WrongWay));
+        assert!(told(Flag::None, false).is_none());
+        // The notice that says how to get up needs the place.
+        let rules = RulesNow { flag: Flag::Blue, is_wrong_way: true, ..RulesNow::NONE };
+        assert!(banner_of(&rules, true).is_none());
+    }
+}

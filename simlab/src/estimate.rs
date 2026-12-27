@@ -30,6 +30,9 @@ pub struct Estimate<'a> {
     /// Slip ratio where the tyre pushes hardest.
     pub front_slip: f64,
     pub rear_slip: f64,
+    /// Of the axle that the engine turns.
+    pub driven_radius: f64,
+    pub driven_slip: f64,
 }
 
 pub struct Launch {
@@ -52,6 +55,10 @@ impl<'a> Estimate<'a> {
         let (front_height, rear_height) = (front.tyre_radius - front_sink, rear.tyre_radius - rear_sink);
         let moment =
             chassis.sprung_mass * chassis.mass_height + front_wheels * front_height + rear_wheels * rear_height;
+        let front_radius = front.tyre_radius - front_sink / 3.0;
+        let rear_radius = rear.tyre_radius - rear_sink / 3.0;
+        let (front_slip, rear_slip) = (peak_slip(&car.front_tyre), peak_slip(&car.rear_tyre));
+        let is_front_driven = car.powertrain.is_front_driven;
         Estimate {
             car,
             mass,
@@ -61,15 +68,28 @@ impl<'a> Estimate<'a> {
             rear_load,
             front_height,
             rear_height,
-            front_radius: front.tyre_radius - front_sink / 3.0,
-            rear_radius: rear.tyre_radius - rear_sink / 3.0,
-            front_slip: peak_slip(&car.front_tyre),
-            rear_slip: peak_slip(&car.rear_tyre),
+            front_radius,
+            rear_radius,
+            front_slip,
+            rear_slip,
+            driven_radius: if is_front_driven { front_radius } else { rear_radius },
+            driven_slip: if is_front_driven { front_slip } else { rear_slip },
         }
     }
 
     pub fn weight(&self) -> f64 {
         self.mass * GRAVITY
+    }
+
+    /// Of the axle that the engine turns: its tyres, its load at a speed, and how much of the car's push goes onto it. The
+    /// front loses load to the rear.
+    fn driven(&self, speed: f64) -> (&MagicFormula, f64, f64) {
+        let (chassis, lever) = (&self.car.chassis, self.mass_height / self.wheelbase);
+        if self.car.powertrain.is_front_driven {
+            (&self.car.front_tyre, self.front_load + chassis.downforce_front * speed * speed, -lever)
+        } else {
+            (&self.car.rear_tyre, self.rear_load + chassis.downforce_rear * speed * speed, lever)
+        }
     }
 
     /// Engine speed over wheel speed. The gear is held to those that the car has.
@@ -106,14 +126,14 @@ impl<'a> Estimate<'a> {
         let mut best = (1, 0.0);
         for gear in 1..parts.gear_ratios.len() + 1 {
             let ratio = self.ratio(gear);
-            let (mut low, mut high) = (0.0, parts.speed_limit / ratio * self.rear_radius);
+            let (mut low, mut high) = (0.0, parts.speed_limit / ratio * self.driven_radius);
             for _ in 0..50 {
                 let speed = 0.5 * (low + high);
                 let resistance = self.resistance(speed);
-                let rear_load = self.rear_load + self.car.chassis.downforce_rear * speed * speed;
-                let slip = resistance / (self.car.rear_tyre.stiffness_forward * rear_load);
-                let engine = speed * (1.0 + slip) / self.rear_radius * ratio;
-                let push = parts.torque.at(engine) * ratio * parts.efficiency / self.rear_radius;
+                let (tyre, load, _) = self.driven(speed);
+                let slip = resistance / (tyre.stiffness_forward * load);
+                let engine = speed * (1.0 + slip) / self.driven_radius * ratio;
+                let push = parts.torque.at(engine) * ratio * parts.efficiency / self.driven_radius;
                 if engine < parts.speed_limit && push > resistance { low = speed } else { high = speed }
             }
             if low > best.1 {
@@ -121,6 +141,20 @@ impl<'a> Estimate<'a> {
             }
         }
         best
+    }
+
+    /// Whether the engine can get to this speed on a circle that takes all of the grip. The tyres then point at least 0.04 rad
+    /// away from where they go, and that share of their force to the side slows the car.
+    pub fn holds_on_circle(&self, speed: f64, radius: f64) -> bool {
+        let parts = &self.car.powertrain;
+        let mut push = 0.0_f64;
+        for gear in 1..parts.gear_ratios.len() + 1 {
+            let engine = speed / self.driven_radius * self.ratio(gear);
+            if engine < parts.speed_limit {
+                push = push.max(parts.torque.at(engine) * self.ratio(gear) * parts.efficiency / self.driven_radius);
+            }
+        }
+        push > self.resistance(speed) + 0.04 * self.mass * speed * speed / radius
     }
 
     /// From `speed` to rest with nothing but the air and the tyres.
@@ -146,24 +180,24 @@ impl<'a> Estimate<'a> {
         distance
     }
 
-    /// The most that the rear tyres can push, once the load that this moves to them has settled.
+    /// The most that the driven tyres can push, once the load that this moves has settled.
     fn traction(&self, speed: f64) -> f64 {
-        let at_rest = self.rear_load + self.car.chassis.downforce_rear * speed * speed;
+        let (tyre, at_rest, lever) = self.driven(speed);
         let mut force = 0.0;
         for _ in 0..30 {
-            force = most_forward(&self.car.rear_tyre, at_rest + force * self.mass_height / self.wheelbase);
+            force = most_forward(tyre, at_rest + force * lever);
         }
         force
     }
 
     /// From rest to `target` in m/s at full throttle, but for what the driver takes back to keep the
-    /// rear tyres at their peak. At the start the engine first revs up to twice its idling speed, and the
+    /// driven tyres at their peak. At the start the engine first revs up to twice its idling speed, and the
     /// clutch slips until the gearbox has caught up with that. The factor is a guess at an automatic
     /// clutch. After a shift the engine is cut until the flywheel has lost its surplus speed, and
     /// meanwhile the clutch passes on what the engine would make.
     pub fn launch(&self, target: f64) -> Launch {
         let parts = &self.car.powertrain;
-        let radius = self.rear_radius;
+        let radius = self.driven_radius;
         let wheel = parts.wheel_inertia / (radius * radius);
         let start_speed = 2.0 * parts.idle_speed;
         let start_torque = parts.torque.at(start_speed);
@@ -191,7 +225,7 @@ impl<'a> Estimate<'a> {
             let force = (self.mass + 2.0 * wheel) * acceleration + resistance;
             // The tyre's curve is close to an ellipse up to its peak.
             let share = clamp(force / grip, 0.0, 1.0);
-            slip = self.rear_slip * (1.0 - (1.0 - share * share).max(0.0).sqrt());
+            slip = self.driven_slip * (1.0 - (1.0 - share * share).max(0.0).sqrt());
             if has_surplus {
                 engine += -(parts.engine_braking.at(engine) + force / lever) / parts.engine_inertia * DT;
             }
@@ -215,6 +249,26 @@ impl<'a> Estimate<'a> {
         while left > 0.0 && distance < 1000.0 {
             distance += left * DT;
             left -= self.deceleration(left).max(0.1) * DT;
+        }
+        distance
+    }
+
+    /// The shortest distance in which the car can slow down from one speed to another, both in m/s: all tyres at their peak,
+    /// whatever the brake balance, with the load that this moves to the front, and the air that presses and drags. ABS can
+    /// get close to it, and nothing beats it.
+    pub fn best_stop(&self, from: f64, to: f64) -> f64 {
+        let chassis = &self.car.chassis;
+        let (mut left, mut distance) = (from, 0.0);
+        while left > to && distance < 1000.0 {
+            let pressure = left * left;
+            let mut force = 0.0;
+            for _ in 0..30 {
+                let moved = force * self.mass_height / self.wheelbase;
+                force = most_forward(&self.car.front_tyre, self.front_load + moved + chassis.downforce_front * pressure)
+                    + most_forward(&self.car.rear_tyre, self.rear_load - moved + chassis.downforce_rear * pressure);
+            }
+            distance += left * DT;
+            left -= ((force + chassis.drag * pressure) / self.mass).max(0.1) * DT;
         }
         distance
     }

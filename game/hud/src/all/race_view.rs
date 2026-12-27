@@ -43,6 +43,8 @@ pub struct RaceView {
     pub behind: Option<f64>,
     pub is_beside_left: bool,
     pub is_beside_right: bool,
+    /// Nobody can touch the player's car.
+    pub is_see_through: bool,
     pub dots: Vec<Dot>,
 }
 
@@ -55,6 +57,9 @@ const PLACE: f64 = 44.0;
 const OF: f64 = 20.0;
 const LAP: f64 = 30.0;
 const ROW: f64 = 16.0;
+const SAYS: f64 = 14.0;
+/// Of what is below the panel.
+const STRIP: f64 = 40.0;
 /// The greatest gap that has room, in s.
 const GREATEST: f64 = 999.9;
 const LIGHTS_HEIGHT: f64 = 60.0;
@@ -67,6 +72,9 @@ const ARROW: f64 = 30.0;
 
 pub(super) fn draw(canvas: &mut Canvas<'_>, view: &RaceView, times: Option<&LapTimes>, has_arrows: bool, scale: f64) {
     panel(canvas, view, times, scale);
+    if view.is_see_through {
+        see_through(canvas, scale);
+    }
     lights(canvas, view.lights, scale);
     if !has_arrows {
         return;
@@ -110,6 +118,13 @@ fn panel(canvas: &mut Canvas<'_>, view: &RaceView, times: Option<&LapTimes>, sca
         canvas.text(left, baseline, Align::Left, scale * LABEL, name, QUIET);
         canvas.text(right, baseline, Align::Right, scale * ROW, &text, colour);
     }
+}
+
+/// Below the panel, in the place of the strip for a lap that is done.
+fn see_through(canvas: &mut Canvas<'_>, scale: f64) {
+    let grid = Grid { x: scale * MARGIN, y: scale * (MARGIN + HEIGHT + 8.0), scale };
+    canvas.panel(grid.area(0.0, 0.0, laps::WIDTH, STRIP), scale * CORNER, PANEL);
+    canvas.text_across(grid.across(PAD), grid.down(0.5 * STRIP), Align::Left, scale * SAYS, "Others can't touch you", INK);
 }
 
 /// At the top in the middle, as large as there is room between the panels.

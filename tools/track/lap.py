@@ -30,6 +30,8 @@ def read_car(path):
             name, value = (part.strip() for part in line.split("="))
             if ":" in value:
                 section[name] = [tuple(float(n) for n in pair.split(":")) for pair in value.split(",")]
+            elif name == "drive":
+                section[name] = value
             else:
                 numbers = [float(n) for n in value.split(",")]
                 section[name] = numbers if len(numbers) > 1 else numbers[0]
@@ -61,7 +63,8 @@ class Car:
         self.front_roll = roll[0] / sum(roll)
         self.drag = chassis["drag"]
         self.down = (chassis["downforce_front"], chassis["downforce_rear"])
-        self.radius = rear["tyre_radius"] - 0.004
+        self.is_front_driven = self.engine.get("drive") == "front"
+        self.radius = (front if self.is_front_driven else rear)["tyre_radius"] - 0.004
         # The wheels and tyres turn as well as move.
         self.moving_mass = self.mass + 4 * self.engine["wheel_inertia"] / self.radius ** 2
         self.rolling = self.front_tyre["rolling_resistance"]
@@ -101,12 +104,16 @@ class Car:
         return result
 
     def traction(self, down_acceleration, speed):
-        """The most force in N that the rear tyres can push with."""
+        """The most force in N that the driven tyres can push with. Pushing takes load off the front ones."""
         force = 0.0
+        if self.is_front_driven:
+            share, down, tyre, gains = self.front_share, self.down[0], self.front_tyre, -1
+        else:
+            share, down, tyre, gains = 1 - self.front_share, self.down[1], self.rear_tyre, 1
         for _ in range(12):
-            load = self.mass * (1 - self.front_share) * down_acceleration + self.down[1] * speed ** 2
-            load += force * self.height / self.wheelbase
-            force = self.friction(self.rear_tyre, "grip_forward", 0.5 * load) * load
+            load = self.mass * share * down_acceleration + down * speed ** 2
+            load += gains * force * self.height / self.wheelbase
+            force = self.friction(tyre, "grip_forward", 0.5 * load) * load
         return force
 
     def engine_speed(self, speed, gear):

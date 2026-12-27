@@ -1,7 +1,7 @@
 //! The other cars of a race, which look alike but for their colour.
 
 use math::clamp;
-use tb_types::{CarInfo, Draw, Light, Mesh, Snapshot};
+use tb_types::{CarInfo, Draw, Light, Mesh, Quality, Snapshot};
 
 use super::camera::{Eye, Lens};
 use super::car::{self, CarShapes, Drawn, Look};
@@ -10,8 +10,9 @@ use super::pose::Pose;
 use super::shadows::Shadows;
 use super::{body, pose_between, scenery, Vec3, WHITE};
 
-/// No point of a car is further from its centre of mass than this, in m. A car of 5 m reaches that far with its corners.
-const RADIUS: f64 = 2.9;
+/// No point of a car is further from its centre of mass than this, in m. The touring car's heavy engine is far in front, so the
+/// ends of its wing are 2.96 m away.
+pub(super) const RADIUS: f64 = 3.1;
 /// Beyond this distance in m, a car has no cabin, steering wheel and calipers, as the usual cameras see it.
 const FAR: f64 = 40.0;
 /// `Lens::upward` of the usual cameras is at most this. A longer lens shows as much from further away.
@@ -107,12 +108,14 @@ pub(super) fn undersides(own: Underside, car: &CarInfo, others: &[Standing], eye
     undersides
 }
 
-/// The solid ones, without their glass.
-pub(super) fn draws(draws: &mut Vec<Draw>, shapes: &CarShapes<Mesh>, others: &[Standing], eye: Vec3) {
+/// The solid ones, without their glass. At the low quality, only their bodies throw shadows, which hide those of the small
+/// parts almost everywhere. Those are what a field of cars costs most in the shadow maps.
+pub(super) fn draws(draws: &mut Vec<Draw>, shapes: &CarShapes<Mesh>, others: &[Standing], quality: Quality, eye: Vec3) {
     let mut cars = Vec::with_capacity(others.len());
     for other in others.iter().filter(|other| other.solid == 1.0) {
         let Standing { flags, livery, is_far, .. } = *other;
-        let look = Look { flags, driver: flags, tint: WHITE, livery, is_far, rim: None };
+        let small = if quality == Quality::Low { flags & Draw::UNSEEN } else { flags };
+        let look = Look { flags, small, driver: small, tint: WHITE, livery, is_far, rim: None };
         cars.push(Drawn { pose: &other.pose, latest: other.latest, look });
     }
     car::draws(draws, shapes, &cars, eye);
@@ -124,7 +127,7 @@ pub(super) fn see_through_draws(draws: &mut Vec<Draw>, shapes: &CarShapes<Mesh>,
         if other.solid < 1.0 {
             let tint = [1.0, 1.0, 1.0, other.solid as f32];
             let Standing { livery, is_far, .. } = *other;
-            let look = Look { flags: Draw::GHOST, driver: Draw::GHOST, tint, livery, is_far, rim: None };
+            let look = Look { flags: Draw::GHOST, small: Draw::GHOST, driver: Draw::GHOST, tint, livery, is_far, rim: None };
             car::draws(draws, shapes, &[Drawn { pose: &other.pose, latest: other.latest, look }], eye);
         } else if other.flags & Draw::UNSEEN == 0 {
             car::glass(draws, shapes, &other.pose, eye);

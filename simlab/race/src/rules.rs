@@ -4,19 +4,24 @@
 
 use std::sync::Arc;
 
-use race::{Digest, Fate, Order, Wish};
-use racecraft::{Circuit, Tyres, RULES};
-use stewards::Flag;
+use race::{Digest, Fate, Flag, Order, Wish};
+use racecraft::{Circuit, Tyres, JUDGE, RULES};
 use replay::FileHash;
 use tape::{Header, Place};
-use tb_types::{Aids, ControlInput};
+use tb_types::{Aids, ControlInput, Snapshot};
 
-use crate::whole::{drive_by, files, play_back, read, Driven, Ring};
+use crate::whole::{drive, files, play_back, read, Driven, Ring};
 
 const CAR: &str = "simlab/physics/reference.car";
 const TRACK: &str = "simlab/physics/reference.track";
+/// For the race with the rules on, and where to cut on it, in m from the line.
+const NARROW: &str = "simlab/race/narrow.track";
+const CUT: (f64, f64) = (20.0, 600.0);
+/// When the person of `lapped` leaves, in ms. The race ends soon after that.
+const LEAVES: u64 = 90_000;
 const SOURCE: &str = "sim/racecraft/src/all/rules.rs";
-const LINE: &str = "pub const RULES: u64 = ";
+/// Of the two numbers.
+const LINES: [&str; 2] = ["pub const RULES: u64 = ", "pub const JUDGE: u64 = "];
 
 /// What the quicker car has instead.
 const QUICKER: [(&str, &str); 7] = [
@@ -58,38 +63,28 @@ fn races() -> Result<Vec<Driven>, String> {
     std::thread::scope(|scope| {
         let races: Vec<_> = [(&usual, 1, Tyres::Warm), (&usual, 2, Tyres::Cold), (&quicker, 3, Tyres::Warm)]
             .into_iter()
-            .map(|(ring, seed, tyres)| scope.spawn(move || race(ring, seed, tyres, None)))
+            .map(|(ring, seed, tyres)| scope.spawn(move || race(ring, seed, tyres)))
             .collect();
         races.into_iter().map(|race| race.join().unwrap_or(Err(String::from("a race panicked")))).collect()
     })
 }
 
-/// With somewhere to count into, the rules are on: how many ticks somebody was
-/// see-through, was shown a flag, and wasn't steered.
-fn race(ring: &Ring, seed: u64, tyres: Tyres, mut judged: Option<&mut [u64; 3]>) -> Result<Driven, String> {
+fn race(ring: &Ring, seed: u64, tyres: Tyres) -> Result<Driven, String> {
     let mut places = vec![Place::Person(ring.files.car.clone()), Place::Empty];
     places.extend(racecraft::field_of(80.0, 7, seed).iter().map(|share| Place::Driver(*share)));
     places.push(Place::Person(ring.files.car.clone()));
     let grid = vec![2, 3, 4, 0, 5, 6, 7, 8, 9];
     let circuit = ring.files.clone();
-    let header = Header { circuit, places, grid, laps: 2, tyres, seed, program: String::new() };
-    let has_rules = judged.is_some();
-    let driven = drive_by(ring, &header, has_rules, |contest| {
+    let header = Header { circuit, places, grid, laps: 2, tyres, seed, has_rules: false, program: String::new() };
+    let driven = drive(ring, &header, |contest| {
         let time = contest.field().time();
-        if let (Some([through, flags, stalls]), Some(stewards)) = (&mut judged, contest.field().stewards()) {
-            let count = contest.race().count();
-            *through += (0..count).any(|place| stewards.is_see_through(place)) as u64;
-            *stalls += (0..count).any(|place| stewards.reasons(place).is_not_driven) as u64;
-            *flags += (0..count).any(|place| stewards.flag(place) != Flag::None) as u64;
-        }
-        let input = |throttle: f64| ControlInput { throttle, aids: Aids::ALL, ..ControlInput::NONE };
         let steering = match time {
             4_000..5_500 => 0.2,
             5_500..7_000 => -0.2,
             _ => 0.0,
         };
         let first = Order {
-            input: ControlInput { steering, ..input(if (time / 10_000) % 2 == 0 { 1.0 } else { 0.0 }) },
+            input: ControlInput { steering, ..throttle(if (time / 10_000) % 2 == 0 { 1.0 } else { 0.0 }) },
             wish: match time {
                 15_000 | 28_000 => Wish::PutBack,
                 50_000 => Wish::Leave,
@@ -97,17 +92,129 @@ fn race(ring: &Ring, seed: u64, tyres: Tyres, mut judged: Option<&mut [u64; 3]>)
             },
         };
         let second = Order {
-            input: input(if time < 10_000 { 0.6 } else { 0.0 }),
-            wish: match time {
-                20_000..20_400 if has_rules => Wish::Unsteered,
-                130_000 => Wish::Leave,
-                _ => Wish::None,
-            },
+            input: throttle(if time < 10_000 { 0.6 } else { 0.0 }),
+            wish: if time == 130_000 { Wish::Leave } else { Wish::None },
         };
         vec![first, second]
     })?;
-    if !has_rules {
-        play_back(ring, &driven.bytes)?;
+    play_back(ring, &driven.bytes)?;
+    Ok(driven)
+}
+
+fn throttle(throttle: f64) -> ControlInput {
+    ControlInput { throttle, aids: Aids::ALL, ..ControlInput::NONE }
+}
+
+/// What a race with the rules on has to have: ticks in which somebody was see-through and was shown a flag, and rulings.
+#[derive(Debug, Default)]
+struct Told {
+    see_through: u64,
+    blue: u64,
+    yellow: u64,
+    rulings: usize,
+}
+
+/// With the rules on, on a track whose straights are side by side. The first person waits until the others have come
+/// round, cuts across to the other straight and leaves. The second one stops on the road just before they come, and leaves
+/// too.
+fn judged() -> Result<(Driven, Told), String> {
+    let (track_text, car_text) = (read(NARROW)?, read(CAR)?);
+    let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
+    let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
+    let files = files(&track_text, &car_text, FileHash(0))?;
+    let ring = Ring { files, circuit: Circuit::unpractised(Arc::new(track), &car), has_rules: true };
+    let mut places = vec![Place::Person(ring.files.car.clone()), Place::Person(ring.files.car.clone())];
+    places.extend(racecraft::field_of(80.0, 3, 1).iter().map(|share| Place::Driver(*share)));
+    let header = Header {
+        circuit: ring.files.clone(),
+        grid: vec![2, 3, 4, 1, 0],
+        places,
+        laps: 2,
+        tyres: Tyres::Warm,
+        seed: 1,
+        has_rules: true,
+        program: String::new(),
+    };
+    let mut told = Told::default();
+    let driven = drive(&ring, &header, |contest| {
+        let field = contest.field();
+        let time = field.time();
+        if let Some(stewards) = field.stewards() {
+            let flags = |is_it: fn(Flag) -> bool| (0..header.places.len()).any(|place| is_it(stewards.flag(place))) as u64;
+            told.see_through += (0..header.places.len()).any(|place| stewards.is_see_through(place)) as u64;
+            told.blue += flags(|flag| flag == Flag::Blue);
+            told.yellow += flags(|flag| matches!(flag, Flag::Yellow { .. }));
+        }
+        let wish = |leaves: u64| if time == leaves { Wish::Leave } else { Wish::None };
+        let snapshot = field.runners()[0].snapshot();
+        let first = if time < 73_000 { throttle(0.0) } else { across(ring.circuit.track(), &car, snapshot) };
+        // Straight ahead. Whoever only stands there is see-through, and then nobody is shown a yellow flag.
+        let second = match time {
+            0..12_000 | 60_000..65_000 => throttle(0.4),
+            _ => ControlInput { brake: 1.0, ..throttle(0.0) },
+        };
+        vec![Order { input: first, wish: wish(92_000) }, Order { input: second, wish: wish(80_000) }]
+    })?;
+    told.rulings = driven.contest.field().stewards().map_or(0, |stewards| stewards.rulings().len());
+    play_back(&ring, &driven.bytes)?;
+    if told.see_through == 0 || told.blue == 0 || told.yellow == 0 || told.rulings == 0 {
+        return Err(format!("change simlab/race/src/rules.rs until its race with the rules on has it all: {told:?}"));
+    }
+    Ok((driven, told))
+}
+
+/// Turns left from the first straight across the grass onto the other one, and follows that.
+fn across(track: &track::Track, car: &sim::Car, snapshot: &Snapshot) -> ControlInput {
+    let Some(place) = &snapshot.place else { return throttle(0.0) };
+    let body = &snapshot.body;
+    let speed = body.velocity.length();
+    if place.distance > CUT.0 && place.distance < CUT.1 {
+        return ControlInput { steering: 0.8, ..throttle(if speed < 9.0 { 0.5 } else { 0.0 }) };
+    }
+    let goal = track.centre(place.distance + 8.0 + 0.6 * speed).position;
+    let way = body.orientation.inverse().rotate(goal - body.position);
+    let angle = elementary::atan2(2.0 * sim::info(car).wheelbase() * way.y, way.dot(way).max(1.0));
+    // Slowly enough for a tight bend.
+    let is_before = place.distance < CUT.0 || place.distance > 0.9 * track.info().length;
+    let most = if is_before { 9.0 } else { 60.0 };
+    ControlInput {
+        steering: (angle / sim::info(car).steering_lock).clamp(-1.0, 1.0),
+        ..throttle(if speed < most { 1.0 } else { 0.0 })
+    }
+}
+
+/// Also with the rules on: the quickest of the computer's drivers laps a very slow one, which makes way, and a person's
+/// connection stalls as they drive off. A recording leaves the stall out, so this one isn't played back.
+fn lapped() -> Result<Driven, String> {
+    let ring = oval(false)?;
+    let places = vec![Place::Driver(1.0), Place::Driver(0.2), Place::Person(ring.files.car.clone())];
+    let circuit = ring.files.clone();
+    let header = Header {
+        circuit,
+        places,
+        grid: vec![0, 1, 2],
+        laps: 4,
+        tyres: Tyres::Warm,
+        seed: 1,
+        has_rules: true,
+        program: String::new(),
+    };
+    let (mut blue, mut stalled) = (0, 0);
+    let driven = drive(&ring, &header, |contest| {
+        let field = contest.field();
+        let time = field.time();
+        blue += field.stewards().is_some_and(|stewards| stewards.flag(1) == Flag::Blue) as u64;
+        let is_stalled = (2_000..2_400).contains(&time);
+        stalled += (is_stalled && field.is_see_through(2)) as u64;
+        let wish = match time {
+            _ if is_stalled => Wish::Unsteered,
+            LEAVES => Wish::Leave,
+            _ => Wish::None,
+        };
+        vec![Order { input: throttle(if time < 4_000 { 0.4 } else { 0.0 }), wish }]
+    })?;
+    if blue < 1_000 || stalled < 390 {
+        return Err(format!("change simlab/race/src/rules.rs until somebody is lapped and stalls: {blue} and {stalled} ticks"));
     }
     Ok(driven)
 }
@@ -118,17 +225,12 @@ fn digest(races: &[Driven]) -> u64 {
     digest.value()
 }
 
-/// `races hashes [judged]`: with the rules off, or the first of the races with them on.
+/// `races hashes [judged]`: with the rules off, or those with them on.
 pub fn hashes(words: &[String]) -> Result<(), String> {
     let races = if words.first().is_some_and(|word| word == "judged") {
-        let mut told = [0; 3];
-        let driven = race(&oval(false)?, 1, Tyres::Warm, Some(&mut told))?;
-        if told.contains(&0) {
-            return Err(format!("change simlab/race/src/rules.rs until its race has it all: {told:?} ticks see-through, with a flag and not steered"));
-        }
-        let ruled = driven.contest.field().stewards().map_or(0, |stewards| stewards.rulings().len());
-        println!("{told:?} ticks somebody was see-through, was shown a flag, and wasn't steered, and {ruled} rulings");
-        vec![driven]
+        let (driven, told) = judged()?;
+        println!("{told:?}");
+        vec![driven, lapped()?]
     } else {
         races()?
     };
@@ -141,7 +243,13 @@ pub fn hashes(words: &[String]) -> Result<(), String> {
 }
 
 pub fn rules(words: &[String]) -> Result<(), String> {
-    let races = races()?;
+    let (races, judged, lapped) = std::thread::scope(|scope| {
+        let (judged, lapped) = (scope.spawn(judged), scope.spawn(lapped));
+        let races = races();
+        let judged = judged.join().unwrap_or(Err(String::from("a race panicked")));
+        (races, judged, lapped.join().unwrap_or(Err(String::from("a race panicked"))))
+    });
+    let (races, judged) = (races?, [judged?.0, lapped?]);
     // They would miss what they don't touch.
     for driven in &races {
         let runners = driven.contest.field().runners();
@@ -153,23 +261,30 @@ pub fn rules(words: &[String]) -> Result<(), String> {
             ));
         }
     }
-    let now = digest(&races);
+    let now = [digest(&races), digest(&judged)];
     match words.first().map(|word| word.as_str()) {
-        Some("check") if now == RULES => {
-            println!("races: the opponents and the rules are as before, and RULES is {now:016x}");
+        Some("check") if now == [RULES, JUDGE] => {
+            println!("races: the opponents, the rules and the judge are as before: RULES is {RULES:016x} and JUDGE {JUDGE:016x}");
             Ok(())
         }
-        Some("check") => Err(format!(
-            "FAILED: opponents, rules or physics have changed. RULES is {RULES:016x}, and would be {now:016x}.\n\
-             Run `races rules write` and commit what it writes. Older recordings of races can't be played then."
-        )),
+        Some("check") => {
+            let (what, lost) = if now[0] == RULES {
+                ("the judge, or how opponents drive with one, has", "races with the rules on")
+            } else {
+                ("opponents, rules or physics have", "races")
+            };
+            Err(format!(
+                "FAILED: {what} changed. RULES is {RULES:016x} and JUDGE {JUDGE:016x}, and would be {:016x} and {:016x}.\n\
+                 Run `races rules write` and commit what it writes. Older recordings of {lost} can't be played then.",
+                now[0], now[1]
+            ))
+        }
         Some("write") => {
             let mut text = String::new();
             for line in read(SOURCE)?.lines() {
-                if line.starts_with(LINE) {
-                    text.push_str(&format!("{LINE}0x{now:016x};\n"));
-                } else {
-                    text.push_str(&format!("{line}\n"));
+                match (0..LINES.len()).find(|&i| line.starts_with(LINES[i])) {
+                    Some(i) => text.push_str(&format!("{}0x{:016x};\n", LINES[i], now[i])),
+                    None => text.push_str(&format!("{line}\n")),
                 }
             }
             std::fs::write(SOURCE, text).map_err(|error| format!("{SOURCE}: {error}"))

@@ -212,8 +212,11 @@ fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Prac
             (least, most) = (least.min(sample.get(channel)), most.max(sample.get(channel)));
         }
     }
-    // Slicks grip best from 70 to 100 degrees, and lose 3% at 110.
-    let (from, to) = (garage::expected(car, TREADS.0, 65.0), garage::expected(car, TREADS.1, 115.0));
+    // Slicks grip best from 70 to 100 degrees, and lose 3% at 110. Behind driven front wheels the rear ones have little to do
+    // and stay cooler. The compound of such a car holds in full from 55 degrees.
+    let is_front = car.powertrain.is_front_driven;
+    let coolest = if is_front { 50.0 } else { garage::expected(car, TREADS.0, 65.0) };
+    let (from, to) = (coolest, garage::expected(car, TREADS.1, 115.0));
     let text = format!("{least:.1} to {most:.1} C, between {from} and {to}");
     report.holds("treads in the flying laps", least >= from && most <= to, &text);
     let mut worn = 0.0;
@@ -229,7 +232,9 @@ fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Prac
     let lost = time(&cooler, 0) - time(&warm, 0);
     // Slicks as cold as the air have nearly a fifth less grip, and a driver whose plan doesn't know that runs wide in the
     // first lap. The game never starts on such: blankets warm them to 75 degrees.
-    let (from, to) = (garage::expected(car, COLD_START.0, 2.0), garage::expected(car, COLD_START.1, 6.0));
+    // One that holds in full from 55 degrees loses less.
+    let least = if is_front { 1.0 } else { garage::expected(car, COLD_START.0, 2.0) };
+    let (from, to) = (least, garage::expected(car, COLD_START.1, 6.0));
     let needed = garage::expected(car, 2.0, 1.0) as usize;
     let is_last_clean = cooler.laps.last().is_some_and(is_clean);
     let is_met = cooler.fault.is_none() && cooler.laps.len() == 2 && clean(&cooler) >= needed && is_last_clean && (from..=to).contains(&lost);

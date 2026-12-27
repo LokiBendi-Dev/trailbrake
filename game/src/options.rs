@@ -37,7 +37,7 @@ usage: game [OPTION]...
   --manual         start with shifting by hand; 3 or the D-pad's up switches it at any time
   --cold-tyres     new tyres are as cold as the air, at the start, after a reset and with F5
   --mute           no sound
-  --quality LEVEL  low, medium or high, for shadows and grain, instead of the player's setting
+  --quality LEVEL  low, medium or high, for shadows, grain and trees, instead of the player's setting
   --scale PERCENT  how large the world is drawn before it fills the image, instead of the player's setting: 50, 60, 70, 80,
                    90 or 100
   --data DIR       the player's folder, for the settings and all else that the game keeps: $XDG_DATA_HOME/trailbrake if
@@ -55,9 +55,9 @@ For tests:
   --fault-at-pause the simulation fails just as a pause opens
   --fail-upload N  with F5 or a lap to watch, the graphics card doesn't take the car's mesh number N, from 0
   --fail-track N   the graphics card doesn't take the mesh number N, from 0, of a track that is chosen on the start screen
-  --script NAME    drive by a script instead of the devices: drive, restless, lifecycle, aids, tyres, models, lap or
-                   ghost, of which the last two need a track. This is recorded only with --recordings, and reads and
-                   saves settings only with --data
+  --script NAME    drive by a script instead of the devices: drive, restless, lifecycle, aids, tyres, models, lap, ghost
+                   or rules, of which the last three need a track, and rules a race on simlab/race/narrow.track. This is
+                   recorded only with --recordings, and reads and saves settings only with --data
   --fast           don't wait for the screen or the clock: each frame is a sixtieth of a second of the drive, and is over as
                    soon as it is calculated and drawn. Only with --script, and without sound
   --frame-rate N   draw no more frames than this each second
@@ -355,8 +355,8 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         return Err(String::from("this script needs a track"));
     }
     if options.is_fast {
-        if options.script.is_none() || options.race.is_some() || options.join.is_some() {
-            return Err(String::from("--fast is only for a --script, and not for races"));
+        if options.script.is_none() || options.watch || options.join.is_some() {
+            return Err(String::from("--fast is only for a --script, and not for --watch or --join"));
         }
         // Nobody can hear it at such a speed.
         options.mute = true;

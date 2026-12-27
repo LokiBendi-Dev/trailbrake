@@ -9,7 +9,7 @@
 //! unplayed, and uses the count only to put that right. So each frame adds as much sound as it lasted, which the voice
 //! needs to be even.
 
-use audio::{example, Other, Others, Voice, Volumes};
+use audio::{example, Other, Others, Tone, Voice, Volumes};
 use math::clamp;
 use session::{OtherCar, Reading};
 use tb_backend::Backend;
@@ -39,6 +39,7 @@ const EXAMPLE: f64 = 1.5;
 pub struct Sound {
     voice: Voice,
     others: Others,
+    tone: Tone,
     volumes: Volumes,
     samples: Vec<f32>,
     /// How much sound isn't played yet, in s.
@@ -61,6 +62,7 @@ impl Sound {
         Sound {
             voice: voice(car, volumes),
             others: others(car, volumes),
+            tone: tone(volumes),
             volumes,
             samples: Vec::new(),
             unplayed: 0.0,
@@ -88,9 +90,15 @@ impl Sound {
         self.volumes = volumes;
         self.voice.set_volumes(volumes);
         self.others.set_volume(volumes.engine);
+        self.tone.set_volume(volumes.around);
         if let Some(next) = &mut self.next_voice {
             next.set_volumes(volumes);
         }
+    }
+
+    /// A short tone, since the display has something new to say.
+    pub fn ring(&mut self) {
+        self.tone.ring();
     }
 
     /// Lets one hear how loud it is, while the car waits.
@@ -151,6 +159,7 @@ impl Sound {
             let own = if is_running { Some(&reading.latest) } else { None };
             let nearby: Vec<Other> = others.iter().map(other).collect();
             self.others.play(own, &nearby, &mut self.samples);
+            self.tone.play(&mut self.samples);
             self.is_on = backend.push_audio(&self.samples).is_ok() && self.is_heard(backend);
         }
         Some(queued)
@@ -168,6 +177,12 @@ fn others(car: &CarInfo, volumes: Volumes) -> Others {
     let mut others = Others::new(car, RATE);
     others.set_volume(volumes.engine);
     others
+}
+
+fn tone(volumes: Volumes) -> Tone {
+    let mut tone = Tone::new(RATE);
+    tone.set_volume(volumes.around);
+    tone
 }
 
 fn other(car: &OtherCar) -> Other<'_> {

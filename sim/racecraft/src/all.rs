@@ -9,8 +9,8 @@
 //! every tick it brakes for whoever is in its way.
 //!
 //! Nothing here reads a clock or a file, and equal orders give equal races, which `Contest::hash` compares. If a change
-//! makes opponents or rules behave differently, `ci.sh` says so and `races rules write` gives it another `RULES`. Older
-//! recordings of races can't be played then.
+//! makes opponents or rules behave differently, `ci.sh` says so and `races rules write` gives it another `RULES`, or
+//! another `JUDGE` if only races with the rules on have changed. Older recordings can't be played then.
 
 mod circuit;
 mod contest;
@@ -27,7 +27,7 @@ pub use circuit::Circuit;
 pub use contest::{Contest, Seat, Start, Tyres};
 pub use field_of::field_of;
 pub use pilot::{Reason, Yields};
-pub use rules::RULES;
+pub use rules::{JUDGE, RULES};
 
 use driver::Limits;
 

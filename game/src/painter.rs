@@ -5,7 +5,7 @@ use hud::{Corner, Force, Hud, Race, RaceView, Style, Table};
 use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
-use tb_types::{Aids, CarInfo, Finish, Images, LapTimes, Material, Mesh, Phase, Quad, Shape, Texture};
+use tb_types::{Aids, CarInfo, Finish, Images, LapTimes, Material, Mesh, Phase, Quad, Quality, Shape, Texture};
 use crate::files::NewLooks;
 use scenery::{post_for, ImageFile, Piece, Post, Tree, TreeShape};
 use track::Track;
@@ -92,6 +92,8 @@ pub struct Painter {
     pub has_radar: bool,
     /// The same for the mirror, which is there as long as there are other cars.
     pub has_mirror: bool,
+    /// That the graphics card draws with.
+    pub quality: Quality,
     /// For viewers of a race.
     captions: Captions,
 }
@@ -132,6 +134,7 @@ impl Painter {
             style: Style { is_mph: false, has_frame_rate: true, throttle: String::new() },
             has_radar: true,
             has_mirror: true,
+            quality: Quality::Medium,
             captions: Captions::new(letters),
         };
         painter.own.set_up(&painter.scenery, &painter.woods, &painter.outline);
@@ -296,6 +299,7 @@ impl Painter {
         // The camera's springs stop with the car. They would swing on in the still picture, and lag after the pause.
         let camera_time = if *phase == Phase::Running { frame_time } else { 0.0 };
         let look = self.guest.as_mut().unwrap_or(&mut self.own);
+        look.viewer.set_quality(self.quality);
         look.viewer.set_ghost(seen.ghost.clone());
         let other = |car: &OtherCar| Other {
             previous: car.previous,
