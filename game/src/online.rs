@@ -3,7 +3,7 @@
 use hud::{clock, Row, Table, Tag};
 use math::{smooth_step, Vec3, UP};
 use race::Fate;
-use settings::CARS;
+use settings::name_of_car;
 use session::{Connection, End, Invitation, OnlineNow, OtherCar, RaceNow};
 use std::path::Path;
 use std::sync::Arc;
@@ -99,7 +99,7 @@ pub fn reason(end: &End) -> String {
             }
             // The game has tried to change to it by now.
             guest::Why::OtherCar(car) => {
-                let name = CARS.iter().find(|known| known.file == car).map_or(car.as_str(), |known| known.name);
+                let name = name_of_car(car);
                 format!("Everybody drives the {name} there, and your game couldn't change to it.")
             }
             guest::Why::OtherContent => {

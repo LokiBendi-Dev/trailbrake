@@ -737,7 +737,7 @@ impl<'a> Game<'a> {
     /// The names of the track and the car, and of its setup if it has one.
     pub fn title(&self) -> String {
         let track = self.options.track.as_ref().map_or("Endless plane", |path| stem(path));
-        let title = format!("{track}, {}", self.options.garage.stem(self.car));
+        let title = format!("{track}, {}", self.options.garage.name(self.car));
         if self.setups.has_changes() { format!("{title}, {}", self.setups.name()) } else { title }
     }
 

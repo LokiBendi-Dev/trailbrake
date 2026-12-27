@@ -5,7 +5,7 @@ use tb_types::{CarInfo, Draw, Finish, Material, Mesh, Shape, Snapshot, Vertex};
 
 use super::place::{self, Place};
 use super::pose::Pose;
-use super::{body, cabin, wheel};
+use super::{body, cabin, coupe, wheel};
 
 /// How far the steering wheel turns for each radian of the front wheels, and at most in rad.
 const STEERING_RATIO: f64 = 12.0;
@@ -109,9 +109,15 @@ fn without(shape: Shape, livery: [f32; 3], painted: &mut Shape) -> Shape {
 
 /// A car that is made up from what the simulation knows of it, for when there is no model.
 pub fn generated(car: &CarInfo) -> CarShapes<Shape> {
-    let from_ground = |place: Vec3| place - vec3(0.0, 0.0, car.mass_height);
+    // Made around the middle between the axles, and then moved to where the centre of mass is.
+    let ahead = coupe::ahead(car);
+    let mut around = car.clone();
+    around.front.position -= ahead;
+    around.rear.position -= ahead;
+    let car = &around;
+    let from_ground = |place: Vec3| place + vec3(ahead, 0.0, -car.mass_height);
     let livery = body::livery();
-    let shapes = CarShapes {
+    let mut shapes = CarShapes {
         pieces: vec![
             (Part::Body, body::shape(car)),
             (Part::Wheels(FRONT), wheel::shape(&car.front)),
@@ -127,11 +133,19 @@ pub fn generated(car: &CarInfo) -> CarShapes<Shape> {
         places: Places {
             eye: from_ground(cabin::EYES),
             bonnet_camera: from_ground(vec3(car.front.position - 0.42, 0.0, 1.0)),
-            steering_wheel: cabin::wheel_place(car),
+            steering_wheel: cabin::wheel_place(car) + vec3(ahead, 0.0, 0.0),
             steering_axis: cabin::wheel_lean().rotate(FORWARD),
         },
         livery,
     };
+    for (part, shape) in &mut shapes.pieces {
+        // The others are around a centre of their own.
+        if matches!(part, Part::Body | Part::Driver | Part::Lamps { .. } | Part::Glass) {
+            for vertex in &mut shape.vertices {
+                vertex.position[0] += ahead as f32;
+            }
+        }
+    }
     split(shapes, livery)
 }
 
