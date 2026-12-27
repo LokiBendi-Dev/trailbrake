@@ -5,7 +5,7 @@ Each release has a section here, the newest first, written for the people who te
 ## A display in the car, and your own paint
 
 - **The display in the GT3 and the touring car works.** It shows gear, speed, shift lights, lap times, tyres, ABS and traction control, and in a race your place and the gap to the car ahead. If that is enough for you, hide the gauges on the screen: Settings, Display, "Gauges in the cockpit".
-- **Choose the paint of your car** from 13 liveries, on the start screen below the car. In a race no two cars have the same. On a server, only you see your choice for now.
+- **Choose the paint of your car** from 13 liveries, on the start screen below the car. In a race no two cars have the same. On a server everybody sees yours, unless somebody there has it already: then you get another one.
 - **See your car from the front** on the start screen while you choose it or its paint.
 - **The lamps of all cars shine.** They don't light the road, since it is always day.
 

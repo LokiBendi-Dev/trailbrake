@@ -81,6 +81,8 @@ pub struct Painter {
     pub has_gauges: bool,
     /// What the last picture had, for the report: the livery's name, and whether the gauges were on the screen.
     pub shown: (&'static str, bool),
+    /// The livery of the last kept lap or drive in the picture.
+    pub watched: Option<&'static str>,
     /// That the graphics card draws with.
     pub quality: Quality,
     /// For viewers of a race.
@@ -130,6 +132,7 @@ impl Painter {
             has_mirror: true,
             has_gauges: true,
             shown: ("none", true),
+            watched: None,
             quality: Quality::Medium,
             captions: Captions::new(letters),
         };
@@ -294,6 +297,7 @@ impl Painter {
         let Reading { previous, latest, share, phase, .. } = seen.reading;
         // The camera's springs stop with the car. They would swing on in the still picture, and lag after the pause.
         let camera_time = if *phase == Phase::Running { frame_time } else { 0.0 };
+        let is_guest = self.guest.is_some();
         let look = self.guest.as_mut().unwrap_or(&mut self.own);
         look.viewer.set_quality(self.quality);
         look.viewer.set_ghost(seen.ghost.clone());
@@ -330,7 +334,11 @@ impl Painter {
         let has_dash = look.viewer.has_display();
         let has_gauges = self.has_gauges || !has_dash;
         look.hud.set_gauges(has_gauges);
-        self.shown = (seen.paints.name(seen.followed), has_gauges);
+        let livery = seen.paints.name(seen.followed);
+        self.shown = (livery, has_gauges);
+        if is_guest {
+            self.watched = Some(livery);
+        }
         let dash = if has_dash { look.hud.dash(latest) } else { Vec::new() };
         let sign = |sign: &hud::Sign| {
             let hud::Sign { shape, x, y, width, height, colour } = *sign;

@@ -1,6 +1,6 @@
 # Three extras for the GT3 car: display, headlamps, liveries
 
-Status: steps 1 to 4 are built on the branch `gt3-extras`, and wait for the owner's test. Step 5, liveries online, comes after it. The text below is the plan of 2026-12-27, put right where it was built differently. Claude Fable 5.2, GPT-6.2 Sol, GPT-6.2 Astra and Gemini 4 Neon reviewed it, and their findings are worked in. Section 9 has the decisions.
+Status: steps 1 to 4 are built on the branch `gt3-extras`, and wait for the owner's test. Step 5, liveries online, is built on the branch `liveries-online`. The text below is the plan of 2026-12-27, put right where it was built differently. Claude Fable 5.2, GPT-6.2 Sol, GPT-6.2 Astra and Gemini 4 Neon reviewed it, and their findings are worked in. Section 9 has the decisions.
 
 ## Overview
 
@@ -147,7 +147,7 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 
 - **Whoever joins sends their wish.** They get it if nobody has it, or else the first free one. A wish counts from the next join.
 - **The list of players carries the livery of each car.** That is at most 12 bytes. The packets that go out many times a second don't grow.
-- **A livery that doesn't exist is refused on reading,** as other wrong values are, since a table would be read beyond its end.
+- **A livery that doesn't exist becomes the first one on reading,** in a wish and in the list, so nothing reads a table beyond its end. It is only a colour, and no reason to refuse anybody.
 - **The own choice stays as it is** in the settings, whatever the server gave. A new setup doesn't change the wish.
 
 | Moment | Livery |
@@ -163,7 +163,6 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 
 - **Only equal versions play together,** so there is no old format to care for. Two builds without a version both call themselves "development". Whoever tests this step uses `tools/install-test` on both sides, which gives them one.
 - **The owner's server has to get the new version with the game.** That needs their go-ahead, as always.
-- **Until this step is built,** everybody sees their own choice, and the others by number, as rule 3 says.
 
 ### Old files
 
@@ -231,7 +230,7 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 | A letter is missing or looks wrong | New pictures `display` in `tools/looks`, one for each car that has it, close to the display, with times and gaps set. In the usual pictures the letters are so small that the comparison might miss one. | about 0.1 s |
 | A zone is missing or has the wrong colour | `convert.py` refuses an empty one. New pictures `liveries` show all six patterns from near, for the GT3 and the touring car. | about 0.1 s |
 | Two cars look alike, for any choice of the player | The test in `paint.rs`, for all 13 choices and without a player | none |
-| Ghost, kept lap, map or captions have another colour than the car, or paint changes with the camera | Unit test of the table in `telling`. That a kept lap gets the player's is one line in `game.rs`, which no test sees. | under 0.1 s |
+| Ghost, kept lap, map or captions have another colour than the car, or paint changes with the camera | Unit test of the table in `telling`. The game says at its end which livery the watched lap had, and `laps.sh` looks at it. | under 0.1 s |
 | The models don't fit any more | `convert.py --check` and `test_convert.py`, extended by two zones of the same colour and a display that is moved and turned | none |
 | A damaged file brings the reader down | The tests of `game/model`, extended | none |
 | Meshes are left behind after another car | `models.sh` and `laps.sh` count 21 meshes for the roadster today, and get the new number | none |

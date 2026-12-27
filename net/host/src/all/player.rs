@@ -37,6 +37,8 @@ pub(super) struct Player {
     /// From the hello, by which a repeated wish to join is known.
     pub(super) number: u64,
     pub(super) name: String,
+    /// By `Host::free_livery`, and it stays the same.
+    pub(super) livery: u8,
     pub(super) stage: Stage,
     /// A driver of the computer, whom no packet comes from and none goes to.
     pub(super) is_computer: bool,
@@ -94,6 +96,7 @@ impl Player {
             connection,
             number,
             name,
+            livery: 0,
             stage: Stage::Accepted,
             is_computer: false,
             heard: now,
