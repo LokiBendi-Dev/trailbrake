@@ -178,8 +178,8 @@ fn build(track: NewTrack, looks: LooksFrom) -> Built {
             (Some(NewLooks { images, shapes }), has_sheets, has_woods)
         }
     };
-    let trees = if has_woods { scenery::trees(&track.track) } else { Vec::new() };
-    let mut plain = if has_woods { Vec::new() } else { scenery::plain_trees(&track.track) };
+    let trees = if has_woods { scenery::trees(&track.track, &track.scene) } else { Vec::new() };
+    let mut plain = if has_woods { Vec::new() } else { scenery::plain_trees(&track.track, &track.scene) };
     let mut pieces = scenery::pieces(&track.track, &track.scene);
     let count = pieces.len() + plain.len();
     if count > MOST_PIECES {

@@ -478,7 +478,7 @@ pub fn plant(looks: &Looks, track: &Track, trees: Vec<Tree>, pieces: &mut Vec<Pi
     }
     if !looks.has_woods() {
         if !trees.is_empty() {
-            pieces.append(&mut scenery::plain_trees(track));
+            pieces.append(&mut scenery::plain_trees(track, &scenery::Scene::default()));
         }
         return Woods::default();
     }

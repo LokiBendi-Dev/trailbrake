@@ -2,7 +2,7 @@
 //! car, and this is only how they look. Recordings hold the hash of `.track`, so none of it may go in there.
 
 use tb_text::{Reader, Row, TextError};
-use track::parts::{Range, side_of};
+use track::parts::{Forest, Range, side_of};
 
 /// What a wall looks like. The face of each one is where a car touches it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -28,6 +28,35 @@ pub(super) struct Spot {
     pub side: usize,
 }
 
+/// A field of vines. Its rows go away from the road, turned by `turn` in degrees.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Vines {
+    pub range: Range,
+    pub side: usize,
+    pub offset: f64,
+    pub depth: f64,
+    pub turn: f64,
+}
+
+/// Ground that rises right behind the wall, so high in m and over so many m: steep where the road is cut into the hill, or
+/// a slope for vines.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Bank {
+    pub range: Range,
+    pub side: usize,
+    pub height: f64,
+    pub wide: f64,
+}
+
+/// `turn` is where its door looks, in degrees from the world's x to its y.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Chapel {
+    pub at: f64,
+    pub side: usize,
+    pub offset: f64,
+    pub turn: f64,
+}
+
 /// The default is for a track without such a file: walls of concrete, and nothing else.
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
@@ -46,6 +75,11 @@ pub struct Scene {
     pub(super) masts: Vec<Spot>,
     /// Over the road, each with a board on both sides.
     pub(super) bridges: Vec<f64>,
+    pub(super) vines: Vec<Vines>,
+    pub(super) banks: Vec<Bank>,
+    pub(super) chapels: Vec<Chapel>,
+    /// More forests than those of the track's file.
+    pub(super) forests: Vec<Forest>,
 }
 
 impl Scene {
@@ -67,7 +101,7 @@ pub(super) fn value_at(all: &[Along], distance: f64, side: usize, whole: f64) ->
 /// The file for a track of this length in m. Any section may be missing. The comments in
 /// `content/tracks/falkenbruch.scene` explain them.
 pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
-    let (barriers, fences, boards, pits, marshals, masts, bridges) = tb_text::read(text, |file| {
+    let (barriers, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels, forests) = tb_text::read(text, |file| {
         (
             rows(file, "barriers", ["from", "to", "side", "kind"]),
             rows(file, "fences", ["from", "to", "side", "height"]),
@@ -76,6 +110,10 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
             rows(file, "marshals", ["at", "side"]),
             rows(file, "masts", ["at", "side"]),
             rows(file, "bridges", ["at"]),
+            rows(file, "vines", ["from", "to", "side", "offset", "depth", "turn"]),
+            rows(file, "banks", ["from", "to", "side", "height", "wide"]),
+            rows(file, "chapels", ["at", "side", "offset", "turn"]),
+            rows(file, "trees", ["from", "to", "side", "offset", "depth", "density"]),
         )
     })?;
     let mut over = Vec::new();
@@ -83,6 +121,23 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
         check(row.line, row.values[0], 1.0, length)?;
         over.push(row.values[0]);
     }
+    let span = |from: f64, to: f64| Range { from, reach: if to < from { to - from + length } else { to - from } };
+    let vines = few(vines)?.iter().map(|row| {
+        let [from, to, side, offset, depth, turn] = row.values;
+        Vines { range: span(from, to), side: side_of(side), offset, depth, turn }
+    }).collect();
+    let banks = few(banks)?.iter().map(|row| {
+        let [from, to, side, height, wide] = row.values;
+        Bank { range: span(from, to), side: side_of(side), height, wide }
+    }).collect();
+    let chapels = few(chapels)?.iter().map(|row| {
+        let [at, side, offset, turn] = row.values;
+        Chapel { at, side: side_of(side), offset, turn }
+    }).collect();
+    let forests = few(forests)?.iter().map(|row| {
+        let [from, to, side, offset, depth, density] = row.values;
+        Forest { range: span(from, to), side: side_of(side), offset, depth, density }
+    }).collect();
     let line = boards.first().map_or(0, |row| row.line);
     let boards = stretches(&few(boards)?, length, "how high a board begins in m", 0.0, 6.0)?;
     if boards.iter().map(|along| along.range.reach).sum::<f64>() > MOST_BOARDS * length {
@@ -96,6 +151,10 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
         marshals: spots(&few(marshals)?, length)?,
         masts: spots(&few(masts)?, length)?,
         bridges: over,
+        vines,
+        banks,
+        chapels,
+        forests,
     })
 }
 

@@ -8,6 +8,7 @@ use track::parts::{Land, Parts};
 use super::build::{Builder, Coat, noise};
 use super::canopy::{self, Canopy};
 use super::trees;
+use super::scene::Scene;
 use super::CHUNK;
 use super::speed::Pace;
 use math::{UP, Vec3, blend, clamp, smooth_step, vec3};
@@ -69,7 +70,7 @@ struct Band {
 }
 
 impl Stations {
-    pub fn new(track: &Parts) -> Stations {
+    pub fn new(track: &Parts, scene: &Scene) -> Stations {
         let line = &track.lay.line;
         let length = line.length;
         let mut marks = vec![0.0, START_LINE, length];
@@ -129,7 +130,7 @@ impl Stations {
             .collect();
         let pace = Pace::new(line);
         let groove = distances.iter().map(|&distance| pace.groove(line, distance)).collect();
-        let canopy = Canopy::new(track, &trees::grown(track));
+        let canopy = Canopy::new(track, &trees::grown(track, scene));
         let mut stations = Stations { distances, frames, ends: Vec::new(), bare: Vec::new(), groove, pace, canopy };
         stations.find_ends(track);
         stations

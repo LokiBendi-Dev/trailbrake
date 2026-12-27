@@ -7,6 +7,7 @@
 mod barriers;
 mod build;
 mod canopy;
+mod country;
 mod furniture;
 mod ground;
 mod images;
@@ -69,7 +70,7 @@ pub fn leave_out_sheets(pieces: &mut Vec<Piece>) {
 pub fn pieces(track: &Track, scene: &Scene) -> Vec<Piece> {
     let track = &track.parts();
     let mut pieces = Vec::new();
-    let stations = Stations::new(track);
+    let stations = Stations::new(track, scene);
     ground_pieces(track, &stations, &mut pieces);
     ground::undercoat(track, &mut pieces);
     let mut free = [0.0; 2];
@@ -83,18 +84,21 @@ pub fn pieces(track: &Track, scene: &Scene) -> Vec<Piece> {
     signs::marshals(track, scene, &mut pieces);
     signs::masts(track, scene, &mut pieces);
     signs::bridges(track, scene, &mut pieces);
+    country::vines(track, scene, &mut pieces);
+    country::banks(track, scene, &mut pieces);
+    country::chapels(track, scene, &mut pieces);
     pieces
 }
 
 /// Where trees and what grows below them are. Their shapes are from `read_trees`, which has to have `KINDS` of them.
-pub fn trees(track: &Track) -> Vec<Tree> {
-    trees::grown(&track.parts())
+pub fn trees(track: &Track, scene: &Scene) -> Vec<Tree> {
+    trees::grown(&track.parts(), scene)
 }
 
 /// The same trees in plain shapes, for when there is no file with better ones.
-pub fn plain_trees(track: &Track) -> Vec<Piece> {
+pub fn plain_trees(track: &Track, scene: &Scene) -> Vec<Piece> {
     let mut pieces = Vec::new();
-    trees::plain(&track.parts(), &mut pieces);
+    trees::plain(&track.parts(), scene, &mut pieces);
     pieces
 }
 
@@ -113,7 +117,7 @@ pub fn sees(track: &Track, eye: Vec3, distance: f64) -> bool {
 fn only_ground(track: &Track) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let track = &track.parts();
-    ground_pieces(track, &Stations::new(track), &mut pieces);
+    ground_pieces(track, &Stations::new(track, &Scene::default()), &mut pieces);
     pieces
 }
 
@@ -122,7 +126,7 @@ fn only_ground(track: &Track) -> Vec<Piece> {
 fn only_ribs(track: &Track) -> (Vec<Piece>, [[f64; 3]; 2]) {
     let track = &track.parts();
     let mut pieces = Vec::new();
-    let stations = Stations::new(track);
+    let stations = Stations::new(track, &Scene::default());
     for (from, to) in stations.chunks() {
         stations.ribs(track, from, to, &mut pieces);
     }

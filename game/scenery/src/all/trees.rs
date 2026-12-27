@@ -1,7 +1,7 @@
 //! Where trees stand, and simple shapes for them, each of at most 26 triangles.
 
 use track::parts::{SIGNS, side_of};
-use super::Piece;
+use super::{Piece, country, scene::Scene};
 use track::parts::Parts;
 use super::build::{Builder, chance, noise};
 use super::canopy::Canopy;
@@ -30,6 +30,7 @@ const PINES: usize = 2;
 const BROAD: usize = 4;
 const BUSHES: usize = 8;
 const FERN: usize = 10;
+pub(super) const OAK: usize = BROAD + 2;
 
 /// A tree, a bush or a fern.
 #[derive(Clone, Copy, Debug)]
@@ -48,14 +49,14 @@ pub struct Tree {
 
 /// Where a tree may stand: its foot, the row of the forest, from 0 at the track, and dice of its own, which give a number
 /// from 0 to 1 for each use.
-fn places(track: &Parts, mut each: impl FnMut(Vec3, i64, &dyn Fn(u64) -> f64)) {
+fn places(track: &Parts, scene: &Scene, mut each: impl FnMut(Vec3, i64, &dyn Fn(u64) -> f64)) {
     let line = &track.lay.line;
     let mut wanted = 0.0;
-    for forest in track.forests {
+    for forest in track.forests.iter().chain(&scene.forests) {
         wanted += forest.range.reach * forest.depth * forest.density;
     }
     let share = (MOST / wanted.max(1.0)).min(1.0);
-    for (number, forest) in track.forests.iter().enumerate() {
+    for (number, forest) in track.forests.iter().chain(&scene.forests).enumerate() {
         let density = forest.density * share;
         if density <= 0.0 {
             continue;
@@ -73,16 +74,16 @@ fn places(track: &Parts, mut each: impl FnMut(Vec3, i64, &dyn Fn(u64) -> f64)) {
                 let (x, y) = at.point(SIGNS[forest.side] * (forest.offset + out) * at.level);
                 if has_room(track, x, y, WALL_GAP) {
                     let dice = |use_of: u64| chance(i, j, 200 + 64 * number as u64 + use_of);
-                    each(vec3(x, y, land_height(track, x, y)), j, &dice);
+                    each(vec3(x, y, land_height(track, scene, x, y)), j, &dice);
                 }
             }
         }
     }
 }
 
-pub(super) fn grown(track: &Parts) -> Vec<Tree> {
+pub(super) fn grown(track: &Parts, scene: &Scene) -> Vec<Tree> {
     let mut trees = Vec::new();
-    places(track, |foot, row, dice| {
+    places(track, scene, |foot, row, dice| {
         // Each stretch of the forest has more of one sort.
         let grove = noise(foot.x, foot.y, 70.0, 31) + 0.35 * (dice(2) - 0.5);
         let sort = if grove < 0.42 {
@@ -117,10 +118,11 @@ pub(super) fn grown(track: &Parts) -> Vec<Tree> {
             }
             let kind = if dice(use_of + 3) < 0.45 { FERN } else { BUSHES + if dice(use_of + 4) < 0.5 { 0 } else { 1 } };
             let bright = 0.8 + 0.4 * dice(use_of + 5);
-            let foot = vec3(x, y, land_height(track, x, y));
+            let foot = vec3(x, y, land_height(track, scene, x, y));
             trees.push(Tree { kind, foot, turn: dice(use_of + 6) * TAU, size: 0.7 + 0.7 * dice(use_of + 7), tint: [bright; 3] });
         }
     });
+    trees.extend(country::chapel_trees(track, scene));
     // The trees shade each other, and what is low below them.
     let canopy = Canopy::new(track, &trees);
     for tree in &mut trees {
@@ -130,7 +132,7 @@ pub(super) fn grown(track: &Parts) -> Vec<Tree> {
     trees
 }
 
-pub(super) fn plain(track: &Parts, pieces: &mut Vec<Piece>) {
+pub(super) fn plain(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
     let land = &track.lay.land;
     let (end_x, end_y) = land.end();
     let columns = ((end_x - land.x) / SQUARE) as usize + 1;
@@ -139,7 +141,7 @@ pub(super) fn plain(track: &Parts, pieces: &mut Vec<Piece>) {
     for _ in 0..columns * rows {
         squares.push(Builder::new());
     }
-    places(track, |foot, _, dice| {
+    places(track, scene, |foot, _, dice| {
         let column = (foot.x - land.x) / SQUARE;
         let row = (foot.y - land.y) / SQUARE;
         if column >= 0.0 && row >= 0.0 && column < columns as f64 && row < rows as f64 {
@@ -157,13 +159,13 @@ pub(super) fn reach(tree: &Tree) -> f64 {
     wide * tree.size
 }
 
-fn land_height(track: &Parts, x: f64, y: f64) -> f64 {
+fn land_height(track: &Parts, scene: &Scene, x: f64, y: f64) -> f64 {
     let found = track.lay.line.search(x, y);
-    track.lay.lie(&found.at, found.across).height
+    track.lay.lie(&found.at, found.across).height + country::rise(track, scene, x, y)
 }
 
 /// Not on a road, its run-off, a wall or a stand, of whichever stretch is there. `wall_gap` is from a wall's face, in m.
-fn has_room(track: &Parts, x: f64, y: f64, wall_gap: f64) -> bool {
+pub(super) fn has_room(track: &Parts, x: f64, y: f64, wall_gap: f64) -> bool {
     let line = &track.lay.line;
     let found = line.search(x, y);
     let at = &found.at;
