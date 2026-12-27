@@ -27,7 +27,7 @@ mod tests;
 
 pub use cockpit::{TestNow, WheelNow};
 pub use course::{Course, Stand};
-pub use notes::{Lapped, Note};
+pub use notes::{Hit, Lapped, Note};
 pub use online::{Connection, End, Invitation, OnlineNow};
 pub use others::OtherCar;
 pub use racer::{RaceNow, RaceTape, RulesNow, Standing, NOBODY};
