@@ -13,8 +13,8 @@ const BUILD_UP: f64 = 0.25;
 /// The whistle at rest and what full speed adds, in Hz. The blades themselves pass too fast to be heard.
 const PITCH: (f64, f64) = (1300.0, 4100.0);
 /// How loud the whistle and the hiss are.
-const WHISTLE: f64 = 0.011;
-const HISS: f64 = 0.16;
+const WHISTLE: f64 = 0.024;
+const HISS: f64 = 0.34;
 
 pub struct Turbo {
     rate: f64,
