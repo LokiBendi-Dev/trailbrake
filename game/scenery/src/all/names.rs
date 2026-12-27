@@ -12,17 +12,20 @@ const LETTERS: [(char, f64); 30] = [
     ('Z', 0.6), ('Ä', 0.6), ('Ö', 0.6), ('Ü', 0.6),
 ];
 const IN_ROW: usize = 16;
-/// A stroke and the gap to the next letter, by the height between the middles of the strokes.
+/// Of a line, and from one letter to the next, by the height between the middles of the lines.
 const STROKE: f64 = 0.19;
-const BESIDE: f64 = STROKE + 0.17;
-/// Pixels for that height, and pixels of the sheet's half and of a row.
-const PIXELS: f64 = 71.0;
-const HALF: f64 = 1024.0;
-const ROW: f64 = 128.0;
+const GAP: f64 = 0.17;
+/// Pixels for that height, of the blue around all letters, and of a row.
+const PIXELS: f64 = 68.0;
+const MARGIN: f64 = 16.0;
+const ROW: f64 = 112.0;
 /// How far a letter's foot is above the lower edge of its row.
 const BELOW: f64 = 0.16;
-/// So much of a row is shown: a little less than all, so that nothing of the next one gets in.
-const SHOWN: f64 = 1.7;
+/// A letter's part of the sheet is as high as its row.
+const SHOWN: f64 = ROW / PIXELS;
+/// Of a board's picture on the sheet, in pixels.
+const LONG: f64 = 1024.0;
+const HIGH: f64 = 256.0;
 
 /// On a board of 4 by 1 m: how long a name gets, how high its letters, the middle of them, and how much they lean.
 const LONGEST: f64 = 3.7;
@@ -49,12 +52,12 @@ fn letter_of(letter: char) -> Option<Letter> {
         'ü' => 'Ü',
         other => other.to_ascii_uppercase(),
     };
-    let (mut row, mut left) = (0, 0.0);
+    let (mut row, mut left) = (0, MARGIN);
     for (i, &(known, middles)) in LETTERS.iter().enumerate() {
         if i == IN_ROW {
-            (row, left) = (1, 0.0);
+            (row, left) = (1, MARGIN);
         }
-        let wide = (middles + BESIDE) * PIXELS;
+        let wide = (middles + STROKE + GAP) * PIXELS;
         if known == large {
             return Some(Letter { row, left, wide });
         }
@@ -111,24 +114,29 @@ pub(super) fn show(number: usize, name: &str, corners: [Vec3; 4], open: f64, lig
     board.column((-2.0, 0.0), (at, 1.0), blue(), builder);
     for letter in &letters {
         let next = at + size * letter.wide / PIXELS;
-        let bottom = ROW * (letter.row + 1) as f64;
-        let picture = [letter.left / HALF, (bottom - SHOWN * PIXELS) / (2.0 * ROW), (letter.left + letter.wide) / HALF, bottom / (2.0 * ROW)];
-        board.column((at, 1.0), (next, 1.0), sheet::in_board(sheet::NAME, picture), builder);
+        let top = MARGIN + ROW * letter.row as f64;
+        let picture = part(letter.left, top, letter.wide, ROW);
+        board.column((at, 1.0), (next, 1.0), picture, builder);
         at = next;
     }
     board.column((at, 1.0), (2.0, 0.0), blue(), builder);
 }
 
+/// Of the letters' picture, in pixels from its upper left corner.
+fn part(left: f64, top: f64, wide: f64, high: f64) -> Part {
+    sheet::in_board(sheet::NAME, [left / LONG, top / HIGH, (left + wide) / LONG, (top + high) / HIGH])
+}
+
 /// The middle of the space, which is blue.
 fn blue() -> Part {
     let left = letter_of(' ').map_or(0.0, |space| space.left);
-    sheet::in_board(sheet::NAME, [(left + 16.0) / HALF, 0.2, (left + 28.0) / HALF, 0.3])
+    part(left + 14.0, MARGIN + 0.4 * ROW, 12.0, 0.2 * ROW)
 }
 
-/// Of what is right of the last letter.
+/// Of what is right of the last letter and its margin.
 fn white() -> Part {
     let left = letter_of('Ü').map_or(0.0, |last| last.left + last.wide);
-    sheet::in_board(sheet::NAME, [(left + 20.0) / HALF, 0.7, (left + 32.0) / HALF, 0.8])
+    part(left + MARGIN + 24.0, MARGIN + 1.5 * ROW, 12.0, 0.2 * ROW)
 }
 
 #[cfg(test)]
@@ -139,9 +147,10 @@ mod tests {
     #[test]
     fn the_letters_fit_on_the_sheet() {
         let end = |letter: char| letter_of(letter).map(|found| found.left + found.wide).unwrap();
-        assert!(end(' ') <= HALF && end('Ü') + 45.0 <= HALF);
+        assert!(end(' ') + MARGIN <= LONG && end('Ü') + MARGIN + 50.0 <= LONG && 2.0 * (MARGIN + ROW) <= HIGH);
         assert!(letter_of(' ').unwrap().row == 0 && letter_of('p').unwrap().row == 1);
-        assert!(SHOWN * PIXELS < ROW && (BELOW + 1.0 + STROKE) < SHOWN);
+        // With the dots of an Ö.
+        assert!(BELOW + 1.03 + STROKE < SHOWN);
     }
 
     /// Long or short, or without a name, the whole board is covered once, and nothing sticks out.

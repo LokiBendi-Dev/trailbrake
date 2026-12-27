@@ -69,6 +69,8 @@ step() {
             tools/own_functions.py sim simlab types text game/input/src game/session net server
             # Stock Rust compiles a copy of the clock without its contracts.
             sim/timing/clock/for_stock.py --check
+            # Whether the game cuts the letters of a track's name where they are on the sheet.
+            python3 assets/beside/beside.py --check
             # That the comparison of pictures in game/check.sh notices small changes.
             tools/looks --test
             ;;
