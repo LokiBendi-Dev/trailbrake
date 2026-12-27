@@ -72,13 +72,18 @@ struct Detail {
     nearest: [f64; DISTANCES - 1],
     /// Bushes and ferns are there.
     has_undergrowth: bool,
+    /// Those of `Draw::MAPS` that are there and too fine for the shadow of a flat shape.
+    fine_maps: u32,
 }
 
 impl Detail {
     fn of(quality: Quality) -> Detail {
         match quality {
-            Quality::Low => Detail { further: 2.0, nearest: [0.6, 0.6], has_undergrowth: false },
-            Quality::Medium | Quality::High => Detail { further: 1.0, nearest: [0.25, 0.45], has_undergrowth: true },
+            Quality::Low => Detail { further: 2.0, nearest: [0.6, 0.6], has_undergrowth: false, fine_maps: Draw::MAPS[0] },
+            Quality::Medium | Quality::High => {
+                let fine_maps = Draw::MAPS[0] | Draw::MAPS[1];
+                Detail { further: 1.0, nearest: [0.25, 0.45], has_undergrowth: true, fine_maps }
+            },
         }
     }
 }
@@ -163,7 +168,7 @@ pub(super) fn draws(
         if zoom < LONG_LENS && flags != 0 {
             // Far off through a long lens, more than a thousand trees throw shadows around the car, so simple ones have to
             // do. In the furthest map, whose texels are 40 cm wide, the flat shape does too.
-            let simple = if flags & (Draw::MAPS[0] | Draw::MAPS[1]) != 0 { 1 } else { DISTANCES - 1 };
+            let simple = if flags & detail.fine_maps != 0 { 1 } else { DISTANCES - 1 };
             if kind.meshes[simple].is_some() {
                 add(flags | Draw::UNSEEN, simple, 0.0);
             }

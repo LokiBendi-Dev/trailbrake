@@ -211,7 +211,7 @@ impl Viewer {
         self.woods = woods;
     }
 
-    /// How finely trees are drawn, from now on. It is `Medium` at first.
+    /// How finely trees and the shadows of other cars are drawn, from now on. It is `Medium` at first.
     pub fn set_quality(&mut self, quality: Quality) {
         self.quality = quality;
     }

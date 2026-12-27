@@ -141,8 +141,16 @@ fn views() -> Vec<View> {
         // The only one without the track, so it comes before the track is loaded.
         View { place: None, ..still("plane") },
         View { speed: 20.0, has_display: true, ..still("start") },
-        // The same on the other levels, at a scale of 70% on the low one.
-        View { speed: 20.0, has_display: true, graphics: on(Quality::Low), ..still("low") },
+        // The lowest level, at a scale of 70%. Where the forest is, since its trees are simpler and there are no bushes.
+        View {
+            place: at(1200.0, 0.0),
+            others: &GRID,
+            speed: 20.0,
+            has_display: true,
+            graphics: on(Quality::Low),
+            ..still("low")
+        },
+        // The start again on the highest one.
         View { speed: 20.0, has_display: true, graphics: on(Quality::High), ..still("high") },
         // The car from five sides. The sun comes from behind on its left there.
         View { camera: beside(vec3(4.2, 2.6, 0.8), vec3(0.2, 0.0, 0.05), 40.0), ..still("front") },
