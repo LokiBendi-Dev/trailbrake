@@ -12,6 +12,8 @@ const HIGH: f64 = 341.0 / 1024.0;
 const ROWS: usize = 5;
 /// Boards are four times as long as high.
 pub(super) const BOARDS: usize = 8;
+/// In place of this one, the sheet has the letters for the track's name. Use `names::show` for any board.
+pub(super) const NAME: usize = 6;
 /// Of `sheet.images`: the last one.
 const LAYER: u32 = 2;
 /// The colour that leaves the sheet's as they are.
@@ -41,6 +43,12 @@ fn people(row: usize, first: usize, count: usize) -> Part {
 pub(super) fn board(number: usize) -> Part {
     let top = (number % BOARDS) as f64 / 8.0;
     Part([0.5 + 2.0 * EDGE, top + 2.0 * EDGE, 1.0 - 2.0 * EDGE, top + 0.125 - 2.0 * EDGE])
+}
+
+/// A part of a board's picture, from its left, top, right and bottom as shares of it.
+pub(super) fn in_board(number: usize, [left, top, right, bottom]: [f64; 4]) -> Part {
+    let first = (number % BOARDS) as f64 / 8.0;
+    Part([0.5 + 0.5 * left, first + 0.125 * top, 0.5 + 0.5 * right, first + 0.125 * bottom])
 }
 
 impl Part {

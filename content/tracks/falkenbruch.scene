@@ -4,6 +4,10 @@
 # Units are m. Distances run along the centreline as in falkenbruch.track, and a stretch may go over the start line.
 # `side` is 1 for left and -1 for right. Of two rows for the same place, the last one counts.
 
+[signs]
+# The track's name, for the gantry over the start and some of the boards. It has to be the one in falkenbruch.track.
+name = Falkenbruchring
+
 [barriers]
 # What the walls there are made of: 1 is a rail of steel, and 2 are tyres. All others are of concrete. The face stays
 # where the car touches it.

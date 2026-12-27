@@ -4,6 +4,7 @@ use super::Piece;
 use super::build::{Builder, chance};
 use super::furniture::{BAND, CONCRETE, DARK, FOOT, STEEL, WHITE, axes};
 use super::ground::on_ground;
+use super::names;
 use super::scene::{Scene, value_at};
 use super::sheet;
 use math::{UP, Vec3, blend};
@@ -87,10 +88,13 @@ impl Site<'_> {
 
     /// A picture of the sheet that looks to the track, upright but for how much its top leans `back`.
     fn show(&self, part: sheet::Part, from: f64, to: f64, foot: (f64, f64), high: f64, back: f64, look: (f64, f64), builder: &mut Builder) {
+        sheet::show(part, self.corners(from, to, foot, high, back), look.0, look.1, builder);
+    }
+
+    fn corners(&self, from: f64, to: f64, foot: (f64, f64), high: f64, back: f64) -> [Vec3; 4] {
         let (from, to) = if self.side == 0 { (from, to) } else { (to, from) };
         let top = (foot.0 + back, foot.1 + high);
-        let corners = [(from, foot), (to, foot), (to, top), (from, top)].map(|(along, (out, up))| self.point(along, out, up));
-        sheet::show(part, corners, look.0, look.1, builder);
+        [(from, foot), (to, foot), (to, top), (from, top)].map(|(along, (out, up))| self.point(along, out, up))
     }
 }
 
@@ -100,7 +104,7 @@ pub(super) fn stands(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
         let site = Site { track, from: stand.range.from, offset: stand.offset, side: stand.side };
         let middle = track.lay.line.wrapped(stand.range.from + 0.5 * stand.range.reach);
         match value_at(&scene.pits, middle, stand.side, whole) {
-            Some(floors) => pits(&site, stand, floors as usize, pieces),
+            Some(floors) => pits(&site, stand, floors as usize, &scene.name, pieces),
             None => seats(&site, stand, number as u64, pieces),
         }
     }
@@ -214,7 +218,7 @@ const TEAMS: [[f64; 3]; 6] = [[0.02, 0.09, 0.50], [0.60, 0.016, 0.02], [0.01, 0.
 const GUESTS: [(usize, usize); 6] = [(5, 3), (5, 1), (6, 2), (2, 2), (7, 1), (5, 2)];
 
 /// Garages below, and glass with a balcony above.
-fn pits(site: &Site, stand: &Stand, floors: usize, pieces: &mut Vec<Piece>) {
+fn pits(site: &Site, stand: &Stand, floors: usize, name: &str, pieces: &mut Vec<Piece>) {
     let (reach, depth) = (stand.range.reach, stand.depth);
     let count = (reach / GARAGE).round().max(1.0) as usize;
     let wide = reach / count as f64;
@@ -250,7 +254,8 @@ fn pits(site: &Site, stand: &Stand, floors: usize, pieces: &mut Vec<Piece>) {
         }
         if i % 2 == 0 {
             let middle = to;
-            site.show(sheet::board(i / 2), middle - 1.12, middle + 1.12, (-0.04, FLOOR - 0.63), 0.56, 0.0, (1.0, 1.0), &mut people);
+            let corners = site.corners(middle - 1.12, middle + 1.12, (-0.04, FLOOR - 0.63), 0.56, 0.0);
+            names::show(i / 2, name, corners, 1.0, 1.0, &mut people);
         }
         for floor in 1..floors {
             let low = FLOOR * floor as f64;

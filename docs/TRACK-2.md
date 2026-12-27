@@ -286,7 +286,7 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 | 4. Races | 1 to 3, the owner's yes to the layout, and GT3 step 4 | Two lines. `races` and the others take a track. The test downhill, and its repair if it is needed. | `check_races` keeps its limits on both tracks with both cars, `starts` and `rude` included. A recorded race plays back for each. **Second test version.** |
 | 5. Server | 2 and 4, and GT3 step 4 with its new packet | The track's name in the server's answer, and the new beginning that joins | `online.py` joins a server with the other car on the other track, and gets the right words in each of the cases above. |
 | 6. Scenery of its own | 1, and the things beside the track with their `.scene` file | Vines, chapel, banks | The owner accepts pictures and a drive. Images stay within the limits of `TRACK-LOOKS.md`. **Third test version.** Players get the track after steps 4 and 5: see section 8. |
-| 7. Finish | all | Cameras for replays: `rabenkamm.cameras` is made, and still has to get into the tests of `cameras.rs`. The gantry over the start says "FALKENBRUCHRING" on both tracks (`assets/beside/beside.py`); `tools/looks`, `TRACK.md`, `CONVENTIONS.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
+| 7. Finish | all | Cameras for replays: `rabenkamm.cameras` is made, and still has to get into the tests of `cameras.rs`. `tools/looks`, `TRACK.md`, `CONVENTIONS.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
 
 **Side by side:** 1 with 3, then 2 with 3, and 4 with 6.
 
