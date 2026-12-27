@@ -62,9 +62,9 @@ LAB_MISSES = [
 ]
 
 SWING = r"greatest swing of the deceleration"
-# The setups that come with the car, and the rows whose own limits they have to keep, whatever MISSES_OF leaves the others.
-OF_THE_CAR = ("standard", "steady", "lively")
-OWN_LIMITS = (SWING,)
+# Rows that only the setups drawn at random may miss.
+FOR_DRAWN = (SWING,)
+DRAWN = r"near|random"
 
 # What only setups of this car may miss, as in MISSES and LAB_MISSES.
 MISSES_OF = {"gt3": [
@@ -72,8 +72,8 @@ MISSES_OF = {"gt3": [
     ("skidpad", r"peak at \d+ km/h", None, 0.1, "the calculation gives a loose car's rear axle a little too little"),
     ("hills", r"full throttle: slides", MOST, 1.1, "a loose car slides further before traction control holds it"),
     ("reverse", r"on a quarter of the brakes", None, 0.25, "with more brake in front, even a quarter locks the front wheels backwards"),
-    # Not for the setups that come with the car: see OWN_LIMITS.
-    ("abs", SWING, MOST, 1.05, "a brake balance far to the back makes ABS work a little harder while shifting down"),
+    # In FOR_DRAWN. Standard has 0.81 of 1.0, and 0.99 with these springs.
+    ("abs", SWING, MOST, 1.05, "with the stiffest front springs the braking swings a little more"),
 ], "touring": [
     ("skidpad", r"the same, against the car as it is", MOST, 1.01, "with the stiffest rear bar the rear tyres give way first, and a stiffer front bar helps them"),
     ("abs", r"change of lane", LEAST, 0.99, "the softest rear and the stiffest front bar make it turn in a little less"),
@@ -221,7 +221,7 @@ class Check:
         for where, row, side, share, _ in self.misses:
             if where != manoeuvre or not re.search(row, line) or value is None or limit is None:
                 continue
-            if name in OF_THE_CAR and row in OWN_LIMITS:
+            if row in FOR_DRAWN and not re.match(DRAWN, name):
                 continue
             is_near = {MOST: value <= share * limit, LEAST: value >= share * limit,
                        None: abs(value / limit - 1.0) <= share}[side]
@@ -374,7 +374,7 @@ def main():
         names = [line[0] for line in listed]
         outside = [name for name in names if name.startswith("outside")]
         special = ["standard", "steady", "lively", "softest", "stiffest", "loosest-on-brakes", "loosest-on-throttle"]
-        drawn = [name for name in names if re.match(r"near|random", name)]
+        drawn = [name for name in names if re.match(DRAWN, name)]
         driven = special + (drawn + [name for name in names if re.match(r"most|least", name)] if is_whole else drawn[:3])
         print(f"{len(driven)} cars that a player may have")
         jobs = [pool.submit(what, name) for name in driven for what in (check.simlab, check.lab, check.laps, check.kerbs)]

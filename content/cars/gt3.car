@@ -282,8 +282,8 @@ powertrain.final_ratio = 3.4, 4.0, 0.1
 # This car has 0.514. The limits are where a slide in second gear, without traction control, can still be caught within
 # 0.15 s, and where the car spins from 145 km/h downhill. The weights are the roadster's.
 limits = 0.465, 0.47, 0.45, 0.06
-# Above this final ratio the second limit is this one. With 3.8 and more, 21 of 150 setups between 0.47 and 0.475 spun too
-# early when braking into a bend.
+# Above this final ratio the second limit is this one. Of 150 setups 21 spun too early when braking into a bend, all with 3.8
+# or more and a share below 0.475.
 short_drive = 3.7, 0.48
 
 # 0.4 s a lap slower than the car as it is.

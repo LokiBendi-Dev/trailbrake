@@ -140,6 +140,27 @@ mod tests {
         }
     }
 
+    /// The spinning setups that `short_drive` in its file refuses. Only a long check by hand drives the GT3 car's setups.
+    #[test]
+    fn a_loose_gt3_has_no_short_final_drive() {
+        let garage = car_file::parse_garage(include_str!("shipped/gt3.car")).unwrap();
+        let with = |final_ratio: f64| {
+            let mut setup = car_file::Setup::new("Loose");
+            for (value, number) in [
+                (car_file::Value::FrontBar, 35000.0),
+                (car_file::Value::RearBar, 22500.0),
+                (car_file::Value::CoastRamp, 0.05),
+                (car_file::Value::BrakeBias, 0.67),
+                (car_file::Value::RearSpring, 120000.0),
+                (car_file::Value::FinalRatio, final_ratio),
+            ] {
+                setup.values[value as usize] = Some(number);
+            }
+            garage.fit(&setup).values == setup.values
+        };
+        assert!(with(3.6) && !with(3.8) && !with(4.0));
+    }
+
     /// It goes by the lines that are there, and not by which cars come with the game.
     #[test]
     fn the_opponents_have_a_car_that_they_have_practised_with() {
