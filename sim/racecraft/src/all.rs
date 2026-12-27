@@ -26,6 +26,7 @@ mod ways;
 pub use circuit::Circuit;
 pub use contest::{Contest, Seat, Start, Tyres};
 pub use field_of::field_of;
+pub use pilot::{Reason, Yields};
 pub use rules::{JUDGE, RULES};
 
 use driver::Limits;
