@@ -153,6 +153,11 @@ def main():
     shutil.copytree("content", f"{folder}/other/content")
     refused = play("refused", List(6000).do("quit"), "--join", f"localhost:{quiet_port}", content=f"{folder}/other/content")
     nowhere = play("nowhere", List(6000).do("quit"), "--join", "nowhere.invalid")
+    # Both want the same livery, and the first one gets it.
+    for name in ("anna", "late"):
+        os.makedirs(f"{folder}/{name}")
+        with open(f"{folder}/{name}/settings.txt", "w") as file:
+            file.write("[driving]\nlivery = white\n")
     anna = play("anna", racing(), "--join", f"localhost:{race_port}", "--player", "Anna")
     # The player has the roadster, so the game has to change to the GT3 first, and asks again.
     alone = play("alone", racing(), "--join", f"localhost:{solo_port}", "--player", "Solo")
@@ -256,6 +261,7 @@ def main():
     check("race", code == 0 and " 0 faults," in out, f"the game ends well: {code}")
     phases = [phase for phase in ("Practice", "Countdown", "Race") if f"Server: {phase} at tick" in out]
     check("race", phases == ["Practice", "Countdown", "Race"], f"it goes through {', '.join(phases)}")
+    check("race", "\nlivery: White," in out, "the car has the livery that its player wanted")
     code = tilda.end(30)
     out = tilda.text()
     check("broadcast", code == 0 and " 0 faults," in out, f"the game ends well: {code}")
@@ -265,6 +271,9 @@ def main():
     check("broadcast", CODE not in out + race.text(), "the code is in no log")
     code = late.end(30)
     check("late", code == 0 and "Server: Race at tick" in late.text(), "one who comes late sees the race")
+    # They look on, so their own livery is told apart from that of the car in the picture.
+    liveries = [line for line in late.text().splitlines() if "livery: " in line]
+    check("late", liveries and "White" not in liveries[-1], f"and has the livery that the server gave, not the one that Anna has: {liveries}")
     code = others.end(30)
     check("race", code == 0, f"the scripted players are content: {code}")
 

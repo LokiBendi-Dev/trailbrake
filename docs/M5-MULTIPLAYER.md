@@ -80,7 +80,7 @@ UDP, with at most 1200 bytes in a packet, since larger ones get lost on some con
 | Rate with 12 cars, estimated | About 8 kB/s | About 33 kB/s, and up to 55 with the exact state each time |
 
 - **The compact state** has position (2 mm), velocity (4 mm/s), orientation, turn rate, wheel travel, wheel spin, tyre slip, wear and temperature, engine speed, gear and shift, and the last input. The memory of the driving aids is left out, which cost less than 1 cm at 150 ms.
-- **The board** has what changes rarely: names, setups, lap and sector times, phase, results. For the lap that somebody is on it says when that began, so it needn't change while the time runs. It has a version number, the latest one counts, and it is repeated until the player confirms it. A large one goes in several packets.
+- **The board** has what changes rarely: names, liveries, setups, lap and sector times, phase, results. For the lap that somebody is on it says when that began, so it needn't change while the time runs. It has a version number, the latest one counts, and it is repeated until the player confirms it. A large one goes in several packets.
 - **The server sends the exact state without being asked** if an input came too late, after putting back, or if another car is within 50 m, since tow and contact then depend on both.
 - **A full server sends 3 to 5 Mbit/s.** Every rented server manages that, and many home connections.
 
@@ -109,7 +109,7 @@ UDP, with at most 1200 bytes in a packet, since larger ones get lost on some con
 |---|---|
 | 1. Hello | The game sends its version. The packet is filled up to 1200 bytes, and shorter ones are ignored, so the server never sends more than it got. |
 | 2. Proof of address | The server answers with a number made from the address, the time and a secret key, valid for 10 s, and keeps nothing. So made-up addresses can't fill it, and it can't be used to flood others. |
-| 3. Join | The game sends that number, the name, and the setup's eight values, or in their place the code of whoever broadcasts |
+| 3. Join | The game sends that number, the name, the wanted livery and the setup's eight values, or in place of these two the code of whoever broadcasts |
 | 4. Accepted | It gets a place and a random 64-bit connection number, which is in every packet from then on |
 
 - **Versions:** the first bytes of a hello never change their layout. If the versions differ, the player sees both: "This server has version X, and your game has Y."

@@ -468,12 +468,12 @@ impl<'a> Game<'a> {
 
     /// Which car has which livery, for all that shows one.
     fn paints(&self, reading: &Reading) -> Paints {
+        let chosen = self.settings.present().choice(Setting::Livery);
         // Who only watches has no car among the others.
-        let player = match &self.online {
-            Some(now) => now.place,
-            None => reading.race.filter(|_| !self.is_show).map(|race| race.player),
-        };
-        Paints::new(player, self.settings.present().choice(Setting::Livery))
+        match &self.online {
+            Some(now) => Paints::online(now.place, chosen, now.board.as_deref()),
+            None => Paints::new(reading.race.filter(|_| !self.is_show).map(|race| race.player), chosen),
+        }
     }
 
     /// `lights` are those of the race.
@@ -587,7 +587,8 @@ impl<'a> Game<'a> {
         let setup = &self.setups.dressed().setup;
         let options = self.options;
         let track = options.track.as_deref().zip(self.painter.track().as_ref());
-        let invitation = online::invitation(&wish, options.garage.path(self.car), &options.cars, track, setup);
+        let livery = self.settings.present().choice(Setting::Livery);
+        let invitation = online::invitation(&wish, options.garage.path(self.car), &options.cars, track, setup, livery);
         self.wish = Some(wish);
         match invitation {
             Ok(invitation) => {

@@ -218,6 +218,9 @@ fn most_packets_can_get_lost() {
     net.run_until(5000, |net| (0..4).all(|seat| net.is_online(seat)));
     assert!(net.host.player_count() == 4);
     net.run_until(3000, |net| (0..4).all(|seat| net.drives(seat)));
+    // All of them wanted the same livery.
+    net.run_until(3000, |net| (0..4).all(|seat| net.guest(seat).board().is_some_and(|board| board.players.len() == 4)));
+    assert!((1..4).all(|seat| super::liveries::liveries(&net, seat) == super::liveries::liveries(&net, 0)));
 }
 
 /// Somebody closes the game and starts it again before the server has noticed.
@@ -262,7 +265,7 @@ fn a_proof_is_for_one_address_and_a_short_time() {
         proof.proof
     };
     let join = |host: &mut Host, now: u64, from: Address, proof: u64| {
-        let role = Role::Driver([None; 8]);
+        let role = Role::Driver { setup: [None; 8], livery: 0 };
         let join = wire::ToServer::Join { number: 7, proof, old: 0, name: String::from("Anna"), role };
         host.hear(now, from, &join.write());
         !host.take_packets().is_empty()

@@ -43,7 +43,7 @@ fn joining(name: &str, version: &str) -> (Request, World) {
         name: String::from(name),
         version: String::from(version),
         content,
-        role: Role::Driver([None; 8]),
+        role: Role::Driver { setup: [None; 8], livery: 0 },
     };
     (request, World { garage, track })
 }
@@ -268,6 +268,7 @@ fn board(phase: wire::Phase, fates: &[wire::Fate]) -> wire::Board {
         place: place as u8,
         stage: wire::Stage::Present,
         name: format!("P{place}"),
+        livery: 0,
         setup: [None; 8],
         setup_number: 0,
         is_ready: false,
