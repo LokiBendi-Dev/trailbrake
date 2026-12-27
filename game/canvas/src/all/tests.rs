@@ -1,5 +1,5 @@
-use super::{cleaned, face, letters, wrapped, Canvas, Letters, Quarter, Sheet, RADAR_CAR, WIDTH};
-use tb_types::{Quad, WHITE};
+use super::{cleaned, face, flat, letters, shape_of, shapes, wrapped, Canvas, Letters, Quarter, Sheet, Widths, BAR, DISC, RADAR_CAR, WIDTH};
+use tb_types::{Quad, Shape, WHITE};
 
 const LONG: &str = "content/cars/roadster.car, line 143: the front spring has to be between 1000 and 1000000 N/m, and it \
     is 12. The car stays as it was, so go on driving, or mend the file and read it once more. There is more to say about \
@@ -229,4 +229,79 @@ fn a_radar_of_no_size_or_number_is_not_drawn() {
     for turn in [f64::NAN, f64::INFINITY, 1e300, -1e300] {
         assert!(drawn(&sheet, |canvas| canvas.car(500.0, 500.0, 45.0, turn, [1.0; 4])).len() == 1);
     }
+}
+
+/// Which points of a grid are in a shape. The grid has `size` columns and rows, and `point` says where one is.
+fn filled(shape: &Shape, size: (usize, usize), point: impl Fn(usize, usize) -> (f64, f64)) -> Vec<bool> {
+    let mut filled = vec![false; size.0 * size.1];
+    for triangle in shape.indices.chunks(3) {
+        let corner = |i: usize| {
+            let [x, y, z] = shape.vertices[triangle[i] as usize].position;
+            assert!(z == 0.0);
+            (x as f64, y as f64)
+        };
+        let (a, b, c) = (corner(0), corner(1), corner(2));
+        for row in 0..size.1 {
+            let (_, y) = point(0, row);
+            if y < a.1.min(b.1).min(c.1) || y > a.1.max(b.1).max(c.1) {
+                continue;
+            }
+            for column in 0..size.0 {
+                let p = point(column, row);
+                let side = |from: (f64, f64), to: (f64, f64)| (to.0 - from.0) * (p.1 - from.1) - (to.1 - from.1) * (p.0 - from.0);
+                if side(a, b) >= 0.0 && side(b, c) >= 0.0 && side(c, a) >= 0.0 {
+                    filled[row * size.0 + column] = true;
+                }
+            }
+        }
+    }
+    filled
+}
+
+/// Made for the same pixels, a shape covers what the image shows of its letter, and nothing else.
+#[test]
+fn each_flat_letter_is_that_of_the_screen() {
+    let (sheet, image) = (Sheet::new(), letters());
+    let size = &sheet.sizes[9];
+    let capital = size.measures.capital;
+    assert!(size.is_full && capital == 56.0);
+    for code in face::FIRST..=face::LAST {
+        let cell = size.cell(code).unwrap();
+        let point = |column: usize, row: usize| ((column as f64 + 0.5) / capital, (capital - row as f64 - 0.5) / capital);
+        let filled = filled(&flat::letter(code, size.measures), (cell.width as usize, cell.height as usize), point);
+        for (i, is_filled) in filled.iter().enumerate() {
+            let (x, y) = (cell.x as usize + i % cell.width as usize, cell.y as usize + i / cell.width as usize);
+            let alpha = image.rgba[(y * WIDTH as usize + x) * 4 + 3];
+            assert!(if *is_filled { alpha > 0 } else { alpha < 255 }, "{} {i} {alpha}", code as char);
+        }
+    }
+}
+
+#[test]
+fn each_flat_shape_has_its_number_and_its_width() {
+    let (shapes, widths) = (shapes(), Widths::new());
+    assert!(shapes.len() == 2 + 94 && shape_of(b' ').is_none() && shape_of(200) == shape_of(b'?'));
+    let extent = |shape: usize| {
+        let (mut left, mut right) = (f32::MAX, f32::MIN);
+        for vertex in &shapes[shape].vertices {
+            (left, right) = (left.min(vertex.position[0]), right.max(vertex.position[0]));
+        }
+        (left as f64, right as f64)
+    };
+    for shape in [BAR, DISC] {
+        let (left, right) = extent(shape);
+        assert!(left.abs() < 1e-6 && (right - 1.0).abs() < 1e-6);
+    }
+    for code in face::FIRST..=face::LAST {
+        let shape = shape_of(code).unwrap();
+        let (places, end) = widths.places(&String::from(code as char));
+        assert!(places == [(shape, 0.0)]);
+        let (left, right) = extent(shape);
+        assert!(left > -1e-6 && right < end + 1e-6 && right > 0.6 * end, "{} {left} {right} {end}", code as char);
+    }
+    let (places, end) = widths.places("1 1");
+    assert!(places.len() == 2 && places[0].1 == 0.0 && (end - places[1].1 - 0.6).abs() < 1e-9);
+    assert!(widths.fitting("111", 2.0, 100.0) == 2.0);
+    let small = widths.fitting("111", 2.0, 1.0);
+    assert!((widths.places("111").1 * small - 1.0).abs() < 1e-9 && widths.fitting("111", 2.0, -1.0) == 0.0);
 }

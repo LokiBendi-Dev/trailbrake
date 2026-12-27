@@ -6,7 +6,8 @@ use super::race::{self, gap_text};
 use super::gauges::{AMBER, BLUE, DARK, GREEN, INK, QUIET, RED};
 use super::tyre::{grip, Grip};
 use super::{Banner, BannerKind, Corner, Dot, Force, Hud, Lights, Nearby, Race, RaceView, Radar, Rival, Row, Sector, Style, Table, Tag, LAMPS};
-use canvas::{Cell, Sheet, Size, WIDTH};
+use super::{Sign, DASH_HEIGHT, DASH_WIDTH};
+use canvas::{shape_of, shapes, Cell, Sheet, Size, BAR, DISC, WIDTH};
 use math::{vec3, Vec3, IDENTITY, ZERO};
 use tb_types::{Aids, AidsReport, AxleInfo, Body, CarInfo, ControlInput, Lap, LapTime, LapTimes, Phase, Quad, Ribs, Snapshot, SurfaceKind, Wheel, WHITE};
 
@@ -1682,4 +1683,313 @@ fn the_radar_is_below_the_mirror() {
     }
     let radar = beside_the_mirror(surrounded(), true, FULL_HD);
     assert!((radar[4].y, radar[4].w) == (162.0, 119.0));
+}
+
+/// Left, right, bottom and top of each shape at its own size.
+fn extents() -> Vec<[f64; 4]> {
+    let extent = |shape: &tb_types::Shape| {
+        let mut extent = [f64::MAX, f64::MIN, f64::MAX, f64::MIN];
+        for vertex in &shape.vertices {
+            let (x, y) = (vertex.position[0] as f64, vertex.position[1] as f64);
+            extent = [extent[0].min(x), extent[1].max(x), extent[2].min(y), extent[3].max(y)];
+        }
+        extent
+    };
+    shapes().iter().map(extent).collect()
+}
+
+/// The same on the glass.
+fn extent_of(sign: &Sign, extents: &[[f64; 4]]) -> [f64; 4] {
+    let [left, right, bottom, top] = extents[sign.shape];
+    [sign.x + sign.width * left, sign.x + sign.width * right, sign.y + sign.height * bottom, sign.y + sign.height * top]
+}
+
+/// The letters that begin in this part of the glass, from left to right.
+fn written(signs: &[Sign], across: (f64, f64), up: (f64, f64)) -> String {
+    let is_there = |sign: &&Sign| sign.x >= across.0 && sign.x < across.1 && sign.y >= up.0 && sign.y < up.1;
+    let mut letters: Vec<&Sign> = signs.iter().filter(is_there).collect();
+    letters.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let mut text = String::new();
+    for sign in letters {
+        text.extend((b'!'..=b'~').find(|code| shape_of(*code) == Some(sign.shape)).map(|code| code as char));
+    }
+    text
+}
+
+/// The letters in this part of the screen.
+fn read(quads: &[Quad], sheet: &Sheet, across: (f32, f32), down: (f32, f32)) -> String {
+    let is_there = |quad: &&Quad| quad.x >= across.0 && quad.x < across.1 && quad.y >= down.0 && quad.y < down.1;
+    let mut letters: Vec<&Quad> = quads.iter().filter(is_there).collect();
+    letters.sort_by(|a, b| a.x.total_cmp(&b.x));
+    let mut text = String::new();
+    for quad in letters {
+        let is_it = |code: &u8| sheet.sizes.iter().any(|size| size.cell(*code).is_some_and(|cell| shows(sheet, quad, cell)));
+        text.extend((b'!'..=b'~').find(is_it).map(|code| code as char));
+    }
+    text
+}
+
+/// At the longest texts and at none, in both units, with each lamp in each state.
+#[test]
+fn the_signs_of_the_dash_are_on_its_glass_and_cover_nothing() {
+    let extents = extents();
+    let mut huge = driving();
+    (huge.body.velocity, huge.gear, huge.next_gear) = (vec3(1e4, 0.0, 0.0), 99, 99);
+    let mut fast = aided();
+    (fast.body.velocity, fast.engine_speed) = (vec3(200.0, 0.0, 0.0), 7600.0 * RPM);
+    for (i, degrees) in [-1e4, 1e4, 888.0, -888.0].into_iter().enumerate() {
+        huge.wheels[i].tread_temperature = degrees;
+        fast.wheels[i].tread_temperature = -degrees;
+    }
+    let long = Some(timed(u64::MAX, Some(u64::MAX), None));
+    let mut finished = running(Lights::None);
+    finished.has_finished = true;
+    let mut longest = running(Lights::None);
+    (longest.place, longest.cars, longest.lap, longest.laps, longest.ahead) = (88, 88, 88, 88, Some(-1e9));
+    let races = [None, Some(running(Lights::None)), Some(finished), Some(longest)];
+    let snapshots = [standing(), driving(), huge, fast, broken(f64::NAN), broken(f64::INFINITY), broken(-1e300)];
+    let mut hud = full();
+    for snapshot in &snapshots {
+        for (laps, gap) in [(None, None), (Some(timed(1, None, None)), None), (long, Some(-1e9)), (long, Some(1e9))] {
+            for view in &races {
+                for (is_mph, aids) in [(false, Aids::NONE), (true, Aids::ALL)] {
+                    hud.set_style(&Style { is_mph, has_frame_rate: true, throttle: String::new() });
+                    hud.set_laps(laps, None);
+                    hud.set_race(Race { gap, ..Race::NONE });
+                    hud.set_race_view(view.clone());
+                    hud.set_aids(aids, snapshot);
+                    let signs = hud.dash(snapshot);
+                    assert!(signs.len() > 40 && signs.len() < 160, "{}", signs.len());
+                    let places: Vec<[f64; 4]> = signs.iter().map(|sign| extent_of(sign, &extents)).collect();
+                    for (i, place) in places.iter().enumerate() {
+                        let [left, right, bottom, top] = *place;
+                        // 3 mm stay free, and the glass's corners are round by 4.
+                        let (side, end) = (0.5 * DASH_WIDTH - 3.0 + 1e-6, 0.5 * DASH_HEIGHT - 3.0 + 1e-6);
+                        assert!(left >= -side && right <= side && bottom >= -end && top <= end, "{:?}", signs[i]);
+                        assert!(right > left && top > bottom, "{:?}", signs[i]);
+                        for (j, other) in places[..i].iter().enumerate() {
+                            // The parts of the bar share an edge.
+                            let is_apart = left > other[1] - 1e-4 || right < other[0] + 1e-4 || bottom > other[3] - 1e-4 || top < other[2] + 1e-4;
+                            assert!(is_apart, "{:?} {:?}", signs[i], signs[j]);
+                        }
+                        assert!(i == 0 || signs[i].shape >= signs[i - 1].shape);
+                    }
+                    assert!(signs.iter().all(|sign| Some(sign.shape) != shape_of(b'?')));
+                }
+            }
+        }
+    }
+}
+
+/// The two are read back, and have to say the same.
+#[test]
+fn the_dash_says_what_the_screen_says() {
+    let sheet = Sheet::new();
+    let mut snapshot = driving();
+    snapshot.body.velocity = vec3(63.0, 0.0, 0.0);
+    (snapshot.gear, snapshot.next_gear) = (4, 5);
+    for (i, degrees) in [21.0, 52.0, 83.0, 104.0].into_iter().enumerate() {
+        snapshot.wheels[i].tread_temperature = degrees;
+    }
+    let mut info = car();
+    info.rear.warm_to = 90.0;
+    let mut hud = Hud::new(&info, WHITE);
+    let times = LapTimes { lap: Lap::Timed { ticks: 83_456, sector: 1, is_valid: true }, last: Some(LapTime { ticks: 107_098, is_valid: true }), best: Some(1) };
+    for (is_mph, speed, unit) in [(false, "227", "km/h"), (true, "141", "mph")] {
+        hud.set_style(&Style { is_mph, has_frame_rate: true, throttle: String::new() });
+        hud.set_laps(Some(times), None);
+        hud.set_race(Race { gap: Some(-234.0), ..Race::NONE });
+        let (screen, signs) = (hud.quads(&snapshot, Phase::Paused, 60.0, FULL_HD), hud.dash(&snapshot));
+        // Where each is on the screen, and on the glass.
+        for (text, across, down, on_glass, up) in [
+            ("5", (1544.0, 1616.0), (938.0, 1010.0), (-22.0, 22.0), (-14.0, 0.0)),
+            (speed, (1620.0, 1792.0), (930.0, 1005.0), (-22.0, 22.0), (-37.0, -30.0)),
+            (unit, (1792.0, 1840.0), (995.0, 1010.0), (-22.0, 22.0), (-47.0, -40.0)),
+            ("1:23.456", (40.0, 310.0), (60.0, 116.0), (-92.0, -23.0), (0.0, 10.0)),
+            ("-0.23", (900.0, 1020.0), (24.0, 70.0), (-92.0, -23.0), (-23.0, -20.0)),
+            ("1:47.098", (150.0, 310.0), (130.0, 150.0), (-92.0, -23.0), (-47.0, -40.0)),
+            ("21", (40.0, 90.0), (900.0, 935.0), (23.0, 57.5), (0.0, 5.0)),
+            ("52", (190.0, 240.0), (900.0, 935.0), (57.5, 92.0), (0.0, 5.0)),
+            ("83", (40.0, 90.0), (980.0, 1010.0), (23.0, 57.5), (-16.0, -10.0)),
+            ("104", (190.0, 240.0), (980.0, 1010.0), (57.5, 92.0), (-16.0, -10.0)),
+        ] {
+            let (one, other) = (read(&screen, &sheet, across, down), written(&signs, on_glass, up));
+            assert!(one == text && other == text, "{text}: {one} on the screen, {other} in the car");
+        }
+    }
+    // The strip beside each tyre has the colour of its number on the screen. A rear tyre may be hotter in this car.
+    let signs = hud.dash(&snapshot);
+    for (x, y, colour) in [(24.0, 2.0, BLUE), (86.0, 2.0, INK), (24.0, -14.5, INK), (86.0, -14.5, AMBER)] {
+        let strip = signs.iter().find(|sign| sign.shape == BAR && sign.x == x && sign.y == y);
+        assert!(strip.unwrap().colour == [colour[0], colour[1], colour[2]]);
+    }
+    // The gear is dim until it is in.
+    let gear = |snapshot: &Snapshot| hud.dash(snapshot).iter().find(|sign| sign.height == 34.0).map(|sign| sign.colour);
+    assert!(gear(&snapshot) == Some([QUIET[0], QUIET[1], QUIET[2]]));
+    assert!(gear(&Snapshot { gear: 5, ..snapshot }) == Some([INK[0], INK[1], INK[2]]));
+    let mut view = running(Lights::None);
+    (view.place, view.cars, view.lap, view.laps, view.ahead) = (3, 11, 4, 15, Some(1.26));
+    hud.set_race_view(Some(view.clone()));
+    let left = |signs: &[Sign], y: f64| written(signs, (-92.0, -23.0), (y - 0.1, y + 0.1));
+    let (screen, signs) = (hud.quads(&snapshot, Phase::Paused, 60.0, FULL_HD), hud.dash(&snapshot));
+    for (text, across, down, y) in
+        [("3/11", (40.0, 160.0), (60.0, 116.0), 2.0), ("4/15", (170.0, 310.0), (60.0, 116.0), -22.0), ("1.3", (150.0, 310.0), (130.0, 150.0), -46.0)]
+    {
+        let (one, other) = (read(&screen, &sheet, across, down), left(&signs, y));
+        assert!(one == text && other == text, "{text}: {one} on the screen, {other} in the car");
+    }
+    // Who leads has nobody ahead, and who is done has no lap.
+    (view.ahead, view.has_finished) = (None, true);
+    hud.set_race_view(Some(view));
+    let signs = hud.dash(&snapshot);
+    assert!(left(&signs, -46.0) == "-" && left(&signs, -22.0) == "FINISHED");
+}
+
+/// What isn't known yet is a dash, and a lap that doesn't count is as pale as on the screen.
+#[test]
+fn the_dash_knows_no_more_than_there_is() {
+    let mut hud = Hud::new(&car(), WHITE);
+    let row = |hud: &Hud, y: f64| {
+        let signs = hud.dash(&driving());
+        let text = written(&signs, (-92.0, -23.0), (y - 0.1, y + 0.1));
+        let first = signs.iter().find(|sign| sign.x == -91.0 && near(sign.y, y, 0.1) && sign.shape > DISC);
+        (text, first.map(|sign| sign.colour))
+    };
+    let colour = |colour: [f32; 4]| Some([colour[0], colour[1], colour[2]]);
+    let nothing = |text: &str| (String::from(text), colour(QUIET));
+    for laps in [None, Some(LapTimes { lap: Lap::Out, last: None, best: None })] {
+        hud.set_laps(laps, None);
+        assert!(row(&hud, 2.0) == nothing("-:--.---") && row(&hud, -22.0) == nothing("-") && row(&hud, -46.0) == nothing("-:--.---"));
+    }
+    for (is_valid, expected) in [(true, [INK, GREEN, INK]), (false, [QUIET; 3])] {
+        let last = Some(LapTime { ticks: 9, is_valid });
+        hud.set_laps(Some(LapTimes { lap: Lap::Timed { ticks: 7, sector: 0, is_valid }, last, best: None }), None);
+        hud.set_race(Race { gap: Some(-500.0), ..Race::NONE });
+        assert!([row(&hud, 2.0).1, row(&hud, -22.0).1, row(&hud, -46.0).1] == expected.map(colour));
+    }
+}
+
+/// How many pairs of the shift lamps are lit from the ends on, and whether all are blue.
+fn shift_lamps(hud: &Hud, snapshot: &Snapshot) -> (usize, bool) {
+    let mut lamps: Vec<Sign> = hud.dash(snapshot).into_iter().filter(|sign| sign.shape == DISC).collect();
+    lamps.sort_by(|a, b| a.x.total_cmp(&b.x));
+    assert!(lamps.len() == 10);
+    let is_lit = |sign: &Sign| sign.colour.iter().any(|part| *part > 0.3);
+    let mut count = 0;
+    for i in 0..5 {
+        let (one, other) = (&lamps[i], &lamps[9 - i]);
+        assert!(one.colour == other.colour && near(one.x, -other.x - other.width, 1e-9));
+        // None is lit whose neighbour towards the end is dark.
+        assert!(!is_lit(one) || count == i);
+        count += is_lit(one) as usize;
+    }
+    let is = |lamp: &Sign, colour: [f32; 4]| lamp.colour == [colour[0], colour[1], colour[2]];
+    let is_blue = lamps.iter().all(|lamp| is(lamp, BLUE));
+    // Before it is time, those that are lit have the colours of their places.
+    for (lamp, colour) in lamps[..count].iter().zip([GREEN, GREEN, RED, RED, BLUE]) {
+        assert!(is_blue || is(lamp, colour));
+    }
+    (count, is_blue)
+}
+
+#[test]
+fn the_shift_lamps_come_on_in_order_and_in_time() {
+    let mut info = car();
+    info.shift_speeds = [5000.0, 5700.0, 6400.0, 7000.0, 7050.0].map(|speed| speed * RPM).to_vec();
+    let hud = Hud::new(&info, WHITE);
+    let mut snapshot = driving();
+    snapshot.control.throttle = 1.0;
+    // The top gear's lamps are for the limiter, about which the engine hangs.
+    for (gear, shift) in [(1, 5000.0), (2, 5700.0), (3, 6400.0), (4, 7000.0), (5, 7050.0), (6, 0.995 * 7500.0)] {
+        (snapshot.gear, snapshot.next_gear) = (gear, gear);
+        let mut before = 0;
+        let mut seen = [false; 6];
+        for rpm in (800..7600).step_by(10) {
+            snapshot.engine_speed = (rpm as f64 + 0.1) * RPM;
+            let (count, is_blue) = shift_lamps(&hud, &snapshot);
+            let is_time = rpm as f64 + 0.1 >= shift;
+            assert!(count >= before && is_blue == is_time && (count == 5) == is_time, "{gear} {rpm} {count}");
+            // Dark in the lower three quarters, and lit enough before it is time to be a warning.
+            assert!(count == 0 || rpm as f64 > 0.75 * shift);
+            assert!(count > 0 || (rpm as f64) < 0.85 * shift);
+            before = count;
+            seen[count] = true;
+        }
+        assert!(seen == [true; 6]);
+    }
+    // Who coasts or is shifting already wants no hint. Neither is reverse a gear to shift up from.
+    (snapshot.gear, snapshot.next_gear, snapshot.engine_speed) = (3, 3, 7450.0 * RPM);
+    assert!(shift_lamps(&hud, &snapshot) == (5, true));
+    let coasting = Snapshot { control: ControlInput::NONE, ..snapshot };
+    let shifting = Snapshot { next_gear: 4, ..snapshot };
+    let backwards = Snapshot { gear: -1, next_gear: -1, ..snapshot };
+    let shifting_to_top = Snapshot { gear: 5, next_gear: 6, engine_speed: 7490.0 * RPM, ..snapshot };
+    for other in [coasting, shifting, backwards, shifting_to_top] {
+        assert!(shift_lamps(&hud, &other) == (4, false));
+    }
+    let broken = Snapshot { engine_speed: f64::NAN, ..snapshot };
+    assert!(shift_lamps(&hud, &broken) == (0, false));
+}
+
+/// The bar has the length of the one on the screen, and its colour.
+#[test]
+fn the_dash_has_the_bar_of_the_screen() {
+    let hud = Hud::new(&car(), WHITE);
+    let mut snapshot = driving();
+    snapshot.control.throttle = 1.0;
+    for (rpm, colour) in [(2000.0, INK), (4400.0, INK), (7100.0, AMBER), (7480.0, RED), (7900.0, RED)] {
+        snapshot.engine_speed = rpm * RPM;
+        let signs = hud.dash(&snapshot);
+        let lit = signs.iter().filter(|sign| sign.shape == BAR && sign.y == 26.0 && sign.colour == [colour[0], colour[1], colour[2]]);
+        let end = lit.map(|sign| sign.x + sign.width).fold(f64::MIN, f64::max);
+        // A notch is 0.4 mm to each side of a number.
+        assert!(near(end, -91.0 + 182.0 * rpm / 8000.0, 0.41), "{rpm} {end}");
+    }
+}
+
+/// Whoever watches sees the aids of the car in the picture, and nothing of their own or of the car before.
+#[test]
+fn a_watched_car_has_its_own_aids() {
+    let mut hud = Hud::new(&car(), WHITE);
+    let driven = |aids: Aids, snapshot: Snapshot| Snapshot { control: ControlInput { aids, ..snapshot.control }, ..snapshot };
+    let idle = |snapshot: Snapshot| Snapshot { aids: AidsReport::NONE, ..snapshot };
+    let only_abs = Aids { has_abs: true, has_traction_control: false };
+    let (one, other) = (driven(only_abs, aided()), driven(Aids::ALL, idle(aided())));
+    // The strip below each word, and the word.
+    let shown = |hud: &Hud, snapshot: &Snapshot| {
+        let signs = hud.dash(snapshot);
+        [(24.0, shape_of(b'A')), (61.0, shape_of(b'T'))].map(|(x, first)| {
+            let strip = signs.iter().find(|sign| sign.shape == BAR && sign.x == x && sign.y == -46.0);
+            let word = signs.iter().find(|sign| Some(sign.shape) == first && sign.y == -39.0).unwrap();
+            let is_amber = |colour: [f32; 3]| colour == [AMBER[0], AMBER[1], AMBER[2]];
+            match strip {
+                None => Lamp::Off,
+                Some(strip) if is_amber(strip.colour) && is_amber(word.colour) => Lamp::Acting,
+                Some(strip) => {
+                    assert!(!is_amber(strip.colour) && !is_amber(word.colour));
+                    Lamp::Waiting
+                }
+            }
+        })
+    };
+    // Those of whoever watches are the opposite each time.
+    hud.set_aids_of(Some(3));
+    hud.set_aids(Aids { has_abs: false, has_traction_control: true }, &one);
+    assert!(shown(&hud, &one) == [Lamp::Acting, Lamp::Off]);
+    // The next car is in the same tick, and its ABS doesn't act.
+    hud.set_aids_of(Some(4));
+    hud.set_aids(Aids::NONE, &other);
+    assert!(shown(&hud, &other) == [Lamp::Waiting, Lamp::Waiting]);
+    // The lamps on the screen say the same, and that a lamp stays lit for a moment is still so for a watched car.
+    assert!(hud.lamps.shown(&other) == (Lamp::Waiting, Lamp::Waiting));
+    hud.set_aids_of(Some(3));
+    hud.set_aids(Aids::NONE, &one);
+    hud.set_aids_of(Some(3));
+    let later = Snapshot { tick: one.tick + 100, ..idle(one) };
+    hud.set_aids(Aids::NONE, &later);
+    assert!(shown(&hud, &later) == [Lamp::Acting, Lamp::Off]);
+    // Back in one's own car, one's own count, also in a pause.
+    hud.set_aids_of(None);
+    hud.set_aids(Aids { has_abs: false, has_traction_control: true }, &later);
+    assert!(shown(&hud, &later) == [Lamp::Off, Lamp::Waiting]);
 }

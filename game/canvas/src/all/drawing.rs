@@ -361,7 +361,7 @@ fn has_all(size: &Size, text: &str) -> bool {
 }
 
 /// The drawing for a character. One that has none becomes a question mark.
-fn shown(code: u8) -> u8 {
+pub(super) fn shown(code: u8) -> u8 {
     if code >= face::FIRST && code <= face::LAST || code == b' ' { code } else { b'?' }
 }
 
