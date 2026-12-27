@@ -136,7 +136,8 @@ impl Host {
         let free: Vec<usize> = (0..self.players.len()).filter(|place| self.players[*place].is_none()).take(count).collect();
         for (i, (place, share)) in free.iter().zip(field_of(strength, free.len(), seed)).enumerate() {
             let Some(name) = self.free_name(&format!("Computer {}", i + 1)) else { continue };
-            self.players[*place] = Some(Player::computer(name, &self.world, self.now));
+            let livery = self.free_livery(0);
+            self.players[*place] = Some(Player { livery, ..Player::computer(name, &self.world, self.now) });
             self.cars[*place] = self.world.garage.car().clone();
             shares[*place] = Some(share);
         }

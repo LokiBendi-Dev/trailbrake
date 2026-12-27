@@ -316,7 +316,7 @@ fn a_household_has_five_guesses() {
     for i in 0..9 {
         answer(&mut host, 21_000_000, here(100 + i), "wrong");
     }
-    assert!(accepted(ask(&mut host, start + 21_000_001, here(9), 999, 0, Role::Driver([None; 8]))).is_some());
+    assert!(accepted(ask(&mut host, start + 21_000_001, here(9), 999, 0, Role::Driver { setup: [None; 8], livery: 0 })).is_some());
 }
 
 /// With the number of the old connection, the place is theirs again, from anywhere and at once. It is no key for
@@ -324,7 +324,7 @@ fn a_household_has_five_guesses() {
 #[test]
 fn a_caster_comes_back() {
     let mut host = Host::new(locked(), world(), [5, 6], 0);
-    let driver = Role::Driver([None; 8]);
+    let driver = Role::Driver { setup: [None; 8], livery: 0 };
     let (old, place) = accepted(ask(&mut host, 0, home(1), 1, 0, with("falken-2026"))).unwrap();
     assert!(place.is_none());
     let (new, _) = accepted(ask(&mut host, 1000, home(2), 2, old, with(""))).unwrap();
@@ -343,7 +343,7 @@ fn a_caster_comes_back() {
 #[test]
 fn one_wants_to_drive_after_all() {
     let mut host = Host::new(locked(), world(), [5, 6], 0);
-    let driver = Role::Driver([None; 8]);
+    let driver = Role::Driver { setup: [None; 8], livery: 0 };
     assert!(accepted(ask(&mut host, 0, home(1), 1, 0, with("falken-2026"))).is_some());
     assert!(accepted(ask(&mut host, 1000, home(1), 2, 0, driver.clone())).is_some_and(|(_, place)| place == Some(0)));
     assert!(host.caster_count() == 0 && host.player_count() == 1);
@@ -592,7 +592,7 @@ fn casters_come_and_go_with_a_limit() {
         }
         assert!(times >= 8 && times <= 3 * 8, "{times}");
         // Its driver isn't held up by that.
-        assert!(accepted(ask(&mut host, 30_000_001, home(1), 1, 0, Role::Driver([None; 8]))).is_some());
+        assert!(accepted(ask(&mut host, 30_000_001, home(1), 1, 0, Role::Driver { setup: [None; 8], livery: 0 })).is_some());
     }
 }
 
@@ -760,7 +760,7 @@ fn casters_and_drivers_count_apart() {
     host.hear(0, home(2), &ToServer::Hello { number: 1, version: String::from("test") }.write());
     let answer = host.take_packets().last().and_then(|(_, bytes)| ToPlayer::read(bytes));
     assert!(matches!(answer, Some(ToPlayer::Proof(Proof { players: 0, most_players: 4, .. }))));
-    let driver = Role::Driver([None; 8]);
+    let driver = Role::Driver { setup: [None; 8], livery: 0 };
     for i in 5..9 {
         assert!(accepted(ask(&mut host, 0, here(i), i as u64, 0, driver.clone())).is_some());
     }
@@ -777,7 +777,7 @@ fn no_car_stays_when_the_server_rests() {
     net.run(6 * SECOND);
     for turn in 0..32 {
         let port = turn as u16 + 1;
-        let driver = net.ask("Anna", CALM, Address { port, ..home(7) }, Role::Driver([None; 8]));
+        let driver = net.ask("Anna", CALM, Address { port, ..home(7) }, Role::Driver { setup: [None; 8], livery: 0 });
         net.run_until(SECOND, |net| net.guest(seat).others().count() == 1);
         net.seats[driver].is_frozen = true;
         // What was under way has arrived by then.

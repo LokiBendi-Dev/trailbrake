@@ -34,6 +34,8 @@ pub fn is_newer(number: u32, than: u32) -> bool {
 pub const MOST_BYTES: usize = 1200;
 /// Places on a server.
 pub const MOST_PLAYERS: usize = 12;
+/// The liveries that a car can have, by number. How each looks is known to the game alone.
+pub const LIVERIES: u8 = 13;
 /// Of those who broadcast, and have places of their own.
 pub const MOST_CASTERS: usize = 4;
 /// Ticks between two packets to a player.

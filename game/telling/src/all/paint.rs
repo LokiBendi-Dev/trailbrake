@@ -1,6 +1,7 @@
 //! The paint of every car: on the road, on the map and beside the names.
 
 use view::{Livery, ZONES};
+use wire::{Board, MOST_PLAYERS};
 
 /// How the colours lie on the eight zones of `view::Livery`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,43 +84,63 @@ pub struct Paints {
     /// The number of the player's car, if they drive among others.
     player: Option<usize>,
     chosen: usize,
+    /// On a server: what it has given to the car at each place.
+    given: [Option<u8>; MOST_PLAYERS],
 }
 
 impl Paints {
     /// `chosen` is the place of the player's in `settings::LIVERIES`.
     pub fn new(player: Option<usize>, chosen: usize) -> Paints {
-        Paints { player, chosen: chosen.min(SCHEMES.len() - 1) }
+        Paints { player, chosen: chosen.min(SCHEMES.len() - 1), given: [None; MOST_PLAYERS] }
     }
 
-    fn scheme(&self, number: usize) -> &'static Scheme {
+    /// The server says who has which. Until its first board is there, it is as without one.
+    pub fn online(player: Option<usize>, chosen: usize, board: Option<&Board>) -> Paints {
+        let mut paints = Paints::new(player, chosen);
+        for entry in board.iter().flat_map(|board| &board.players) {
+            if let Some(given) = paints.given.get_mut(entry.place as usize) {
+                *given = Some(entry.livery);
+            }
+        }
+        paints
+    }
+
+    /// The place in `SCHEMES`.
+    fn index(&self, number: usize) -> usize {
+        if let Some(Some(livery)) = self.given.get(number) {
+            return (*livery as usize).min(SCHEMES.len() - 1);
+        }
         let by_number = 1 + number % (SCHEMES.len() - 1);
-        &SCHEMES[match self.player {
+        match self.player {
             Some(player) if player == number => self.chosen,
             Some(_) if by_number == self.chosen => SPARE,
             _ => by_number,
-        }]
+        }
+    }
+
+    fn own(&self) -> usize {
+        self.player.map_or(self.chosen, |player| self.index(player))
     }
 
     /// Of the car with this number, which keeps it for the race.
     pub fn livery(&self, number: usize) -> Livery {
-        livery_of(self.scheme(number))
+        livery_of(&SCHEMES[self.index(number)])
     }
 
     /// The main one of its livery, for a dot or beside its name.
     pub fn colour(&self, number: usize) -> [f32; 3] {
-        self.scheme(number).main
+        SCHEMES[self.index(number)].main
     }
 
-    /// The name of a car's livery, as in the settings.
-    pub fn name(&self, number: Option<usize>) -> &'static str {
-        let scheme = number.map_or(&SCHEMES[self.chosen], |number| self.scheme(number));
-        let at = SCHEMES.iter().position(|other| other.main == scheme.main);
-        at.and_then(|at| settings::LIVERIES.get(at)).copied().unwrap_or("unknown")
+    /// That of the car in the picture, with its name as in the settings. It is the player's if no number is given.
+    pub fn shown(&self, number: Option<usize>) -> (Livery, &'static str) {
+        let at = number.map_or(self.own(), |number| self.index(number));
+        (livery_of(&SCHEMES[at]), settings::LIVERIES.get(at).copied().unwrap_or("unknown"))
     }
 
-    /// The one that the player chose, for a car that is alone, a ghost or a kept lap.
+    /// The player's: the one that they chose, or what the server gave them. It is also for a ghost and a kept lap.
     pub fn players(&self) -> Livery {
-        livery_of(&SCHEMES[self.chosen])
+        livery_of(&SCHEMES[self.own()])
     }
 }
 
@@ -162,9 +183,21 @@ mod tests {
         }
     }
 
+    /// Also for the own car, which may have got another one than the player chose. Without a board it is as offline.
+    #[test]
+    fn a_server_says_who_has_which() {
+        let entry = |place: u8, livery: u8| wire::Entry { livery, ..crate::all::online::tests::entry(place, wire::Stage::Present, None) };
+        let board = Board { players: vec![entry(0, 5), entry(2, 0), entry(3, 255)], ..crate::all::online::tests::board(wire::Phase::Race, None) };
+        let paints = Paints::online(Some(2), 5, Some(&board));
+        assert!(paints.colour(0) == SCHEMES[5].main && paints.shown(Some(0)).1 == "Yellow" && paints.colour(3) == SCHEMES[12].main);
+        assert!(paints.livery(2) == livery_of(&SCHEMES[0]) && paints.players() == paints.livery(2) && paints.shown(None) == (paints.players(), "Orange"));
+        assert!(Paints::online(Some(2), 5, None) == Paints::new(Some(2), 5));
+        assert!(Paints::online(None, 5, Some(&board)).players() == livery_of(&SCHEMES[5]));
+    }
+
     #[test]
     fn each_name_has_a_livery_whose_pattern_can_be_seen() {
-        assert!(SCHEMES.len() == settings::LIVERIES.len());
+        assert!(SCHEMES.len() == settings::LIVERIES.len() && SCHEMES.len() == wire::LIVERIES as usize);
         // As the car was before there was a choice.
         assert!(Paints::new(None, 0).players() == view::usual());
         for (scheme, name) in SCHEMES.iter().zip(settings::LIVERIES) {
