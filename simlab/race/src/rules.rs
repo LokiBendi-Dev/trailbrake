@@ -115,13 +115,15 @@ fn race(ring: &Ring, seed: u64, tyres: Tyres, (begins, swerve): (u64, f64)) -> R
 }
 
 /// One lap of two opponents with driven front wheels. A person who stays on the grid stands behind one and ahead of the other.
+/// With this seed, one of them would shoot past its lane at the start, which `Driver` has a rule for. With seeds 1 to 3 the
+/// race stayed the same without that rule.
 fn front_driven() -> Result<Driven, String> {
     let ring = oval(&FRONT_DRIVEN)?;
     let mut places = vec![Place::Person(ring.files.car.clone())];
-    places.extend(racecraft::field_of(80.0, 2, 1).iter().map(|share| Place::Driver(*share)));
+    places.extend(racecraft::field_of(80.0, 2, 4).iter().map(|share| Place::Driver(*share)));
     let circuit = ring.files.clone();
     let grid = vec![1, 0, 2];
-    let header = Header { circuit, places, grid, laps: 1, tyres: Tyres::Warm, seed: 1, has_rules: false, program: String::new() };
+    let header = Header { circuit, places, grid, laps: 1, tyres: Tyres::Warm, seed: 4, has_rules: false, program: String::new() };
     let driven = drive(&ring, &header, |contest| {
         let wish = if contest.field().time() == 45_000 { Wish::Leave } else { Wish::None };
         vec![Order { input: ControlInput { brake: 1.0, ..throttle(0.0) }, wish }]

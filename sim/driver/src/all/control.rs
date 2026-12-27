@@ -30,7 +30,8 @@ impl Hands {
 /// third is.
 const SPINS_STRAIGHT: f64 = 6.0;
 /// So far in m past its line, on the side that it is drifting to, a car may come in the next second before it steers in full
-/// all the same. Less costs a slow driver time at the start.
+/// all the same. That is as if the line went straight on: on the outside of a bend it notices later, and inside sooner.
+/// Less costs a slow driver time at the start.
 const OVERSHOOT: f64 = 3.0;
 /// The share of the grip that driven front wheels may use with the least throttle, and by how much less they get all of it.
 /// They steer, too: with the rear wheels' 1.25 and 0.3, half the throttle stayed open past their peak, and the car ran
@@ -43,7 +44,7 @@ pub enum Launch {
     Over,
     /// Nobody holds it up.
     Clear,
-    /// Somebody ahead is much slower, so it has to get round them.
+    /// Somebody close ahead is slower, so it may have to get round them.
     HeldUp,
 }
 

@@ -485,8 +485,9 @@ fn gears_are_shifted_once_each() {
     assert!(steered(true, Launch::Clear).abs() < 0.5 * steered(true, Launch::Over).abs());
     assert!(steered(true, Launch::HeldUp) == steered(true, Launch::Over));
     assert!(steered(false, Launch::Clear) == steered(false, Launch::Over));
-    // One that is about to shoot past its line steers in full.
+    // One that is about to shoot past its line steers in full, to either side.
     assert!(steered_at(1.0, 0.3, true, Launch::Clear) == steered_at(1.0, 0.3, true, Launch::Over));
+    assert!(steered_at(-1.0, -0.3, true, Launch::Clear) == steered_at(-1.0, -0.3, true, Launch::Over));
     // Driven wheels that turn faster than the road keep the gear, and which these are is the car's own.
     let mut spinning = driving(MIDDLE, 0.0, 17.0);
     for wheel in 0..2 {
