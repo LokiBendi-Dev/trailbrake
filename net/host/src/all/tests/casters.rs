@@ -602,7 +602,7 @@ fn a_bad_server_does_a_caster_no_harm() {
     let World { version, car, content, garage, track, .. } = world();
     let mut random = Random(82);
     for round in 0..12 {
-        let request = guest::Request { name: String::from("Clara"), version: version.clone(), car: car.clone(), content, role: with("") };
+        let request = guest::Request { name: String::from("Clara"), version: version.clone(), car: car.clone(), track: String::new(), content, role: with("") };
         let mut game = guest::Guest::new(request, guest::World { garage: garage.clone(), track: track.clone() }, 5, 0);
         let packets = game.take_packets();
         let Some(ToServer::Hello { number, .. }) = ToServer::read(&packets[0].1) else { panic!("no hello") };

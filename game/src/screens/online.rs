@@ -1,8 +1,10 @@
 //! On the way to a server, and the pause there, which is none: the others drive on.
 
 use super::{controls, graphics, plain, setups, side, to_start_screen, Screen, Step};
-use crate::game::Game;
+use crate::files::stem;
+use crate::game::{Game, Joins};
 use crate::online::reason;
+use crate::places::told;
 use menu::{Answer, Id, Item, Page, Place};
 use session::Connection;
 use settings::Sheet;
@@ -25,8 +27,9 @@ const GRAPHICS: Id = 11;
 /// Until the driver has a place there, and again when the connection has ended.
 pub(super) fn connecting(game: &Game) -> Page {
     let address = game.wish().map_or(String::new(), |wish| wish.address.clone());
-    if let Some(car) = game.changes_for_server() {
-        let text = format!("Everybody drives the {car} there, so your car changes to it.");
+    if let Some(Joins { place, .. }) = game.joins() {
+        let (car, track) = (game.options.garage.stem(place.car), stem(game.options.tracks.path(place.track)));
+        let text = format!("{}, so your game changes to that.", told(car, track));
         let items = vec![Item::button(CANCEL, "Cancel")];
         return Page { subtitle: address, text, place: Place::Centre, back: Some(String::from("Cancel")), ..side("Connecting", items) };
     }
@@ -34,7 +37,7 @@ pub(super) fn connecting(game: &Game) -> Page {
     let (title, text, items) = match connection {
         Connection::Over(end) => (
             "Not connected",
-            reason(end),
+            reason(end, &game.options.garage, &game.options.tracks),
             vec![Item::button(AGAIN, "Try again"), Item::button(LEAVE, "Back"), Item::button(QUIT, "Quit")],
         ),
         Connection::LookingUp => ("Connecting", String::from("Looking up the address."), vec![Item::button(CANCEL, "Cancel")]),

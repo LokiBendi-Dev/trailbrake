@@ -3,7 +3,6 @@
 use hud::{clock, Row, Table, Tag};
 use math::{smooth_step, Vec3, UP};
 use race::Fate;
-use settings::name_of_car;
 use session::{Connection, End, Invitation, OnlineNow, OtherCar, RaceNow};
 use std::path::Path;
 use std::sync::Arc;
@@ -13,8 +12,11 @@ use track::Track;
 use view::in_window;
 use wire::{clean_name, content_of, Board, Drive, Entry, Phase, Refusal, Role, Stage, MOST_CODE, MOST_NAME, MOST_TEXT};
 
+use content::cars::Cars;
 use content::files::stem;
+use content::places::{place_of, told};
 use content::racing::read;
+use content::tracks::Tracks;
 
 /// Whom to join, and as whom.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -51,6 +53,7 @@ pub fn invitation(
         name,
         version: version(cars),
         car: String::from(stem(car_path)),
+        track: String::from(stem(track_path)),
         content: content_of(&car, &track_text),
         role: wish.casts.as_ref().map_or(Role::Driver(values(setup)), |code| Role::Caster(clean_name(code, MOST_CODE))),
     };
@@ -70,8 +73,9 @@ fn version(cars: &str) -> String {
     if version.is_empty() { String::from(DEVELOPMENT) } else { version }
 }
 
-/// Why there is no connection any more, or never was one.
-pub fn reason(end: &End) -> String {
+/// Why there is no connection any more, or never was one. The game has tried by now to change to the server's car and track,
+/// if they are among these.
+pub fn reason(end: &End, cars: &Cars, tracks: &Tracks) -> String {
     match end {
         End::NotFound(message) => format!("There is no such server: {message}."),
         End::Because(why) => match why {
@@ -96,11 +100,10 @@ pub fn reason(end: &End) -> String {
             guest::Why::OtherVersion(version) => {
                 format!("The server has another version of the game: {version}. Both need the same one.")
             }
-            // The game has tried to change to it by now.
-            guest::Why::OtherCar(car) => {
-                let name = name_of_car(car);
-                format!("Everybody drives the {name} there, and your game couldn't change to it.")
-            }
+            guest::Why::Elsewhere { car, track } => match place_of(cars, tracks, car, track) {
+                Ok(_) => format!("{}, and your game couldn't change to that.", told(car, track)),
+                Err(missing) => format!("{}, and your game has no {missing}.", told(car, track)),
+            },
             guest::Why::OtherContent => {
                 String::from("The server has another car or track than your game, though the version is the same.")
             }
@@ -385,5 +388,19 @@ mod tests {
         assert!(version(&cars) == "alpha 2026-12-24 abc");
         std::fs::remove_dir_all(&folder).unwrap();
         assert!(version("nowhere/content/cars") == DEVELOPMENT && version("content/cars") == DEVELOPMENT);
+    }
+
+    /// The game says what it lacks, or that it couldn't change, and not only that something is wrong.
+    #[test]
+    fn who_is_elsewhere_learns_where() {
+        let cars = Cars::new("content/cars", None, Vec::new());
+        let tracks = Tracks::new("content/tracks", None, false);
+        let of = |car: &str, track: &str| {
+            let (car, track) = (String::from(car), String::from(track));
+            reason(&End::Because(guest::Why::Elsewhere { car, track }), &cars, &tracks)
+        };
+        let could = "Everybody drives the GT3 on the track Falkenbruchring there, and your game couldn't change to that.";
+        assert!(of("gt3", "falkenbruch") == could);
+        assert!(of("gt3", "oval") == "Everybody drives the GT3 on the track oval there, and your game has no oval.");
     }
 }

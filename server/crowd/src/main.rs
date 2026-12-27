@@ -113,7 +113,7 @@ fn world(name: &str) -> Result<World, String> {
     });
     let line = PractisedLine::read(&read(&format!("content/tracks/{place}.{name}.line"))?, &origin, &course, limits.width)
         .map_err(|error| error.to_string())?;
-    Ok(World { car: String::from(name), content, garage, track: Arc::new(track), course, limits, line })
+    Ok(World { car: String::from(name), track_name: String::from(place), content, garage, track: Arc::new(track), course, limits, line })
 }
 
 fn run(wishes: &Wishes) -> Result<bool, String> {

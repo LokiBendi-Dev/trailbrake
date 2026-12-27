@@ -109,12 +109,19 @@ fn versions_have_to_be_the_same() {
     net.world.version = String::from("test");
     net.world.content += 1;
     net.join("Berta", CALM);
-    // Another car is the reason that a game can do something about, so it comes first.
+    // Another car or track is the reason that a game can do something about, so it comes first.
     net.world.car = String::from("gt3");
     net.join("Clara", CALM);
+    (net.world.car, net.world.track_name) = (String::from("roadster"), String::from("ridge"));
+    net.join("Dora", CALM);
+    // The same track in a file with another name is no reason.
+    net.world.content -= 1;
+    net.join("Emil", CALM);
     net.run(300);
     assert!(net.is_offline(0, Why::OtherVersion(String::from("test"))) && net.is_offline(1, Why::OtherContent));
-    assert!(net.is_offline(2, Why::OtherCar(String::from("roadster"))) && net.host.player_count() == 0);
+    let elsewhere = Why::Elsewhere { car: String::from("roadster"), track: String::from("reference") };
+    assert!(net.is_offline(2, elsewhere.clone()) && net.is_offline(3, elsewhere));
+    assert!(net.drives(4) && net.host.player_count() == 1);
 }
 
 #[test]
