@@ -259,7 +259,7 @@ They see flags on nobody, and see-through cars as half clear. The line "Ben hit 
 ### Recordings and settings
 
 - **Race recording:** version 2 has the level. The rulings come out of the race again. It needs no mark for a stalled connection, since only races alone are recorded.
-- **`racecraft::JUDGE`** is the digest of a reference race with the rules on, in which something is ruled. Otherwise a change of the judge wouldn't show. It is apart from `RULES`, so only recordings with the rules on are lost when the judge changes, and older ones can still be played.
+- **`racecraft::JUDGE`** is the digest of two reference races with the rules on, both in `simlab/race/src/rules.rs`. `judged` has flags, see-through cars and a ruling. In `lapped`, a driver of the computer makes way for a leader and a person's connection stalls. Otherwise a change of any of these wouldn't show. It is apart from `RULES`, so only recordings with the rules on are lost when the judge changes, and older ones can still be played.
 - **The owner's four races:** step 1 wrote down what the judge saw in them, into a file beside the recordings on the owner's PC. It never comes into the repository.
 - **Settings:** `rules` in "Race".
 
@@ -391,7 +391,7 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 - **A see-through car is half clear,** and down to 0.2 within 6 m of the player's own car, which hides nothing then.
 - **Older recordings still play.** The plan said that they couldn't. The judge has a number of its own now, `racecraft::JUDGE`, and `RULES` stays what it was. A recording from before says nothing of a judge, and is read as one with the rules off.
 - **"Wrong way" stays while one stands still.** It ends only when the car drives the right way, as planned. So whoever goes backwards a little and then stops is told so until they drive on, and sees no blue flag meanwhile. Other notices wait too, but not the one that says how to get up from the roof.
-- **The blue flag comes once for each leader,** and rings each time, if they are more than about 1.5 s apart.
+- **The blue flag comes once for each leader,** and rings each time, if they are more than about 1.5 s apart. If a higher flag comes in between, it comes and rings again after that.
 - **Some flags last 0.1 s,** such as "Wrong way" while one cuts across. A flag stays for at least 1 s now, so that one can read it, unless one that comes before it takes its place.
 - **A cut has to be large to count in the first lap.** None is known on the Falkenbruchring, so there a message about time gained needs a clean lap first, and the first 1,000 m after the start aren't clean. In a race of 3 laps, only cuts in the second and third one can bring a message.
 - **`simlab/race/narrow.track`** is new, for the checks alone: two long straights 30 m apart. One of the two reference races for `JUDGE`, and `game/check.sh rules`, drive on it, since on the real track nobody is lapped within a minute. In the other one, on the oval, a very slow driver of the computer is lapped. Without it, a change of how they make way went unnoticed.
@@ -405,7 +405,7 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 | Unit tests of `sim/stewards` with made-up cars: each condition just met and just missed | A condition that was turned round or forgotten | Under a second, besides the proof |
 | Tests of `sim/race`: what the race does with reasons, flags, rulings and special cases | What the judge isn't told, or the race doesn't do. See "What step 2 found" for the rows without one. | About a second |
 | `races lapping`, by hand and in `tools/check_races --rules`: 54 passes of slow opponents. | Opponents who hold up whoever laps them | About a minute on a quiet PC |
-| `races rules check`, in `ci.sh` with both compilers: a race with the rules on as well, against `racecraft::JUDGE` | A race with rules that isn't the same everywhere, and a change of the judge that nobody wanted | 31 to 43 s beside other steps on a busy PC. The two races with the rules on are 11 s of its 75 s of work. The comparison that `same-rules` made before is gone. |
+| `races rules check`, in `ci.sh` with both compilers: two races with the rules on as well, against `racecraft::JUDGE` | A race with rules that isn't the same everywhere, and a change of the judge that nobody wanted | 31 to 43 s beside other steps on a busy PC. The two races with the rules on are 11 s of its 75 s of work. The comparison that `same-rules` made before is gone. |
 | `races judge --few` in `ci.sh`: 8 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps |
 | `races judge`, by hand: all 220 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | A test in `net/host` with real guests on the made-up net | A ruling or a flag that doesn't arrive | Under a second. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
@@ -494,7 +494,7 @@ While step 4 was built, these came up:
 |---|---|---|
 | 22 | **The judge has its own number, `JUDGE`,** so older recordings can still be played, also those of the format before | One number for both, as planned. Then every older race is lost now, and with each change of the judge. |
 | 23 | **"Wrong way" stays until one drives the right way,** as planned, also while one stands, and hides a blue flag and other notices then, but not on the roof | It goes after some seconds of standing |
-| 24 | **A flag shows for at least 1 s,** also if its reason is over before. "Wrong way" comes before yellow, and yellow before blue, and these take the place of a lesser one at once. | As short as it is, which can be 0.1 s |
+| 24 | **A flag shows for at least 1 s,** also if its reason is over before. "Wrong way" comes before yellow, and yellow before blue, and these take the place of a lesser one at once. A lesser one that comes and goes while a higher one shows isn't shown at all. | As short as it is, which can be 0.1 s |
 | 25 | **A flag comes before a ruling, and that before all other notices.** A ruling waits for up to 5 s for its turn, and is dropped after that. What the driver has just switched is dropped as well. | Both at once, one below the other |
 | 26 | **In a pause none of them shows,** and a ruling waits | |
 | 27 | **After one's finish there are no more flags,** but "Others can't touch you" can still come | |
