@@ -1108,7 +1108,8 @@ fn getting_away() {
     assert!(asked(&mut contest, 0, false, &[ahead]).input.throttle == 0.0);
 }
 
-/// The judge's first lap: a kind for each car, whatever its setup, and the time that it needs at each place.
+/// What the judge compares with: a kind for each car, whatever its setup, and the time that the quickest one of the kind
+/// needs at each place.
 #[test]
 fn each_kind_of_car_has_a_reference_lap() {
     let (mut dressed, mut heavy) = (car(), car());
@@ -1117,12 +1118,24 @@ fn each_kind_of_car_has_a_reference_lap() {
     heavy.chassis.sprung_mass *= 1.3;
     let mut other = heavy.clone();
     other.powertrain.final_ratio *= 1.05;
+    // Of one that is alone in the race.
+    let alone = |seat: Seat| {
+        let contest = Contest::new(&oval(), &Start { seats: vec![seat], grid: vec![0], ..start(&[], 1) }).unwrap();
+        contest.reference().times.remove(0)
+    };
+    let own = alone(Seat::Driver(0.8));
+    let [with_dressed, with_heavy, with_other] = [&dressed, &heavy, &other].map(|car| alone(Seat::Person(car.clone())));
     let mut seats: Vec<Seat> = [dressed, heavy, other].map(Seat::Person).to_vec();
     seats.extend([Seat::Empty, Seat::Driver(0.8)]);
     let contest = Contest::new(&oval(), &Start { seats, grid: vec![0, 1, 2, 4], ..start(&[], 1) }).unwrap();
     let Reference { times, kinds } = contest.reference();
     assert!(kinds == [0, 1, 1, 0, 0] && times.len() == 2);
-    for (times, car) in times.iter().zip([&contest.circuit.car, contest.race().car(1).unwrap()]) {
+    // Each of the two is the quicker one somewhere. The opponents' car counts without an opponent, too.
+    let is_quicker = |one: &[f64], other: &[f64]| one.iter().zip(other).any(|(one, other)| one < other);
+    assert!(is_quicker(&with_heavy, &with_other) && is_quicker(&with_other, &with_heavy));
+    assert!(times[1].iter().enumerate().all(|(i, time)| *time == with_heavy[i].min(with_other[i])));
+    assert!(times[0] == with_dressed && is_quicker(&with_dressed, &own) && !is_quicker(&own, &with_dressed));
+    for (times, car) in [own, with_heavy].iter().zip([&contest.circuit.car, contest.race().car(1).unwrap()]) {
         let circuit = &contest.circuit;
         let plan = driver::Plan::along(&circuit.course, &Limits::of(car), &circuit.line.offsets, 1.0);
         assert!((times.iter().sum::<f64>() - plan.time).abs() < 0.01);

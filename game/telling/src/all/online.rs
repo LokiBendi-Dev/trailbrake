@@ -168,11 +168,13 @@ pub fn table(now: &OnlineNow, race: &Option<RaceNow>) -> Option<Table> {
         Some(race) if matches!(board.phase, Phase::Race | Phase::Results) => race_rows(board, race),
         _ => practice_rows(board, now.place),
     };
-    let foot = match board.casters {
-        0 => String::new(),
-        1 => String::from("1 broadcasts"),
-        casters => format!("{casters} broadcast"),
+    let casters = match board.casters {
+        0 => None,
+        1 => Some(String::from("1 broadcasts")),
+        casters => Some(format!("{casters} broadcast")),
     };
+    let rules = board.has_rules.then(|| String::from("rules: warnings"));
+    let foot = rules.into_iter().chain(casters).collect::<Vec<_>>().join(", ");
     Some(Table { title: board.name.clone(), note: note(board, now.tick), rows, foot })
 }
 
@@ -297,6 +299,7 @@ pub(super) mod tests {
             last_sectors: Splits::NONE,
             best_sectors: Splits::NONE,
             timed: 0,
+            ruling: None,
             fate: wire::Fate::None,
         }
     }
@@ -307,7 +310,7 @@ pub(super) mod tests {
             entry(2, Stage::Present, Some(90_000)),
             entry(5, Stage::Away, Some(80_000)),
         ];
-        Board { name: String::from("Home"), phase, ends, go_at: 0, laps: 1, has_contact: false, casters: 0, players }
+        Board { name: String::from("Home"), phase, ends, go_at: 0, laps: 1, has_contact: false, has_rules: false, casters: 0, players }
     }
 
     fn now(board: Board) -> OnlineNow {
@@ -355,6 +358,8 @@ pub(super) mod tests {
         let mut empty = board(Phase::Empty, None);
         (empty.players, empty.casters) = (Vec::new(), 2);
         assert!(table(&OnlineNow { board: Some(Arc::new(empty.clone())), ..now.clone() }, &None).unwrap().foot == "2 broadcast");
+        let ruled = Board { has_rules: true, ..empty.clone() };
+        assert!(table(&OnlineNow { board: Some(Arc::new(ruled)), ..now.clone() }, &None).unwrap().foot == "rules: warnings, 2 broadcast");
         now.board = Some(Arc::new(empty));
         assert!(news_for_caster(&now).unwrap().starts_with("Nobody"));
         now.connection = Connection::Lost;

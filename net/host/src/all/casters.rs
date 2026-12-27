@@ -219,6 +219,7 @@ impl Host {
             margin: None,
             own: None,
             lap: tb_types::Lap::None,
+            rules: wire::Rules::NONE,
             others: self.cars_but(None),
             standings: self.standings(),
         };

@@ -651,7 +651,7 @@ fn a_bad_server_does_a_caster_no_harm() {
                 let others = (0..12).map(|place| car(place, &mut random)).collect();
                 let margin = Some(wire::Margin { first: random.next(), ticks: random.next() as i32 });
                 let lap = Lap::Timed { ticks: 0, sector: 1, is_valid: true };
-                let news = wire::News { connection: 9, tick, board: 1, margin, own, lap, others, standings: Vec::new() };
+                let news = wire::News { connection: 9, tick, board: 1, margin, own, lap, rules: wire::Rules::NONE, others, standings: Vec::new() };
                 game.hear(now, 0, &ToPlayer::News(news).write());
             }
             let due = game.pass(now);
@@ -798,6 +798,7 @@ fn no_car_stays_when_the_server_rests() {
         margin: None,
         own: None,
         lap: Lap::None,
+        rules: wire::Rules::NONE,
         others: vec![wire::Other { place: 0, epoch: 1, is_apart: false, car }],
         standings: vec![(0, 5.0)],
     };

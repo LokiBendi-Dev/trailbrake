@@ -10,7 +10,7 @@ pub fn pieces(length: f64) -> usize {
     ((length / PIECE) as usize).clamp(1, 10_000)
 }
 
-/// Where a car has no clean lap of its own yet, the judge compares it with this.
+/// Whoever was off the road is compared with this, and with the least clean times once the car has a clean lap.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Reference {
     /// For each kind of car, how long it needs for each of the `pieces` in s, from the line on.
