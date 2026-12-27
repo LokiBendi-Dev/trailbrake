@@ -1,6 +1,6 @@
 # A second track
 
-Status: a plan, reviewed by several models in the night to 2026-12-27. Being built on branch `second-track-1`: steps 1 and 3 are done. Section 8 has what was decided that night, for the owner to confirm.
+Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 are done, and "As built in step 2" in section 4 has what the menu does. Section 8 has what was decided that night, for the owner to confirm.
 
 ## Overview
 
@@ -9,7 +9,7 @@ A second track that is everything the Falkenbruchring isn't: hilly, flowing and 
 ![The proposed layout, its height profile and the space kept for pits](track-2.svg)
 
 1. **The physics can do it already.** A rough version with 67 m of height was driven for this plan, by the computer's driver. The roadster laps it cleanly in 1:57.2 and the GT3 car in 1:34.1, about 1.5 s more than on the Falkenbruchring. The layout as built is a little longer, and they lap it cleanly in 1:59.8 and 1:36.1.
-2. **Most of the work is that the game knows one track.** It is loaded once at the start, no menu offers another, and the tools and checks name the Falkenbruchring.
+2. **Most of the work is that the game knows one track.** It was loaded once at the start, no menu offered another, and the tools and checks name the Falkenbruchring. Step 2 brought the menu.
 3. **Races needed one repair for certain:** the first place on the grid was always on the left, and here it belongs on the right. Step 3 repaired it.
 4. **There is room for pits** beside the start straight, on land that is nearly level, with an entry and an exit. They aren't planned here.
 5. **The owner can drive it after the first step,** before any menu is built. That is on purpose, since so far only the computer has driven it.
@@ -209,7 +209,7 @@ What one sees is as for the car, whose pattern is in `main`:
 - **"Race" is greyed out,** with the reason, where there is no practised line for this track and car.
 - **The new row moves those below it,** so the scripts in `game/check/parts` that go through the start screen by keys or mouse change with it, `cars.sh` and `settings.sh` first.
 
-**Changing it begins the game anew in the same window.** `play.rs` builds all that depends on the track in one place, and `Game::end` puts all of it away: laps, setup, settings and recordings are saved as on quitting. So nothing of the old track can stay behind, and there is no list of parts to swap. What stays is short: the window with its graphics and sound, the gamepads, which the system announces only once, the images of surfaces and trees, and a test's script. With the new trees, `loading.rs` uploads those images together with the track, so step 2 first takes the two apart.
+**Changing it begins the game anew in the same window.** `play.rs` builds all that depends on the track in one place, and `Game::leave` puts all of it away: laps, setup, settings and recordings are saved as on quitting. So nothing of the old track can stay behind, and there is no list of parts to swap. What stays is short: the window with its graphics and sound, the gamepads, which the system announces only once, the images of surfaces and trees, and a test's script. With the new trees, `loading.rs` uploaded those images together with the track, so step 2 first took the two apart.
 
 | State | What happens | Goes on to |
 |---|---|---|
@@ -220,7 +220,19 @@ What one sees is as for the car, whose pattern is in `main`:
 
 - **A closed window** ends the game in every state, and what the player changed is saved.
 - **At the start,** a track of the settings that can't be read gives way to the Falkenbruchring with a message, as a car does.
-- **How long it takes** has to be measured. Building the scenery took 0.7 s before the new trees.
+- **How long it takes:** 0.8 to 1 s from the key to the new track, on the owner's PC with other work going on. The start screen gives way to the bar for only 0.25 to 0.4 s of that.
+
+**As built in step 2:**
+
+- **The code:** `game/src/tracks.rs` numbers the tracks of a run and holds the one that is on its way. In `play.rs`, a `Round` is what a game begins with, and `Next` leads from one track to the next.
+- **Laps, ghosts and best times** are kept for each track and car, as before. A lap that ended just before the change is saved before the old game goes. The new track shows its own best, and the ghost is that one.
+- **The setup** belongs to the car. The car keeps the one that it had last, on every track.
+- **The car stays.** If only the roadster has a practised line on the new track, the opponents drive that one. If there is no line at all, "Race" is greyed out with the reason, and one drives alone. The Rabenkamm has none until step 4, so there are no races on it yet.
+- **"Drive" waits also on the pages of the settings.** P there used to begin a drive in the old car while another was on its way. If the track can't be had, no drive begins by itself.
+- **On a server** nothing is new. One that has another track refuses the player as before, until step 5.
+- **A track of `--track` is offered too,** under the name of its file. It never gets into the settings.
+- **The row isn't there** if there is only one track to choose, so players see nothing of it until the Rabenkamm is ready.
+- **Eleven changes back and forth** went well, and the memory didn't grow. The graphics card has room for 4096 meshes and each track takes 700 to 1000, so without giving them back, the fifth would have failed.
 
 ### Races
 

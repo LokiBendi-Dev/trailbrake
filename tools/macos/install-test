@@ -6,10 +6,11 @@
 #
 # Commit first, since the version says "changed" otherwise. All test versions share the folder "Trailbrake Test" for their
 # settings, laps and recordings, so they can't harm those of the real game. At first it gets a copy of its settings. An
-# older test version of the same name goes to the Trash. It opens no window.
+# older test version of the same name goes to the Trash. It also offers the tracks that aren't finished. It opens no
+# window.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-[[ $# = 1 && $1 =~ ^[A-Za-z0-9]+(\ [A-Za-z0-9]+)?$ ]] || { sed -n '2,9s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[[ $# = 1 && $1 =~ ^[A-Za-z0-9]+(\ [A-Za-z0-9]+)?$ ]] || { sed -n '2,10s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 source tools/macos/common.sh
 need_toolchain
 
@@ -27,7 +28,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 new="$work/$name.app"
 ditto "$app" "$new"
-make_launcher "$new" "$version" "-DNAME=\"$name\"" "-DFOLDER=\"$folder\""
+make_launcher "$new" "$version" "-DNAME=\"$name\"" "-DFOLDER=\"$folder\"" -DHAS_ALL_TRACKS
 make_icon assets/trailbrake-test.svg "$new/Contents/Resources/Trailbrake.icns"
 plutil -replace CFBundleName -string "$name" "$new/Contents/Info.plist"
 plutil -replace CFBundleIdentifier -string "trailbrake-test-$(tr 'A-Z ' 'a-z-' <<< "$1")" "$new/Contents/Info.plist"

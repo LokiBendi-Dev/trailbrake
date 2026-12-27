@@ -10,7 +10,7 @@ pub const COMMON: usize = 0;
 
 pub struct Cars {
     paths: Vec<String>,
-    /// Whether the track has a practised line for it, so that the computer's drivers can drive it.
+    /// Whether the present track has a practised line for it, so that the computer's drivers can drive it.
     are_practised: Vec<bool>,
     /// Of `--car`.
     given: Option<usize>,
@@ -19,19 +19,19 @@ pub struct Cars {
 }
 
 impl Cars {
-    /// `folder` is the content's for cars. `is_practised` says whether the track has a line for the car with this path.
-    pub fn new(
-        folder: &str,
-        given: Option<String>,
-        compared: Vec<String>,
-        is_practised: impl Fn(&str) -> bool,
-    ) -> Cars {
+    /// `folder` is the content's for cars.
+    pub fn new(folder: &str, given: Option<String>, compared: Vec<String>) -> Cars {
         let paths = CARS.iter().map(|car| format!("{folder}/{}.car", car.file)).collect();
         let mut cars = Cars { paths, are_practised: Vec::new(), given: None, compared: Vec::new() };
         cars.given = given.map(|path| cars.number_of(path));
         cars.compared = compared.into_iter().map(|path| cars.number_of(path)).collect();
-        cars.are_practised = cars.paths.iter().map(|path| is_practised(path)).collect();
+        cars.are_practised = vec![false; cars.paths.len()];
         cars
+    }
+
+    /// To another track. `is_practised` says whether it has a line for the car with this path.
+    pub fn go_to(&mut self, is_practised: impl Fn(&str) -> bool) {
+        self.are_practised = self.paths.iter().map(|path| is_practised(path)).collect();
     }
 
     /// A file that is there already doesn't get another number.
@@ -110,7 +110,9 @@ mod tests {
         let given = if given.is_empty() { None } else { Some(String::from(given)) };
         // The GT3 and one from elsewhere have a line.
         let is_practised = |path: &str| !path.contains("fast") && !path.contains("b.car");
-        Cars::new("content/cars", given, compared.iter().map(|path| String::from(*path)).collect(), is_practised)
+        let mut cars = Cars::new("content/cars", given, compared.iter().map(|path| String::from(*path)).collect());
+        cars.go_to(is_practised);
+        cars
     }
 
     #[test]
@@ -129,8 +131,10 @@ mod tests {
     #[test]
     fn the_opponents_have_a_car_that_they_have_practised_with() {
         let rivals = |lines: &'static [&str]| {
-            let is_practised = move |path: &str| lines.contains(&stem(path));
-            let cars = Cars::new("content/cars", Some(String::from("mine/own.car")), Vec::new(), is_practised);
+            let mut cars = Cars::new("content/cars", Some(String::from("mine/own.car")), Vec::new());
+            // The track before had lines for all.
+            cars.go_to(|_| true);
+            cars.go_to(|path| lines.contains(&stem(path)));
             [0, 1, 2].map(|number| cars.rivals_of(number))
         };
         assert!(rivals(&["roadster", "gt3"]) == [Some(0), Some(1), Some(0)]);

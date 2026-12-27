@@ -1,23 +1,24 @@
 //! The loop of the main thread, which owns the window. The car runs on the thread of `session`.
 
-use crate::files::{Built, stem, Making, NewCar, NewTrack};
-use crate::game::{new_tyres, Game};
-use crate::loading::{self, Loaded};
+use crate::files::{self, Built, LooksFrom, stem, Making, NewCar, NewTrack};
+use crate::game::{new_tyres, Game, Kept};
+use crate::loading::{self, Frames, Loaded};
 use crate::options::Options;
-use crate::painter::{graphics, Painted, Painter};
+use crate::painter::{graphics, Looks, Painted, Painter};
 use crate::recording::{self, Label, Recording};
 use crate::online::Wish;
 use crate::screens::{Pages, Shown};
 use crate::script::{Driver, Trick};
 use crate::servers::Servers;
 use crate::statistics::{Start, Statistics};
+use crate::tracks::COMMON;
 use crate::wheel::{Way, Wheel};
 use crate::worn::{first, Worn};
-use crate::{picture, say, sound};
+use crate::{car_or_common, complain, picture, say, sound};
 use input::Devices;
 use laps::{Laps, Road};
 use replay::{CarFile, TrackFile};
-use session::{Course, NewTyres, Reading, Session};
+use session::{Course, NewTyres, Reading, Session, Timing};
 use sim::Car;
 use std::sync::Arc;
 use settings::{Opened, Setting};
@@ -42,7 +43,7 @@ const SERVERS_MS: u64 = 500;
 /// Gives the statistics, or says what went wrong. `number` is the car's, as in `Cars`, and `began` is when the program
 /// did.
 pub fn play(
-    options: &Options,
+    options: &mut Options,
     number: usize,
     car: NewCar,
     track: Option<Making<Built>>,
@@ -75,9 +76,26 @@ pub fn play(
     }
 }
 
+/// What a game begins with: a car and a track. Another track gives another game in the same window.
+struct Round {
+    /// Of the car, as in `Cars`.
+    of_run: usize,
+    /// The one that the player has chosen last, as in `Game`.
+    base: usize,
+    own: Worn,
+    /// The hash of the car's file.
+    number: u64,
+    setups: Setups,
+    /// The graphics card has the car already, and the track too.
+    painter: Painter,
+    track: Option<NewTrack>,
+    /// For the player.
+    complaint: Option<String>,
+}
+
 fn driven(
     backend: &mut Backend,
-    options: &Options,
+    options: &mut Options,
     of_run: usize,
     car: NewCar,
     track: Option<Making<Built>>,
@@ -85,74 +103,120 @@ fn driven(
     opened: Opened,
     began: Instant,
 ) -> Result<String, String> {
-    backend.set_graphics(opened.settings.present().graphics()).map_err(graphics)?;
+    let Opened { keeper, settings, complaint } = opened;
+    backend.set_graphics(settings.present().graphics()).map_err(graphics)?;
     let NewCar { car, number, file, text, info, shapes } = car;
     // It asks which setup the last game had, and that answer comes while the track is loading.
-    let mut setups = Setups::new(options.garage.stem(of_run), &text, &store)?;
-    let mut servers = Servers::new(&store);
-    // Until somebody uses it. A pointer that stays is no reason not to drive.
-    let _ = backend.set_mouse(MouseMode::Hidden);
+    let setups = Setups::new(options.garage.stem(of_run), &text, &store)?;
+    let servers = Servers::new(&store);
     let mut statistics = Statistics::new(Start::at(began.elapsed().as_secs_f64()));
-    let mut painter = Painter::new(backend, &info, shapes)?;
-    let mut track_for_script = None;
-    let mut road = None;
-    let mut is_fullscreen = None;
+    let painter = Painter::new(backend, &info, shapes)?;
     let mut devices = Devices::new();
     let wheel = Wheel::new(backend, &store, &options.name);
-    // The driver begins when ready, on the start screen.
-    let waits = options.script.is_none() && !options.go;
-    let track_name = String::from(options.track.as_ref().map_or("plane", |path| stem(path)));
-    let mut label = Label { track: TrackFile::none(), track_name: track_name.clone(), program: options.name.clone() };
-    let own = Worn { car, file, info };
-    let new_tyres = new_tyres(opened.settings.present());
-    let (session, writer, info) = match track {
-        Some(making) => {
-            // The backend tells of each gamepad once, and that is now.
-            let loaded = loading::load(backend, &mut devices, making)?;
-            let Some(Loaded { track, scenery, woods, outline, vertices, longest_frame, last_fullscreen }) = loaded else {
-                return Ok(String::from("closed while loading"));
-            };
-            is_fullscreen = last_fullscreen;
-            statistics.loaded(scenery.len(), vertices, longest_frame);
-            let NewTrack { track, number, file: track_file, .. } = track;
-            road = Some(Road { name: track_name.clone(), number, length: track.info().length });
-            label.track = track_file;
-            painter.show_track(track.clone(), scenery, woods, outline);
-            if options.script.is_some() {
-                track_for_script = Some(track.clone());
-            }
-            let (tape, writer) = recording::start(&options.recordings, label.clone());
-            let Worn { car, file, info } = first(own, &mut setups, &store);
-            // A race takes its place before the first tick.
-            let waits = waits || options.race.is_some() || options.join.is_some();
-            (first_session(options, car, file, new_tyres, track, tape, wheel.way(), waits), writer, info)
-        }
-        None => {
-            let (tape, writer) = recording::start(&options.recordings, label.clone());
-            let Worn { car, file, info } = first(own, &mut setups, &store);
-            (first_session(options, car, file, new_tyres, Plane::FLAT, tape, wheel.way(), waits), writer, info)
-        }
-    };
-    let Some(session) = session else {
-        return Err(String::from("the car isn't valid"));
-    };
-    let mut script = options.script.map(|script| Driver::new(script, track_for_script));
-    let mut pages = Pages::new(painter.letters(), &devices);
-    let own = laps::Car {
-        name: String::from(options.garage.stem(of_run)),
-        number,
-        info: info.clone(),
-        setup: setups.dressed().setup,
-    };
-    let laps = Laps::new(road, Arc::new(own), sim::PHYSICS, &options.name);
+    let mut kept = Kept { store, keeper, settings, servers, wheel };
+    let mut round = Round { of_run, base: of_run, own: Worn { car, file, info }, number, setups, painter, track: None, complaint };
+    let mut looks = None;
+    let mut frames = Frames::new();
+    if let Some(making) = track {
+        // The backend tells of each gamepad once, and that is now.
+        let loaded = match frames.wait(backend, &mut devices, making)? {
+            Some(built) => loading::load(backend, &mut devices, &mut frames, built, None, None)?,
+            None => None,
+        };
+        let Some(loaded) = loaded else {
+            return Ok(String::from("closed while loading"));
+        };
+        statistics.loaded(loaded.scenery.len(), loaded.vertices, frames.longest);
+        looks = Some(loaded.looks.clone());
+        round.take_track(loaded);
+    }
+    let mut script = options.script.map(|script| {
+        Driver::new(script, round.track.as_ref().map(|track| track.track.clone()))
+    });
+    let mut pages = Pages::new(round.painter.letters(), &devices);
     if options.join.is_some() {
-        servers.wait(&store, Duration::from_millis(SERVERS_MS));
+        kept.servers.wait(&kept.store, Duration::from_millis(SERVERS_MS));
     }
-    let mut game = Game::new(options, of_run, session, label, painter, info, laps, writer, store, opened, setups, servers, wheel);
-    if let Some(is_fullscreen) = is_fullscreen {
-        game.notice_fullscreen(is_fullscreen);
+    let mut timing = Timing::NONE;
+    let mut paths = Vec::new();
+    let mut count = 0;
+    let body = loop {
+        let is_first = count == 0;
+        // The driver begins when ready, on the start screen.
+        let waits = !is_first || options.script.is_none() && !options.go;
+        // A race takes its place before the first tick.
+        let is_paused = waits || round.track.is_some() && (options.race.is_some() || options.join.is_some());
+        // Until somebody uses it, as every game expects. A pointer that stays is no reason not to drive.
+        let _ = backend.set_mouse(MouseMode::Hidden);
+        // A drive that the player has asked for doesn't begin on a track or in a car that they haven't chosen.
+        if !is_first && round.complaint.is_some() {
+            pages.forget_drive();
+        }
+        let mut game = new_game(options, round, kept, is_paused)?;
+        if let Some(is_fullscreen) = frames.fullscreen {
+            game.notice_fullscreen(is_fullscreen);
+        }
+        game.learn_names(backend, &devices, true);
+        if is_first {
+            begin(&mut game, &mut pages, waits)?;
+        }
+        let mut run = Run {
+            game: &mut game,
+            pages: &mut pages,
+            devices: &mut devices,
+            statistics: &mut statistics,
+            frames: &mut count,
+        };
+        let mut outcome = run.go(backend, &mut script, began);
+        if let (Ok(Over::End), Some(path)) = (&outcome, &options.picture) {
+            outcome = run.take_picture(backend, path).map(|()| Over::End);
+        }
+        // Also after a failure, which mustn't cost what the player has just set.
+        let body = format!("\nbody: {}, {} meshes of cars", game.painter.body().name(), game.painter.car_meshes());
+        pages.leave_track(&game);
+        let left = game.leave();
+        kept = left.kept;
+        timing = timing.and(left.timing);
+        paths.extend(left.paths);
+        let next = match (outcome, &looks) {
+            (Ok(Over::Track(number, built)), Some(looks)) => {
+                frames = Frames::new();
+                let devices = &mut devices;
+                Next { backend, options, devices, kept: &mut kept, frames: &mut frames, looks }
+                    .round(left.painter, (left.car, left.base), number, built)
+            }
+            (outcome, _) => outcome.map(|_| None),
+        };
+        match next {
+            Ok(Some(next)) => round = next,
+            Ok(None) => {
+                kept.finish();
+                break body;
+            }
+            Err(message) => {
+                kept.finish();
+                return Err(message);
+            }
+        }
+        statistics.change_session();
+        for event in &frames.events {
+            pages.watch(event);
+        }
+    };
+    let mut report = statistics.report(&backend.stats().map_err(graphics)?, &timing);
+    report.push_str(&body);
+    for path in &paths {
+        report.push_str(&format!("\nrecording: {path}"));
     }
-    game.learn_names(backend, &devices, true);
+    if paths.is_empty() {
+        report.push_str("\nrecording: none");
+    }
+    Ok(report)
+}
+
+/// What the command line asks for to begin with.
+fn begin(game: &mut Game, pages: &mut Pages, waits: bool) -> Result<(), String> {
+    let options = game.options;
     if let Some(address) = options.join.clone() {
         let name = options.player.clone().unwrap_or(game.servers.player());
         let casts = options.broadcast.then(|| options.code.clone().unwrap_or_default());
@@ -165,24 +229,105 @@ fn driven(
     } else if options.race.is_some() && !options.watch && !game.prepare_race() {
         return Err(String::from("there can't be a race"));
     }
-    let mut run = Run { game: &mut game, pages: &mut pages, devices: &mut devices, statistics: &mut statistics };
-    let mut outcome = run.go(backend, &mut script, began);
-    if let (Ok(()), Some(path)) = (&outcome, &options.picture) {
-        outcome = run.take_picture(backend, path);
+    Ok(())
+}
+
+impl Round {
+    fn take_track(&mut self, loaded: Loaded) {
+        let Loaded { track, scenery, woods, outline, .. } = loaded;
+        self.painter.show_track(track.track.clone(), scenery, woods, outline);
+        self.track = Some(track);
     }
-    // Also after a failure, which mustn't cost what the player has just set.
-    let body = format!("\nbody: {}, {} meshes of cars", game.painter.body().name(), game.painter.car_meshes());
-    let (timing, paths) = game.end();
-    outcome?;
-    let mut report = statistics.report(&backend.stats().map_err(graphics)?, &timing);
-    report.push_str(&body);
-    for path in &paths {
-        report.push_str(&format!("\nrecording: {path}"));
+}
+
+fn new_game<'a>(options: &'a Options, round: Round, kept: Kept, is_paused: bool) -> Result<Game<'a>, String> {
+    let Round { of_run, base, own, number, mut setups, painter, track, complaint } = round;
+    let track_name = String::from(options.track.as_ref().map_or("plane", |path| stem(path)));
+    let mut label = Label { track: TrackFile::none(), track_name: track_name.clone(), program: options.name.clone() };
+    let mut road = None;
+    if let Some(track) = &track {
+        road = Some(Road { name: track_name, number: track.number, length: track.track.info().length });
+        label.track = track.file.clone();
     }
-    if paths.is_empty() {
-        report.push_str("\nrecording: none");
+    let new_tyres = new_tyres(kept.settings.present());
+    let way = kept.wheel.way();
+    let (tape, writer) = recording::start(&options.recordings, label.clone());
+    let Worn { car, file, info } = first(own, &mut setups, &kept.store);
+    let session = match track {
+        Some(track) => first_session(options, car, file, new_tyres, track.track, tape, way, is_paused),
+        None => first_session(options, car, file, new_tyres, Plane::FLAT, tape, way, is_paused),
+    };
+    let Some(session) = session else {
+        return Err(String::from("the car isn't valid"));
+    };
+    let own = laps::Car {
+        name: String::from(options.garage.stem(of_run)),
+        number,
+        info: info.clone(),
+        setup: setups.dressed().setup,
+    };
+    let laps = Laps::new(road, Arc::new(own), sim::PHYSICS, &options.name);
+    Ok(Game::new(options, (of_run, base), session, label, painter, info, laps, writer, setups, kept, complaint))
+}
+
+/// The way from one track to the next.
+struct Next<'n> {
+    backend: &'n mut Backend,
+    options: &'n mut Options,
+    devices: &'n mut Devices,
+    kept: &'n mut Kept,
+    frames: &'n mut Frames,
+    looks: &'n Looks,
+}
+
+impl Next<'_> {
+    /// The same car, with the one that the player chose last, on the track with this number, or on the one before if the graphics card doesn't take it. `None` if the
+    /// window was closed.
+    fn round(mut self, painter: Painter, cars: (usize, usize), number: usize, built: Built) -> Result<Option<Round>, String> {
+        let before = self.options.track_number().unwrap_or(COMMON);
+        let common = painter.give_back(self.backend)?;
+        let mut complaint = None;
+        self.options.set_track(number);
+        let failing = self.options.failing_track;
+        let loaded = match self.load(built, failing) {
+            Ok(loaded) => loaded,
+            Err(message) => {
+                let tracks = &self.options.tracks;
+                complain(&message);
+                complaint = Some(format!("{} can't be shown, so this is {}", tracks.name(number), tracks.name(before)));
+                let looks = LooksFrom::Card { has_woods: self.looks.has_woods() };
+                let making = files::start_track(tracks.path(before), looks);
+                self.options.set_track(before);
+                match self.frames.wait(self.backend, self.devices, making)? {
+                    Some(built) => self.load(built?, None)?,
+                    None => None,
+                }
+            }
+        };
+        let Some(loaded) = loaded else {
+            return Ok(None);
+        };
+        if complaint.is_none() {
+            self.options.tracks.remember(number, &mut self.kept.settings);
+        }
+        say(&format!("track: {}, {} meshes", self.options.track.as_deref().map_or("", stem), loaded.scenery.len()));
+        let (of_run, car, other) = car_or_common(self.options, cars.0, &mut self.kept.settings, true)?;
+        let NewCar { car, number, file, text, info, shapes } = car;
+        let setups = Setups::new(self.options.garage.stem(of_run), &text, &self.kept.store)?;
+        let painter = Painter::with(self.backend, common, &info, shapes)?;
+        let own = Worn { car, file, info };
+        let complaint = complaint.or(other);
+        let base = if of_run == cars.0 { cars.1 } else { of_run };
+        // What the mouse did under the bar steers nothing.
+        self.devices.centre_mouse();
+        let mut round = Round { of_run, base, own, number, setups, painter, track: None, complaint };
+        round.take_track(loaded);
+        Ok(Some(round))
     }
-    Ok(report)
+
+    fn load(&mut self, built: Built, failing: Option<u64>) -> Result<Option<Loaded>, String> {
+        loading::load(self.backend, self.devices, self.frames, built, Some(self.looks.clone()), failing)
+    }
 }
 
 /// `None` if the car isn't valid.
@@ -209,11 +354,20 @@ struct Run<'r, 'o> {
     pages: &'r mut Pages,
     devices: &'r mut Devices,
     statistics: &'r mut Statistics,
+    /// How many there have been since the program began.
+    frames: &'r mut u64,
+}
+
+/// Why a game ends.
+enum Over {
+    End,
+    /// The player has chosen another track, by its number in `Tracks`.
+    Track(usize, Built),
 }
 
 impl Run<'_, '_> {
     /// Until the game is to end.
-    fn go(&mut self, backend: &mut Backend, script: &mut Option<Driver>, began: Instant) -> Result<(), String> {
+    fn go(&mut self, backend: &mut Backend, script: &mut Option<Driver>, began: Instant) -> Result<Over, String> {
         let options = self.game.options;
         let fast_frame = FAST_FRAME as f64 * 1e-6;
         let start = Instant::now();
@@ -221,13 +375,12 @@ impl Run<'_, '_> {
         let mut frame_time = 0.0;
         let mut was_shown = false;
         let mut film = None;
-        let mut frames = 0;
         let mut stalls = 0;
         let mut commands = Vec::new();
         let mut tricks = Vec::new();
         // Only a script does this. Otherwise the car waits while a page is open.
         let mut is_held = false;
-        while options.frames.is_none_or(|most| frames < most) {
+        while options.frames.is_none_or(|most| *self.frames < most) {
             commands.clear();
             tricks.clear();
             // First of all, so that the picture shows what the driver does now and not a frame ago.
@@ -248,7 +401,7 @@ impl Run<'_, '_> {
             let mut raw = self.devices.raw();
             if let Some(driver) = script {
                 let reading = self.game.read();
-                let seconds = if options.is_fast { frames as f64 * fast_frame } else { start.elapsed().as_secs_f64() };
+                let seconds = if options.is_fast { *self.frames as f64 * fast_frame } else { start.elapsed().as_secs_f64() };
                 raw = driver.next(seconds, &reading.latest, &self.game.info, &mut tricks);
                 self.game.settings.suppose(Setting::Automatic, if raw.is_automatic { 1.0 } else { 0.0 });
                 for trick in &tricks {
@@ -267,6 +420,13 @@ impl Run<'_, '_> {
                 self.game.session.provoke_fault();
             }
             self.game.go_on_with_reload(backend)?;
+            if self.pages.is_at_start() {
+                match self.game.take_track() {
+                    Some((number, Some(built))) => return Ok(Over::Track(number, built)),
+                    Some((_, None)) => self.pages.forget_drive(),
+                    None => {}
+                }
+            }
 
             let reading = self.game.read();
             if self.game.see_wheel(backend, self.devices, &reading) {
@@ -326,14 +486,14 @@ impl Run<'_, '_> {
             if is_shown && was_shown {
                 self.statistics.shown(real_time, read_at.elapsed().as_secs_f64());
             }
-            if frames == 0 {
+            if *self.frames == 0 {
                 self.statistics.first_frame(began.elapsed().as_secs_f64());
             }
             if !is_shown {
                 thread::sleep(Duration::from_millis(HIDDEN_PAUSE_MS));
             }
             was_shown = is_shown;
-            frames += 1;
+            *self.frames += 1;
 
             if options.stall_ms > 0 && start.elapsed().as_secs() > stalls {
                 stalls += 1;
@@ -344,7 +504,7 @@ impl Run<'_, '_> {
                 thread::sleep(Duration::from_secs_f64(rest));
             }
         }
-        Ok(())
+        Ok(Over::End)
     }
 
     /// Each event goes to what is open at its time. False if the game is to end.

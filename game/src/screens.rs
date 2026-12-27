@@ -316,6 +316,24 @@ impl Pages {
         self.stack.first().is_some_and(|open| matches!(open.screen, Screen::Start(_)))
     }
 
+    /// Whether it is open with no other page above it.
+    pub fn is_at_start(&self) -> bool {
+        self.stack.last().is_some_and(|open| matches!(open.screen, Screen::Start(_)))
+    }
+
+    /// Another track takes the place of the present one, while the start screen stays. What is held down doesn't repeat then.
+    pub fn leave_track(&mut self, game: &Game) {
+        if let Some(open) = self.stack.last() {
+            self.menu.handle(&Event::Focus(false), &open.screen.page(game), &mut Vec::new());
+        }
+        (self.seen_fault, self.has_seen_results, self.is_waiting) = (None, false, false);
+    }
+
+    /// Something that happened while there was no page to see.
+    pub fn watch(&mut self, event: &Event) {
+        self.menu.watch(event);
+    }
+
     /// Whether the steering wheel's page is open, and not only below another one.
     pub fn has_wheel_page(&self) -> bool {
         self.stack.last().is_some_and(|open| matches!(open.screen, Screen::Wheel))
@@ -531,6 +549,13 @@ impl Pages {
                 self.menu.open(self.stack.last().and_then(|open| open.focus));
             }
             Step::Open(screen) => self.open(screen),
+            Step::Drive(None) if self.is_too_early(game) => {
+                self.stack.truncate(1);
+                if let Some(Open { screen: Screen::Start(start), .. }) = self.stack.first_mut() {
+                    start.put_off_drive();
+                }
+                self.menu.open(self.stack.first().and_then(|open| open.focus));
+            }
             Step::Drive(command) => {
                 self.stack.clear();
                 commands.extend(command);
@@ -543,6 +568,20 @@ impl Pages {
             Step::Quit => return false,
         }
         true
+    }
+
+    /// Whether a page of settings above the start screen asks for a drive, while the car or the track is on its way.
+    fn is_too_early(&self, game: &Game) -> bool {
+        let is_above = self.has_start_screen()
+            && self.stack.last().is_some_and(|open| matches!(open.screen, Screen::Settings(_) | Screen::Graphics | Screen::Wheel));
+        is_above && game.is_changing()
+    }
+
+    /// What the player had chosen before a drive didn't come.
+    pub fn forget_drive(&mut self) {
+        if let Some(Open { screen: Screen::Start(start), .. }) = self.stack.first_mut() {
+            start.forget();
+        }
     }
 
     /// Another drive in place of the session's, if the open page has one.
