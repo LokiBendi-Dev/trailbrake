@@ -246,3 +246,29 @@ fn any_orders_are_fine() {
         }
     }
 }
+
+/// A race that begins at speed goes on as the one from which the cars were taken: the same laps, sectors and states.
+#[test]
+fn a_race_can_begin_at_speed() {
+    let race = race(2, 1);
+    for places in [[100.0, 350.0], [630.0, 1000.0], [1900.0, 1300.0]] {
+        let mut driven = started(&race);
+        for (place, at) in places.iter().enumerate() {
+            put(&race, &mut driven, place, *at, 30.0);
+        }
+        let cars: Vec<(State, f64)> = driven.states.iter().cloned().zip(places).collect();
+        let mut begun = race.begin_moving(&cars);
+        assert!(begun.phase() == Phase::Racing && begun.time() == 0);
+        assert!(fates(&begun) == [Fate::Racing; 2]);
+        // They roll some 25 m, and one of them over the start of a sector meanwhile.
+        for _ in 0..1000 {
+            race.step(&mut driven, &[]);
+            race.step(&mut begun, &[]);
+        }
+        for (one, other) in begun.runners().iter().zip(driven.runners()) {
+            assert!(one.progress() == other.progress());
+            assert!(one.snapshot().body.position == other.snapshot().body.position);
+        }
+        assert!(begun.order() == driven.order());
+    }
+}

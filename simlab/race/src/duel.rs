@@ -42,7 +42,11 @@ const MARGIN: f64 = 0.38;
 const LEAVES: f64 = 0.3;
 /// It covers a bend if somebody is less than so many m behind, while the brakes are so many m away.
 const COVERS_FROM: f64 = 45.0;
-const COVERS_AT: (f64, f64) = (60.0, 160.0);
+const COVERS_AT: (f64, f64) = (150.0, 300.0);
+/// It moves over with so many m/s² at most, and what it plans for the end of the lap ahead goes back to what was
+/// there within so many m.
+const ACROSS: f64 = 5.0;
+const BACK: f64 = 400.0;
 /// A big stop takes this share of the speed.
 const BIG: f64 = 0.35;
 
@@ -171,7 +175,8 @@ impl<'a> Person<'a> {
             return;
         }
         self.keeps = wanted;
-        let from = self.beside[near];
+        // It moves over from the way it was on, which it also keeps to just behind it: a step there would be a bend.
+        let before = self.beside.clone();
         for k in 0..count {
             let i = (near + k) % count;
             let line = self.line.marks[i].offset;
@@ -187,8 +192,10 @@ impl<'a> Person<'a> {
                 Keeps::Inside(stop) if self.stops[stop].side > 0.0 => left,
                 Keeps::Inside(_) => right,
             };
-            let share = clamp(k as f64 * spacing / (1.8 * speed).max(20.0), 0.0, 1.0);
-            self.beside[i] = blend(from, there - line, share * share * (3.0 - 2.0 * share));
+            let seconds = (6.0 * (there - line - before[i]).abs() / ACROSS).sqrt().max(1.0);
+            let begun = k as f64 * spacing / (seconds * speed).max(20.0);
+            let share = clamp(begun.min((count - k) as f64 * spacing / BACK), 0.0, 1.0);
+            self.beside[i] = blend(before[i], there - line, share * share * (3.0 - 2.0 * share));
         }
         self.plan = self.circuit.plan_beside(self.share, &self.beside);
     }
