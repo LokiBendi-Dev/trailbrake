@@ -173,11 +173,9 @@ fn the_land_ends_at_the_shores() {
     let kinds = [Material::Grass, Material::Paving, Material::Gravel];
     let (mut most, mut least) = (f64::NEG_INFINITY, f64::INFINITY);
     for piece in super::pieces(&track, &scene) {
-        if piece.radius > 15_000.0 {
-            continue;
-        }
         for vertex in &piece.shape.vertices {
-            if kinds.iter().any(|&kind| kind as u32 == vertex.surface & 255) {
+            // The woods and hills at the horizon stand upright, and some of them on the far side of the sea.
+            if vertex.normal().z > 0.5 && kinds.iter().any(|&kind| kind as u32 == vertex.surface & 255) {
                 let place = piece.origin + vec3(vertex.position[0] as f64, vertex.position[1] as f64, 0.0);
                 let inland = sea::inland(&scene.shores, place.x, place.y);
                 least = least.min(inland);
@@ -192,7 +190,7 @@ fn the_land_ends_at_the_shores() {
 #[test]
 fn houses_stand_clear_of_roads_and_the_sea() {
     let track = parse_track(include_str!("moewenkai.track")).unwrap();
-    let scene = read_scene(include_str!("moewenkai.scene"), track.info().length).unwrap();
+    let mut scene = read_scene(include_str!("moewenkai.scene"), track.info().length).unwrap();
     let mut pieces = Vec::new();
     town::houses(&track.parts(), &scene, &mut pieces);
     harbour::lamps(&track.parts(), &scene, &mut pieces);
@@ -209,6 +207,16 @@ fn houses_stand_clear_of_roads_and_the_sea() {
         }
     }
     assert!(count > 200_000);
+    // Without room for it, a landmark or the cathedral would be left out, and nobody told.
+    for landmark in std::mem::take(&mut scene.landmarks) {
+        scene.landmarks = vec![landmark];
+        let mut built = Vec::new();
+        harbour::landmarks(&track.parts(), &scene, &mut built);
+        assert!(!built.is_empty());
+    }
+    let mut chapels = Vec::new();
+    country::chapels(&track.parts(), &scene, &mut chapels);
+    assert!(chapels.len() >= scene.chapels.len());
 }
 
 #[test]

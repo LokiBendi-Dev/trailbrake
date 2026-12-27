@@ -71,8 +71,10 @@ columns = from, to, side, offset, depth, floors, style
 700, 868, 1, 4.5, 11, 3, 1
 700, 850, 1, 28, 11, 3, 1
 915, 965, -1, 4.5, 11, 3, 1
-872, 1460, 1, 5, 12, 3, 1
-940, 1450, 1, 30, 12, 3, 1
+872, 1066, 1, 5, 12, 3, 1
+1114, 1460, 1, 5, 12, 3, 1
+940, 1058, 1, 30, 12, 3, 1
+1122, 1450, 1, 30, 12, 3, 1
 1135, 1440, -1, 4.5, 11, 3, 1
 1160, 1380, -1, 27, 11, 2, 1
 1452, 1512, 1, 5, 12, 3, 1
@@ -153,20 +155,21 @@ columns = from, to, side, step
 3300, 110, 1, 40
 
 [trees]
-# In the gardens behind the houses, and beyond the town
+# In the gardens behind the houses, on the square inside Domplatz, and beyond the town
 columns = from, to, side, offset, depth, density
 240, 640, -1, 50, 160, 0.002
 240, 680, 1, 50, 120, 0.003
 700, 1450, 1, 60, 130, 0.004
+1045, 1115, -1, 16, 34, 0.012
 1880, 2200, -1, 60, 170, 0.002
 3110, 90, -1, 72, 130, 0.002
 1100, 1400, -1, 24, 40, 0.004
 1880, 2200, 1, 70, 90, 0.003
 
 [chapels]
-# The cathedral on its square
+# The cathedral, straight ahead of who comes down from Rosentor
 columns = at, side, offset, turn, size
-1092, -1, 50, 100, 2.7
+1090, 1, 31, 257, 2.7
 
 [ground]
 # How far from the centreline the ground is paved instead of grown over.
