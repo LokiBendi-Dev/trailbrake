@@ -72,7 +72,7 @@ def mouth(add):
     strap = [(2.225, -0.33, 0.200), (2.300, -0.33, 0.196), (2.325, -0.33, 0.180), (2.300, -0.33, 0.166), (2.225, -0.33, 0.172)]
     add("body", "belt", bar(strap, 0.0065, 6), False)
     # Behind the corner openings are ducts for the brakes.
-    add("body", "dark plastic", loft([ring((x, y, z), (0, 0.055, 0), (0, 0, 0.055), 2, 14) for x, y, z in ((2.02, 0.66, 0.285), (1.93, 0.64, 0.285))]))
+    add("body", "dark plastic", loft([ring((x, y, z), (0, 0.055, 0), (0, 0, 0.055), 2, 14) for x, y, z in ((2.03, 0.66, 0.285), (1.93, 0.64, 0.285))]))
 
 
 # Each lens as its place on the lamp's plane and its radius, and the line of light.
@@ -237,7 +237,7 @@ def mirrors(add, ground, place=(0.500, 0.950, 0.934)):
 
 
 def small(add, ground, house):
-    """A strip where the roof meets the body, pins that hold bonnet and boot, a wiper, an aerial, and two caps for fuel."""
+    """A strip where the roof meets the body, pins that hold bonnet and boot, an aerial, and two caps for fuel."""
     add("body", "dark plastic", joined([bar(line, 0.0065, 4) for line in foot(house, ground)]), False)
     for x, y in ((1.035, 0.545), (2.02, 0.300), (-1.945, 0.500), (-2.225, 0.460)):
         place, out = ground.facing(x, y)
@@ -245,11 +245,6 @@ def small(add, ground, house):
         add("body", "steel", aimed(dome(0.0092, 0.0075, 12, 3), place, out))
         way = unit(np.cross(out, (0, 1, 0)))
         add("body", "steel", bar([place + 0.0045 * out - 0.017 * way, place + 0.0045 * out + 0.017 * way], 0.0018, 5))
-    # One arm, which rests at the lower edge of the windscreen.
-    on = lambda x, y, high: house.facing(x, y)[0] + high * house.facing(x, y)[1]
-    line = [(0.877, -0.06), (0.827, 0.10), (0.787, 0.27), (0.717, 0.44)]
-    add("body", "dark plastic", bar([on(x, y, 0.016) for x, y in line], [0.0060, 0.0055, 0.0045, 0.0035], 6, ), False)
-    add("body", "dark plastic", loft([ring(on(x, y, 0.0085), (0.0030, 0.0010, 0), (0, 0, 0.0085), 3, 6) for x, y in ((0.847, 0.02), (0.807, 0.18), (0.767, 0.32), (0.697, 0.47))]), False)
     place, out = house.facing(-0.62, 0.0)
     fin = [(-0.555, place[2] + 0.002), (-0.640, place[2] + 0.050), (-0.668, place[2] + 0.050), (-0.675, place[2] - 0.010), (-0.555, place[2] - 0.004)]
     add("body", "dark plastic", upright(fin, 0.0, 0.0045), False)
@@ -261,10 +256,10 @@ def small(add, ground, house):
     add("body", "dark plastic", skin if np.sum(skin.normals * (skin.points - middle)) > 0 else skin.flipped(), False)
     inner = [ring((x - by, 0, house.height(x, 0) + 0.007), (0, half, 0), (0, 0, high), 3, 16) for by, half, high in ((0.0, 0.085, 0.020), (0.0, 0.079, 0.015), (0.05, 0.070, 0.012), (0.05, 0.0, 0.0))]
     add("body", "dark plastic", facing(grid(inner, closed=True), (1, 0, 0)), False)
-    place, out = ground.facing(-1.42, 0.800)
+    # The rims go down into the fender, which curves away below them.
     for along in (-0.062, 0.062):
         at = ground.facing(-1.42 + along, 0.800)
-        add("body", "alloy", aimed(lathe([(0.0470, 0.0), (0.0470, 0.0055), (0.0450, 0.0070), (0.0360, 0.0070), (0.0350, 0.0045)], 30, 40), at[0] - 0.0035 * at[1], at[1]), False)
+        add("body", "alloy", aimed(lathe([(0.0470, -0.0080), (0.0470, 0.0055), (0.0450, 0.0070), (0.0360, 0.0070), (0.0350, 0.0045)], 30, 40), at[0] - 0.0035 * at[1], at[1]), False)
         add("body", "steel", aimed(lathe([(0.0350, 0.0050), (0.0310, 0.0040), (0.0140, 0.0040), (0.0140, 0.0085), (0.0, 0.0085)], 26, 30), at[0] - 0.0035 * at[1], at[1]), False)
 
 

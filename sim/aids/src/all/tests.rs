@@ -19,6 +19,8 @@ const BUILD: Build = Build {
     is_front_driven: false,
     brake_torque: [1600.0, 700.0],
     mass: 1000.0,
+    // The accelerometer shows 2% too much.
+    dive: 0.002_039,
     drag: 0.4,
     turning_grip: (9.4, 0.0002),
 };
@@ -338,6 +340,47 @@ fn it_learns_the_slope_from_rolling_wheels() {
     assert!(near(climb(12.0, 4000).slope, 2.5, 1e-9) && near(climb(-12.0, 4000).slope, -2.5, 1e-9));
 }
 
+/// While a car brakes, the control unit's speed gets some way off. A foot that comes off the pedal for a moment shows by how
+/// much, and that is no slope: with one of 14 degrees that isn't there, ABS let go of the brakes for a second and more.
+#[test]
+fn a_short_lift_is_no_slope() {
+    let mut state = initial();
+    run(&mut state, Aids::NONE, &rolling(60.0), 1000);
+    let mut speed = 60.0;
+    for i in 0..1950 {
+        let is_lifted = i >= 1800;
+        let slowing = if is_lifted { 0.5 } else { 10.0 };
+        speed -= slowing * DT;
+        // It shows 2% too much, as this car dives.
+        state.push_forward = -1.02 * slowing;
+        // The wheels of a braked car slip, which pulls the speed down.
+        let sensors = if is_lifted { rolling(speed) } else { Sensors { brake: 0.7, ..rolling(0.96 * speed) } };
+        if i == 1800 {
+            assert!(state.forward < speed - 0.9);
+            // ABS may have let go of the front brakes already, as after a hump. That doesn't count for the foot.
+            state.freed = [1.0; 2];
+        }
+        run(&mut state, Aids::NONE, &sensors, 1);
+    }
+    assert!(near(state.forward, speed, 0.2) && state.slope.abs() < 0.05, "{} {}", state.forward - speed, state.slope);
+}
+
+/// Each car dives by its own springs. A stiff one shows less of gravity.
+#[test]
+fn it_knows_how_far_the_car_dives() {
+    for dive in [0.0, 0.001, 0.004] {
+        let build = Build { dive, ..BUILD };
+        let mut state = initial();
+        step(&PARAMS, &build, &mut state, Aids::NONE, &rolling(60.0), DT);
+        // It slows down with 20 m/s^2, and all wheels are locked, so that they say nothing.
+        state.push_forward = -20.0 * (1.0 + dive * tb_types::GRAVITY);
+        for _ in 0..1000 {
+            step(&PARAMS, &build, &mut state, Aids::NONE, &Sensors { wheel_spin: [0.0; 4], brake: 1.0, ..rolling(0.0) }, DT);
+        }
+        assert!(near(state.forward, 40.0, 0.2), "{dive} {}", state.forward);
+    }
+}
+
 /// Once ABS has let go of a wheel, that shows how far the speed has gone wrong, and the slope that did it.
 #[test]
 fn a_freed_wheel_puts_the_speed_and_the_slope_right() {
@@ -358,6 +401,30 @@ fn a_freed_wheel_puts_the_speed_and_the_slope_right() {
         run(&mut state, Aids::NONE, &sensors, 1);
     }
     assert!(near(state.forward, speed, 0.2) && near(state.slope, 1.0, 0.2));
+}
+
+/// In a hard turn, ABS holds the inner front wheel with next to no brake, and it slips all the same. That is no slope.
+#[test]
+fn a_light_wheel_in_a_turn_tells_nothing() {
+    for (push_left, is_told) in [(9.0, false), (-9.0, false), (0.0, true)] {
+        let mut state = initial();
+        run(&mut state, Aids::NONE, &rolling(20.0), 1);
+        let mut speed = 20.0;
+        // The left one is the inner one in a turn to the left, which pushes the car to the left.
+        let inner = if push_left < 0.0 { 1 } else { 0 };
+        for _ in 0..400 {
+            speed -= 6.0 * DT;
+            (state.push_forward, state.push_left) = (-6.0 * (1.0 + BUILD.dive * tb_types::GRAVITY), push_left);
+            state.caps.brakes = [0.5; 4];
+            state.caps.brakes[inner] = 0.04;
+            let mut sensors = Sensors { brake: 1.0, ..rolling(0.8 * speed) };
+            sensors.wheel_spin[inner] = 0.87 * speed / 0.3;
+            // Its gyroscope shows the turn, or the car would seem to slide aside.
+            sensors.yaw_rate = push_left / speed;
+            run(&mut state, Aids::NONE, &sensors, 1);
+        }
+        assert!((state.slope.abs() > 0.5) == is_told, "{push_left} {} {}", state.slope, state.forward - speed);
+    }
 }
 
 /// The light tail of a front-driven car jumps while ABS has let go of its brakes. Its wheels left the road with 15% of slip.

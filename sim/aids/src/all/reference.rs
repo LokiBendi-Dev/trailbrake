@@ -10,12 +10,12 @@
 
 use super::{firmness, is_right_outer, AidsState, Build, Sensors};
 use math::{clamp, divide_or};
+use tb_types::GRAVITY;
 
 /// In m/s^2. A wall pushes harder, but wheels don't, not even with a racing car's downforce.
 const MOST_PUSH: f64 = 40.0;
-/// The body dives when it brakes, so that its accelerometer shows some of gravity too.
-const DIVE: f64 = 0.98;
-/// How quickly the speed and the slope follow the wheels, in 1/s and 1/s^2.
+/// How quickly the speed and the slope follow the wheels, in 1/s and 1/s^2. The slope only does so once the foot has
+/// been off the brake for `SPINS_UP`: a braked speed is some way off, and that would pass for a steep slope.
 const FOLLOWS: f64 = 20.0;
 const LEARNS: f64 = 40.0;
 /// In m/s^2, about 14 degrees.
@@ -91,7 +91,8 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         state.forward = 0.25 * (seen[0] + seen[1] + seen[2] + seen[3]);
     }
 
-    let push = clamp(state.push_forward, -MOST_PUSH, MOST_PUSH) * DIVE - state.slope;
+    // The body dives when it brakes, so its accelerometer shows some of gravity too.
+    let push = divide_or(clamp(state.push_forward, -MOST_PUSH, MOST_PUSH), 1.0 + GRAVITY * build.dive, 0.0) - state.slope;
     let mut are_locked = true;
     for wheel in 0..4 {
         are_locked = are_locked && sensors.wheel_spin[wheel].abs() < 0.5;
@@ -108,8 +109,15 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         let is_open = sensors.brake.min(state.caps.brakes[free + wheel]) < 0.05;
         state.freed[wheel] = if is_open { state.freed[wheel] + dt } else { 0.0 };
     }
+    // In a turn, hardly any load is on the inner front wheel. It slips even with what counts as an open brake.
+    let light = if firmness(build, state) < 0.5 { None } else { Some(if is_right_outer(state) { 0 } else { 1 }) };
     let is_told = |wheel: usize| {
-        state.freed[wheel] > SPINS_UP && (!build.is_front_driven || rolls_on_road(build, state, sensors, free + wheel, push * way))
+        let is_rolling = if build.is_front_driven {
+            rolls_on_road(build, state, sensors, free + wheel, push * way)
+        } else {
+            light != Some(wheel)
+        };
+        state.freed[wheel] > SPINS_UP && is_rolling
     };
     let is_freed = is_told(0) || is_told(1);
     let is_braked = sensors.brake > 0.02;
@@ -134,6 +142,7 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
     } else {
         DOWN_BRAKED
     };
+    state.released = if is_braked { 0.0 } else { state.released + dt };
     state.blind = if is_braked { state.blind + dt } else { 0.0 };
     if is_braked && is_freed && way * error < 0.0 {
         // The wheel that ABS has let go of shows how far the speed was off, and so by how much the slope was since the
@@ -156,7 +165,7 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         state.stuck = 0.0;
         state.probing = PROBES;
     }
-    if !is_braked && error.abs() < 2.0 {
+    if state.released > SPINS_UP && error.abs() < 2.0 {
         state.slope = clamp(state.slope - LEARNS * error * dt, -MOST_SLOPE, MOST_SLOPE);
     }
     let left = clamp(state.push_left, -MOST_PUSH, MOST_PUSH) - sensors.yaw_rate * state.forward;

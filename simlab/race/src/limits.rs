@@ -28,7 +28,7 @@ pub struct Contact {
     pub is_from_behind: bool,
     /// Whether they were beside each other in the seconds before.
     pub was_beside: bool,
-    last: u64,
+    pub last: u64,
 }
 
 /// What a race was like.
@@ -348,7 +348,7 @@ struct Limit {
 const MOST_ALONE: f64 = 2.0;
 
 /// Whether an opponent drove into the stranger's tail.
-fn is_run_into(contact: &Contact) -> bool {
+pub fn is_run_into(contact: &Contact) -> bool {
     contact.ahead == STRANGER && contact.is_from_behind && !contact.was_beside && contact.speed > 0.5
 }
 
@@ -530,7 +530,7 @@ fn race_times(ring: &Ring, has_rules: bool) -> Result<Vec<f64>, String> {
     let start = Start { grid: (0..seats.len()).collect(), seats, laps: 2, tyres: Tyres::Warm, seed: 1 };
     let mut contest = ring.contest(&start)?;
     if has_rules {
-        contest = contest.with_rules();
+        contest = contest.with_rules().map_err(|refusal| refusal.to_string())?;
     }
     let mut stranger = Stranger::new(ring);
     let mut times = Vec::with_capacity(300_000);

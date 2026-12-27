@@ -1,5 +1,5 @@
 use super::*;
-use input::{label, AxisAt, Rig};
+use input::{label, AxisAt, PedalAxis, Rig, RimAxis};
 use menu::{Id, Kind};
 use tb_types::{PadId, WheelAxes};
 
@@ -442,4 +442,26 @@ fn every_page_has_only_letters_that_can_be_drawn() {
     player.desk.answer(&Answer::Back);
     player.choose("Test the motor");
     check(&player.desk);
+}
+
+#[test]
+fn the_backend_gives_no_more_than_is_needed() {
+    let at = |axis| AxisAt { wheel: WheelId(4), axis };
+    let pedal = |axis| PedalAxis { at: at(axis), rest: 0, end: 32767, from: 0.0, to: 1.0 };
+    let rig = Rig {
+        rim: RimAxis { at: at(0), left: -32768, right: 32767, half_turn: 7.0 },
+        throttle: pedal(1),
+        brake: pedal(2),
+    };
+    let tuning = Tuning { half_range: 7.0, strength: 0.4, damping: 1.0, base: 20.0, inertia: 0.05, delay: 0.005 };
+    let found = Found { is_reversed: false, inertia: 0.05, delay: 0.005, friction: 0.1 };
+    let fitting = Fitting { rig, tuning, motor: Some(found) };
+    // 40% of 16 N m on a base of 20, and 1.5 N m for the test.
+    let Some((wheel, most, false)) = use_for(&Want::Drive(fitting)) else { panic!() };
+    assert!(wheel == WheelId(4) && (most - 0.32).abs() < 1e-9);
+    let Some((wheel, most, true)) = use_for(&Want::Test { rig, base: 20.0 }) else { panic!() };
+    assert!(wheel == WheelId(4) && (most - 0.075).abs() < 1e-9);
+    for want in [Want::Nothing, Want::Look, Want::Drive(Fitting { motor: None, ..fitting })] {
+        assert!(use_for(&want).is_none());
+    }
 }

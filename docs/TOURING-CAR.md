@@ -287,8 +287,8 @@ As of 2026-12-27, with `tools/check_car content/cars/touring.car` passing.
 
 | | Best possible stop | The car | Allowed: 10% more |
 |---|---|---|---|
-| Stop from 250 km/h, touring car | 141.1 m | 144.9 m | 155.2 m |
-| The same, GT3 car | 116.8 m | 121.9 m | 128.5 m |
+| Stop from 250 km/h, touring car | 141.1 m | 142.7 m | 155.2 m |
+| The same, GT3 car | 116.8 m | 119.4 m | 128.5 m |
 | The same, roadster | 192.4 m | 194.7 m | 211.6 m |
 
 `simlab` works out the best one for each car. Before, 140 m were allowed for both racing cars, and nobody asked it of the roadster. And the spin with the brakes held begins at 2.0 rad/s for this car in place of 3.0, so that it turns once and has speed left, like the others.
@@ -308,7 +308,7 @@ As of 2026-12-27, with `tools/check_car content/cars/touring.car` passing.
 | 11. 0.85 of the stick at 30 km/h | 76% of the best turn in place of 82. It gives 78. | The best turn needs the whole lock |
 | 12. The gamepad's motors at full throttle in a tight bend | Only the light one | The front wheels slide, and the tail doesn't |
 
-**Setups of this car** may miss five limits by a little, as those of the GT3 car may: 1.889 m aside in the change of lane, where 1.9 are needed (1% is allowed), 1% more grip on a circle with twice the front bar, where the rear one is at its stiffest and the rear tyres give way first (1% is allowed), 20% more time until locked wheels roll again, 15% more time for the stop after driving backwards (up to 2.51 s with the longest final ratios, 2.2 are allowed), and the outer wheels may leave the kerb at full throttle.
+**Setups of this car** may miss five limits by a little, as those of the GT3 car may: 1.889 m aside in the change of lane, where 1.9 are needed (1% is allowed), 1% more grip on a circle with twice the front bar, where the rear one is at its stiffest and the rear tyres give way first (1% is allowed), 20% more time until locked wheels roll again, 16% more time for the stop after driving backwards (2.2 s are allowed, and it takes 2.543 with the longest final ratio and the most brake in front together; the owner agreed on 2026-12-27), and the outer wheels may leave the kerb at full throttle.
 
 Rows 6 to 8 rest on the compound's curve, which is an estimate. The front treads reach 111 °C where full grip ends at 110, so "within their full grip" is missed by 0.3% of grip.
 
@@ -320,7 +320,7 @@ The brake balance goes from 0.78 to 0.85, which is 0.03 more than the car's own,
 
 **E. Thin margins**
 
-- One side on grass, furthest aside: 1.448 m, where 1.5 are allowed. The loosest setups reach 1.54, within the 5% that `check_setups` gives them.
+- One side on grass, furthest aside: 1.481 m, where 1.5 are allowed. It was 1.448 before ABS was mended. The loosest setups reach 1.55, within the 5% that `check_setups` gives them. For that, the limits of this car's setups became narrower, 0.367 and 0.343 in place of 0.355 and 0.331.
 - Change of lane on the brakes: 1.926 m, at least 1.9.
 - Stop in reverse: 2.145 s, at most 2.2.
 - Grip lost in a locked stop: 5.2%, at least 5.

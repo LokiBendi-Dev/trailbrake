@@ -2,36 +2,28 @@
 //!
 //! Everything that is only for tests is an option, and `options.rs` lists them.
 
-mod bodywork;
-mod cameras;
-mod captions;
-mod cars;
-mod files;
 mod game;
 mod loading;
 mod looks;
 mod measure;
-mod nearby;
-mod notice;
-mod online;
 mod options;
 mod painter;
 mod picture;
 mod play;
-mod racing;
 mod recording;
 mod rumble;
 mod screens;
-mod servers;
 mod script;
 mod sound;
 mod stage;
-mod standings;
 mod statistics;
-mod tracks;
-mod watching;
 mod wheel;
-mod worn;
+
+// Modules of the packages below, which this program's files know as `crate::files`.
+use content::{angles, bodywork, cars, files, racing, tracks, worn};
+pub use content::complain;
+use spectator::{cameras, watching};
+use telling::{captions, flags, nearby, notice, online, paint, results, servers, standings};
 
 use bodywork::Models;
 use cars::COMMON;
@@ -169,10 +161,6 @@ pub fn say(text: &str) {
     } else {
         let _ = writeln!(std::io::stdout(), "{text}");
     }
-}
-
-pub fn complain(text: &str) {
-    let _ = writeln!(std::io::stderr(), "trailbrake: {text}");
 }
 
 fn failed(message: &str) -> ExitCode {

@@ -9,6 +9,8 @@ fn scene_of(text: &str) -> Scene {
 
 /// What an oval has with all kinds of things beside it. `oval()` has walls on both sides.
 pub(super) const FULL: &str = "\
+[signs]
+name = Oval
 [barriers]
 columns = from, to, side, kind
 700, 300, 1, 1
@@ -79,6 +81,25 @@ fn a_mistake_in_a_scene_is_told_with_its_line() {
     assert!(read_scene(&file(&"0, 5, 1, 1\n".repeat(201)), LENGTH).unwrap_err().line == 203);
     let boards = |count: usize| format!("[boards]\ncolumns = from, to, side, up\n{}", "0, 900, 1, 2\n".repeat(count));
     assert!(read_scene(&boards(3), LENGTH).is_ok() && read_scene(&boards(4), LENGTH).is_err());
+}
+
+/// The gantry over the start of one track once had the other's name.
+#[test]
+fn the_boards_of_each_shipped_track_have_its_name() {
+    for (track, scene) in [
+        (include_str!("falkenbruch.track"), include_str!("falkenbruch.scene")),
+        (include_str!("rabenkamm.track"), include_str!("rabenkamm.scene")),
+    ] {
+        let length = parse_track(track).unwrap().info().length;
+        let name = read_scene(scene, length).unwrap().name;
+        assert!(!name.is_empty() && track.contains(&format!("\nname = {name}\n")), "{name}");
+    }
+    let scene = |name: &str| read_scene(&format!("[signs]\nname = {name}\n"), LENGTH);
+    assert!(scene("Am Öden See").is_ok() && scene("").is_err());
+    // The last one is an O and a mark that belongs to it.
+    for name in ["Kurs 2", "Süd-Kurs", "Straße", &"a".repeat(25), "O\u{308}d"] {
+        assert!(scene(name).unwrap_err().line == 2);
+    }
 }
 
 /// Each number of a row in turn is one that it can't be. The first row is good, so all others are wrong for this alone.

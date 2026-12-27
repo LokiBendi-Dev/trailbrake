@@ -142,7 +142,7 @@ def handles(add, ground):
 
 
 def small(add, ground, house):
-    """Blades in the bonnet's outlets, a strip where the roof meets the body, pins that hold bonnet and hatch, a wiper, an
+    """Blades in the bonnet's outlets, a strip where the roof meets the body, pins that hold bonnet and hatch, an
     aerial, a scoop on the roof, and a cap for fuel."""
     for x in np.linspace(0.850, 1.010, 5):
         ends = np.interp(x, [0.81, 1.05], [0.193, 0.183]), np.interp(x, [0.81, 1.05], [0.452, 0.418])
@@ -154,10 +154,6 @@ def small(add, ground, house):
         add("body", "steel", aimed(dome(0.0092, 0.0075, 12, 3), place, out))
         way = unit(np.cross(out, (0, 1, 0)))
         add("body", "steel", bar([place + 0.0045 * out - 0.017 * way, place + 0.0045 * out + 0.017 * way], 0.0018, 5))
-    on = lambda x, y, high: house.facing(x, y)[0] + high * house.facing(x, y)[1]
-    line = [(0.512, -0.06), (0.496, 0.10), (0.462, 0.27), (0.400, 0.41)]
-    add("body", "dark plastic", bar([on(x, y, 0.016) for x, y in line], [0.0060, 0.0055, 0.0045, 0.0035], 6), False)
-    add("body", "dark plastic", loft([ring(on(x, y, 0.0085), (0.0030, 0.0010, 0), (0, 0, 0.0085), 3, 6) for x, y in ((0.503, 0.02), (0.480, 0.18), (0.445, 0.32), (0.385, 0.43))]), False)
     x = -1.55
     high = house.height(x, 0)
     fin = [(x + 0.065, high + 0.002), (x - 0.020, high + 0.050), (x - 0.048, high + 0.050), (x - 0.055, high - 0.012), (x + 0.065, high - 0.004)]

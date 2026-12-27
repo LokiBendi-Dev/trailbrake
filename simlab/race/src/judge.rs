@@ -14,6 +14,7 @@ use stewards::{Excuse, Kind};
 use tb_types::{Aids, ControlInput, DT};
 
 use crate::limits::{side_by_side, Stranger};
+use crate::places::Won;
 use crate::watch::Watcher;
 use crate::whole::{Choice, course_of, Ring};
 
@@ -43,6 +44,9 @@ enum Trial {
     Wide,
     /// Somebody cuts across the infield of a made-up track without walls.
     Jump,
+    /// In the first lap, somebody drives straight on over the grass where a made-up track without walls goes round: once
+    /// quicker than by the road, and once as quick.
+    Cut,
     /// B looks ahead, but sees all others where they would be if they had gone on as they did 235 ms ago.
     Online,
 }
@@ -59,17 +63,22 @@ const ALL: &[(Trial, u64, u32)] = &[
     (Trial::Slow, 12, 2),
     (Trial::Online, 12, 2),
     (Trial::Jump, 18, 0),
+    (Trial::Cut, 12, 0),
 ];
-/// How many, and laps, from `TUNING` on. They only tell whether the judge still judges as it did.
+/// How many, and laps, from `TUNING` on. They only tell whether the judge still judges as it did. After a change of how the
+/// cars drive, one may end without its hit. Then compare all trials with those of before, and only take another one here if
+/// the judge is as good. Of `Lifts`, only the last one is driven.
 const FEW: &[(Trial, u64, u32)] = &[
-    // The sixth one has a ruling.
-    (Trial::Slow, 6, 2),
+    // It has a ruling in its second lap.
+    (Trial::Slow, 1, 2),
     (Trial::Reckless, 1, 1),
     (Trial::Brakes, 1, 1),
     (Trial::Dabs, 1, 1),
-    (Trial::Lifts, 1, 1),
+    // In the first one, nobody is hit within a lap.
+    (Trial::Lifts, 2, 1),
     (Trial::Early, 1, 1),
     (Trial::Jump, 2, 0),
+    (Trial::Cut, 2, 0),
 ];
 
 /// Contacts of one or many trials.
@@ -108,10 +117,10 @@ struct Findings {
 }
 
 /// One person's hands and plan.
-struct Hand {
-    driver: Driver,
-    plan: Plan,
-    stood: u32,
+pub struct Hand {
+    pub driver: Driver,
+    pub plan: Plan,
+    pub stood: u32,
 }
 
 impl Hand {
@@ -120,7 +129,7 @@ impl Hand {
     }
 
     /// `None` if the car isn't there. Whoever stood for 5 s asks to be put back.
-    fn order(&mut self, contest: &Contest, seat: usize) -> Option<Order> {
+    pub fn order(&mut self, contest: &Contest, seat: usize) -> Option<Order> {
         let runner = &contest.field().runners()[seat];
         if runner.fate() == Fate::Held || !runner.is_on_road() {
             return None;
@@ -334,6 +343,12 @@ fn person(ring: &Ring, careful: Option<&Stranger>, trial: Trial, laps: u32, seed
     Ok(found)
 }
 
+fn told(won: &Won) -> String {
+    let Won { car, from, at, time, before, after } = won;
+    let time = *time as f64 * DT;
+    format!("car {car} won a place from car {from} off the road at {at:.0} m: {before:.0} m behind, then {after:.0} m ahead. Judged at {time:.0} s")
+}
+
 fn note_gains(watcher: &Watcher, name: &str, found: &mut Findings) {
     for ruling in &watcher.rulings {
         if let Kind::Gain { seconds } = ruling.kind {
@@ -341,6 +356,9 @@ fn note_gains(watcher: &Watcher, name: &str, found: &mut Findings) {
             let time = ruling.time as f64 * DT;
             found.notes.push(format!("{name}: car {} gained {seconds:.2} s off the road at {time:.0} s", ruling.car));
         }
+    }
+    for won in &watcher.places.won {
+        found.notes.push(format!("{name}: {}", told(won)));
     }
 }
 
@@ -462,6 +480,71 @@ fn jump(ring: &Ring, seed: u64) -> Result<Findings, String> {
     Ok(found)
 }
 
+/// The road goes round a meadow. One person comes to it behind an opponent and drives straight on across it, at the speed
+/// at which that gains as much as the trial wants against the judge's reference. It is no jump, since nobody drives at
+/// 100 m/s, and nobody has a clean lap yet. It tells whether the judge says so if it was 2 s, which also wins the place, and
+/// says nothing if it was none.
+fn cut(ring: &Ring, seed: u64) -> Result<Findings, String> {
+    const STRAIGHT: f64 = 1_100.0;
+    /// How long the way round is, and how far it goes to the side.
+    const WAY: f64 = 160.0;
+    const ASIDE: f64 = 32.0;
+    /// So far on, the way across has left it, and as far before its end it is back.
+    const LEAVES: f64 = 26.0;
+    let begins = 500.0 + 40.0 * (seed / 2 % 6) as f64;
+    let wanted = if seed % 2 == 0 { 2.0 } else { 0.0 };
+    let round = 2.0 * STRAIGHT + std::f64::consts::TAU * 30.0;
+    let mut text = String::from("[track]\nname = Meadow\nsector_starts = 1000\nstart = -12\n\n[centreline]\ncolumns = x, y, z\n");
+    let count = (round / 8.0) as usize;
+    for i in 0..count {
+        let at = round * i as f64 / count as f64;
+        let place = stadium(STRAIGHT, at).0;
+        let share = math::clamp((at - begins) / WAY, 0.0, 1.0);
+        let aside = elementary::sin(std::f64::consts::PI * share);
+        // Away from the other straight.
+        text.push_str(&format!("{:.4}, {:.4}, 0\n", place.x, place.y - ASIDE * aside * aside));
+    }
+    text.push_str("\n[profile]\ncolumns = distance, left, right, banking\n0, 6, 6, 0\n1000, 6, 6, 0\n");
+    let track = track::parse_track(&text).map_err(|error| error.to_string())?;
+    let car = ring.car();
+    let limits = Limits::of(&car);
+    let circuit = Circuit::unpractised(Arc::new(track), &car);
+    let course = Course::new(round, |distance| {
+        let (position, forward) = stadium(STRAIGHT, distance);
+        let left = vec3(-forward.y, forward.x, 0.0);
+        driver::Station { distance, position, forward, left, width_left: 5.0, width_right: 5.0 }
+    });
+    let plan = Plan::along(&course, &limits, &vec![0.0; course.stations.len()], 0.9);
+    let seats = vec![Seat::Person(car.clone()), Seat::Driver(0.9)];
+    let start = Start { seats, grid: vec![1, 0], laps: 1, tyres: Tyres::Warm, seed };
+    let mut contest = Contest::new(&circuit, &start).map_err(|refusal| refusal.to_string())?;
+    // The road is so much longer than the straight way, and the stretch goes on for 100 m after it.
+    let (longer, reference) = (contest.race().track().info().length - round, contest.reference());
+    let size = (round + longer) / reference.times[0].len() as f64;
+    let pieces = ((begins + LEAVES) / size) as usize..((begins + WAY - LEAVES + longer + 100.0) / size) as usize;
+    let speed = (pieces.len() as f64 * size - longer) / (reference.times[0][pieces].iter().sum::<f64>() - wanted);
+    let mut hand = Hand::new(&car, &limits, plan);
+    let mut watcher = Watcher::new(&contest);
+    while watcher.stewards().last_detour(0).is_none() && contest.field().time() < 60_000 {
+        let mut order = hand.order(&contest, 0).unwrap_or(Order::NONE);
+        if contest.field().runners()[0].snapshot().body.velocity.length() > speed {
+            order.input.throttle = 0.0;
+        }
+        contest.step(&[order]);
+        watcher.see(&contest);
+    }
+    let mut found = Findings::default();
+    let gained = watcher.stewards().last_detour(0);
+    let name = format!("Cut {seed} at {speed:.0} m/s");
+    found.notes.push(format!("{name}: gained {gained:.2?} s, and {wanted} were wanted"));
+    note_gains(&watcher, &name, &mut found);
+    let is_as_wanted = gained.is_some_and(|gained| (gained - wanted).abs() < 0.15);
+    let is_gain = wanted > 0.0;
+    let is_right = (found.count.gains == 1) == is_gain && (watcher.places.won.len() == 1) == is_gain;
+    (found.count.hits, found.count.ruled) = (1, (is_as_wanted && is_right) as u32);
+    Ok(found)
+}
+
 /// `races judge [--few] [--tell] [--tune] [KIND...]`
 pub fn judge(car: &Choice, words: &[String]) -> Result<(), String> {
     let has = |name: &str| words.iter().any(|word| word == name);
@@ -473,7 +556,7 @@ pub fn judge(car: &Choice, words: &[String]) -> Result<(), String> {
     let names: Vec<&String> = words.iter().filter(|word| !word.starts_with("--")).collect();
     let mut jobs = Vec::new();
     for &(trial, count, laps) in plan.iter().filter(|kind| names.is_empty() || names.iter().any(|name| **name == format!("{:?}", kind.0))) {
-        let first = if is_few && trial == Trial::Slow { count - 1 } else { 0 };
+        let first = if is_few && trial == Trial::Lifts { count - 1 } else { 0 };
         jobs.extend((first..count).map(|i| (trial, laps, seed + i)));
     }
     // To work out their line takes seconds.
@@ -483,11 +566,12 @@ pub fn judge(car: &Choice, words: &[String]) -> Result<(), String> {
         match trial {
             Trial::Wide => wide(&ring, seed),
             Trial::Jump => jump(&ring, seed),
+            Trial::Cut => cut(&ring, seed),
             _ => person(&ring, careful.as_ref(), trial, laps, seed),
         }
     });
     let mut nearest: Option<f64> = None;
-    let mut counts = [Count::default(); 10];
+    let mut counts = [Count::default(); 11];
     for ((trial, ..), found) in jobs.iter().zip(results) {
         let found = found?;
         counts[*trial as usize].add(found.count);
@@ -518,8 +602,8 @@ pub fn judge(car: &Choice, words: &[String]) -> Result<(), String> {
     let mut all = Count::default();
     counts.iter().for_each(|count| all.add(*count));
     let (slow, reckless, online, jump) = (of(Trial::Slow), of(Trial::Reckless), of(Trial::Online), of(Trial::Jump));
-    let wide = of(Trial::Wide);
-    let gains = all.gains - jump.gains;
+    let (wide, cut) = (of(Trial::Wide), of(Trial::Cut));
+    let gains = all.gains - jump.gains - cut.gains;
     // Not in the short trials, which don't have them.
     let empty = [("the computer's drivers", others.others), ("a careful driver", of(Trial::Careful).hits), ("a slow connection", online.hits)];
     for (what, _) in empty.iter().filter(|kind| kind.1 == 0 && !is_few) {
@@ -529,6 +613,7 @@ pub fn judge(car: &Choice, words: &[String]) -> Result<(), String> {
     check(others.others_ruled == 0, format!("{} of {} hits by the computer's drivers were judged", others.others_ruled, others.others));
     check(gains == 0, format!("{gains} gains off the road where there was nothing to gain"));
     check(jump.ruled == jump.hits && jump.hits > 0, format!("{} of {} cuts across the infield were found", jump.ruled, jump.hits));
+    check(cut.ruled == cut.hits && cut.hits > 0, format!("{} of {} ways over the grass in the first lap were judged as they are", cut.ruled, cut.hits));
     check(slow.ruled > 0, format!("{} of {} hits on a slow car were judged", slow.ruled, slow.hits));
     if is_few {
         let is_hit = [Trial::Brakes, Trial::Dabs, Trial::Lifts, Trial::Early].iter().all(|trial| of(*trial).hits > 0);
@@ -562,6 +647,7 @@ pub fn judged(car: &Choice, files: &[String]) -> Result<(), String> {
         let mut watcher = Watcher::new(player.contest());
         let mut notes = Vec::new();
         let mut was = vec![(stewards::Flag::None, false); player.contest().race().count()];
+        let mut gained = vec![None; was.len()];
         while player.advance() {
             watcher.see(player.contest());
             for &person in player.contest().people() {
@@ -572,6 +658,15 @@ pub fn judged(car: &Choice, files: &[String]) -> Result<(), String> {
                     notes.push(format!("{time:6.1} s: {:?}, see-through {}", is.0, is.1));
                 }
                 was[person] = is;
+                // Each time off the road that could be compared, also without a ruling.
+                let last = judge.last_detour(person);
+                if let Some(seconds) = last.filter(|_| last != gained[person]) {
+                    let field = player.contest().field();
+                    let (time, metres) = (field.time() as f64 * DT, field.runners()[person].progress().metres());
+                    let what = if seconds > 0.0 { "quicker" } else { "slower" };
+                    notes.push(format!("{time:6.1} s: at {metres:.0} m, off the road before: {:.2} s {what} than on it", seconds.abs()));
+                }
+                gained[person] = last;
             }
         }
         println!("  {:?} are people; {:.0} s", player.contest().people(), player.contest().field().time() as f64 * DT);
@@ -581,6 +676,9 @@ pub fn judged(car: &Choice, files: &[String]) -> Result<(), String> {
         }
         for ruling in &watcher.rulings {
             println!("  RULING {ruling:.2?}");
+        }
+        for won in &watcher.places.won {
+            println!("  PLACE {}", told(won));
         }
     }
     Ok(())

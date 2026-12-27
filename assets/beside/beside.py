@@ -3,13 +3,16 @@
 `tools/trees/build` runs it, since it packs all sheets into one file.
 
     assets/beside/beside.py OUT_FILE
+    assets/beside/beside.py --check     whether the game knows the letters of the alphabet as they are here
 
 Nothing here is a scan or a font. All of it is drawn from circles, lines and boxes.
 """
 
 import concurrent.futures
+import itertools
 import math
 import os
+import re
 import sys
 
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
@@ -246,6 +249,7 @@ C = 0.17  # how much a corner is cut
 W = 0.60
 ROUND = [(C, 0), (W - C, 0), (W, C), (W, 1 - C), (W - C, 1), (C, 1), (0, 1 - C), (0, C), (C, 0)]
 BOWL = [(0, 1), (W - C, 1), (W, 1 - C), (W, 0.52 + C), (W - C, 0.50), (0, 0.50)]
+DOTS = [[(0.17, 1.03), (0.17, 1.03)], [(0.43, 1.03), (0.43, 1.03)]]
 # Lines through points, on capitals that are 1 high, and how wide each letter is.
 LETTERS = {
     "A": ([[(0, 0), (0, 0.72), (0.30, 1), (W, 0.72), (W, 0)], [(0, 0.38), (W, 0.38)]], W),
@@ -258,19 +262,26 @@ LETTERS = {
     "G": ([[(W, 0.80), (W, 1 - C), (W - C, 1), (C, 1), (0, 1 - C), (0, C), (C, 0), (W - C, 0), (W, C), (W, 0.48), (0.34, 0.48)]], W),
     "H": ([[(0, 0), (0, 1)], [(W, 0), (W, 1)], [(0, 0.51), (W, 0.51)]], W),
     "I": ([[(0, 0), (0, 1)]], 0.0),
+    "J": ([[(0.44, 1), (0.44, C), (0.44 - C, 0), (C, 0), (0, C), (0, 0.24)]], 0.44),
     "K": ([[(0, 0), (0, 1)], [(W, 1), (0.05, 0.47), (W, 0)]], W),
     "L": ([[(0, 1), (0, 0), (0.50, 0)]], 0.50),
     "M": ([[(0, 0), (0, 1), (0.38, 0.45), (0.76, 1), (0.76, 0)]], 0.76),
     "N": ([[(0, 0), (0, 1), (W, 0), (W, 1)]], W),
     "O": ([ROUND], W),
-    "Ö": ([[(x, y * 0.80) for x, y in ROUND], [(0.17, 1.03), (0.17, 1.03)], [(0.43, 1.03), (0.43, 1.03)]], W),
+    "Ä": ([[(0, 0), (0, 0.56), (0.30, 0.80), (W, 0.56), (W, 0)], [(0, 0.30), (W, 0.30)]] + DOTS, W),
+    "Ö": ([[(x, y * 0.80) for x, y in ROUND]] + DOTS, W),
+    "Ü": ([[(0, 0.80), (0, C), (C, 0), (W - C, 0), (W, C), (W, 0.80)]] + DOTS, W),
     "P": ([[(0, 0)] + BOWL], W),
+    "Q": ([ROUND, [(0.36, 0.26), (W, 0)]], W),
     "R": ([[(0, 0)] + BOWL, [(0.27, 0.50), (W, 0)]], W),
     "S": ([[(W, 0.82), (W, 1 - C), (W - C, 1), (C, 1), (0, 1 - C), (0, 0.62), (0.12, 0.52), (W - 0.12, 0.48), (W, 0.38), (W, C), (W - C, 0),
             (C, 0), (0, C), (0, 0.18)]], W),
     "T": ([[(0, 1), (W, 1)], [(0.30, 1), (0.30, 0)]], W),
     "U": ([[(0, 1), (0, C), (C, 0), (W - C, 0), (W, C), (W, 1)]], W),
+    "V": ([[(0, 1), (0.30, 0), (W, 1)]], W),
     "W": ([[(0, 1), (0.16, 0), (0.42, 0.62), (0.68, 0), (0.84, 1)]], 0.84),
+    "X": ([[(0, 0), (W, 1)], [(0, 1), (W, 0)]], W),
+    "Y": ([[(0, 1), (0.30, 0.48), (W, 1)], [(0.30, 0.48), (0.30, 0)]], W),
     "Z": ([[(0, 1), (W, 1), (0, 0), (W, 0)]], W),
     " ": ([], 0.25),
 }
@@ -298,10 +309,34 @@ def write(on, text, x, y, high, colour, stroke=0.19, slant=0.18):
 
 
 WHITE, BLACK = (0.80, 0.80, 0.78), (0.012, 0.013, 0.016)
+BLUE = (0.014, 0.065, 0.20)
+
+# In place of the seventh board: what the game puts a track's name together from, in two rows. Each letter has half a gap on
+# both sides. After the last one there is white, for the line at a name's foot. All around there is a margin of blue, or
+# the neighbours on the sheet would get into the letters, most of all in its smaller copies for the distance.
+# `game/scenery/src/all/names.rs` knows the letters, their widths and all these numbers, and `--check` compares them.
+ALPHABET = ("ABCDEFGHIJKLMNO ", "PQRSTUVWXYZÄÖÜ")
+PIXELS, STROKE, GAP, BELOW = 68, 0.19, 0.17, 0.16  # for a letter that is 1 high
+MARGIN, ROW = 16, 112  # in pixels
+
+
+def alphabet():
+    on = Picture(SIDE // 2, SIDE // BOARDS, PIXELS)
+    on.lay(on.box(-99, -99, 99, 99), BLUE)
+    for row, letters in enumerate(ALPHABET):
+        at = (MARGIN - SIDE / 4) / PIXELS
+        for letter in letters:
+            wide = LETTERS[letter][1] + STROKE + GAP
+            write(on, letter, at + wide / 2, (MARGIN + (1 - row) * ROW) / PIXELS + BELOW, 1 + STROKE, WHITE, STROKE, 0)
+            at += wide
+    on.lay(on.box(at + MARGIN / PIXELS, -1, 99, (MARGIN + ROW) / PIXELS), WHITE)
+    return on.finished()
 
 
 def board(number):
     """4 by 1 m."""
+    if number == 6:
+        return alphabet()
     on = Picture(SIDE // 2, SIDE // BOARDS, SIDE / 2 / 4)
     whole = on.box(-3, -1, 3, 2)
     if number == 0:
@@ -341,10 +376,6 @@ def board(number):
         on.lay(whole, (0.020, 0.022, 0.028))
         write(on, "RADIO", -1.52, 0.40, 0.17, (0.60, 0.62, 0.62))
         write(on, "WALDKAUZ", 0.42, 0.28, 0.44, (0.05, 0.42, 0.62), 0.20)
-    elif number == 6:
-        on.lay(whole, (0.014, 0.065, 0.20))
-        on.lay(on.box(-2, 0.0, 2, 0.08), WHITE)
-        write(on, "FALKENBRUCHRING", 0, 0.37, 0.33, WHITE, 0.19)
     else:
         on.lay(whole, (0.72, 0.135, 0.008))
         write(on, "TRAILBRAKE", 0, 0.24, 0.52, WHITE, 0.20)
@@ -352,7 +383,25 @@ def board(number):
     return on.finished()
 
 
+def check():
+    """The widths and numbers of `names.rs`, which would cut the letters elsewhere if they were others."""
+    text = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../game/scenery/src/all/names.rs"), encoding="utf-8").read()
+    there = [(letter, float(wide)) for letter, wide in re.findall(r"\('(.)', ([\d.]+)\)", text.split("const LETTERS")[1].split("];")[0])]
+    here = [(letter, LETTERS[letter][1]) for row in ALPHABET for letter in row]
+    numbers = {"IN_ROW": len(ALPHABET[0]), "STROKE": STROKE, "GAP": GAP, "PIXELS": PIXELS, "BELOW": BELOW, "MARGIN": MARGIN, "ROW": ROW}
+    wrong = [f"{a} in beside.py and {b} in names.rs" for a, b in itertools.zip_longest(here, there) if a != b]
+    for name, value in numbers.items():
+        found = re.search(rf"^const {name}: \w+ = ([\d.]+);", text, re.M)
+        if not found or float(found[1]) != value:
+            wrong.append(f"{name} is {value} in beside.py and {found and found[1]} in names.rs")
+    if wrong:
+        sys.exit("beside: the game would cut the letters wrongly: " + "; ".join(wrong))
+    print("beside: the game knows the letters")
+
+
 def main():
+    if sys.argv[1] == "--check":
+        return check()
     sheet = np.zeros((SIDE, SIDE, 4), np.float32)
     half, high = SIDE // 2, SIDE // ROWS
     with concurrent.futures.ProcessPoolExecutor(8) as pool:

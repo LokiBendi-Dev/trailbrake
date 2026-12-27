@@ -1,0 +1,30 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "spectator",
+    # For the constants of other packages that call functions.
+    const_eval = True,
+    test_deps = [
+        "//sim/car_file",
+        "//sim/sim",
+    ],
+    deps = [
+        "//game/caption",
+        "//game/content",
+        "//game/moment",
+        "//game/scenery",
+        "//game/session",
+        "//game/view",
+        "//sim/math",
+        "//sim/track",
+        "//text:tb_text",
+        "//types:tb_types",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "test",
+    crate = ":spectator",
+    proved = False,
+)

@@ -10,8 +10,47 @@ use super::Seen;
 const AFTER: f64 = 100.0;
 /// In s. The computer's drivers were quicker than the least times by up to 0.17 s without leaving the road.
 const LEAST: f64 = 0.3;
+/// The same against the reference, which nobody has driven, and at least this share of its time. Clean drivers in the first
+/// lap were quicker than it by up to 0.4 s, and one person by 0.47 s later on.
+const BEST: f64 = 0.5;
+const BEST_SHARE: f64 = 0.05;
 /// Nobody drives faster in m/s, so whoever did has jumped across the infield.
 const JUMP: f64 = 100.0;
+
+/// As many ticks off the road in a row are worth telling the driver.
+const LONG: u64 = 300;
+
+/// What a stretch off the road is compared with.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Measure {
+    /// What it would have taken on the road in s.
+    pub time: f64,
+    /// A gain up to this many s has no ruling.
+    pub free: f64,
+}
+
+impl Measure {
+    /// From one place to another, in m since the start of the race.
+    pub(super) fn of(pace: &Pace, car: usize, from: f64, to: f64) -> Option<Measure> {
+        if let Some(time) = pace.least(car, from, to) {
+            return Some(Measure { time, free: LEAST });
+        }
+        let time = pace.best(car, from, to)?;
+        Some(Measure { time, free: BEST.max(BEST_SHARE * time) })
+    }
+}
+
+/// How a car is off the road, for its driver.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outing {
+    /// There is nothing to tell: it is on the road, was off it for less than 0.3 s at a time, or nothing was judged.
+    None,
+    Off,
+    /// It has been on the road again since this tick, and what it gained isn't certain yet.
+    Back { since: u64 },
+    /// In this tick it was compared with others, and gained too little for a ruling.
+    Cleared { at: u64 },
+}
 
 /// A stretch that began by leaving the road.
 #[derive(Clone, Copy, Debug)]
@@ -23,6 +62,10 @@ struct Stretch {
     back: Option<f64>,
     /// It was hit or warned just before it left the road.
     is_excused: bool,
+    /// The last tick on the road, or once it is back, the first one there.
+    turned: u64,
+    /// It was off for `LONG` in a row.
+    is_long: bool,
 }
 
 /// Of one car. Without a stretch, it is on the road.
@@ -31,32 +74,52 @@ pub(super) struct Detour {
     stretch: Option<Stretch>,
     /// What the last stretch gained in s that could be compared, or lost if it is below 0.
     pub(super) compared: Option<f64>,
+    /// The tick in which the last long stretch ended without a ruling, or 0 if it ended in another way.
+    cleared: u64,
 }
 
 impl Detour {
     pub(super) fn add_to(&self, sum: &mut Sum) {
-        let Detour { stretch, compared } = self;
+        let Detour { stretch, compared, cleared } = self;
+        sum.add(*cleared);
         sum.add(compared.map_or(0, |gained| gained.to_bits()));
-        let Some(Stretch { began, from, back, is_excused }) = stretch else { return sum.add(0) };
+        let Some(Stretch { began, from, back, is_excused, turned, is_long }) = stretch else { return sum.add(0) };
         let words = [1 + *began, from.to_bits(), back.map_or(0, |at| at.to_bits()), back.is_some() as u64, *is_excused as u64];
         words.iter().for_each(|word| sum.add(*word));
+        sum.add(*turned * 2 + *is_long as u64);
     }
 
-    pub(super) const NONE: Detour = Detour { stretch: None, compared: None };
+    pub(super) const NONE: Detour = Detour { stretch: None, compared: None, cleared: 0 };
+
+    pub(super) fn outing(&self) -> Outing {
+        match self.stretch {
+            Some(Stretch { is_long: true, back: None, .. }) => Outing::Off,
+            Some(Stretch { is_long: true, turned, .. }) => Outing::Back { since: turned },
+            _ if self.cleared > 0 => Outing::Cleared { at: self.cleared },
+            _ => Outing::None,
+        }
+    }
 
     /// One tick on. It tells what was gained in s, once the stretch is over. A car that leaves the road again before that
     /// is still in the same stretch.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn go_on(&mut self, last: &Seen, now: &Seen, time: u64, is_excused: bool, car: usize, pace: &Pace) -> Option<f64> {
         if now.is_off {
-            let fresh = Stretch { began: time - 1, from: last.metres, back: Some(last.metres), is_excused: false };
+            let (began, from) = (time - 1, last.metres);
+            let fresh = Stretch { began, from, back: Some(from), is_excused: false, turned: began, is_long: false };
             let stretch = self.stretch.get_or_insert(fresh);
             // Only now, if it has just left it. What happens later on doesn't make it quicker.
             stretch.is_excused |= is_excused && stretch.back.is_some();
-            stretch.back = None;
+            if stretch.back.take().is_some() {
+                stretch.turned = time - 1;
+            }
+            stretch.is_long |= time - stretch.turned >= LONG;
             return None;
         }
         let stretch = self.stretch.as_mut()?;
+        if stretch.back.is_none() {
+            stretch.turned = time;
+        }
         let at = *stretch.back.get_or_insert(now.metres);
         if now.metres < at + AFTER {
             return None;
@@ -69,16 +132,27 @@ impl Detour {
     /// The car was put back, is out or `is_home`, and was last at `last`. What it gained is taken away from it only if it
     /// is put back while still off the road, since it stands again where it was last on it.
     pub(super) fn end(&mut self, last: &Seen, time: u64, is_home: bool, car: usize, pace: &Pace) -> Option<f64> {
+        // Nobody has to hear then that it was nothing.
+        self.cleared = 0;
         let stretch = self.stretch.take()?;
-        if stretch.back.is_some() || is_home { self.judge(stretch, last.metres, time, car, pace) } else { None }
+        if stretch.back.is_none() && !is_home {
+            return None;
+        }
+        let gained = self.judge(stretch, last.metres, time, car, pace);
+        self.cleared = 0;
+        gained
     }
 
     fn judge(&mut self, stretch: Stretch, to: f64, time: u64, car: usize, pace: &Pace) -> Option<f64> {
         let took = time.saturating_sub(stretch.began) as f64 * DT;
         let jumped = (to - stretch.from) / JUMP - took;
-        let least = if stretch.is_excused { None } else { pace.least(car, stretch.from, to) };
-        self.compared = least.map(|least| least - took).or(self.compared);
-        let gained = least.map_or(0.0, |least| least - took);
-        if gained > LEAST || jumped > 0.0 { Some(gained.max(jumped)) } else { None }
+        let measure = if stretch.is_excused { None } else { Measure::of(pace, car, stretch.from, to) };
+        self.compared = measure.map(|measure| measure.time - took).or(self.compared);
+        let (gained, free) = measure.map_or((0.0, LEAST), |measure| (measure.time - took, measure.free));
+        let is_gain = gained > free || jumped > 0.0;
+        if stretch.is_long {
+            self.cleared = if measure.is_some() && !is_gain { time } else { 0 };
+        }
+        if is_gain { Some(gained.max(jumped)) } else { None }
     }
 }

@@ -131,7 +131,8 @@ def lines(car):
 # How deep the walls of each hole go.
 WALLS = {"mouth": 0.10, "slot": 0.05, "corner": 0.07, "diffuser": 0.06, "lamp": 0.045, "tail lamp": 0.016, "cockpit": 0.055, "bonnet vent": 0.045, "front handle": 0.017, "rear handle": 0.017}
 # One wide stripe over the car's middle and a thin one on each side of it, down to these heights behind and in front.
-STRIPES, STRIPES_END = ((0.0, 0.115), (0.140, 0.158)), (0.60, 0.58)
+# Only whole triangles are painted, so the ends are where none are: the hatch's lower edge, and within the slot in front.
+STRIPES, STRIPES_END = ((0.0, 0.115), (0.140, 0.158)), (0.546, 0.54)
 
 
 def drawn_in(line, z_too):
@@ -158,6 +159,14 @@ def lamp_frame(whole):
     return middle, right, np.cross(out, right), out
 
 
+def heed(mesh):
+    """Where to keep points when the skin is thinned. More gently than for the other cars: the wide and soft slopes of
+    the arches need points too, or the light shows patches and streaks on them."""
+    x, y, z = mesh.points.T
+    is_rear_arch = (y > 0.75) & (z < 0.86) & (x > -2.4) & (x < -1.2)
+    return np.clip(np.clip(0.015 * surface.turning(mesh), 0, 1) ** 0.7 * np.where(is_rear_arch, 1.3, 1.0), 0, 1)
+
+
 def build(car, add, level=4, share=1.0):
     """Adds the skin, the roof and the glass, as `gt3_body.build`."""
     whole = skin(car, level)
@@ -170,7 +179,10 @@ def build(car, add, level=4, share=1.0):
     for door in ("front", "rear"):
         panels.take(f"{door} door", f"{door} handle", outlines[f"{door} handle"], 0.0, 0.0025)
     panels.take("bonnet", "bonnet vent", outlines["bonnet vent"], 0.0, 0.0035)
-    panels.thin({name: most * share for name, most in {"body": 4300, "bonnet": 520, "front door": 340, "rear door": 280, "hatch": 260, "lamp": 60, "tail lamp": 60}.items()}, 0.0006)
+    panels.thin({"body": 4950 * share}, 0.0006, heed)
+    # The panels turn slowly all over, so nearly alike everywhere.
+    for name, most, care in (("bonnet", 340, 0.0015), ("front door", 490, 0.0015), ("rear door", 430, 0.0015), ("hatch", 360, 0.005), ("lamp", 60, 0.0015), ("tail lamp", 60, 0.0015)):
+        panels.thin({name: most * share}, 0.0006, lambda mesh: np.clip(care * surface.turning(mesh), 0, 1))
     for name in PANELS:
         mesh = panels.pieces[name]
         painted(add, mesh)

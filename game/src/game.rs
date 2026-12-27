@@ -5,15 +5,18 @@ use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
 use crate::captions::{Facts, Sectors};
 use crate::files::{self, stem, Built, LooksFrom, Making, NewCar};
+use crate::flags::{banner_of, outing_text, ruling_text};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
-use crate::painter::{graphics, livery, Look, Painted, Painter, Seen, Told, Watch};
+use crate::paint::livery;
+use crate::painter::{graphics, Look, Painted, Painter, Seen, Told, Watch};
 use crate::racing::{self, GridPlace, Prepared, RaceOptions, Ring};
 use crate::recording::{self, Label, Writer};
 use crate::rumble::Rumble;
 use crate::servers::Servers;
-use crate::screens::{ordinal, Shown};
+use crate::results::ordinal;
+use crate::screens::Shown;
 use crate::sound::Sound;
 use crate::standings::Standings;
 use crate::tracks::NextTrack;
@@ -22,12 +25,12 @@ use crate::wheel::Wheel;
 use crate::worn::Worn;
 use crate::{complain, say};
 use audio::Volumes;
-use hud::{Banner, BannerKind, Force, Lights, Race, Rival, Sector};
+use hud::{Banner, Force, Lights, Race, Rival, Sector};
 use input::{Control, Devices};
 use laps::{Film, Laps, Opening};
 use menu::{Answer, Device};
 use moment::{Car as Seat, Moment};
-use race::{Fate, Flag, Kind, Phase as RacePhase, Ruling};
+use race::{Fate, Flag, Phase as RacePhase, Ruling};
 use racecraft::Contest;
 use session::{
     Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, RulesNow, Session, Timing, WheelNow,
@@ -50,8 +53,6 @@ const LAST_SAVE_MS: u64 = 1000;
 const LAST_LAPS_MS: u64 = 5000;
 /// How long a drive waits for the setup of a car that has just been chosen.
 const RECALL_MS: u64 = 500;
-/// The distance to a yellow flag's car is told in steps of so many m.
-const STEP: f64 = 50.0;
 /// How many cameras there are.
 const CAMERAS: usize = 4;
 
@@ -215,6 +216,7 @@ pub struct Game<'a> {
     /// The one that the driver is shown, and the number of the last ruling that they were told.
     flag: Option<Banner>,
     ruling: u32,
+    outing: Option<&'static str>,
     /// The wheel had run away in the last frame, and has no force.
     was_locked: bool,
     /// Of the graphics card, and the driver has been told.
@@ -268,6 +270,7 @@ impl<'a> Game<'a> {
             race: None,
             flag: None,
             ruling: 0,
+            outing: None,
             is_show: false,
             watching: Watching::new(),
             sight: None,
@@ -535,7 +538,9 @@ impl<'a> Game<'a> {
             return true;
         }
         let setup = &self.setups.dressed().setup;
-        let invitation = online::invitation(&wish, self.options, self.car, self.painter.track(), setup);
+        let options = self.options;
+        let track = options.track.as_deref().zip(self.painter.track().as_ref());
+        let invitation = online::invitation(&wish, options.garage.path(self.car), &options.cars, track, setup);
         self.wish = Some(wish);
         match invitation {
             Ok(invitation) => {
@@ -716,7 +721,7 @@ impl<'a> Game<'a> {
         self.lost_recording = None;
         self.reloads = 0;
         self.race = None;
-        (self.flag, self.ruling) = (None, 0);
+        (self.flag, self.ruling, self.outing) = (None, 0, None);
         self.notice.forget_rules(self.painter.hud());
     }
 
@@ -1303,6 +1308,13 @@ impl<'a> Game<'a> {
             say(&format!("Ruling at tick {}: {text}", reading.latest.tick));
             self.notice.rule(self.painter.hud(), text);
         }
+        let time = reading.race.map_or(0, |race| race.time);
+        let outing = outing_text(rules.outing, time, reading.has_rolled_over);
+        if outing != self.outing {
+            say(&format!("Off the road at tick {}: {}", reading.latest.tick, outing.unwrap_or("none")));
+            self.notice.stray(self.painter.hud(), outing);
+            self.outing = outing;
+        }
     }
 
     /// What the driver is told as long as it holds.
@@ -1667,28 +1679,6 @@ fn volumes(values: &Values) -> Volumes {
     }
 }
 
-/// What the driver is shown first, if there is anything. On the roof, they have to read how to get up.
-fn banner_of(rules: &RulesNow, has_rolled_over: bool) -> Option<Banner> {
-    if has_rolled_over {
-        return None;
-    }
-    let (kind, text) = match rules.flag {
-        _ if rules.is_wrong_way => (BannerKind::WrongWay, String::from("Wrong way")),
-        Flag::Yellow { ahead } => (BannerKind::Yellow, format!("Yellow: car in {:.0} m", (ahead / STEP).ceil().max(1.0) * STEP)),
-        Flag::Blue => (BannerKind::Blue, String::from("Blue: let them past")),
-        Flag::None => return None,
-    };
-    Some(Banner { kind, text })
-}
-
-fn ruling_text(ruling: &Ruling) -> String {
-    match ruling.kind {
-        Kind::Gain { seconds } => format!("You gained {seconds:.1} s off the road"),
-        // Races don't ask the judge for this yet.
-        Kind::Hit { .. } => String::from("You hit somebody from behind"),
-    }
-}
-
 fn on_or_off(is_on: bool) -> &'static str {
     if is_on { "on" } else { "off" }
 }
@@ -1698,27 +1688,5 @@ fn short(message: &str, path: &str) -> String {
     match message.strip_prefix(path) {
         Some(rest) => format!("{}{rest}", files::parts(path).1),
         None => String::from(message),
-    }
-}
-
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_first_flag_is_told_with_its_distance() {
-        let told = |flag: Flag, is_wrong_way: bool| {
-            banner_of(&RulesNow { flag, is_wrong_way, ..RulesNow::NONE }, false).map(|banner| (banner.kind, banner.text))
-        };
-        for (ahead, metres) in [(0.0, 50), (50.0, 50), (51.0, 100), (299.0, 300)] {
-            assert!(told(Flag::Yellow { ahead }, false) == Some((BannerKind::Yellow, format!("Yellow: car in {metres} m"))));
-        }
-        assert!(told(Flag::Blue, false).is_some_and(|(kind, _)| kind == BannerKind::Blue));
-        assert!(told(Flag::Yellow { ahead: 90.0 }, true).is_some_and(|(kind, _)| kind == BannerKind::WrongWay));
-        assert!(told(Flag::None, false).is_none());
-        // The notice that says how to get up needs the place.
-        let rules = RulesNow { flag: Flag::Blue, is_wrong_way: true, ..RulesNow::NONE };
-        assert!(banner_of(&rules, true).is_none());
     }
 }

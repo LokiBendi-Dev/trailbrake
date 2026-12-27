@@ -1,6 +1,10 @@
 //! Prints what happens, and counts the checks that fail.
 
+use std::sync::atomic::{AtomicU32, Ordering};
 use tb_types::Source;
+
+/// How many drives the simulation broke off with a fault. Not every check asks for it.
+pub static FAULTS: AtomicU32 = AtomicU32::new(0);
 
 pub struct Report {
     checks: u32,
@@ -28,8 +32,12 @@ impl Report {
         }
     }
 
-    /// Whether every check held.
-    pub fn finish(&self) -> bool {
+    /// Whether every check held, and no drive had a fault.
+    pub fn finish(&mut self) -> bool {
+        let faults = FAULTS.load(Ordering::Relaxed);
+        if faults > 0 {
+            self.check(false, &format!("the simulation never fails, and did in {faults} drives"));
+        }
         println!("{} checks, {} failed", self.checks, self.failed);
         self.failed == 0
     }

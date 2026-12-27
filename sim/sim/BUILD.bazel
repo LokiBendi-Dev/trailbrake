@@ -17,5 +17,6 @@ rattle_library(
 rattle_test(
     name = "test",
     crate = ":sim",
+    o3 = True,
     proved = False,
 )

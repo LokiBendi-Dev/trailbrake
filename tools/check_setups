@@ -71,7 +71,8 @@ MISSES_OF = {"gt3": [
     ("skidpad", r"the same, against the car as it is", MOST, 1.01, "with the stiffest rear bar the rear tyres give way first, and a stiffer front bar helps them"),
     ("abs", r"change of lane", LEAST, 0.99, "the softest rear and the stiffest front bar make it turn in a little less"),
     ("abs", r"switched on with locked wheels", MOST, 1.2, "with more brake in front, its wheels take longer to roll again"),
-    ("traction", r"and its stop", MOST, 1.15, "backwards the rear wheels do most of the braking, and with a long final ratio the car gets faster first"),
+    # 2.543 s with the longest final ratio and the most brake in front together. Agreed by the owner on 2026-12-27.
+    ("traction", r"and its stop", MOST, 1.16, "backwards the rear wheels do most of the braking, and with a long final ratio the car gets faster first"),
 ]}
 # Its engine turns it round so quickly in second gear that only a driver who steers well within 0.15 s catches it in
 # every setup. Standard is caught after 0.2 s, or 0.25 s with one press. Traction control, which `traction` checks,
@@ -107,6 +108,10 @@ SPINS = {"none level": 85, "none downhill": 80, "ABS level": 100, "ABS downhill"
 # The GT3 car doesn't spin up to 185 as it is, where the lab ends for it. The touring car doesn't with any setup.
 SPINS_OF = {"gt3": {"none level": 160, "none downhill": 145, "ABS level": 180, "ABS downhill": 175},
             "touring": {"none level": 185, "none downhill": 185, "ABS level": 185, "ABS downhill": 185}}
+# The same with keys, which steer and brake more gently at speed. The lab ends for the roadster at 120, and 125 says that it
+# didn't spin. Of 32 setups the soonest did at 115 and 105 without ABS, and none with it. Neither racing car spins with keys.
+SPINS_WITH_KEYS = {"none level": 115, "none downhill": 105, "ABS level": 125, "ABS downhill": 125}
+SPINS_WITH_KEYS_OF = {car: {way: 185 for way in SPINS_WITH_KEYS} for car in ("gt3", "touring")}
 # Of the cars just outside the limits, at least this share is worse than that, or the limits are too tight.
 WORSE_OUTSIDE = 0.25
 # Tyres that are driven hard differ. The rear ones have this much of their grip, for Standard and Steady.
@@ -164,6 +169,7 @@ class Check:
         self.folder = folder
         name = Path(car).stem
         self.spins = SPINS_OF.get(name, SPINS)
+        self.spins_with_keys = SPINS_WITH_KEYS_OF.get(name, SPINS_WITH_KEYS)
         self.misses = MISSES + MISSES_OF.get(name, [])
         self.lab_misses = LAB_MISSES + LAB_MISSES_OF.get(name, [])
         self.kerb_misses = KERB_MISSES + KERB_MISSES_OF.get(name, [])
@@ -178,6 +184,8 @@ class Check:
         done = subprocess.run(["nice", "-n", "19", str(path), *words], capture_output=True, text=True, cwd=TOP)
         if done.returncode not in (0, 1) or "panicked" in done.stderr:
             self.fail(f"{program} {' '.join(words)} exits with {done.returncode}: {done.stderr.strip()[-300:]}")
+        faults = [line.strip() for line in done.stdout.splitlines() if line.startswith("  a fault ")]
+        self.require(not faults, f"{program} {' '.join(Path(word).stem for word in words)}: the simulation fails {len(faults)} times, first with {faults[:1]}")
         return done.stdout
 
     def path(self, name):
@@ -215,8 +223,6 @@ class Check:
 
     def kerbs(self, name):
         for line in self.run("kerbs", "check", self.path(name)).splitlines():
-            if line.startswith("  a fault "):
-                self.fail(f"{name}: kerbs: {line.strip()}")
             if not line.startswith("  FAIL  "):
                 continue
             for what, row, holds, _ in self.kerb_misses:
@@ -228,14 +234,15 @@ class Check:
                 self.fail(f"{name}: kerbs: {' '.join(line.split()[1:])}")
 
     def lab(self, name):
-        """All of the lab but the hairpins, which `tails` judges."""
+        """All of the lab. How fast a car spins is for `tails` to judge."""
         lines = self.run("lab", "all", self.path(name)).splitlines()
         for at, line in enumerate(lines):
-            if not line.startswith("  FAIL  ") or re.search(r"  FAIL  (hairpin|trail) with", line):
+            if not line.startswith("  FAIL  ") or re.search(r"  FAIL  trail with .*: no spin ", line):
                 continue
             if not self.is_known_in_lab(line, lines[:at]):
                 self.fail(f"{name}: lab: {line.split('  FAIL  ')[1]}")
-        self.tails(name, lines)
+        # For a racing car, `all` doesn't look for the speed at which it spins.
+        self.tails(name, lines if spins(lines) else lines + self.run("lab", "trail", self.path(name)).splitlines())
 
     def is_known_in_lab(self, line, before):
         for check, row, places, holds, _ in self.lab_misses:
@@ -257,8 +264,11 @@ class Check:
     def tails(self, name, lines):
         tails = hairpin(lines)
         self.require(len(tails) == 8 and max(tails) < MOST_TAIL, f"{name}: the tail comes round in the hairpin: {tails}")
-        for way, (speed, _) in spins(lines).items():
-            self.require(speed >= self.spins[way], f"{name}: spins at {speed:.0f} km/h, {way}, and may at {self.spins[way]}")
+        for hand, limits in ("stick", self.spins), ("keyboard", self.spins_with_keys):
+            seen = spins(lines, hand)
+            self.require(len(seen) == len(limits), f"{name}: the lab doesn't say when it spins by {hand}")
+            for way, (speed, _) in seen.items():
+                self.require(speed >= limits[way], f"{name}: spins at {speed:.0f} km/h by {hand}, {way}, and may at {limits[way]}")
 
     def laps(self, name):
         # A driver who has practised comes closer to the limit, and takes five times as long.
@@ -336,9 +346,9 @@ def hairpin(lines):
     return [float(row.group(1)) for row in rows if row][:8]
 
 
-def spins(lines):
-    """By aids and road, for the stick: the speed at which the car spins, and the tail at 80 km/h, or 140 for a racing car."""
-    rows = [re.match(r"  (none|ABS ) +(level|downhill) +stick +(\d+) +([\d.]+) ", line) for line in lines]
+def spins(lines, hand="stick"):
+    """By aids and road: the speed at which the car spins, and the tail at 80 km/h, or 140 for a racing car."""
+    rows = [re.match(r"  (none|ABS ) +(level|downhill) +" + hand + r" +(\d+) +([\d.]+) ", line) for line in lines]
     return {f"{row.group(1).strip()} {row.group(2)}": (float(row.group(3)), float(row.group(4))) for row in rows if row}
 
 

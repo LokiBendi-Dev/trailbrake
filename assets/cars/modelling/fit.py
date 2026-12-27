@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from .dimensions import along, steered
-from .surface import clip, joined
+from .surface import Mesh, clip, joined
 
 # docs/M2-LOOKS.md, section 3: triangles at most, over both sides of what is on both.
 LIMITS = {"body": 45000, "cabin": 16000, "driver": 5000, "steering_wheel": 3500, "glass": 500, "brake_lamps": 600,
@@ -55,6 +55,9 @@ def check(parts, car):
     else:
         view(parts, car, report)
     backs(parts, report)
+    if car.is_closed:
+        # In the roadster's lamp housings some pieces hang free behind the lens.
+        loose(parts, report)
     screen(parts, report)
     return report.faults
 
@@ -176,6 +179,44 @@ def backs(parts, report):
                         places.append(tuple(round(v, 2) for v in place))
     most = 1e-4
     report.say(f"holes: {wrong} of {seen} rays from outside meet the back of a triangle" + (f", as at {places[0]} and {places[len(places) // 2]}" if places else ""), wrong <= most * seen)
+
+
+# In m. Flaps and ducts end up to 3 mm before the wall that holds them, where nobody sees it. A wiper that floated 11 mm
+# above the glass was seen at once.
+TOUCHING = 0.003
+
+
+def loose(parts, report):
+    """Everything outside has to hang together, or something floats in the air. The glass doesn't count, since what lies
+    on it is fixed elsewhere."""
+    mesh = parts.whole("body")
+    _, own = np.unique(np.round(mesh.points, 5), axis=0, return_inverse=True)
+    corners = own.ravel()[mesh.triangles]
+    leader = np.arange(own.max() + 1)
+    while True:
+        # Each point takes the lowest number among its triangle's corners, until nothing changes.
+        least = leader[corners].min(axis=1)
+        new = leader.copy()
+        np.minimum.at(new, corners.ravel(), np.repeat(least, 3))
+        new = new[new]
+        if (new == leader).all():
+            break
+        leader = new
+    piece = leader[corners[:, 0]]
+    pieces = [Mesh(mesh.points, mesh.triangles[piece == name], mesh.normals).compacted() for name in np.unique(piece)]
+    trees = [tree_of(own) for own in pieces]
+    low, high = (np.array([way(own.points, axis=0) for own in pieces]) for way in (np.min, np.max))
+    main = int(np.argmax([len(own.triangles) for own in pieces]))
+    left, reached = set(range(len(pieces))) - {main}, [main]
+    while reached:
+        a = reached.pop()
+        for b in [b for b in left if (low[b] < high[a] + TOUCHING).all() and (high[b] > low[a] - TOUCHING).all()]:
+            near = lambda tree, points: any(tree.find_nearest(p, TOUCHING)[0] is not None for p in points.tolist())
+            if trees[a].overlap(trees[b]) or near(trees[a], pieces[b].points) or near(trees[b], pieces[a].points):
+                left.discard(b)
+                reached.append(b)
+    where = [tuple(float(round(v, 2)) for v in 0.5 * (low[b] + high[b])) for b in sorted(left)]
+    report.say(f"outside, {len(left)} of {len(pieces)} pieces touch nothing that holds them" + (f", around {', '.join(map(str, where[:6]))}" if where else ""), not left)
 
 
 def view(parts, car, report):

@@ -24,6 +24,7 @@ pub fn abs(car: &Car, report: &mut Report) {
     turning(car, report);
     changes(car, report);
     slopes(car, report);
+    lifts(car, report);
 }
 
 fn full(_: &Trip<Patch>) -> ControlInput {
@@ -293,6 +294,42 @@ fn slowing_after(trip: &mut Trip<Patch>, pause: f64) -> f64 {
     let speed = trip.speed();
     trip.go_on(trip.seconds + 0.3, full);
     (speed - trip.speed()) / 0.3
+}
+
+/// A driver who lets go of the brake for a moment and presses it again, as many do. The control unit has gone by its
+/// accelerometer for a while by then, and mustn't take what it is off by for a slope. After 1.8 s it is off by most of what
+/// it ever is. A foot that comes up much sooner finds a body that still dives.
+///
+/// Two other stops from the same speed show what isn't the lift's fault. One car goes on braking instead. If its pedal was
+/// just too light for ABS, its control unit is off too, since it takes wheels that slip by some 5% for rolling ones. The
+/// other car only begins to brake, so its weight has to come onto the front wheels first, as after a lift.
+fn lifts(car: &Car, report: &mut Report) {
+    report.title("abs: letting go for a moment after 1.8 s on the brake");
+    let (mut longer, mut lost) = (0.0_f64, 0.0_f64);
+    for (kmh, gear) in [(150.0, 4), (230.0, 6)] {
+        for pedal in [0.7, 1.0] {
+            for pause in [0.02, 0.1, 0.3] {
+                let braking = || {
+                    let mut trip = Trip::new(car, Patch::of(DRY), rolling(car, kmh * KMH, gear), ABS);
+                    trip.go_on(1.8, |_| pedals(0.0, 0.0, pedal));
+                    trip
+                };
+                let mut trip = braking();
+                trip.go_on(1.8 + pause, |_| pedals(0.0, 0.0, 0.0));
+                let mut held = braking();
+                held.brake_to(trip.speed(), |_| pedals(0.0, 0.0, pedal));
+                let mut fresh = Trip::new(car, Patch::of(DRY), rolling(car, trip.speed(), gear), ABS);
+                for trip in [&mut trip, &mut held, &mut fresh] {
+                    trip.look_anew();
+                    trip.brake_to(NEARLY, full);
+                }
+                longer = longer.max(trip.distance - held.distance.max(fresh.distance));
+                lost = lost.max(trip.lost - held.lost);
+            }
+        }
+    }
+    report.at_most("the stop after it, longer than without it", longer, 1.0, "m");
+    report.at_most("  the control unit's speed: further off than without it", lost, 0.4, "m/s");
 }
 
 fn slopes(car: &Car, report: &mut Report) {

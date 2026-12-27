@@ -64,6 +64,31 @@ These are few tries with simple programs as people. They are enough to find caus
 - **An attacker from behind** passes in 14 / 11 of 48 starts, and the place is won back 0 / 4 times. The GT3 ends 50 to 180 m behind after some of these passes. Blows above 1 m/s: 3 / 8, the hardest 2.8 / 7.4 m/s, mostly by the attacker from behind.
 - **This attacker is too tame to judge defending.** Alone it is up to 0.2 / 0.5 s a lap slower than the opponent when it keeps planning new ways. It presses for the first bends, then loses touch, and is near for only 2 to 4% of the time. It has to follow closer before step 6.
 
+**After the drivers' repair of 2026-12-27,** with the mended ABS, the same starts give these numbers, again GT3 / roadster. This is what step 2 begins from:
+
+| The other car | The opponent gets past | Near | Loses against driving alone, a lap | Brakes for nothing, a minute | Changes of way, a minute | There and back, a minute |
+|---|---|---|---|---|---|---|
+| A person at 90% | **0 / 0 of 12** | 13 / 14% | 5.4 / 5.9 s | 1.9 / 2.2 | 16 / 15 | 1.8 / 2.3 |
+| At 93% | **0 / 0 of 12** | 11 / 13% | 4.5 / 5.1 s | 1.7 / 1.8 | 15 / 12 | 1.6 / 2.6 |
+| At 96% | **0 / 0 of 12** | 11 / 12% | 4.0 / 4.3 s | 1.5 / 1.9 | 13 / 11 | 1.2 / 1.8 |
+| At 98% | **0 / 0 of 12** | 10 / 12% | 3.4 / 3.9 s | 1.6 / 1.6 | 13 / 9 | 1.7 / 1.2 |
+| Covers the inside, 90% | 0 / 0 of 12 | 19 / 28% | 5.8 / 7.5 s | 2.0 / 3.1 | 17 / 17 | 2.3 / 2.8 |
+| Covers the inside, 96% | 1 / 0 of 12 | 14 / 13% | 4.2 / 5.0 s | 1.7 / 2.2 | 14 / 11 | 1.7 / 1.4 |
+| Another opponent, 90% | 10 / 11 of 12 | 79 / 75% | 4.6 / 4.6 s | 2.8 / 2.9 | 13 / 10 | 3.8 / 2.0 |
+| Another opponent, 96% | 1 / 2 of 12 | 91 / 97% | 2.2 / 2.5 s | 1.3 / 1.6 | 6 / 5 | 0.9 / 0.5 |
+
+- **Better:** behind a person there are 15 to 40% fewer changes of way, and 40 to 70% fewer there and back. The attacker from behind passes in 12 / 3 of 48 starts, and blows above 1 m/s went from 3 / 8 to 0 / 2, the hardest 4.1 m/s.
+- **Worse:** behind a person, an opponent loses 0.2 to 0.5 s a lap more than the old drivers did with the mended ABS, and up to 1.0 s behind one who covers the inside. It passes one who covers the inside in 1 of 48 starts, where it was 5. It now changes its way less readily, counts on having to brake for a person who turns in, stays on its side of them from 2.5 s before it gets there, and gives way to one who comes across.
+
+**What the repair cost has to be won back.** Loss against driving alone, a lap, GT3 / roadster, both with the mended ABS:
+
+| The other car | Old drivers | Repaired drivers | Who wins it back |
+|---|---|---|---|
+| A person at 90% | 5.1 / 5.5 s | 5.4 / 5.9 s | Step 2, with a person who accelerates and following by braking distance |
+| At 96% | 3.5 / 4.0 s | 4.0 / 4.3 s | The same |
+| Covers the inside, 90% | 5.5 / 6.5 s, past in 2 / 1 of 12 | 5.8 / 7.5 s, past in 0 / 0 of 12 | Step 3, with the score. The changes in `ways.rs` cost it, not the earlier giving way in `pilot.rs`: with the old `ways.rs` alone, the passes come back. `CHANGE_MOVING` makes up most of the time |
+| Covers the inside, 96% | 3.8 / 4.6 s, past in 1 / 1 of 12 | 4.2 / 5.0 s, past in 1 / 0 of 12 | The same |
+
 **It notices changes.** Opponents who don't brake for a car ahead were planted: behind covering drivers, blows above 1 m/s went from 0 to 3 of 24, up to 6.6 m/s. With cause 1 below mended, the GT3 was near a person for 40 to 87% of the time instead of 10 to 12%, and still never got past.
 
 ### Two real races

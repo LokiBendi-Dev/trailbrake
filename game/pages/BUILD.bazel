@@ -1,0 +1,28 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+rattle_library(
+    name = "pages",
+    # For the constants of other packages that call functions.
+    const_eval = True,
+    test_deps = [
+        "//sim/trace",
+    ],
+    deps = [
+        "//game/content",
+        "//game/hud",
+        "//game/laps",
+        "//game/menu",
+        "//game/session",
+        "//game/settings",
+        "//sim/race",
+        "//sim/timing",
+        "//types:tb_types",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "test",
+    crate = ":pages",
+    proved = False,
+)

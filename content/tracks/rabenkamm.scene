@@ -6,6 +6,9 @@
 # `side` is 1 for left and -1 for right. Of two rows for the same place, the last one counts.
 # On the left from Kessel to Weinberg nothing may stand, since pits may come there one day.
 
+[signs]
+name = Rabenkamm
+
 [barriers]
 columns = from, to, side, kind
 # Rails everywhere but at the start straight, the stands and the end of the braking zones.

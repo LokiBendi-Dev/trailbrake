@@ -1,6 +1,7 @@
 //! What a track's `.scene` file says about the things beside it. Nobody drives by it: `.track` has the walls that stop a
 //! car, and this is only how they look. Recordings hold the hash of `.track`, so none of it may go in there.
 
+use super::names;
 use tb_text::{Reader, Row, TextError};
 use track::parts::{Forest, Range, side_of};
 
@@ -73,6 +74,8 @@ pub(super) struct Chapel {
 /// The default is for a track without such a file: walls of concrete, and nothing else.
 #[derive(Clone, Debug, Default)]
 pub struct Scene {
+    /// Of the track, on boards and over the start. Without one, they stay empty.
+    pub(super) name: String,
     /// The value is 1 for a rail and 2 for tyres.
     pub(super) barriers: Vec<Along>,
     /// Of wire, on the walls. The value is their height in m.
@@ -114,8 +117,9 @@ pub(super) fn value_at(all: &[Along], distance: f64, side: usize, whole: f64) ->
 /// The file for a track of this length in m. Any section may be missing. The comments in
 /// `content/tracks/falkenbruch.scene` explain them.
 pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
-    let (barriers, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels, forests) = tb_text::read(text, |file| {
+    let ((name, line), barriers, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels, forests) = tb_text::read(text, |file| {
         (
+            if file.has_section("signs") { (file.words("signs", "name"), file.line_of("signs", "name")) } else { (String::new(), 0) },
             rows(file, "barriers", ["from", "to", "side", "kind"]),
             rows(file, "fences", ["from", "to", "side", "height"]),
             rows(file, "boards", ["from", "to", "side", "up"]),
@@ -129,6 +133,14 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
             rows(file, "trees", ["from", "to", "side", "offset", "depth", "density"]),
         )
     })?;
+    if let Some(letter) = names::unknown_in(&name) {
+        // Marks that belong to the letter before them can't be seen by themselves.
+        let code = letter as u32;
+        return wrong(line, format!("a name on the boards has only letters from A to Z, Ä, Ö, Ü and spaces, found `{letter}` (U+{code:04X})"));
+    }
+    if name.chars().count() > names::MOST_LETTERS {
+        return wrong(line, format!("the name on the boards may have {} letters at most", names::MOST_LETTERS));
+    }
     let mut over = Vec::new();
     for row in &few(bridges)? {
         check(row.line, row.values[0], 1.0, length)?;
@@ -140,6 +152,7 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
         return wrong(line, format!("all boards together may be {MOST_BOARDS} laps long at most"));
     }
     Ok(Scene {
+        name,
         barriers: stretches(&whole(few(barriers)?, "a barrier's kind")?, length, "a barrier's kind", 1.0, 2.0)?,
         fences: stretches(&few(fences)?, length, "a fence's height in m", 1.0, 6.0)?,
         boards,

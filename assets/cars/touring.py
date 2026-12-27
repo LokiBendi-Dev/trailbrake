@@ -9,7 +9,7 @@ import sys
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from modelling import driver, file, gt3_cabin, steering, touring_body, touring_cabin, touring_fittings  # noqa: E402
+from modelling import driver, file, gt3_cabin, steering, touring_body, touring_cabin, touring_fittings, wiper  # noqa: E402
 from modelling import gt3_wheels as wheels  # noqa: E402
 
 
@@ -17,6 +17,7 @@ def build(car, level=4):
     parts = file.Parts()
     panels, ground, lamp_frame, house = touring_body.build(car, parts.add, level)
     touring_fittings.build(car, parts.add, panels, ground, lamp_frame, house)
+    wiper.build(parts, ground, (0.545, -0.28), 0.10)
     driver.build(lambda part, material, mesh, is_mirrored=True: parts.add(part, material, mesh.moved(car.moved), is_mirrored))
     touring_cabin.build(car, parts.add, house)
     gt3_cabin.steering_wheel(parts.add)

@@ -1,7 +1,7 @@
 //! The pause.
 
 use super::{controls, end_race, graphics, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
-use super::player::Player;
+use pages::player::Player;
 use crate::game::Game;
 use menu::{Answer, Id, Item, Page};
 use settings::Sheet;

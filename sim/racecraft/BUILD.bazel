@@ -1,13 +1,14 @@
-load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+load("@rattle//bazel:rules.bzl", "rattle_library")
+load("//tools/shards:shards.bzl", "rattle_sharded_test")
 
 # The opponents: a driver for each car that no person drives, and what makes a race of them.
 rattle_library(
     name = "racecraft",
     test_deps = [
-        "//sim/car_file",
         "//sim/elementary",
     ],
     deps = [
+        "//sim/car_file",
         "//sim/driver",
         "//sim/math",
         "//sim/race",
@@ -19,8 +20,10 @@ rattle_library(
     ],
 )
 
-rattle_test(
+rattle_sharded_test(
     name = "test",
     crate = ":racecraft",
+    o3 = True,
     proved = False,
+    shards = 8,
 )
