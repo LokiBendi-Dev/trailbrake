@@ -20,18 +20,18 @@ const AFTER: f64 = 300.0;
 const FREE: f64 = 4.0;
 /// The leader's times are taken every so many m.
 const PIECE: f64 = 10.0;
-/// Set nothing by the races from this seed on. Those from 500 on are for that.
+/// Set nothing in the drivers by the races from this seed on. Those from 500 on are for that.
 const FRESH: u64 = 1_700;
 /// What docs/RACE-RULES.md allows, in m and s.
 const MOST_WAY: f64 = 1_000.0;
-/// What half of the leaders and what 90% of them may lose. It was chosen after the numbers had been seen.
+/// What a leader may lose at half of the cars that it laps, and at 90% of them. It was chosen after these very races.
 const MOST_LOSS: [(f64, f64); 2] = [(0.5, 1.0), (0.9, 2.0)];
 
 /// How the leader lapped one car.
 #[derive(Clone, Copy, Debug)]
 struct Pass {
     car: usize,
-    /// Where it was first less than `FREE` s behind, where it came near, and where it was past, in m since the line at the start.
+    /// Where it was last more than `FREE` s behind, where it came near, and where it was past, in m since the line at the start.
     begins: f64,
     from: f64,
     to: Option<f64>,
@@ -77,8 +77,9 @@ pub fn lapping(choice: &Choice, words: &[String]) -> Result<(), String> {
     ways.sort_by(f64::total_cmp);
     losses.sort_by(f64::total_cmp);
     let at = |numbers: &[f64], share: f64| {
-        let last = numbers.len().max(1) - 1;
-        numbers.get((last as f64 * share) as usize).copied().unwrap_or(0.0)
+        // So many of them are no greater than this one.
+        let count = (numbers.len() as f64 * share).ceil() as usize;
+        numbers.get(count.max(1) - 1).copied().unwrap_or(0.0)
     };
     let total = ways.len() + open;
     let late = ways.iter().filter(|way| **way > MOST_WAY).count() + open;
@@ -93,15 +94,18 @@ pub fn lapping(choice: &Choice, words: &[String]) -> Result<(), String> {
     println!("  the hardest hit was at {hardest:.1} m/s");
     let row = |is_kept: bool| if is_kept { "ok    " } else { "BROKEN" };
     println!("  {} {late} took more than {MOST_WAY} m", row(late == 0));
-    let mut is_quick = !losses.is_empty();
+    let expected = count as usize * SLOW.len();
+    let is_whole = total == expected && losses.len() == total;
+    println!("  {} {total} of {expected} were lapped, and {} can be compared", row(is_whole), losses.len());
+    let mut is_quick = is_whole;
     for (share, most) in MOST_LOSS {
         let loss = at(&losses, share);
         is_quick &= loss <= most;
-        println!("  {} {:.0}% of the leaders lost at most {loss:.2} s, and {most} are allowed", row(loss <= most), 100.0 * share);
+        println!("  {} in {:.0}% the leader lost at most {loss:.2} s, and {most} are allowed", row(loss <= most), 100.0 * share);
     }
     let slow = losses.iter().filter(|loss| **loss > 1.0).count();
-    println!("  --     {slow} lost more than 1 s, which was the first goal");
-    if late == 0 && is_quick && total > 0 { Ok(()) } else { Err(String::from("the slow ones are in the way")) }
+    println!("  --     in {slow} it lost more than 1 s, which was the first goal");
+    if late == 0 && is_quick { Ok(()) } else { Err(String::from("the slow ones are in the way")) }
 }
 
 fn race(ring: &Ring, seed: u64) -> Result<Found, String> {

@@ -66,7 +66,7 @@ pub(super) struct Pilot {
     /// Of the grip that practice has found.
     pub(super) share: f64,
     seed: u64,
-    lap: Plan,
+    pub(super) lap: Plan,
     caps: Vec<Vec<f64>>,
     pub(super) way: Way,
     /// For `way`, and good only for some seconds ahead.

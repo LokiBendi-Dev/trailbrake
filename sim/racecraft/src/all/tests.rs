@@ -675,6 +675,63 @@ fn whom_it_passes() {
     assert!(!passes(3.0, true, false) && passes(8.0, true, false));
 }
 
+/// A lapped car leaves its line, but never into somebody beside it or ahead.
+#[test]
+fn it_makes_way_only_where_there_is_room() {
+    let circuit = oval();
+    let caps = circuit.caps(0.9);
+    let lap = circuit.plan(&circuit.limits, 0.9);
+    let book = Book { circuit: &circuit, limits: &circuit.limits, lap: &lap, caps: &caps };
+    let (distance, speed) = (400.0, 38.0);
+    let line = circuit.targets[0][circuit.station(distance)];
+    let steady = |speed: f64, offset: f64| {
+        let mut told = Future::standing(0, offset);
+        (0..STEPS + 1).for_each(|step| told.way[step] = speed * step as f64 * STEP);
+        told
+    };
+    // How far it goes aside, and how near it comes to the car that doesn't lap it, in lengths and widths.
+    let makes_way = |other: Option<(f64, f64, f64)>| {
+        let mut cars = vec![(speed + 8.0, line, -60.0)];
+        cars.extend(other);
+        let told: Vec<Future> = cars.iter().map(|&(speed, offset, _)| steady(speed, offset)).collect();
+        let rivals: Vec<Rival> = (0..cars.len())
+            .map(|i| {
+                let (speed, offset, gap) = cars[i];
+                Rival { laps: i == 0, ..Rival::of(&Sight { speed, ..standing(0.0, offset) }, gap, &told[i], 0) }
+            })
+            .collect();
+        let own = Situation {
+            tick: 0,
+            distance,
+            offset: line,
+            speed,
+            gear: 3,
+            air: 1.0,
+            share: 0.9,
+            rivals: &rivals,
+            is_lapped: true,
+            lets_by: true,
+        };
+        let (mut way, mut plan) = (Way::along(&circuit, 0), lap.clone());
+        let future = Desk::new(&circuit).choose(&book, &own, &mut way, &mut plan);
+        let near = (0..STEPS + 1).map(|step| {
+            let Some((speed, offset, gap)) = other else { return f64::MAX };
+            let along = gap + speed * step as f64 * STEP - future.way[step];
+            f64::max(along.abs() / circuit.form.length, (offset - future.offset[step]).abs() / circuit.form.width)
+        });
+        (future.offset[STEPS] - line, near.fold(f64::MAX, f64::min))
+    };
+    let (alone, _) = makes_way(None);
+    assert!(alone.abs() > 2.5, "{alone}");
+    let beside = line + alone.signum() * 1.3 * circuit.form.width;
+    // Beside it where it would go, a little ahead there, and slower ahead of it on the line and there.
+    for other in [(speed, beside, 0.0), (speed, line + alone, 6.0), (speed - 6.0, line, 15.0), (speed - 6.0, line + alone, 15.0)] {
+        let (aside, near) = makes_way(Some(other));
+        assert!(near > 1.0, "{other:?}: {aside} {near}");
+    }
+    assert!(makes_way(Some((speed - 6.0, line, 15.0))).0.abs() > 2.5);
+}
+
 fn is_blue(contest: &Contest, seat: usize) -> bool {
     contest.field().stewards().is_some_and(|stewards| stewards.flag(seat) == Flag::Blue)
 }
@@ -725,7 +782,7 @@ fn a_leader_gets_past() {
     let start = Start { grid: vec![2, 1, 0], ..start(&[0.68, 1.0], 30) };
     let mut contest = Contest::new(&oval(), &start).unwrap().with_rules();
     let length = contest.race().track().info().length;
-    let (mut came, mut past, mut far, mut lifted) = (None, None, 0, 0);
+    let (mut came, mut past, mut far, mut lifted, mut hurries) = (None, None, 0, 0, 0);
     while past.is_none_or(|past| contest.field().runners()[2].progress().metres() < past + 500.0) {
         // The person keeps off the road.
         contest.step(&[Order { wish: Wish::Away, ..Order::NONE }]);
@@ -738,7 +795,14 @@ fn a_leader_gets_past() {
         // Off the throttle from the flag on, also while the other one is still far behind. It goes on once it is clearly slower.
         if is_blue(&contest, 1) && further < -30.0 {
             far += 1;
-            lifted += (contest.orders()[1].input.throttle == 0.0) as u32;
+            let is_lifting = contest.orders()[1].input.throttle == 0.0;
+            lifted += is_lifting as u32;
+            let speed = |seat: usize| contest.field().runners()[seat].snapshot().body.velocity.length();
+            let place = contest.field().runners()[1].place().unwrap();
+            let planned = contest.pilots[1].as_ref().unwrap().lap.marks[contest.circuit.station(place.distance)].speed;
+            // The reason is that it is slow enough already. It never crawls.
+            hurries += (!is_lifting && speed(1) > 0.62 * speed(2).max(planned)) as u32;
+            assert!(speed(1) > 0.5 * planned.min(speed(2)), "{} {} {planned}", speed(1), speed(2));
         }
         if further > 5.0 {
             past = past.or(Some(metres(2)));
@@ -746,7 +810,7 @@ fn a_leader_gets_past() {
         assert!(past.is_none() || further > 0.0);
     }
     let way = past.unwrap() - came.unwrap();
-    assert!(way < 250.0 && far > 200 && lifted > far * 3 / 4, "{way} {far} {lifted}");
+    assert!(way < 250.0 && far > 200 && lifted > far * 3 / 4 && hurries < 20, "{way} {far} {lifted} {hurries}");
 }
 
 /// A car that stands on the road is in the way at first, and then everybody drives through it as if it weren't there.
