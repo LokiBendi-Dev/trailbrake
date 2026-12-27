@@ -278,8 +278,7 @@ impl Host {
                     if let Some(seconds) = account.ruled {
                         player.ruling = Some(Ruling { tick: self.tick, gained: (seconds / DT).round() as u32 });
                     }
-                    // Of one that is too short to be told, only a ruling is, and so it is for the computer's drivers.
-                    if (account.is_long && !player.is_computer) || account.ruled.is_some() {
+                    if is_worth_a_note(account, player.is_computer) {
                         let lap = self.world.track.info().length;
                         self.notes.push(Note::OffRoad { name: player.name.clone(), account: *account, lap });
                     }
@@ -365,4 +364,9 @@ impl Host {
             self.notes.push(Note::Left { place, name: player.name, why });
         }
     }
+}
+
+/// Of a stretch off the road that is too short to be told, only a ruling is, and so it is for the computer's drivers.
+pub(super) fn is_worth_a_note(account: &race::Account, is_computer: bool) -> bool {
+    (account.is_long && !is_computer) || account.ruled.is_some()
 }

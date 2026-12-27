@@ -96,6 +96,19 @@ fn a_ruling_reaches_its_player() {
     assert!(net.notes.iter().filter(|note| is_ruling(note)).count() == 1);
 }
 
+/// Their other times off the road would only take room in the log from the players'.
+#[test]
+fn of_a_computer_driver_only_rulings_are_noted() {
+    let is_noted = |is_long: bool, ruled: Option<f64>, is_computer: bool| {
+        let account = Account { at: 1, from: 0.0, to: 9.0, took: 1.0, measure: None, is_excused: false, is_long, ruled };
+        super::super::phases::is_worth_a_note(&account, is_computer)
+    };
+    for is_computer in [false, true] {
+        assert!(is_noted(true, None, is_computer) != is_computer);
+        assert!(!is_noted(false, None, is_computer) && is_noted(false, Some(0.9), is_computer));
+    }
+}
+
 /// Without the computer's drivers, too. A track that nobody has practised on has no such lap.
 #[test]
 fn the_first_lap_has_the_reference() {
