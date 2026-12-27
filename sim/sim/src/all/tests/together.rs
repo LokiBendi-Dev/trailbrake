@@ -123,7 +123,7 @@ fn collide(car: &Car, states: &mut [State; 2], order: [usize; 2]) -> usize {
     let [a, b] = order;
     let bodies = [&states[a].chassis, &states[b].chassis];
     meet([0, 1], [shape, shape], bodies, [&stances[a], &stances[b]], &mut meetings, DT);
-    let member = |i: usize| Member { stance: stances[i], motion: stances[i].free, shift: ZERO, blow: 0.0, first: 0, end: 0 };
+    let member = |i: usize| Member { stance: stances[i], motion: stances[i].free, shift: ZERO, blow: 0.0, wall: 0.0, first: 0, end: 0 };
     let mut members = [member(a), member(b)];
     let mut blows = 0;
     settle(&mut members, &mut meetings, &mut [], &mut |_, _| blows += 1, DT);
@@ -509,4 +509,39 @@ fn nobody_touches_a_car_that_is_apart_or_absent() {
         assert!(together.touches().is_empty() && together.airs() == [1.0; 3]);
     }
     assert!(states[0] == alone && states[1] == alone && states[2] == first);
+}
+
+/// How fast each car closed on a wall at most.
+fn walls_felt(road: &Yard, states: &mut [State], steps: usize) -> Vec<f64> {
+    let cars = vec![car(); states.len()];
+    let inputs = vec![REST; states.len()];
+    let mut together = Together::new(states.len());
+    let mut most = vec![0.0_f64; states.len()];
+    for _ in 0..steps {
+        together.step(&cars, road, states, &inputs);
+        for (most, result) in most.iter_mut().zip(together.results()) {
+            *most = most.max(result.unwrap().wall_speed);
+        }
+    }
+    most
+}
+
+#[test]
+fn only_a_wall_is_felt_as_one() {
+    // Into the back of another car, which rolls on.
+    let mut states = [put(0.0, 0.0, 0.0, 0.0, 30.0), put(4.5, 0.0, 0.0, 0.0, 20.0)];
+    assert!(walls_felt(&NO_WALLS, &mut states, 200) == [0.0, 0.0] && states[0].last_blow.is_some());
+    // The first car pushes the second one into the wall, and only that one meets it.
+    let walls = ahead(7.5);
+    let road = Yard { walls: &walls };
+    let mut states = [put(0.0, 0.0, 0.0, 0.0, 15.0), put(4.3, 0.0, 0.0, 0.0, 0.0)];
+    let felt = walls_felt(&road, &mut states, 300);
+    assert!(felt[0] == 0.0 && felt[1] > 5.0 && felt[1] < 10.0, "{felt:?}");
+    // Alone and in a group a wall feels the same.
+    let mut alone = [put(0.0, 0.0, 0.0, 0.0, 15.0)];
+    let mut both = [put(0.0, 0.0, 0.0, 0.0, 15.0), put(0.0, 1.7, 0.0, 0.0, 15.0)];
+    let walls = ahead(4.0);
+    let road = Yard { walls: &walls };
+    let (one, two) = (walls_felt(&road, &mut alone, 300)[0], walls_felt(&road, &mut both, 300)[0]);
+    assert!(near(one, 15.0, 0.5) && near(two, one, 0.5), "{one} {two}");
 }

@@ -224,8 +224,8 @@ So the plan has two parts:
 | **What it goes by** | `last_blow` won't do. It mixes walls with other cars, and hides a weaker hit for 0.1 s after a harder one. So each step says how fast the body closed on a **wall** in that tick, for a car alone and for cars that touch each other. This goes through `sim::Feedback` into the snapshot. It isn't part of the state, so no hash, recording or packet changes. |
 | **Where it is judged** | In `sim/timing`, which game and server both use, together with "all wheels off the road". The proved clock behind it stays as it is. |
 | **In the tick at the line** | A hit spoils the lap that ends and the one that begins, as leaving the road does |
-| **Pushed by another car** | Counts too. The clock doesn't know whose fault it was. In races, the race rules judge that, and nothing changes in them. |
-| **On the screen** | One's own game says that it was the wall. Laps from a server say "invalid" as today, so `net/wire` doesn't change. The game's log names each hit with its place and speed, so that a person's own touches can help to set the limit. |
+| **Pushed by another car** | Counts too, if the car had any way to go before the wall. One that already stands against it and is pushed there hardly moves, so its lap counts. The clock doesn't know whose fault it was. In races, the race rules judge that, and nothing changes in them. |
+| **On the screen** | One's own game says that it was the wall. Laps from a server say "invalid" as today, so `net/wire` doesn't change. The game's log names each hit of a drive alone against the clock with its place and speed, so that a person's own touches can help to set the limit. |
 | **Leaning on a wall** | Only if the trials find that it pays. Then a lap also ends as invalid after a certain time on a wall, and brushing it once stays free. |
 
 **Saved laps keep what they have.** `simlab/physics` ends all best times when laps are timed differently, on every track, and then old recordings can't be played either. That is right when a car drives differently, but here only some laps stop counting. So `PHYSICS` stays, and the tool gets a word of its own for this, `physics rules`. It refuses if anything but the validity of laps has changed. Its reference drives wouldn't notice the rule today, because their lap into the wall is already invalid from the grass. They get one that hits a wall with a wheel on the road. If this can't be done without ending the best times, the owner decides first.
@@ -238,6 +238,26 @@ So the plan has two parts:
 4. Burgberg, Lange Gasse and Promenade, aimed at the wall on purpose
 
 Each is compared with a clean drive up to the end of the next straight, and whatever is quicker there over a whole lap. The limit is right when none of these ways is more than 0.05 s quicker and still valid. That is no proof that no other way exists, and a person may find one.
+
+**What step 2 found.** 406 tries at each of the 14 corners with each of the three cars:
+
+- 60 too fast on the practised line, by 3% more grip than there is up to 4.5 times as much, and with full throttle after the first hit
+- 117 too fast, and braking or turning in on the wall after the first hit
+- 90 gently onto the outer wall at five angles and then leaning on it with full throttle, from 40 m before the corner to its end
+- 124 light touches one after the other, with the outer wall or the inner one, and 15 a little too fast and then leaning
+
+Each ran to the end of the next corner, so that arriving there too fast costs what it costs, and not a whole lap. A difference in speed at that place counts as the time that it takes to win it back, 2 s for the whole of the speed. The best drive that touches a wall, and that counts, against the best one of the same tries that touches none:
+
+| Limit across the wall | Quicker with the wall | Which |
+|---|---|---|
+| None | Roadster 0.22 s, touring car 0.38 s, GT3 car never | Slip, with hits of 81 and 76 km/h |
+| 70 km/h | Touring car 0.04 s, roadster 0.01 s, GT3 car never | Slip, with hits of 61 and 65 km/h |
+| 60 km/h and less | Never | |
+| **15 km/h** | Never | The nearest is 0.04 s slower: the GT3 car at Domplatz, with a touch at 3.5 km/h |
+
+- **15 km/h stays.** Leaning on a wall never pays, so it needs no rule of its own.
+- **Burgberg, Lange Gasse and Promenade:** whoever aims at the wall there hits it too hard for a lap that counts, and still loses 0.6 s or more. At Lange Gasse the car is off the road before it reaches the wall.
+- **It is no proof.** The tries follow the computer's line, and a person may find another way. When one drives alone against the clock, the game's log says of each hit where and how hard it was. Races and drives on a server don't.
 
 ### The tool for tracks
 

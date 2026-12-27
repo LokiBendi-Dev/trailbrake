@@ -58,6 +58,7 @@ pub(super) fn between(a: &Sample, b: &Sample, share: f64) -> Sample {
             rack_force: number(from.rack_force, to.rack_force),
             place: place(from, to, share, span),
             last_blow: from.last_blow,
+            wall_speed: 0.0,
         },
         lap: match a.lap {
             Lap::Timed { ticks, sector, is_valid } => Lap::Timed { ticks: ticks + past, sector, is_valid },

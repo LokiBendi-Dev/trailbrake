@@ -39,6 +39,8 @@ struct Begun {
     next: State,
     free: Free,
     stance: Stance,
+    /// How fast it closed on a wall in this tick, in m/s.
+    wall: f64,
 }
 
 /// Moves a field of cars. It keeps its room from tick to tick, and nothing in it changes the next tick.
@@ -125,7 +127,7 @@ impl Together {
         for i in 0..count {
             let result = match &mut self.begun[i] {
                 Some(begun) => {
-                    let feedback = finish(&begun.free, &mut begun.next, DT);
+                    let feedback = finish(&begun.free, begun.wall, &mut begun.next, DT);
                     let result = checked(feedback, &begun.next);
                     keep(&mut states[i], &begun.next, &result);
                     result
@@ -172,7 +174,7 @@ impl Together {
                 let parts = super::parts_of(car);
                 if let Some(free) = free(&parts, road, &mut next, &cleaned(&inputs[i]), self.airs[i], DT) {
                     let stance = Stance::of(&car.chassis, &free.before, &next);
-                    begun = Some(Begun { next, free, stance });
+                    begun = Some(Begun { next, free, stance, wall: 0.0 });
                 }
             }
             self.begun.push(begun);
@@ -231,8 +233,11 @@ impl Together {
     fn touch_alone<R: Road>(&mut self, car: &Car, road: &R, i: usize) {
         let Some(begun) = &mut self.begun[i] else { return };
         let Free { before, near, .. } = begun.free;
-        if near.is_any() && touch(&car.chassis, &car.body, road, near, &before, &mut begun.next, DT).is_none() {
-            self.begun[i] = None;
+        if near.is_any() {
+            match touch(&car.chassis, &car.body, road, near, &before, &mut begun.next, DT) {
+                Some(wall) => begun.wall = wall,
+                None => self.begun[i] = None,
+            }
         }
     }
 
@@ -246,7 +251,7 @@ impl Together {
                 continue;
             }
             let Some(begun) = &self.begun[i] else { continue };
-            let Begun { next, free: Free { before, near, .. }, stance } = begun;
+            let Begun { next, free: Free { before, near, .. }, stance, .. } = begun;
             let first = self.contacts.len();
             let car = &cars[i];
             match find(&car.chassis, &car.body, road, *near, before, next, stance, DT) {
@@ -261,6 +266,7 @@ impl Together {
                 motion: stance.free,
                 shift: math::ZERO,
                 blow: 0.0,
+                wall: 0.0,
                 first,
                 end: self.contacts.len(),
             });
@@ -279,6 +285,7 @@ impl Together {
         for (member, i) in self.members.iter().zip(&self.places) {
             let Some(begun) = &mut self.begun[*i] else { continue };
             push(&member.stance, &member.motion, member.shift, &begun.free.before, &mut begun.next, DT);
+            begun.wall = member.wall;
             if member.blow > 0.0 {
                 note(&mut begun.next, member.blow);
             }

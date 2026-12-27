@@ -219,6 +219,7 @@ impl Laps {
                     // The next lap began where this one ended.
                     self.places.retain(|place| place.1 >= lap.end);
                 }
+                Note::Hit(_) => {}
             }
         }
     }

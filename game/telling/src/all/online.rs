@@ -154,7 +154,7 @@ pub fn laps_of(entry: &Entry, tick: u64) -> (LapTimes, Details) {
         }
     };
     let laps = LapTimes { lap, last: entry.last, best: entry.best };
-    (laps, Details { is_whole, current: entry.sectors, last: entry.last_sectors, laps: entry.timed as u64 })
+    (laps, Details { is_whole, current: entry.sectors, last: entry.last_sectors, laps: entry.timed as u64, ..Details::NONE })
 }
 
 fn seconds_left(board: &Board, tick: u64) -> Option<u64> {
@@ -378,7 +378,7 @@ pub(super) mod tests {
         (entry.sectors, entry.last_sectors, entry.timed) = (Splits::of(&[30_000]), Splits::of(&[30_100, 60_900]), 2);
         let (laps, details) = at(&entry, 32_500);
         assert!(laps == LapTimes { lap: Lap::Timed { ticks: 31_500, sector: 1, is_valid: false }, last: entry.last, best: Some(90_000) });
-        assert!(details == Details { is_whole: true, current: entry.sectors, last: entry.last_sectors, laps: 2 });
+        assert!(details == Details { is_whole: true, current: entry.sectors, last: entry.last_sectors, laps: 2, ..Details::NONE });
         // The car in the picture is a little behind the news.
         assert!(matches!(at(&entry, 990).0.lap, Lap::Timed { ticks: 0, .. }));
     }

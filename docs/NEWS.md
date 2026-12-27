@@ -8,6 +8,7 @@ Each release has a section here, the newest first, written for the people who te
 - **Nobody can hit you while you drive the wrong way, stand in the way, or your connection stalls.** Others see your car half transparent then.
 - **For whoever runs a server:** the rules are on, also without a word about them in `server.txt`. `rules = off` leaves them out.
 - **After your first lap, a warning about time gained comes only from 0.5 s on.** Before, it could be wrong for somebody much quicker than the others.
+- **A hard hit against a wall makes the lap invalid,** from 15 km/h into the wall, on every track. A light touch is still free. Best times that you already have stay.
 - Everybody needs the new version to play together, servers too. Races against the computer with "Warnings" that you recorded with an older version, also with the last one, can't be played any more.
 
 I'd like to know: was any warning on the server wrong, and was one missing?
