@@ -282,8 +282,8 @@ impl Host {
                     if let Some(seconds) = account.ruled {
                         player.ruling = Some(Ruling { tick: self.tick, gained: (seconds / DT).round() as u32 });
                     }
-                    // Of one that is too short to be told, only a ruling is.
-                    if account.is_long || account.ruled.is_some() {
+                    // Of one that is too short to be told, only a ruling is, and so it is for the computer's drivers.
+                    if (account.is_long && !player.is_computer) || account.ruled.is_some() {
                         let lap = self.world.track.info().length;
                         self.notes.push(Note::OffRoad { name: player.name.clone(), account: *account, lap });
                     }
@@ -325,7 +325,8 @@ impl Host {
             let Some(player) = self.players[place].as_mut().filter(|player| player.is_racing) else { continue };
             // Nobody drives the computer's cars any more.
             player.has_car = runner.is_on_road() && !player.is_computer;
-            player.is_apart = false;
+            // Somebody may be inside it. `drive_freely` makes it solid once there is room.
+            player.is_apart = running.field().is_see_through(place);
             player.recent_faults = [None; 2];
             player.observer.change_car(&self.cars[place]);
             self.states[place] = running.field().states()[place];

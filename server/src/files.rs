@@ -68,7 +68,7 @@ pub fn read_world(folder: &str, content: &str, car: &str, track: &str, settings:
     } else if has_rules {
         // On a track of one's own there is none.
         circuit()
-            .map_err(|error| say(&format!("{error}. So whoever gains time off the road is only compared with clean laps of the race")))
+            .map_err(|error| say(&format!("{error}. So whoever gains time off the road is only judged where they have driven cleanly before")))
             .ok()
     } else {
         None

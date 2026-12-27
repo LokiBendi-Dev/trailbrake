@@ -21,12 +21,17 @@ const MOST_LINES: u32 = 200;
 const MOST_REFUSALS: u32 = 10;
 /// Of what players can cause as often as they like, so that there is always room for the races and their results.
 const MOST_COMINGS: u32 = 60;
+/// Each of them has room of its own, so that a player with a bad connection hides nobody else.
+const MOST_STALLS: u32 = 10;
+const MOST_UNRULED: u32 = 30;
 
 #[derive(Default)]
 pub struct Log {
     lines: u32,
     refusals: u32,
     comings: u32,
+    stalls: u32,
+    unruled: u32,
     left_out: u64,
 }
 
@@ -37,28 +42,27 @@ impl Log {
     }
 
     pub fn note(&mut self, note: &Note) {
-        let is_refusal = matches!(note, Note::Refused { .. });
-        let is_coming = matches!(
-            note,
+        let mut others = 0;
+        let (count, most) = match note {
+            Note::Refused { .. } => (&mut self.refusals, MOST_REFUSALS),
             Note::Joined { .. }
-                | Note::CameBack { .. }
-                | Note::Away { .. }
-                | Note::Left { .. }
-                | Note::CasterJoined { .. }
-                | Note::CasterBack { .. }
-                | Note::CasterLeft { .. }
-                | Note::Fault { .. }
-                | Note::Stall { .. }
-                | Note::OffRoad { account: Account { ruled: None, .. }, .. }
-        );
-        let is_full = (is_refusal && self.refusals >= MOST_REFUSALS) || (is_coming && self.comings >= MOST_COMINGS);
-        if self.lines >= MOST_LINES || is_full {
+            | Note::CameBack { .. }
+            | Note::Away { .. }
+            | Note::Left { .. }
+            | Note::CasterJoined { .. }
+            | Note::CasterBack { .. }
+            | Note::CasterLeft { .. }
+            | Note::Fault { .. } => (&mut self.comings, MOST_COMINGS),
+            Note::Stall { .. } => (&mut self.stalls, MOST_STALLS),
+            Note::OffRoad { account: Account { ruled: None, .. }, .. } => (&mut self.unruled, MOST_UNRULED),
+            _ => (&mut others, MOST_LINES),
+        };
+        if self.lines >= MOST_LINES || *count >= most {
             self.left_out += 1;
             return;
         }
+        *count += 1;
         self.lines += 1;
-        self.refusals += is_refusal as u32;
-        self.comings += is_coming as u32;
         self.write(&words_of(note));
     }
 
@@ -120,7 +124,7 @@ fn words_of(note: &Note) -> String {
 
 /// All that one needs to check afterwards what the judge said. Its places are in m from the line, on the lap where it began.
 fn off_road(name: &str, account: &Account, lap: f64) -> String {
-    let Account { at, from, to, took, measure, .. } = account;
+    let Account { at, from, to, took, measure, is_excused, .. } = account;
     // On the grid it is before the line.
     let number = (from / lap).floor().max(0.0);
     let compared = match measure {
@@ -131,6 +135,7 @@ fn off_road(name: &str, account: &Account, lap: f64) -> String {
             };
             format!("{time:.2} s by {whose}, so {:+.2} s gained, with {free:.2} s free", time - took)
         }
+        None if *is_excused => String::from("excused by a hit or a yellow flag"),
         None => String::from("nothing to compare it with"),
     };
     let ruling = account.ruled.map_or(String::from("no ruling"), |gained| format!("RULING: gained {gained:.2} s"));
@@ -196,7 +201,7 @@ mod tests {
     fn a_ruling_says_how_it_came_about() {
         let measure = Measure { against: Against::Reference, time: 7.0, free: 0.5 };
         let account =
-            Account { at: 83_456, from: 4_100.4, to: 4_300.0, took: 6.1, measure: Some(measure), is_long: true, ruled: Some(0.9) };
+            Account { at: 83_456, from: 4_100.4, to: 4_300.0, took: 6.1, measure: Some(measure), is_excused: false, is_long: true, ruled: Some(0.9) };
         let words = |account: Account| words_of(&Note::OffRoad { name: String::from("Anna"), account, lap: 4_000.0 });
         assert_eq!(
             words(account),
@@ -207,6 +212,7 @@ mod tests {
         let lost = words(Account { from: -20.0, measure: Some(measure), ruled: None, ..account });
         assert!(lost.contains("lap 1 from -20 m") && lost.ends_with("6.00 s by the quickest clean times of the race, so -0.10 s gained, with 0.50 s free. no ruling"), "{lost}");
         assert!(words(Account { measure: None, ..account }).contains("nothing to compare it with"));
+        assert!(words(Account { measure: None, is_excused: true, ..account }).contains("excused by a hit"));
     }
 
     #[test]
@@ -230,6 +236,11 @@ mod tests {
             log.note(&Note::Phase(Phase::Practice));
         }
         assert_eq!((log.lines, log.left_out), (200, 990 + 2440 + 870));
+        log.begin_minute();
+        for _ in 0..1000 {
+            log.note(&Note::Stall { name: String::from("Eve"), count: 1 });
+        }
+        assert_eq!((log.lines, log.left_out), (10, 990));
         log.begin_minute();
         assert_eq!((log.lines, log.left_out), (0, 0));
     }

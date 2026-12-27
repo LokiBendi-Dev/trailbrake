@@ -159,3 +159,28 @@ fn from_the_third_stall_on_the_car_is_off_the_road() {
         }
     }
 }
+
+/// Neither stalls nor rulings do. And a car that is see-through at the end stays so while somebody may be inside it.
+#[test]
+fn nothing_goes_over_into_the_next_race() {
+    let mut net = started(Net::new(Settings { race_laps: 1, ..three_laps() }), CALM);
+    for seat in &mut net.seats {
+        seat.hands.speed = 22.0;
+    }
+    net.run(2 * SECOND);
+    stall(&mut net, 600);
+    net.run_until(60 * SECOND, |net| (0..2).all(|place| matches!(field(net).runners()[place].fate(), race::Fate::Finished(_))));
+    net.host.players[1].as_mut().unwrap().ruling = Some(wire::Ruling { tick: 5, gained: 700 });
+    net.seats[1].is_mute = true;
+    net.run_until(10 * SECOND, |net| net.host.phase() == Phase::Results);
+    assert!(net.player(1).unwrap().is_apart && !net.player(0).unwrap().is_apart && stalls(&net) == [1]);
+    net.seats[1].is_mute = false;
+    net.run_until(40 * SECOND, |net| net.host.phase() == Phase::Practice);
+    for seat in &mut net.seats {
+        seat.guest.set_ready(true);
+    }
+    net.run_until(30 * SECOND, |net| net.host.phase() == Phase::Race && net.host.tick() > net.host.go_at() + 2_500);
+    assert!(net.guest(1).board().unwrap().players.iter().all(|entry| entry.ruling.is_none()));
+    stall(&mut net, 600);
+    assert!(stalls(&net) == [1, 1]);
+}

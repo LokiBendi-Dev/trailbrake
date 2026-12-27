@@ -67,6 +67,8 @@ pub struct Account {
     pub took: f64,
     /// `None` if there was nothing to compare it with, or an excuse.
     pub measure: Option<Measure>,
+    /// The car was hit just before it left the road, or was shown a yellow flag.
+    pub is_excused: bool,
     /// It was off for so long in a row that its driver was told.
     pub is_long: bool,
     /// What the ruling says in s, if there was one.
@@ -185,9 +187,9 @@ impl Detour {
         self.compared = measure.map(|measure| measure.time - took).or(self.compared);
         let (gained, free) = measure.map_or((0.0, FREE), |measure| (measure.time - took, measure.free));
         let is_gain = gained > free || jumped > 0.0;
-        let Stretch { from, is_long, .. } = stretch;
+        let Stretch { from, is_long, is_excused, .. } = stretch;
         let ruled = is_gain.then(|| gained.max(jumped));
-        self.account = Some(Account { at: time, from, to, took, measure, is_long, ruled });
+        self.account = Some(Account { at: time, from, to, took, measure, is_excused, is_long, ruled });
         if is_long {
             self.cleared = if measure.is_some() && !is_gain { time } else { 0 };
         }

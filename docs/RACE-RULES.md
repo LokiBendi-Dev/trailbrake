@@ -116,7 +116,7 @@ A see-through car can't touch anybody, gives no tow and gets none.
 
 - **Being put back** ends "wrong way" and "in the way", since the car then stands in a free place. A time for driving into others goes on.
 - **Off the road, away or out:** nobody sees the car anyway. Times and counts go on.
-- **When a server's race is over,** practice begins with all cars solid, by its own rule.
+- **When a server's race is over,** practice goes by its own rule. A car that is see-through then gets solid as soon as nobody is inside it.
 - **One can see it:** the car is drawn half clear at any distance, and clearer when near. That is new for races alone, for broadcasters, and beyond 8 m.
 - **The computer's drivers don't see it,** and drive through it like everybody.
 
@@ -347,7 +347,7 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 | Stops on the road for 5.2 s once | 1.8 s | 0, and 0.6 lost | 10.9 |
 | Lets the connection stall for 0.3 s behind others, 4.2 times in a race, and drives through them | 11.8 s | 3.6 | **3.3** |
 
-Each stall of 0.3 s is worth about 3 s without contact, since the car only gets solid again once there is room. Nothing alone in the game can stall, so it matters from step 5 on. A stall of an honest player must stay harmless for others, so the way out isn't to leave the car solid. **Proposed for step 5:** from the third stall of a race on, the car is off the road at once and then put back, as today after 5 s. That costs more than it wins. Nobody has tried it yet.
+Each stall of 0.3 s is worth about 3 s without contact, since the car only gets solid again once there is room. Nothing alone in the game can stall, so it matters from step 5 on. A stall of an honest player must stay harmless for others, so the way out isn't to leave the car solid. **Proposed for step 5:** from the third stall of a race on, the car is off the road at once and then put back, as today after 5 s. That costs more than it wins. Step 5 has tried it, and proposes to leave it off: see "What step 5 found".
 
 - **Recordings stay as they are.** They have no mark for a race with rules, and a stall isn't written down. A race with rules can be recorded, but doesn't play back. Nothing does that today, and step 4 adds the mark for the rules. A stall needs none, since only races alone are recorded.
 - **Planted mistakes:** 11 of 12 in the race were noticed by its tests. The twelfth was that a car at a wall isn't reported to the judge, which only counts for who drove into whom.
@@ -406,7 +406,7 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 **A server has the rules now, as messages only,** and they are on unless `server.txt` says `rules = off`. The server judges, and the players' games show what it ruled. So nobody's own picture of the race counts, which is up to 235 ms old.
 
 - **A player gets the same as alone:** flags, "Wrong way", "Off the track", the message about time gained, the tone, and "Others can't touch you".
-- **The reference lap is the server's.** It takes the setups that the players have joined with, and works for races of people alone too. It needs the practised line, so the server reads that now also without the computer's drivers. On a track of one's own there is none. Then the server says so when it starts, and compares only with clean laps of the race.
+- **The reference lap is the server's.** It takes the setups that the players have joined with, and works for races of people alone too. It needs the practised line, so the server reads that now also without the computer's drivers. On a track of one's own there is none. Then the server says so when it starts, and judges a player only where they have driven cleanly before.
 - **A see-through car looks half clear from any distance in a race.** Before, on a server, it looked solid until it was within 8 m. In practice that stays.
 - **Nothing had to be left out.** The rules take at most 12 bytes of the news, and the longest still fits into a packet.
 - **The log is enough to look at an evening,** since nothing on a server is recorded. It also has the stretches that were compared and had no ruling, and those that couldn't be compared.
@@ -436,6 +436,24 @@ What changed since the plan:
 These connections are made up, and nobody has measured the players' real ones. The server's log counts stalls from now on, so an evening shows it. **An outage of up to 200 ms never counts,** one of 250 ms does in 1 of 70, and one of 300 ms always does. **If the way to the server gets longer by 50 ms or more at once,** that is one stall as well, although nothing is lost: all inputs are late until the game's clock runs further ahead.
 
 
+**What a stall wins, and what the rule for the third one does,** by `races stalls`: 12 races of two laps against 11 of the computer's drivers for each row, as in "What step 2 found". Those numbers were higher, since the drivers have changed since then.
+
+| | Stalls in a race | Places won while see-through | Finished on average |
+|---|---|---|---|
+| Drives as usual | 0 | 0 | 5.7 |
+| Fakes a stall of 0.3 s behind others, as often as it likes | 5.5 | 2.4 | **4.4** |
+| The same, off the road from the third one on | 2.9 | 0.7 | 8.6 |
+| The same, but stops after two | 1.4 | 2.2 | **4.3** |
+| Honest, and stalls for 0.3 s every 20 s, wherever it is | 12.5 | 0.6 | 5.7 |
+| The same, off the road from the third one on | 15.3 | 0.2 | **12.0, always last** |
+
+**Proposed: leave the rule off.** It ruins the race of an honest player with a bad connection, and doesn't stop a cheat, since two free stalls win as much as five. A stall costs an honest player nothing today. Faked ones show in the log, by name. 12 races are few, but the differences that matter here are large. Whether the code for it goes out again is open.
+
+**Found by the review of an agent that hadn't worked on it:** at the end of a race, a see-through car got solid in the same tick, also with another car inside it. Now it waits for room, as in practice. Two more things stay as they are:
+
+- **After a jump in the way to the server,** a car is see-through for up to 0.6 s although its driver steers. Nobody loses anything by it.
+- **To begin a race takes 13 to 19 ms more with twelve different setups,** since each needs its reference lap. The cars stand on the grid then. With one setup for all, no difference could be measured beside the 75 ms that it takes anyway.
+
 ## 5. Tests
 
 | Check | Finds | Takes |
@@ -447,7 +465,7 @@ These connections are made up, and nobody has measured the players' real ones. T
 | `races judge --few` in `ci.sh`: 10 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps. The two that 4c added are 2 s of work. |
 | `races judge`, by hand: all 232 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | `races clean`, by hand: whole races, whose clean stretches are judged as if they had been off the road | A reference or a limit that blames clean drivers, after a change of cars, drivers or numbers | 1 to 2 minutes for 8 races |
-| Six tests in `net/host` with real guests on the made-up net, where one packet in five gets lost | A ruling or a flag that doesn't arrive or goes to somebody else, a car that others don't see through, `rules = off` that is ignored, a reference that is missing, stalls that are counted wrongly | About 30 s of work in all, spread over the 12 parts of that test, so a few seconds more in `ci.sh`. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
+| Seven tests in `net/host` with real guests on the made-up net, where one packet in five gets lost | A ruling or a flag that doesn't arrive or goes to somebody else, a car that others don't see through, `rules = off` that is ignored, a reference that is missing, stalls that are counted wrongly, and anything of a race that goes over into the next one | About 40 s of work in all, spread over the 12 parts of that test, so a few seconds more in `ci.sh`. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
 | Tests in `game/session` with a made-up board | A ruling that is told again with each board, or to somebody who has joined since | None that one could measure |
 | `game/check.sh rules`, with `--fast`: goes backwards, is lapped, cuts across over the grass, and plays the recording back | A flag, "Off the track" or a ruling that doesn't reach the driver, and a recording that leaves the rules out | 27 s, beside three other parts. So about 7 s more in all. |
 
