@@ -112,7 +112,8 @@ fn camera(track: &Track, values: [f64; 9]) -> Result<Fixed, String> {
     let camera = Fixed { from, to, eye, target, field };
     let stretch = if from < to { to - from } else { to + length - from };
     let mut along = 0.0;
-    while along < stretch {
+    // Its end, too.
+    loop {
         let at = (from + along) % length;
         if !scenery::sees(track, eye, at) {
             return Err(format!("something is between the camera and the car at {at:.0} m"));
@@ -120,9 +121,11 @@ fn camera(track: &Track, values: [f64; 9]) -> Result<Fixed, String> {
         if !camera.shows(track.centre(at).position + UP * CAR) {
             return Err(format!("the car isn't in the picture at {at:.0} m"));
         }
-        along += STEP;
+        if along >= stretch {
+            return Ok(camera);
+        }
+        along = (along + STEP).min(stretch);
     }
-    Ok(camera)
 }
 
 #[cfg(test)]
@@ -142,7 +145,7 @@ mod tests {
         };
         [
             one(include_str!("shipped/falkenbruch.track"), include_str!("shipped/falkenbruch.scene"), include_str!("shipped/falkenbruch.cameras")),
-            one(include_str!("shipped/rabenkamm.track"), include_str!("shipped/rabenkamm.scene"), ""),
+            one(include_str!("shipped/rabenkamm.track"), include_str!("shipped/rabenkamm.scene"), include_str!("shipped/rabenkamm.cameras")),
         ]
     }
 
@@ -151,18 +154,19 @@ mod tests {
     }
 
     #[test]
-    fn those_of_the_falkenbruchring_show_the_car() {
-        let track = track();
-        let (cameras, problems) = parse(&track, include_str!("shipped/falkenbruch.cameras"));
-        assert!(problems.is_empty(), "{problems:?}");
-        assert!(cameras.len() >= 5);
-        // No two of them for one place, and one at the line.
-        let mut distance = 0.0;
-        while distance < track.info().length {
-            assert!(cameras.iter().filter(|camera| camera.is_for(distance)).count() <= 1, "{distance}");
-            distance += 1.0;
+    fn those_of_each_shipped_track_show_the_car() {
+        for (track, _, cameras) in shipped() {
+            let (cameras, problems) = parse(&track, cameras);
+            assert!(problems.is_empty(), "{problems:?}");
+            assert!(cameras.len() >= 5);
+            // No two of them for one place, and one at the line.
+            let mut distance = 0.0;
+            while distance < track.info().length {
+                assert!(cameras.iter().filter(|camera| camera.is_for(distance)).count() <= 1, "{distance}");
+                distance += 1.0;
+            }
+            assert!(cameras.iter().any(|camera| camera.is_for(0.0)));
         }
-        assert!(cameras.iter().any(|camera| camera.is_for(0.0)));
     }
 
     /// Whether a line from one point to another goes through a triangle.
@@ -213,8 +217,7 @@ mod tests {
         for (i, post) in posts.iter().enumerate() {
             stretches.push((post.eye, post.from, posts.get(i + 1).map_or(length, |next| next.from)));
         }
-        // An empty file isn't one of cameras.
-        for camera in if cameras.is_empty() { Vec::new() } else { parse(track, cameras).0 } {
+        for camera in parse(track, cameras).0 {
             stretches.push((camera.eye, camera.from, if camera.to < camera.from { camera.to + length } else { camera.to }));
         }
         assert!(stretches.len() > 25);
