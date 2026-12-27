@@ -21,7 +21,7 @@ Read in the code at 6a24a97, or measured with a throwaway prototype outside the 
 |---|---|
 | Shape | Kerbs already have height: a smooth hump across, up over 60% of the width, level to 75%, then down to the ground behind. At both ends they rise over 3 m. No ribs (`sim/track/src/all/surface.rs`). |
 | Grip | 0.95 of asphalt, a guess, since nobody seems to publish a value |
-| Track file | `[kerbs]`: from, to, side, width, height. Written by `tools/track/track.py` from the corners in `layout.py`. |
+| Track file | `[kerbs]`: from, to, side, width, height. Written by `tools/track/track.py` from the corners in `layouts/NAME.py`. |
 | Falkenbruchring | 37 kerbs, 2,325 m: fast corners 1.5 m by 25 mm, medium 1.2 m by 35 mm, slow 1.0 m by 50 mm |
 | A wheel meets it | At one point below its centre, looked up in every step of 1 ms |
 | Sound | Blows every 45 cm on **every** kerb, though none has ribs |
@@ -191,7 +191,7 @@ If the ribs are too weak, sound and rumble come first, since they need no change
 
 | Risk | Response |
 |---|---|
-| Ribs feel like noise and not like a kerb | Height, pitch and place are numbers in `layout.py`, and the owner drives before the review |
+| Ribs feel like noise and not like a kerb | Height, pitch and place are numbers in `tools/track/parts.py`, and the owner drives before the review |
 | Tyres and setup take away what ABS has left on ribs | Our rows run after each merge. The change in reserve gives it back. |
 
 ## 8. Decisions

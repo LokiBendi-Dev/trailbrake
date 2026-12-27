@@ -4,24 +4,27 @@ The circuit is fictional. It lies in a flat forest: a fast part through the tree
 east, a slow part back, and a stadium in the south-west. x points east, y north, and the lap runs clockwise. Lengths are
 in m and angles in degrees here, and the file that comes out has radians.
 """
-from geometry import FREE, LEFT, RIGHT, Corner, Straight
+from parts import ASPHALT, FAST, FREE, GRASS, GRAVEL, LEFT, MEDIUM, PIT_LANE, RIGHT, SLOW, Corner, Straight, Targets
 
 NAME = "Falkenbruchring"
 # The way the start straight runs: north.
 HEADING = 90.0
 
-# How a kerb is built, by how fast the corner is: width and height. Fast ones are flat and wide, so that a car stays
-# calm on them. Slow ones are higher, so that cutting costs something.
-FAST, MEDIUM, SLOW = (1.5, 0.025), (1.2, 0.035), (1.0, 0.050)
-# Ribs that rattle: how high they are from valley to top, and how far apart. The kerb's height is half way up.
-RIBS, SMOOTH = (0.008, 0.45), (0.0, 0.0)
+# From docs/TRACK.md.
+TARGETS = Targets(
+    turns=RIGHT, length=(4000, 4600), corners=(14, 17), width=(12, 15), longest_stretch=(900, 1300),
+    hairpin_speed=(55, 65), banked={"Schüssel": (5, 7)}, height_range=(0, 5.0), slope=0.025, lightness=0.10,
+    crest=None, dip=None, ground_slope=None,
+)
 
-
-def ribs(kerb, place):
-    """On every exit, and at the apex of medium corners, where one may lean on the kerb. Fast corners would lift the
-    light inner wheel, slow ones are high enough already, and at the entries one brakes."""
-    return RIBS if place == "exit" or (place == "apex" and kerb == MEDIUM) else SMOOTH
-
+# Comments in the track's file. They stay as they are, also where a name in them is old: recordings and servers know a
+# track by its whole text.
+HEADER = """\
+The Falkenbruchring, a fictional circuit in a flat forest: a long flat-out stretch out to a hairpin, a slow way back
+and a stadium. MADE BY tools/track/track.py FROM tools/track/layout.py: change the layout and run the tool, not this
+file. Units are m and rad. Distances run along the centreline from the start line, clockwise. `side` is 1 for left
+and -1 for right. docs/M1B.md describes the format."""
+SECTORS = "Sector 1 is the fast part, up to the braking for Köhlerkehre. Sector 2 is the slow part, and 3 the stadium."
 
 # Corner(number, name, side, [(radius, angle), ...], [easing curves], bank, width, kerb)
 # The bank leans into the turn. The easing curves are longer at the exit, where the throttle opens.
@@ -71,23 +74,6 @@ ELEMENTS = [
 CORNER_COUNT = 15
 
 
-# Places along the lap, so that the lists below move with the corners.
-class Places:
-    def __init__(self, line):
-        self.line = line
-
-    def before(self, number, distance=0):
-        """Before the corner's first easing curve."""
-        return self.line.corner(number).start - distance
-
-    def after(self, number, distance=0):
-        """After the corner's last easing curve."""
-        return self.line.corner(number).end + distance
-
-    def middle(self, number, distance=0):
-        return self.line.corner(number).middle + distance
-
-
 # Where the car begins: far enough before the line that the first lap is as quick as the next ones, on the straight
 # before the last corner. Then the second and third sector. The first sector is the fast part, up to the braking for the
 # hairpin. The second is the slow part, and the third is the stadium. Each boundary is on a straight at a steady
@@ -121,12 +107,6 @@ def heights(at):
     ]
 
 
-# From the edge of the asphalt or kerb outwards: kinds and widths. Grass follows by itself.
-ASPHALT, GRASS, GRAVEL = 0, 2, 3
-# The only run-off that goes on behind a wall.
-PIT_LANE = [(GRASS, 3.5), (ASPHALT, 9.0)]
-
-
 def ground(at):
     """Rows of from, to, side and layers."""
     return [
@@ -149,9 +129,6 @@ def ground(at):
         (at.before(14, 0), at.after(14, 5), LEFT, [(GRASS, 1.5), (GRAVEL, 12.0)]),
         (at.after(14, 5), at.after(15, 40), LEFT, [(ASPHALT, 8.0)]),
     ]
-
-
-WALL_HEIGHT = 1.0
 
 
 def walls(at):

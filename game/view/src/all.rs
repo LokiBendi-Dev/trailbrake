@@ -122,6 +122,8 @@ pub struct Placed {
     pub radius: f64,
     /// Whether it throws a shadow. The ground needn't, as long as no slope is steeper than the sun's rays.
     pub casts: bool,
+    /// `Draw::LEAVES` if it needs a sheet, `Draw::GLASS` if one sees through it, or 0.
+    pub flags: u32,
 }
 
 /// What one frame shows apart from the HUD.

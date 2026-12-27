@@ -1,14 +1,13 @@
 //! What is far away: the sky, hills on the horizon, and the land around the scenery. It all goes with the camera.
 
-use math::{smooth_step, vec3, Vec3, UP};
+use math::{vec3, Vec3, UP};
 use tb_types::{Finish, Material, Shape};
 
 use super::mesh::{angles_of, Builder};
 
 /// The shader paints it, by the direction.
 const SKY: Finish = Finish::new(Material::Sky, [0.0; 3]);
-const GRASS: Finish = Finish::new(Material::Grass, [0.062, 0.112, 0.030]);
-/// What the grass turns into further away.
+/// Grass from far away.
 const FOREST: Finish = Finish::new(Material::Grass, [0.030, 0.062, 0.026]);
 /// The haze at the foot of the hills.
 const FOOT: Finish = Finish::new(Material::Glow, [0.56, 0.69, 0.82]);
@@ -20,6 +19,9 @@ const FAR: f64 = 40_000.0;
 const HILLS: f64 = 15_000.0;
 /// The land's edge, which is behind the foot of the hills.
 const LAND: f64 = 20_000.0;
+/// The scenery has land of its own up to 6000 m around it. Nearer than this there is none here, since it would fill a
+/// valley.
+const HOLE: f64 = 3500.0;
 /// Two rows of forest that hide where the land pales in the haze: how far, how high, and their colours in that haze. Both
 /// are further away than any scenery.
 const WOODS: [(f64, f64, Finish); 2] = [
@@ -55,15 +57,14 @@ fn join(builder: &mut Builder, before: &[u32], row: &[u32]) {
     }
 }
 
-/// Grass, a forest far away, and two rows of hills, whose haze is in their own colours.
+/// Grass beyond the scenery's own, a forest far away, and two rows of hills, whose haze is in their own colours.
 pub(super) fn land() -> Shape {
     let mut builder = Builder::new();
     let mut before: Vec<u32> = Vec::new();
-    for radius in [0.0, 60.0, 150.0, 300.0, 500.0, 800.0, 1200.0, 2000.0, 3500.0, 7000.0, LAND] {
-        let finish = GRASS.mixed(FOREST, smooth_step(100.0, 700.0, radius));
+    for radius in [HOLE, 7000.0, LAND] {
         let mut row = Vec::new();
         for i in 0..SIDES {
-            row.push(builder.vertex(direction(angles_of(i, SIDES).0, 0.0) * radius, UP, finish));
+            row.push(builder.vertex(direction(angles_of(i, SIDES).0, 0.0) * radius, UP, FOREST));
         }
         join(&mut builder, &before, &row);
         before = row;

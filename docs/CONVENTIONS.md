@@ -50,6 +50,7 @@ Each group knows only what is below it.
 - **A track's picture** is made by `game/scenery`: meshes, and the cameras beside the track. It alone may use `Track::parts`, which shows what a track is made of. So the server and `simlab` carry no picture.
 - **Images of surfaces** are in `content/images`, one file for each `tb_types::Images`. `tools/images/pack` makes them from scans, and `scenery::ImageFile` reads them. An image multiplies the colour of a corner, and its mean changes nothing, so from afar a surface has the colour that the code gives it. Which layer a material has is in `backend/include/tb_material.h`. Without a file, the game draws plain colours.
 - **Trees** are `content/images/sheet.images`, with the pictures of their branches, and `trees.shapes`, both made by `tools/trees/build`. `scenery::read_trees` reads the shapes, `scenery::trees` says where they stand, and `game/view/src/all/woods.rs` picks a shape for each distance. [assets/trees](../assets/trees/README.md) says how to change them.
+- **What stands beside a track** is in its `.scene` file, which `scenery::read_scene` reads. Things of solid material go into a `Builder` as they are, and a picture on them comes from the third sheet, whose places are in `game/scenery/src/all/sheet.rs`. [assets/beside](../assets/beside/README.md) says how to change people and boards. Wire is `Material::Net`, drawn with `Draw::GLASS`.
 - **What lies on a surface:** `Vertex::under` puts a share of a second material over the first, for rubber and for edges that wear into each other, and `Vertex::placed` says where on its material a corner is. `backend/shaders/light.glsl` says what each material makes of its place.
 - **Leaves** and other flat things with holes are drawn with `Draw::LEAVES`, after all that is solid.
 - **What is drawn** is a `Shape` whose corners have a `Finish`: a colour, a `Material`, and how much of the sky they see. The table of the materials is in `backend/shaders/light.glsl`. What lies flat on the ground throws no shadow.
@@ -78,6 +79,8 @@ A tyre that warms and wears changes the car during a test. So `simlab`, its prog
 `content/tracks/NAME.CAR.line` is the practised line for `NAME.track` and `CAR.car`, which the opponents drive. It belongs to one track and one car, and names both by a digest. After a change to the track, the car, the physics or the driver, `ci.sh` says if the line is another one now, and what to do.
 
 `content/tracks/NAME.cameras` has the fixed cameras of `NAME.track` for whoever watches a race, and says itself how it is written. A camera that doesn't show the car all along its stretch is left out, and the log names its line. The game's tests want none left out for the Falkenbruchring, so run them after a change to it.
+
+`content/tracks/NAME.scene` says what stands beside `NAME.track`: what the walls are made of, fences, boards, pits, marshals, masts and bridges. Its comments explain each section. It belongs to how things look, never to how a car drives, since recordings and records hold the hash of `.track`. Without it, all walls are of concrete.
 
 ## Setups of the car
 

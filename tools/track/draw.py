@@ -168,13 +168,17 @@ def draw_plots(circuit, lap, title):
     def closed(values):
         return values + values[:1]
 
+    heights = [circuit.height(s) for s in lap.stations]
+    # In steps that leave a few lines.
+    step = next(step for step in (1, 2, 5, 10, 20, 50) if (max(heights) - min(heights)) / step < 8)
+    lowest, highest = step * math.floor(min(heights) / step), step * math.ceil(max(heights) / step)
     curvature = [1000 * line.at(s)[3] for s in lap.stations]
     panels = [
         ("Speed in km/h", 240, closed([v * KMH for v in lap.speed]), 0, 250, 50, "line"),
         ("Gear", 110, closed(lap.gear), 1, 6, 1, "steps"),
         ("Curvature in 1/km, left is up", 150, closed(curvature), -50, 50, 25, "line"),
         ("Lateral acceleration in g", 130, closed(lap.across), -1.5, 1.5, 0.5, "line"),
-        ("Height in m", 120, closed([circuit.height(s) for s in lap.stations]), -3, 3, 1, "line"),
+        ("Height in m", 120, closed(heights), lowest, highest, step, "line"),
     ]
     sheet = Sheet(left + width + 40, top + sum(p[1] + 46 for p in panels) + 30)
 

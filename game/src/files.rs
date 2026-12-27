@@ -8,7 +8,7 @@ use sim::Car;
 use std::fmt::Display;
 use std::thread::{self, JoinHandle};
 use tb_types::CarInfo;
-use scenery::{ImageFile, Piece, Tree, TreeShape};
+use scenery::{ImageFile, Piece, Scene, Tree, TreeShape};
 use tb_types::Images;
 use track::Track;
 
@@ -42,12 +42,31 @@ pub struct NewTrack {
     /// See `laps::number_of_track`.
     pub number: u64,
     pub file: TrackFile,
+    /// What stands beside it.
+    pub scene: Scene,
 }
 
 pub fn read_track(path: &str) -> Result<NewTrack, String> {
     let (track, text) = parsed("track", path, track::parse_track)?;
     let (_, name) = parts(path);
-    Ok(NewTrack { track, number: laps::number_of_track(&text), file: TrackFile::new(name, text.as_bytes()) })
+    let scene = read_scene(path, &track);
+    Ok(NewTrack { track, number: laps::number_of_track(&text), file: TrackFile::new(name, text.as_bytes()), scene })
+}
+
+/// From the file beside the track's that ends in `.scene`. Without a good one, there are only walls and stands.
+fn read_scene(path: &str, track: &Track) -> Scene {
+    let path = format!("{}.scene", path.strip_suffix(".track").unwrap_or(path));
+    if !std::path::Path::new(&path).exists() {
+        return Scene::default();
+    }
+    let read = std::fs::read_to_string(&path).map_err(|error| error.to_string());
+    match read.and_then(|text| scenery::read_scene(&text, track.info().length).map_err(|error| error.to_string())) {
+        Ok(scene) => scene,
+        Err(error) => {
+            complain(&format!("{path}: {error}, so there is little beside the track"));
+            Scene::default()
+        }
+    }
 }
 
 /// The folder that a path names, if it does, and the file's name. Windows takes two characters between them.
@@ -116,15 +135,25 @@ pub struct NewWoods {
     pub trees: Vec<Tree>,
 }
 
+/// The backend holds 4096 meshes, and trees and cars need some of them.
+const MOST_PIECES: usize = 3600;
+
 /// Makes the picture of a track. `images` is the folder of the images that its surfaces are made of.
 pub fn start_building(track: NewTrack, images: &str) -> Making<Built> {
     let folder = String::from(images);
     Making {
         thread: thread::spawn(move || {
-            let mut pieces = scenery::pieces(&track.track);
+            let mut pieces = scenery::pieces(&track.track, &track.scene);
+            if pieces.len() > MOST_PIECES {
+                complain(&format!("the track's scene has {} parts, which is too many, so there is little beside it", pieces.len()));
+                pieces = scenery::pieces(&track.track, &scenery::Scene::default());
+            }
             let images = read_images(&folder);
-            // Without the holes of their sheets, leaves would be solid squares.
-            let has_sheets = images.iter().any(|file| file.kind == Images::Sheet);
+            // Without the holes of their sheets, leaves and people would be solid squares.
+            let has_sheets = images.iter().any(|file| file.kind == Images::Sheet && file.layers == scenery::SHEETS);
+            if !has_sheets {
+                scenery::leave_out_sheets(&mut pieces);
+            }
             let shapes = if has_sheets { read_trees(&folder) } else { None };
             let woods = shapes.map(|shapes| NewWoods { shapes, trees: scenery::trees(&track.track) });
             if woods.is_none() {

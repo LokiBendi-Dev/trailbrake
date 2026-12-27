@@ -136,7 +136,7 @@ fn beside(eye: Vec3, target: Vec3, field: f64) -> Eye {
     Eye::Beside(Tripod { eye, target, field })
 }
 
-pub fn views() -> Vec<View> {
+fn views() -> Vec<View> {
     vec![
         // The only one without the track, so it comes before the track is loaded.
         View { place: None, ..still("plane") },
@@ -217,6 +217,32 @@ fn views_of_a_car() -> Vec<View> {
     views().into_iter().filter(|view| own.contains(&view.name)).collect()
 }
 
+/// More of the Rabenkamm: its hills, from where they are the hardest to draw or the most to see.
+fn hills() -> Vec<View> {
+    // The car stands on the grid and looks along x, so these are places on the map, in m from it.
+    let from_above = |name: &'static str, eye: Vec3, target: Vec3| View { camera: beside(eye, target, 70.0), ..still(name) };
+    vec![
+        View { place: at(1000.0, 0.0), speed: 50.0, ..still("ridge") },
+        // Where one brakes for the corner behind the crest, as the driver sees it.
+        View { place: at(1120.0, -2.0), camera: Eye::Game(Angle::Cockpit), speed: 50.0, ..still("absturz") },
+        View { place: at(1180.0, -2.0), camera: Eye::Game(Angle::Cockpit), speed: 30.0, ..still("absturz_turn") },
+        View { place: at(1420.0, 0.0), speed: 50.0, ..still("descent") },
+        View { place: at(2000.0, 0.0), speed: 60.0, ..still("dip") },
+        View { place: at(4600.0, 0.0), speed: 60.0, ..still("pits") },
+        from_above("whole", vec3(20.0, -260.0, 700.0), vec3(20.0, 420.0, 0.0)),
+        from_above("valley", vec3(-900.0, 1050.0, 170.0), vec3(100.0, 700.0, 0.0)),
+    ]
+}
+
+/// The views of the options' track.
+pub fn views_of(options: &Options) -> Vec<View> {
+    let mut all = views();
+    if options.track.as_ref().is_some_and(|path| path.ends_with("rabenkamm.track")) {
+        all.extend(hills());
+    }
+    all
+}
+
 /// Twelve cars from the cameras for whoever watches a race. Only `--measure` draws them.
 pub fn shows() -> Vec<View> {
     let show = |name: &'static str, show: Show| View {
@@ -251,7 +277,7 @@ pub fn draw_all(
     let mut has_track = false;
     let garage = &options.garage;
     let stem = garage.stem(options.first_car(&Values::standard()));
-    let (views, prefix) = if stem == garage.stem(COMMON) { (views(), String::new()) } else { (views_of_a_car(), format!("{stem}_")) };
+    let (views, prefix) = if stem == garage.stem(COMMON) { (views_of(options), String::new()) } else { (views_of_a_car(), format!("{stem}_")) };
     for view in &views {
         if view.place.is_some() && !has_track {
             stage.show_track()?;
