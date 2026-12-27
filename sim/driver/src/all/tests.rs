@@ -504,6 +504,12 @@ fn gears_are_shifted_once_each() {
             throttle = driver.drive(&plan, &sliding).throttle;
         }
         assert!(if is_front_driven { throttle < 0.2 } else { throttle > 0.5 });
+        // Front wheels at their peak still have to steer, so they get less of it than rear ones.
+        let axle = if is_front_driven { 0 } else { 2 };
+        let mut full = driving(MIDDLE, 0.0, 10.0);
+        (full.wheels[axle].grip_used, full.wheels[axle + 1].grip_used) = (1.0, 1.0);
+        let throttle = (0..1000).fold(0.0, |_, _| driver.drive(&plan, &full).throttle);
+        assert!(if is_front_driven { throttle < 0.3 } else { throttle > 0.8 });
     }
 }
 

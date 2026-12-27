@@ -32,6 +32,10 @@ const SPINS_STRAIGHT: f64 = 6.0;
 /// So far in m past its line, on the side that it is drifting to, a car may come in the next second before it steers in full
 /// all the same. Less costs a slow driver time at the start.
 const OVERSHOOT: f64 = 3.0;
+/// The share of the grip that driven front wheels may use with the least throttle, and by how much less they get all of it.
+/// They steer, too: with the rear wheels' 1.25 and 0.3, half the throttle stayed open past their peak, and the car ran
+/// metres wide on an outer lane.
+const FRONT_THROTTLE: (f64, f64) = (1.05, 0.2);
 
 /// Whether the car gets away from the grid just now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -371,7 +375,8 @@ impl Driver {
 
     /// How far the throttle may open before the driven wheels slide.
     fn traction(&self, snapshot: &Snapshot) -> f64 {
-        clamp((1.25 - axle_used(snapshot, self.info.driven_wheels()[0])) / 0.3, 0.1, 1.0)
+        let (most, room) = if self.info.is_front_driven { FRONT_THROTTLE } else { (1.25, 0.3) };
+        clamp((most - axle_used(snapshot, self.info.driven_wheels()[0])) / room, 0.1, 1.0)
     }
 
     /// The share of the brake that locks no wheel. A wheel with little load may lock, since it hardly counts.

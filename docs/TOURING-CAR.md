@@ -355,5 +355,16 @@ As of 2026-12-27, on the Falkenbruchring.
 
 - **When somebody stays on the grid,** the others have to turn out of the queue at once, and holding the wheels straight cost them 15 m. So then they don't: 11 opponents behind a car that stands get 294 m far in 12 s on average, over 10 grids, as far as if they always steered in full.
 - **A car that is about to shoot past its lane steers in full, too.** Held straight, four cars in 150 races went off the road before the line, for up to 1.5 s: they changed to the outer lane where the road bends, and steered back too little. Now it steers in full once it would be more than 3 m past its lane a second later. At 2 m, a driver at strength 0 loses 0.216 s at the start, and at 3 m nothing.
+- **On an outer lane the front tyres ran out of grip.** Driven front wheels have to steer as well, but the driver still opened half the throttle when they were past their peak. Now it gives them the least throttle from 1.05 of their grip on, and all of it only below 0.85. Driven rear wheels keep 1.25 and 0.95. It was measured with one car alone on a lane 5.2 m to either side, at all the grip:
+
+| | Before | Now | GT3 car | Roadster |
+|---|---|---|---|---|
+| Farthest from the lane, right | 2.98 m | 0.49 m | 0.47 m | 0.35 m |
+| Farthest from the lane, left | 17.10 m | 0.45 m | 0.45 m | 0.26 m |
+| Lap on the lane, right | 110.54 s | 110.05 s | | |
+| Lap on the lane, left | 116.11 s | 109.97 s | | |
+| Lap on the practised line | 101.69 s | 101.64 s | | |
+
+- **The planned speed wasn't the cause.** The plan leaves out what the driven wheels push against the air and the rolling tyres. Counting it in changed nothing: 3.05 and 17.57 m.
 - **`races rules check` has a race with front-wheel drive,** so a change to these drivers can't pass unnoticed and leave old recordings that come out differently.
 - **The margin at strength 0 is thin.** 0.2 s of it are the time that this driver waits on purpose, and the rest is what the steering still costs.
