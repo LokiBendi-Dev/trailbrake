@@ -14,8 +14,8 @@ use tb_types::GRAVITY;
 
 /// In m/s^2. A wall pushes harder, but wheels don't, not even with a racing car's downforce.
 const MOST_PUSH: f64 = 40.0;
-/// How quickly the speed and the slope follow the wheels, in 1/s and 1/s^2. The slope only does so once the brakes have been
-/// open for `SPINS_UP`: a braked speed is some way off, and that would pass for a steep slope.
+/// How quickly the speed and the slope follow the wheels, in 1/s and 1/s^2. The slope only does so once the foot has
+/// been off the brake for `SPINS_UP`: a braked speed is some way off, and that would pass for a steep slope.
 const FOLLOWS: f64 = 20.0;
 const LEARNS: f64 = 40.0;
 /// In m/s^2, about 14 degrees.
@@ -132,6 +132,7 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
     } else {
         DOWN_BRAKED
     };
+    state.released = if is_braked { 0.0 } else { state.released + dt };
     state.blind = if is_braked { state.blind + dt } else { 0.0 };
     if is_braked && is_freed && way * error < 0.0 {
         // The wheel that ABS has let go of shows how far the speed was off, and so by how much the slope was since the
@@ -154,7 +155,7 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         state.stuck = 0.0;
         state.probing = PROBES;
     }
-    if !is_braked && state.freed[0] > SPINS_UP && error.abs() < 2.0 {
+    if state.released > SPINS_UP && error.abs() < 2.0 {
         state.slope = clamp(state.slope - LEARNS * error * dt, -MOST_SLOPE, MOST_SLOPE);
     }
     let left = clamp(state.push_left, -MOST_PUSH, MOST_PUSH) - sensors.yaw_rate * state.forward;

@@ -61,7 +61,7 @@ It is the car's forward speed as a real control unit would work it out. It alway
 
 | State | Speed comes from | Leaves when |
 |---|---|---|
-| Rolling | Wheels, corrected for yaw and steering. The accelerometer's offset from a slope is learnt here, once the brakes have been open for 0.2 s. How far the car dives while it brakes, the control unit knows from its springs. | The wheels fall faster than the accelerometer allows: Estimated |
+| Rolling | Wheels, corrected for yaw and steering. The accelerometer's offset from a slope is learnt here, once the foot has been off the brake for 0.2 s. How far the car dives while it brakes, the control unit knows from its springs. | The wheels fall faster than the accelerometer allows: Estimated |
 | Estimated | The accelerometer less that offset, both axes with the yaw rate, and never below the fastest wheel that is credible | A wheel agrees again: Rolling. After about 1 s: Probing |
 | Probing | As before, while the front wheel with the least slip is let go for a moment to roll up | It agrees, or the time is up: Rolling or Estimated |
 | Standing | Zero. Entered only when the wheels are slow **and** the accelerometer shows no braking | Over 10 km/h, or over 0.3 g: Estimated |

@@ -291,6 +291,7 @@ fn slowing_after(trip: &mut Trip<Patch>, pause: f64) -> f64 {
 
 /// A driver who lets go of the brake for a moment and presses it again, as many do. The control unit has gone by its
 /// accelerometer for a while by then, and mustn't take what it is off by for a slope.
+/// After 1.8 s it is off by most of what it ever is. A foot that comes up much sooner finds a body that still dives.
 fn lifts(car: &Car, report: &mut Report) {
     report.title("abs: letting go for a moment after 1.8 s on the brake");
     let (mut longer, mut lost) = (0.0_f64, 0.0_f64);

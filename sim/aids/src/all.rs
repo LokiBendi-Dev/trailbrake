@@ -112,6 +112,8 @@ pub struct AidsState {
     pub drive_torque: f64,
     /// For how long each brake of the wheels without an engine has been open, in s.
     pub freed: [f64; 2],
+    /// For how long the foot has been off the brake, in s.
+    pub released: f64,
     /// Seconds since a wheel last told how fast the car goes. Braked ones don't.
     pub blind: f64,
     /// By how much the car has slowed down since all wheels stand, in m/s.
@@ -141,6 +143,7 @@ pub fn initial() -> AidsState {
         wheel_spin: [0.0; 4],
         drive_torque: 0.0,
         freed: [0.0; 2],
+        released: 0.0,
         blind: 0.0,
         stuck: 0.0,
         probing: 0.0,

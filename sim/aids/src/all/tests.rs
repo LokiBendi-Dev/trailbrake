@@ -17,7 +17,7 @@ const BUILD: Build = Build {
     brake_torque: [1600.0, 700.0],
     mass: 1000.0,
     // The accelerometer shows 2% too much.
-    dive: 0.02 / tb_types::GRAVITY,
+    dive: 0.002_039,
     drag: 0.4,
     turning_grip: (9.4, 0.0002),
 };
@@ -346,6 +346,8 @@ fn a_short_lift_is_no_slope() {
         let sensors = if is_lifted { rolling(speed) } else { Sensors { brake: 0.7, ..rolling(0.96 * speed) } };
         if i == 1800 {
             assert!(state.forward < speed - 0.9);
+            // ABS may have let go of the front brakes already, as after a hump. That doesn't count for the foot.
+            state.freed = [1.0; 2];
         }
         run(&mut state, Aids::NONE, &sensors, 1);
     }

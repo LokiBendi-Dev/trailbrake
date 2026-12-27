@@ -505,7 +505,7 @@ fn aids_keep_the_wheels_turning() {
 #[test]
 fn no_number_of_the_aids_may_be_a_nan() {
     let good = rolling_at(10.0);
-    for case in 0..26 {
+    for case in 0..27 {
         let mut state = good;
         let aids = &mut state.aids;
         match case {
@@ -524,6 +524,7 @@ fn no_number_of_the_aids_may_be_a_nan() {
             22 => aids.probing = f64::NAN,
             23 => aids.looseness = f64::NAN,
             24 => aids.blind = f64::NAN,
+            25 => aids.released = f64::NAN,
             _ => (aids.apart, aids.drive_slip) = (f64::NAN, 0.0),
         }
         expect_fault(&RUBBER, state, Fault::NotFinite);

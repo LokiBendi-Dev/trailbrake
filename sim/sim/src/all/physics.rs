@@ -2,4 +2,4 @@
 ///
 /// It is the digest of the reference drives from when the driving last changed. `simlab/physics` drives them, and
 /// writes this line: don't change it by hand.
-pub const PHYSICS: u64 = 0x5857_d070_8e64_d38c;
+pub const PHYSICS: u64 = 0x59b1_dab6_1db9_4bb6;
