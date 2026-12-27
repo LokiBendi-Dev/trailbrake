@@ -117,9 +117,9 @@ pub(super) fn value_at(all: &[Along], distance: f64, side: usize, whole: f64) ->
 /// The file for a track of this length in m. Any section may be missing. The comments in
 /// `content/tracks/falkenbruch.scene` explain them.
 pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
-    let (name, barriers, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels, forests) = tb_text::read(text, |file| {
+    let ((name, line), barriers, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels, forests) = tb_text::read(text, |file| {
         (
-            if file.has_section("signs") { file.words("signs", "name") } else { String::new() },
+            if file.has_section("signs") { (file.words("signs", "name"), file.line_of("signs", "name")) } else { (String::new(), 0) },
             rows(file, "barriers", ["from", "to", "side", "kind"]),
             rows(file, "fences", ["from", "to", "side", "height"]),
             rows(file, "boards", ["from", "to", "side", "up"]),
@@ -134,10 +134,12 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
         )
     })?;
     if let Some(letter) = names::unknown_in(&name) {
-        return wrong(0, format!("the boards have no letter for the `{letter}` in the name `{name}`"));
+        // Marks that belong to the letter before them can't be seen by themselves.
+        let code = letter as u32;
+        return wrong(line, format!("a name on the boards has only letters from A to Z, Ä, Ö, Ü and spaces, found `{letter}` (U+{code:04X})"));
     }
     if name.chars().count() > names::MOST_LETTERS {
-        return wrong(0, format!("the name on the boards may have {} letters at most", names::MOST_LETTERS));
+        return wrong(line, format!("the name on the boards may have {} letters at most", names::MOST_LETTERS));
     }
     let mut over = Vec::new();
     for row in &few(bridges)? {

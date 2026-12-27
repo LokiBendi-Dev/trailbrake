@@ -6,6 +6,8 @@
 
 [signs]
 # The track's name, for the gantry over the start and some of the boards. It has to be the one in falkenbruch.track.
+# There are letters from A to Z, Ä, Ö, Ü and spaces, small or large, and 24 of them at most. Without this section, those
+# boards stay empty.
 name = Falkenbruchring
 
 [barriers]

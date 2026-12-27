@@ -96,7 +96,10 @@ fn the_boards_of_each_shipped_track_have_its_name() {
     }
     let scene = |name: &str| read_scene(&format!("[signs]\nname = {name}\n"), LENGTH);
     assert!(scene("Am Öden See").is_ok() && scene("").is_err());
-    assert!(scene("Kurs 2").is_err() && scene(&"a".repeat(25)).is_err());
+    // The last one is an O and a mark that belongs to it.
+    for name in ["Kurs 2", "Süd-Kurs", "Straße", &"a".repeat(25), "O\u{308}d"] {
+        assert!(scene(name).unwrap_err().line == 2);
+    }
 }
 
 /// Each number of a row in turn is one that it can't be. The first row is good, so all others are wrong for this alone.
