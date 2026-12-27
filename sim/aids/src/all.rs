@@ -32,7 +32,7 @@ pub struct AidsParams {
     pub abs: Slips,
     pub traction_control: Slips,
     /// How far apart the front brakes may be when they begin to differ, as a share of the whole brake. With one side on
-    /// grass, less of it turns the car less and brakes it later.
+    /// grass, less of it turns the car less and brakes it later. Below 0.03, where they begin to count as different, they would jump.
     pub first_apart: f64,
 }
 

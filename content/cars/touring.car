@@ -3,7 +3,6 @@
 #   Source       published for cars of this kind, which docs/TOURING-CAR.md names
 #   Hand         a calculation from other values in this file
 #   Estimate     nothing was found. Tuned by `simlab` and the lap.
-# Not finished: what a player may change, which is why there is no [setup] yet.
 
 [chassis]
 # Source: 1265 kg with the driver, and an estimated 40 kg of fuel. The wheels, hubs, brakes and half the links are
@@ -209,7 +208,8 @@ conduction = 250
 heat_share = 0.53
 air_area = 0.22
 road_conduction = 180
-# Harder than the GT3 car's, which is best from 70 to 100 degrees: worse when cold, and good for longer when hot.
+# Harder than the GT3 car's, which is best from 70 to 100 degrees: good for longer when hot. It is a little worse below 30
+# degrees, but gets to its full grip sooner, since the rear tyres cool down to 56 on a lap. The front ones get up to 111.
 grip = 20 : 0.80, 40 : 0.92, 55 : 1, 110 : 1, 130 : 0.94, 150 : 0.84, 180 : 0.65
 
 [tyre_wear]

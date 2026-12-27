@@ -161,6 +161,11 @@ fn noise(seed: &mut u64) -> f64 {
 
 #[test]
 fn any_sensors_give_caps_in_range_and_the_same_on_both_sides() {
+    any_sensors(&BUILD);
+    any_sensors(&Build { is_front_driven: true, ..BUILD });
+}
+
+fn any_sensors(build: &Build) {
     let mut seed = 5;
     let (mut state, mut other) = (initial(), initial());
     let mut sensors = rolling(20.0);
@@ -182,8 +187,8 @@ fn any_sensors_give_caps_in_range_and_the_same_on_both_sides() {
             other.push_left = -state.push_left;
             other.drive_torque = state.drive_torque;
         }
-        let caps = run(&mut state, Aids::ALL, &sensors, 1);
-        let there = run(&mut other, Aids::ALL, &mirrored(&sensors), 1);
+        let caps = step(&PARAMS, build, &mut state, Aids::ALL, &sensors, DT);
+        let there = step(&PARAMS, build, &mut other, Aids::ALL, &mirrored(&sensors), DT);
         assert!(caps.throttle >= 0.0 && caps.throttle <= 1.0 && near(caps.throttle, there.throttle, 1e-6));
         for wheel in 0..4 {
             assert!(caps.brakes[wheel] >= 0.0 && caps.brakes[wheel] <= 1.0);
@@ -378,6 +383,24 @@ fn a_freed_wheel_tells_nothing_until_it_rolls() {
         }
         assert!(near(state.forward, speed, 0.1));
     }
+}
+
+/// The same with both rear wheels in the air while the car brakes backwards.
+#[test]
+fn a_wheel_in_the_air_tells_nothing_backwards() {
+    let build = Build { is_front_driven: true, ..BUILD };
+    let (mut speed, mut spin, brake) = (-15.0, -15.0 / 0.3, 0.03);
+    let mut state = initial();
+    run(&mut state, Aids::NONE, &rolling(speed), 1);
+    for _ in 0..500 {
+        speed += 4.0 * DT;
+        spin += build.brake_torque[1] * brake / build.wheel_inertia * DT;
+        let front = 0.8 * speed / 0.3;
+        state.push_forward = 4.0;
+        let sensors = Sensors { wheel_spin: [front, front, spin, spin], brake, ..rolling(speed) };
+        step(&PARAMS, &build, &mut state, Aids::NONE, &sensors, DT);
+    }
+    assert!(near(state.forward, speed, 0.7));
 }
 
 /// With one side on grass, the front brakes part from where the car's data says.

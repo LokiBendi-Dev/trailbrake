@@ -174,13 +174,15 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
 }
 
 /// Whether the road slows this wheel down with the car, whose acceleration along its way is `push`. A light tail bounces,
-/// and in the air a wheel keeps the speed that it had, or loses it to what is left of its brake.
+/// and in the air a wheel keeps the speed that it had, or loses it to what is left of its brake. A wheel that rolls while its
+/// brake does more than half of the slowing doesn't count either, which is the safe side. With a car that seems to speed
+/// up, a wheel counts more easily: a slope that was taken wrong looks like that, and only a wheel tells.
 fn rolls_on_road(build: &Build, state: &AidsState, sensors: &Sensors, wheel: usize, push: f64) -> bool {
     let axle = wheel / 2;
-    let way = if state.forward < 0.0 { -1.0 } else { 1.0 };
     // Half of the torque that it takes.
     let slowing = -0.5 * build.wheel_inertia * push / build.radius[axle];
-    let turning = state.turning[wheel] * way;
+    // Backwards it has the other sign, so that no wheel gets past the first condition. ABS is off there.
+    let turning = state.turning[wheel];
     let braked = build.brake_torque[axle] * sensors.brake.min(state.caps.brakes[wheel]);
     braked - turning > slowing && turning.abs() > slowing
 }
