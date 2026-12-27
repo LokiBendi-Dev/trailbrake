@@ -17,6 +17,8 @@ const TRACK: &str = "simlab/physics/reference.track";
 /// For the race with the rules on, and where to cut on it, in m from the line.
 const NARROW: &str = "simlab/race/narrow.track";
 const CUT: (f64, f64) = (20.0, 600.0);
+/// When the person of `lapped` leaves, in ms. The race ends soon after that.
+const LEAVES: u64 = 90_000;
 const SOURCE: &str = "sim/racecraft/src/all/rules.rs";
 /// Of the two numbers.
 const LINES: [&str; 2] = ["pub const RULES: u64 = ", "pub const JUDGE: u64 = "];
@@ -181,18 +183,54 @@ fn across(track: &track::Track, car: &sim::Car, snapshot: &Snapshot) -> ControlI
     }
 }
 
+/// Also with the rules on: the quickest of the computer's drivers laps a very slow one, which makes way, and a person's
+/// connection stalls as they drive off. A recording leaves the stall out, so this one isn't played back.
+fn lapped() -> Result<Driven, String> {
+    let ring = oval(false)?;
+    let places = vec![Place::Driver(1.0), Place::Driver(0.2), Place::Person(ring.files.car.clone())];
+    let circuit = ring.files.clone();
+    let header = Header {
+        circuit,
+        places,
+        grid: vec![0, 1, 2],
+        laps: 4,
+        tyres: Tyres::Warm,
+        seed: 1,
+        has_rules: true,
+        program: String::new(),
+    };
+    let (mut blue, mut stalled) = (0, 0);
+    let driven = drive(&ring, &header, |contest| {
+        let field = contest.field();
+        let time = field.time();
+        blue += field.stewards().is_some_and(|stewards| stewards.flag(1) == Flag::Blue) as u64;
+        let is_stalled = (2_000..2_400).contains(&time);
+        stalled += (is_stalled && field.is_see_through(2)) as u64;
+        let wish = match time {
+            _ if is_stalled => Wish::Unsteered,
+            LEAVES => Wish::Leave,
+            _ => Wish::None,
+        };
+        vec![Order { input: throttle(if time < 4_000 { 0.4 } else { 0.0 }), wish }]
+    })?;
+    if blue < 1_000 || stalled < 390 {
+        return Err(format!("change simlab/race/src/rules.rs until somebody is lapped and stalls: {blue} and {stalled} ticks"));
+    }
+    Ok(driven)
+}
+
 fn digest(races: &[Driven]) -> u64 {
     let mut digest = Digest::new();
     races.iter().flat_map(|race| &race.hashes).for_each(|hash| digest.add(*hash));
     digest.value()
 }
 
-/// `races hashes [judged]`: with the rules off, or the first of the races with them on.
+/// `races hashes [judged]`: with the rules off, or those with them on.
 pub fn hashes(words: &[String]) -> Result<(), String> {
     let races = if words.first().is_some_and(|word| word == "judged") {
         let (driven, told) = judged()?;
         println!("{told:?}");
-        vec![driven]
+        vec![driven, lapped()?]
     } else {
         races()?
     };
@@ -205,11 +243,13 @@ pub fn hashes(words: &[String]) -> Result<(), String> {
 }
 
 pub fn rules(words: &[String]) -> Result<(), String> {
-    let (races, judged) = std::thread::scope(|scope| {
-        let judged = scope.spawn(judged);
-        (races(), judged.join().unwrap_or(Err(String::from("a race panicked"))))
+    let (races, judged, lapped) = std::thread::scope(|scope| {
+        let (judged, lapped) = (scope.spawn(judged), scope.spawn(lapped));
+        let races = races();
+        let judged = judged.join().unwrap_or(Err(String::from("a race panicked")));
+        (races, judged, lapped.join().unwrap_or(Err(String::from("a race panicked"))))
     });
-    let (races, judged) = (races?, [judged?.0]);
+    let (races, judged) = (races?, [judged?.0, lapped?]);
     // They would miss what they don't touch.
     for driven in &races {
         let runners = driven.contest.field().runners();

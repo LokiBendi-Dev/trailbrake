@@ -1286,7 +1286,7 @@ impl<'a> Game<'a> {
     /// The flags and what the judge has decided about the player.
     fn notice_rules(&mut self, reading: &Reading) {
         let rules = reading.race.map_or(RulesNow::NONE, |race| race.rules);
-        let flag = banner_of(&rules);
+        let flag = banner_of(&rules, reading.has_rolled_over);
         if flag != self.flag {
             let kind = |flag: &Option<Banner>| flag.as_ref().map(|flag| flag.kind);
             if kind(&flag) != kind(&self.flag) {
@@ -1663,8 +1663,11 @@ fn volumes(values: &Values) -> Volumes {
     }
 }
 
-/// What the driver is shown first, if there is anything.
-fn banner_of(rules: &RulesNow) -> Option<Banner> {
+/// What the driver is shown first, if there is anything. On the roof, they have to read how to get up.
+fn banner_of(rules: &RulesNow, has_rolled_over: bool) -> Option<Banner> {
+    if has_rolled_over {
+        return None;
+    }
     let (kind, text) = match rules.flag {
         _ if rules.is_wrong_way => (BannerKind::WrongWay, String::from("Wrong way")),
         Flag::Yellow { ahead } => (BannerKind::Yellow, format!("Yellow: car in {:.0} m", (ahead / STEP).ceil().max(1.0) * STEP)),
@@ -1694,3 +1697,24 @@ fn short(message: &str, path: &str) -> String {
     }
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_flag_is_told_with_its_distance() {
+        let told = |flag: Flag, is_wrong_way: bool| {
+            banner_of(&RulesNow { flag, is_wrong_way, ..RulesNow::NONE }, false).map(|banner| (banner.kind, banner.text))
+        };
+        for (ahead, metres) in [(0.0, 50), (50.0, 50), (51.0, 100), (299.0, 300)] {
+            assert!(told(Flag::Yellow { ahead }, false) == Some((BannerKind::Yellow, format!("Yellow: car in {metres} m"))));
+        }
+        assert!(told(Flag::Blue, false).is_some_and(|(kind, _)| kind == BannerKind::Blue));
+        assert!(told(Flag::Yellow { ahead: 90.0 }, true).is_some_and(|(kind, _)| kind == BannerKind::WrongWay));
+        assert!(told(Flag::None, false).is_none());
+        // The notice that says how to get up needs the place.
+        let rules = RulesNow { flag: Flag::Blue, is_wrong_way: true, ..RulesNow::NONE };
+        assert!(banner_of(&rules, true).is_none());
+    }
+}

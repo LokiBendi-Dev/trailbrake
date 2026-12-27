@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 3 are built. No race of the game or of a server switches the rules on yet: see "What step 1 found" and the two after it in section 4. **Section 8 has what was decided overnight, for the owner to confirm.**
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, so races alone in the game have the rules, as messages. No server has them yet. See "What step 1 found" and the three after it in section 4. **Section 8 has what was decided overnight, for the owner to confirm.**
 
 ## Overview
 
@@ -331,7 +331,7 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 | Goal | Found |
 |---|---|
 | With the rules off, all as before | `races hashes` gives the same 405 lines as before step 2, and `RULES` is the same |
-| With them on, both compilers give the same | `races hashes judged`: one race in which cars are see-through, flags are shown and a car stalls. Nothing is ruled in it. `ci.sh same-rules` compares it. |
+| With them on, both compilers give the same | `races rules check`, by both compilers, since step 4: one race with see-through cars, both flags and a ruling, and one in which somebody is lapped and somebody stalls |
 | At most 3 µs more for a tick with 12 cars | **1.4 µs more on average,** by `races ticks` on a quiet PC: 66.1 µs instead of 64.7. The slowest ticks take as long as before: 237 µs with the rules and 239 without. |
 | A test for each row of the tables, also two at once | The judge's own tests have the rows, and those of `sim/race` show that the race does it. **Without a test in the race:** "drove into others" and a pile of cars, since races don't rule on contact, and who really drives a car after its finish. |
 | Places won by see-through cars | See below |
@@ -386,15 +386,15 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 
 **The rules are in the game for races alone, as messages only.** "Rules" on the race page has "Warnings", the usual choice, and "Off". Nothing changes with "Off", and the opponents drive as before.
 
-- **What one sees:** a band in the flag's colour with a word below the mirror, a ruling as a notice for 5 s, and "Others can't touch you" below one's place. Of these there are pictures from a real race, but none of a yellow flag, and none of somebody else's see-through car: no script brings them up. Tests look at both.
+- **What one sees:** a band in the flag's colour with a word below the mirror, a ruling as a notice for 5 s, and "Others can't touch you" below one's place. Of these there are pictures from a real race, but none of a yellow flag, and none of somebody else's see-through car: no script brings them up. For these there are only unit tests.
 - **What one hears:** one tone for a new flag and for a ruling. Nobody has listened to it yet. The tests only say that it is there, ends, and is never too loud.
 - **A see-through car is half clear,** and down to 0.2 within 6 m of the player's own car, which hides nothing then.
 - **Older recordings still play.** The plan said that they couldn't. The judge has a number of its own now, `racecraft::JUDGE`, and `RULES` stays what it was. A recording from before says nothing of a judge, and is read as one with the rules off.
-- **"Wrong way" stays while one stands still.** It ends only when the car drives the right way, as planned. So whoever goes backwards a little and then stops is told so until they drive on, and sees no blue flag meanwhile.
+- **"Wrong way" stays while one stands still.** It ends only when the car drives the right way, as planned. So whoever goes backwards a little and then stops is told so until they drive on, and sees no blue flag meanwhile. Other notices wait too, but not the one that says how to get up from the roof.
 - **The blue flag comes once for each leader,** and rings each time, if they are more than about 1.5 s apart.
-- **Some flags last 0.1 s,** such as "Wrong way" while one cuts across. A flag stays for at least 1 s now, so that one can read it.
+- **Some flags last 0.1 s,** such as "Wrong way" while one cuts across. A flag stays for at least 1 s now, so that one can read it, unless one that comes before it takes its place.
 - **A cut has to be large to count in the first lap.** None is known on the Falkenbruchring, so there a message about time gained needs a clean lap first, and the first 1,000 m after the start aren't clean. In a race of 3 laps, only cuts in the second and third one can bring a message.
-- **`simlab/race/narrow.track`** is new, for the checks alone: two long straights 30 m apart. The reference race for `JUDGE` and `game/check.sh rules` drive on it, since on the real track nobody is lapped within a minute.
+- **`simlab/race/narrow.track`** is new, for the checks alone: two long straights 30 m apart. One of the two reference races for `JUDGE`, and `game/check.sh rules`, drive on it, since on the real track nobody is lapped within a minute. In the other one, on the oval, a very slow driver of the computer is lapped. Without it, a change of how they make way went unnoticed.
 
 **To try in the first test version,** three races with "Warnings": turn round and drive back. Stop on the road. Get lapped by going slowly. In the second lap, cut every bend that you think is worth it. Is the tone right? Was any message wrong, and was one missing? Nothing is said when you drive into somebody, as decided.
 
@@ -493,8 +493,8 @@ While step 4 was built, these came up:
 | | Decided | Instead |
 |---|---|---|
 | 22 | **The judge has its own number, `JUDGE`,** so older recordings can still be played, also those of the format before | One number for both, as planned. Then every older race is lost now, and with each change of the judge. |
-| 23 | **"Wrong way" stays until one drives the right way,** as planned, also while one stands, and hides a blue flag then | It goes after some seconds of standing |
-| 24 | **A flag shows for at least 1 s,** also if its reason is over before | As short as it is, which can be 0.1 s |
+| 23 | **"Wrong way" stays until one drives the right way,** as planned, also while one stands, and hides a blue flag and other notices then, but not on the roof | It goes after some seconds of standing |
+| 24 | **A flag shows for at least 1 s,** also if its reason is over before. "Wrong way" comes before yellow, and yellow before blue, and these take the place of a lesser one at once. | As short as it is, which can be 0.1 s |
 | 25 | **A flag comes before a ruling, and that before all other notices.** A ruling waits for up to 5 s for its turn, and is dropped after that. What the driver has just switched is dropped as well. | Both at once, one below the other |
 | 26 | **In a pause none of them shows,** and a ruling waits | |
 | 27 | **After one's finish there are no more flags,** but "Others can't touch you" can still come | |

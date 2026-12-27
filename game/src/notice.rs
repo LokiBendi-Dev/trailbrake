@@ -1,6 +1,6 @@
 //! What the game tells the driver: what the rules have to say first, and then anything else, one at a time.
 
-use hud::{Banner, Hud};
+use hud::{Banner, BannerKind, Hud};
 
 /// Long enough to read a line.
 pub const SHORT: f64 = 4.0;
@@ -33,10 +33,11 @@ pub struct Notice {
     is_brief: bool,
     /// What holds until it is taken back. It shows whenever nothing else does.
     lasting: Option<String>,
+    /// The one that shows, and for how long it has, in s.
     flag: Option<Banner>,
-    /// How long it has been there, in s, and whether it goes once that is enough.
     flag_age: f64,
-    is_flag_over: bool,
+    /// What should show now. A lesser one waits until the other has been there for `LEAST`.
+    next_flag: Option<Banner>,
     ruling: Option<Ruling>,
     is_driving: bool,
     /// Something new came that the driver has to look at.
@@ -52,7 +53,7 @@ impl Notice {
             lasting: None,
             flag: None,
             flag_age: 0.0,
-            is_flag_over: false,
+            next_flag: None,
             ruling: None,
             is_driving: false,
             rings: false,
@@ -83,14 +84,22 @@ impl Notice {
 
     /// The flag that is shown from now on.
     pub fn fly(&mut self, hud: &mut Hud, flag: Option<Banner>) {
-        self.is_flag_over = flag.is_none();
-        if let Some(new) = &flag {
-            if self.flag.as_ref().is_none_or(|old| old.kind != new.kind) {
-                (self.rings, self.flag_age) = (true, 0.0);
-            }
-            self.flag = flag;
-        }
+        self.next_flag = flag;
+        self.change_flag();
         self.repeat(hud);
+    }
+
+    /// Gives whether another one shows, or none.
+    fn change_flag(&mut self) -> bool {
+        let is_same = rank(&self.next_flag) == rank(&self.flag);
+        if !is_same && self.flag.is_some() && self.flag_age < LEAST && rank(&self.next_flag) < rank(&self.flag) {
+            return false;
+        }
+        if !is_same {
+            (self.rings, self.flag_age) = (self.next_flag.is_some(), 0.0);
+        }
+        self.flag = self.next_flag.clone();
+        !is_same
     }
 
     /// A ruling, in place of the one before.
@@ -101,7 +110,7 @@ impl Notice {
 
     /// Another race begins, or none.
     pub fn forget_rules(&mut self, hud: &mut Hud) {
-        (self.flag, self.ruling, self.rings) = (None, None, false);
+        (self.flag, self.next_flag, self.ruling, self.rings) = (None, None, None, false);
         self.repeat(hud);
     }
 
@@ -142,10 +151,7 @@ impl Notice {
         self.is_driving = is_driving;
         if is_driving && self.flag.is_some() {
             self.flag_age += frame_time;
-            if self.is_flag_over && self.flag_age >= LEAST {
-                self.flag = None;
-                has_changed = true;
-            }
+            has_changed |= self.change_flag();
         }
         // What the driver has just done is no news later on. The rest can still be read after a flag.
         let is_covered = is_driving && (self.flag.is_some() || self.ruling.is_some());
@@ -171,6 +177,16 @@ impl Notice {
             }
         }
         has_changed
+    }
+}
+
+/// Which flag comes before which.
+fn rank(flag: &Option<Banner>) -> u32 {
+    match flag.as_ref().map(|flag| flag.kind) {
+        None => 0,
+        Some(BannerKind::Blue) => 1,
+        Some(BannerKind::Yellow) => 2,
+        Some(BannerKind::WrongWay) => 3,
     }
 }
 
@@ -233,6 +249,20 @@ mod tests {
         assert!(pass(&mut notice, hud, 1, true) == 1);
         notice.forget_rules(hud);
         assert!(notice.flag.is_none());
+    }
+
+    #[test]
+    fn a_short_flag_can_be_read_under_another() {
+        let (mut notice, hud) = (Notice::new(), &mut hud());
+        let wrong = Some(Banner { kind: BannerKind::WrongWay, text: String::from("Wrong way") });
+        notice.fly(hud, blue());
+        assert!(pass(&mut notice, hud, 1, true) == 1);
+        // It comes at once, since it comes before the other.
+        notice.fly(hud, wrong.clone());
+        assert!(pass(&mut notice, hud, 1, true) == 1 && notice.flag == wrong);
+        notice.fly(hud, blue());
+        assert!(pass(&mut notice, hud, 7, true) == 0 && notice.flag == wrong);
+        assert!(pass(&mut notice, hud, 4, true) == 1 && notice.flag == blue());
     }
 
     #[test]

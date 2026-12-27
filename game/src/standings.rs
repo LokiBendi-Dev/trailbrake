@@ -203,6 +203,16 @@ mod tests {
         assert!(lights(Phase::Lights, 0, 20) == Lights::Red(1));
     }
 
+    #[test]
+    fn the_driver_learns_that_nobody_can_touch_them() {
+        let is_told = |is_see_through: bool| {
+            let mut race = race(1000);
+            race.rules.is_see_through = is_see_through;
+            Standings::new().look(&race, &at(1000, 0.0, 0.0), &[], LENGTH, &info()).is_see_through
+        };
+        assert!(is_told(true) && !is_told(false));
+    }
+
     /// The car looks along x, so a greater y is on its left. Turned around, it is on the right.
     #[test]
     fn a_car_beside_the_players_is_on_its_side() {
