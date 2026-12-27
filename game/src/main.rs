@@ -28,6 +28,7 @@ mod sound;
 mod stage;
 mod standings;
 mod statistics;
+mod tracks;
 mod watching;
 mod wheel;
 mod worn;
@@ -37,7 +38,7 @@ use cars::COMMON;
 use files::NewCar;
 use options::{Options, Parsed, Task};
 use session::NewTyres;
-use settings::{Keeper, Opened, Setting, Values};
+use settings::{Keeper, Opened, Setting, Settings, Values};
 use std::io::Write;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -54,26 +55,50 @@ fn main() -> ExitCode {
         }
         Err(message) => return failed(&format!("{message}\n\n{}", options::USAGE)),
     };
-    match started(&options, began) {
+    match started(options, began) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => failed(&message),
     }
 }
 
 /// The files come before the window, so that a mistake in one is all that one sees.
-fn started(options: &Options, began: Instant) -> Result<(), String> {
+fn started(mut options: Options, began: Instant) -> Result<(), String> {
     let report = match &options.task {
-        Task::Play => {
-            let store = Store::new(options.data.clone());
-            let mut opened = settled(options, &store);
-            let (number, car) = first_car(options, &mut opened)?;
-            play::play(options, number, car, track_of(options)?, store, opened, began)?
-        }
-        Task::Measure => measure::measure(options, standard_car(options)?, track_of(options)?)?,
-        Task::Looks(folder) => looks::draw_all(options, standard_car(options)?, track_of(options)?, folder)?,
+        Task::Play => play_with(&mut options, began)?,
+        Task::Measure => measure::measure(&options, standard_car(&options)?, track_of(&options)?)?,
+        Task::Looks(folder) => looks::draw_all(&options, standard_car(&options)?, track_of(&options)?, folder)?,
     };
     say(&report);
     Ok(())
+}
+
+fn play_with(options: &mut Options, began: Instant) -> Result<String, String> {
+    let store = Store::new(options.data.clone());
+    let mut opened = settled(options, &store);
+    let number = options.first_car(opened.settings.present());
+    let (number, car, complaint) = car_or_common(options, number, &mut opened.settings, options.garage.given().is_none())?;
+    opened.complaint = opened.complaint.or(complaint);
+    let track = first_track(options, &mut opened)?;
+    play::play(options, number, car, track, store, opened, began)
+}
+
+/// The track to begin with. If the one of the settings can't be read, that is no reason not to drive.
+fn first_track(options: &mut Options, opened: &mut Opened) -> Result<Option<files::Making<files::Built>>, String> {
+    if options.track.is_none() {
+        return Ok(None);
+    }
+    let number = options.tracks.first(opened.settings.present());
+    options.set_track(number);
+    match track_of(options) {
+        Err(message) if options.tracks.given().is_none() && number != tracks::COMMON => {
+            complain(&message);
+            let (name, common) = (options.tracks.name(number), options.tracks.name(tracks::COMMON));
+            opened.complaint.get_or_insert(format!("{name} can't be read, so this is {common}"));
+            options.set_track(tracks::COMMON);
+            track_of(options)
+        }
+        track => track,
+    }
 }
 
 fn track_of(options: &Options) -> Result<Option<files::Making<files::Built>>, String> {
@@ -89,18 +114,22 @@ fn standard_car(options: &Options) -> Result<NewCar, String> {
     files::read_car(options.garage.path(number), &Models::new(&options.cars))
 }
 
-/// The car to begin with, and its number. If the one of the settings can't be read, that is no reason not to drive.
-fn first_car(options: &Options, opened: &mut Opened) -> Result<(usize, NewCar), String> {
+/// The car with this number. If it can't be read, that is no reason not to drive: then it is the common one, if that
+/// `may_replace` it. With what the player has to know.
+fn car_or_common(
+    options: &Options,
+    number: usize,
+    settings: &mut Settings,
+    may_replace: bool,
+) -> Result<(usize, NewCar, Option<String>), String> {
     let models = Models::new(&options.cars);
-    let number = options.first_car(opened.settings.present());
     match files::read_car(options.garage.path(number), &models) {
-        Ok(car) => Ok((number, car)),
-        Err(message) if options.garage.given().is_none() && number != COMMON => {
+        Ok(car) => Ok((number, car, None)),
+        Err(message) if may_replace && number != COMMON => {
             complain(&message);
             let text = format!("The {} can't be read, so this is the {}", options.garage.name(number), options.garage.name(COMMON));
-            opened.complaint.get_or_insert(text);
-            opened.settings.suppose(Setting::Car, COMMON as f64);
-            Ok((COMMON, files::read_car(options.garage.path(COMMON), &models)?))
+            settings.suppose(Setting::Car, COMMON as f64);
+            Ok((COMMON, files::read_car(options.garage.path(COMMON), &models)?, Some(text)))
         }
         Err(message) => Err(message),
     }

@@ -1,0 +1,33 @@
+//! The one list of the tracks that the player can choose.
+//!
+//! To add a track, put its file into `content/tracks` and a line here.
+
+/// A track that comes with the game.
+pub struct Track {
+    /// Its file's name without the ending, which is also its name in the settings and that of its laps' folder.
+    pub file: &'static str,
+    pub name: &'static str,
+    /// A sentence for who chooses.
+    pub about: &'static str,
+    /// Players get it. Otherwise only `--all-tracks` offers it, which test versions have.
+    pub is_ready: bool,
+}
+
+pub const TRACKS: [Track; 2] = [
+    Track {
+        file: "falkenbruch",
+        name: "Falkenbruchring",
+        about: "Nearly level, with fast bends between woods and stands.",
+        is_ready: true,
+    },
+    Track {
+        file: "rabenkamm",
+        name: "Rabenkamm",
+        about: "Up to a ridge and down again. Some bends show themselves late.",
+        is_ready: false,
+    },
+];
+
+/// For the row of `Setting::Track`.
+pub(super) const FILES: [&str; 2] = [TRACKS[0].file, TRACKS[1].file];
+pub(super) const NAMES: [&str; 2] = [TRACKS[0].name, TRACKS[1].name];

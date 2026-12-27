@@ -3,12 +3,11 @@
 use crate::cars::Cars;
 use crate::racing::is_practised;
 use crate::script::Script;
+use crate::tracks::Tracks;
 use session::NewTyres;
 use settings::{Setting, Values};
 use tb_types::{Aids, Graphics, Quality};
 
-/// The track to drive on if no option says otherwise, as a file in the content folder's `tracks`. `None` is the plane.
-const DEFAULT_TRACK: Option<&str> = Some("falkenbruch.track");
 /// How many cars a race has room for besides the player's.
 const MOST_OPPONENTS: u64 = 11;
 const MOST_LAPS: u64 = 20;
@@ -17,7 +16,8 @@ const MOST_SIDE: u32 = 8192;
 
 pub const USAGE: &str = "\
 usage: game [OPTION]...
-  --track FILE     the track to drive on
+  --track FILE     the track to drive on, whatever the settings say
+  --all-tracks     also offer the tracks that aren't finished
   --plane          drive on an endless plane instead of a track
   --car FILE       the car to drive, whatever the settings say; F5 reads it again
   --compare FILE   another car, or the same one with other values; F5 changes to it and back, or on to the next one if
@@ -54,6 +54,7 @@ For tests:
   --frames N       quit after so many frames
   --fault-at-pause the simulation fails just as a pause opens
   --fail-upload N  with F5 or a lap to watch, the graphics card doesn't take the car's mesh number N, from 0
+  --fail-track N   the graphics card doesn't take the mesh number N, from 0, of a track that is chosen on the start screen
   --script NAME    drive by a script instead of the devices: drive, restless, lifecycle, aids, tyres, models, lap or
                    ghost, of which the last two need a track. This is recorded only with --recordings, and reads and
                    saves settings only with --data
@@ -104,8 +105,10 @@ pub struct Options {
     pub cars: String,
     /// All that this run knows.
     pub garage: Cars,
-    /// `None` is the plane.
+    /// The file of the present one. `None` is the plane.
     pub track: Option<String>,
+    /// All that this run knows. On the plane, nobody can choose one.
+    pub tracks: Tracks,
     pub shaders: String,
     pub name: String,
     /// Those that an option doesn't switch off for this run. The settings say which are on otherwise.
@@ -135,6 +138,7 @@ pub struct Options {
     pub has_sample_page: bool,
     pub fails_at_pause: bool,
     pub failing_upload: Option<u64>,
+    pub failing_track: Option<u64>,
 }
 
 pub enum Parsed {
@@ -150,6 +154,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
     let mut compared = Vec::new();
     let mut track = None;
     let mut wants_plane = false;
+    let mut has_all_tracks = false;
     let (mut opponents, mut laps, mut strength) = (None, 3, 70);
     let mut options = Options {
         task: Task::Play,
@@ -162,8 +167,9 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         size: None,
         images: String::new(),
         cars: String::new(),
-        garage: Cars::new("", None, Vec::new(), |_| false),
+        garage: Cars::new("", None, Vec::new()),
         track: None,
+        tracks: Tracks::new("", None, false),
         shaders: String::from("bazel-bin/backend/shaders"),
         name: String::from("Trailbrake"),
         aids: Aids::ALL,
@@ -186,6 +192,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         has_sample_page: false,
         fails_at_pause: false,
         failing_upload: None,
+        failing_track: None,
     };
     let mut at = 1;
     while at < args.len() {
@@ -249,13 +256,17 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
                 options.mute = true;
                 continue;
             }
+            "--all-tracks" => {
+                has_all_tracks = true;
+                continue;
+            }
             "--plane" => {
                 wants_plane = true;
                 continue;
             }
             "--track" | "--car" | "--compare" | "--content" | "--shaders" | "--name" | "--data" | "--recordings"
             | "--frames" | "--script" | "--frame-rate" | "--stall" | "--picture" | "--size" | "--looks" | "--quality"
-            | "--scale" | "--fail-upload" | "--join" | "--code" | "--player" | "--race" | "--watch" | "--laps" | "--strength" => {}
+            | "--scale" | "--fail-upload" | "--fail-track" | "--join" | "--code" | "--player" | "--race" | "--watch" | "--laps" | "--strength" => {}
             _ => return Err(format!("there is no option {name}")),
         }
         if at >= args.len() {
@@ -289,6 +300,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             "--frames" => options.frames = Some(number(name, &value)?),
             "--frame-rate" => options.least_frame_time = 1.0 / number(name, &value)?.max(1) as f64,
             "--fail-upload" => options.failing_upload = Some(number(name, &value)?),
+            "--fail-track" => options.failing_track = Some(number(name, &value)?),
             "--join" => options.join = Some(value),
             "--code" => options.code = Some(value),
             "--player" => options.player = Some(value),
@@ -309,10 +321,13 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
     options.images = format!("{content}/images");
     options.cars = format!("{content}/cars");
     if !wants_plane {
-        options.track = track.or(DEFAULT_TRACK.map(|file| format!("{content}/tracks/{file}")));
+        options.tracks = Tracks::new(&format!("{content}/tracks"), track, has_all_tracks);
     }
-    let on = options.track.as_deref();
-    options.garage = Cars::new(&options.cars, car, compared, |car| on.is_some_and(|track| is_practised(track, car)));
+    options.garage = Cars::new(&options.cars, car, compared);
+    if !wants_plane {
+        // The settings may name another one.
+        options.set_track(options.tracks.first(&Values::standard()));
+    }
     options.race = opponents.map(|count| RaceOptions {
         opponents: count,
         laps,
@@ -353,6 +368,19 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
 }
 
 impl Options {
+    /// The track from now on, by its number in `tracks`.
+    pub fn set_track(&mut self, number: usize) {
+        let path = String::from(self.tracks.path(number));
+        self.garage.go_to(|car| is_practised(&path, car));
+        self.track = Some(path);
+    }
+
+    /// The number of the present one. `None` on the plane.
+    pub fn track_number(&self) -> Option<usize> {
+        let path = self.track.as_deref()?;
+        (0..self.tracks.count()).find(|number| self.tracks.path(*number) == path)
+    }
+
     /// The number of the car to begin with.
     pub fn first_car(&self, values: &Values) -> usize {
         self.garage.given().unwrap_or(values.choice(Setting::Car))

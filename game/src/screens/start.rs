@@ -15,9 +15,10 @@ const LAPS: Id = 6;
 const RACE: Id = 7;
 const MULTIPLAYER: Id = 8;
 const CAR: Id = 9;
+const TRACK: Id = 10;
 
 pub struct Start {
-    /// The player has chosen it while another car was on its way, and gets there once that has come.
+    /// The player has chosen it while another car or track was on its way, and gets there once that has come.
     put_off: Option<Answer>,
 }
 
@@ -30,21 +31,40 @@ impl Start {
     pub(super) const FOCUS: Id = DRIVE;
 
     pub(super) fn pass(&mut self, game: &mut Game) -> Step {
-        if game.is_changing_car() {
+        if game.is_changing() {
             return Step::Stay;
         }
-        self.put_off.take().map_or(Step::Stay, |put_off| answer(&put_off, game))
+        match self.put_off.take() {
+            // On the track before, there may have been opponents.
+            Some(Answer::Chosen(RACE)) if !has_opponents(game) => Step::Stay,
+            Some(put_off) => answer(&put_off, game),
+            None => Step::Stay,
+        }
+    }
+
+    /// The player wants to drive from a page above this one, but the car or the track is still on its way.
+    pub(super) fn put_off_drive(&mut self) {
+        self.put_off = Some(Answer::Go);
+    }
+
+    /// What the player has chosen didn't come, so nothing begins by itself.
+    pub(super) fn forget(&mut self) {
+        self.put_off = None;
     }
 
     pub(super) fn answer(&mut self, wanted: &Answer, game: &mut Game) -> Step {
         self.put_off = None;
-        let goes_by_car = !matches!(wanted, Answer::Chosen(SETTINGS | QUIT | SAMPLE));
-        if game.is_changing_car() && goes_by_car && matches!(wanted, Answer::Chosen(_) | Answer::Go) {
+        let goes_by_them = !matches!(wanted, Answer::Chosen(SETTINGS | QUIT | SAMPLE));
+        if game.is_changing() && goes_by_them && matches!(wanted, Answer::Chosen(_) | Answer::Go) {
             self.put_off = Some(wanted.clone());
             return Step::Stay;
         }
         answer(wanted, game)
     }
+}
+
+fn has_opponents(game: &Game) -> bool {
+    game.options.garage.rivals_of(game.chosen_car()).is_some()
 }
 
 fn car(game: &Game) -> Item {
@@ -53,8 +73,18 @@ fn car(game: &Game) -> Item {
     Item::new(CAR, "Car", Kind::Choice { options, at }).with_help(cars.about(at))
 }
 
+/// `None` if there is nothing to choose from.
+fn track(game: &Game) -> Option<Item> {
+    let tracks = &game.options.tracks;
+    let at = game.chosen_track().filter(|_| tracks.count() > 1)?;
+    let options = (0..tracks.count()).map(|number| String::from(tracks.name(number))).collect();
+    Some(Item::new(TRACK, "Track", Kind::Choice { options, at }).with_help(tracks.about(at)))
+}
+
 pub(super) fn page(game: &Game) -> Page {
-    let mut items = vec![car(game), Item::button(DRIVE, "Drive")];
+    let mut items = vec![car(game)];
+    items.extend(track(game));
+    items.push(Item::button(DRIVE, "Drive"));
     if game.options.track.is_some() {
         let (garage, car) = (&game.options.garage, game.chosen_car());
         let rivals = garage.rivals_of(car);
@@ -90,6 +120,10 @@ fn answer(answer: &Answer, game: &mut Game) -> Step {
     match answer {
         Answer::Picked(CAR, at) => {
             game.choose_car(*at);
+            Step::Stay
+        }
+        Answer::Picked(TRACK, at) => {
+            game.choose_track(*at);
             Step::Stay
         }
         Answer::Chosen(DRIVE) => Step::Drive(None),

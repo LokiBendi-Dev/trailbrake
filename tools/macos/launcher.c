@@ -139,7 +139,11 @@ int main(int count, char **arguments) {
 
     // What the player gives comes last, and so counts.
     const char *own[] = {game, "--name", NAME " " VERSION, "--content", "content", "--shaders", "shaders",
-                         "--data", data};
+                         "--data", data,
+#ifdef HAS_ALL_TRACKS // also those that aren't finished
+                         "--all-tracks",
+#endif
+    };
     const size_t owned = sizeof own / sizeof own[0];
     const char **all = calloc(owned + (size_t)count, sizeof *all);
     if (all == NULL) return 1;

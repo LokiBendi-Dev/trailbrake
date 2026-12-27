@@ -115,53 +115,82 @@ impl<T> Making<T> {
     }
 }
 
+/// On a thread of its own.
+pub fn making<T: Send + 'static>(make: impl FnOnce() -> T + Send + 'static) -> Making<T> {
+    Making { thread: thread::spawn(make) }
+}
+
 /// Reads a car's file, and its model's, beside the game.
 pub fn start_reading(path: &str, models: &Models) -> Making<Result<NewCar, String>> {
     let (path, models) = (String::from(path), models.clone());
-    Making { thread: thread::spawn(move || read_car(&path, &models)) }
+    making(move || read_car(&path, &models))
 }
 
 /// A track with its picture.
 pub struct Built {
     pub track: NewTrack,
     pub pieces: Vec<Piece>,
-    pub images: Vec<ImageFile>,
-    /// `None` if there is nothing to make them of. Plain ones are among the pieces then.
-    pub woods: Option<NewWoods>,
+    /// Empty if there is nothing to make them of. Plain ones are among the pieces then.
+    pub trees: Vec<Tree>,
+    /// `None` if the graphics card has them already.
+    pub looks: Option<NewLooks>,
 }
 
-pub struct NewWoods {
-    pub shapes: Vec<TreeShape>,
-    pub trees: Vec<Tree>,
+/// What the world is made of, on any track.
+pub struct NewLooks {
+    pub images: Vec<ImageFile>,
+    /// Of trees. `None` if there are no good ones.
+    pub shapes: Option<Vec<TreeShape>>,
+}
+
+/// Where a track gets its looks from.
+pub enum LooksFrom {
+    /// The folder with the images.
+    Folder(String),
+    /// The graphics card has them.
+    Card { has_woods: bool },
 }
 
 /// The backend holds 4096 meshes, and trees and cars need some of them.
 const MOST_PIECES: usize = 3600;
 
-/// Makes the picture of a track. `images` is the folder of the images that its surfaces are made of.
-pub fn start_building(track: NewTrack, images: &str) -> Making<Built> {
-    let folder = String::from(images);
-    Making {
-        thread: thread::spawn(move || {
+/// Makes the picture of a track.
+pub fn start_building(track: NewTrack, looks: LooksFrom) -> Making<Built> {
+    making(move || build(track, looks))
+}
+
+/// Reads a track beside the game, and makes its picture.
+pub fn start_track(path: &str, looks: LooksFrom) -> Making<Result<Built, String>> {
+    let path = String::from(path);
+    making(move || Ok(build(read_track(&path)?, looks)))
+}
+
+fn build(track: NewTrack, looks: LooksFrom) -> Built {
+    let (looks, has_sheets, has_woods) = match looks {
+        // What the card can't show is left out later.
+        LooksFrom::Card { has_woods } => (None, true, has_woods),
+        LooksFrom::Folder(folder) => {
             let images = read_images(&folder);
             // Without the holes of their sheets, leaves and people would be solid squares.
             let has_sheets = images.iter().any(|file| file.kind == Images::Sheet && file.layers == scenery::SHEETS);
             let shapes = if has_sheets { read_trees(&folder) } else { None };
-            let woods = shapes.map(|shapes| NewWoods { shapes, trees: scenery::trees(&track.track) });
-            let mut plain = if woods.is_none() { scenery::plain_trees(&track.track) } else { Vec::new() };
-            let mut pieces = scenery::pieces(&track.track, &track.scene);
-            let count = pieces.len() + plain.len();
-            if count > MOST_PIECES {
-                complain(&format!("the track has {count} parts, which is too many, so there is little beside it"));
-                pieces = scenery::pieces(&track.track, &scenery::Scene::default());
-            }
-            if !has_sheets {
-                scenery::leave_out_sheets(&mut pieces);
-            }
-            pieces.append(&mut plain);
-            Built { track, pieces, images, woods }
-        }),
+            let has_woods = shapes.is_some();
+            (Some(NewLooks { images, shapes }), has_sheets, has_woods)
+        }
+    };
+    let trees = if has_woods { scenery::trees(&track.track) } else { Vec::new() };
+    let mut plain = if has_woods { Vec::new() } else { scenery::plain_trees(&track.track) };
+    let mut pieces = scenery::pieces(&track.track, &track.scene);
+    let count = pieces.len() + plain.len();
+    if count > MOST_PIECES {
+        complain(&format!("the track has {count} parts, which is too many, so there is little beside it"));
+        pieces = scenery::pieces(&track.track, &scenery::Scene::default());
     }
+    if !has_sheets {
+        scenery::leave_out_sheets(&mut pieces);
+    }
+    pieces.append(&mut plain);
+    Built { track, pieces, trees, looks }
 }
 
 /// Without a good file, what it is for has plain colours.
