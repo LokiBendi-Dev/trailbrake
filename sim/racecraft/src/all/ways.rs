@@ -28,6 +28,10 @@ const MOVE_PUSH: f64 = 2.5;
 const MOVE_TIMES: (f64, f64) = (1.3, 3.5);
 /// For each m across, a slow car goes at least so many m forward.
 const STEEPEST: f64 = 7.0;
+/// The same right behind a car that stands, where there is no room for that.
+const STEEPEST_ROUND: f64 = 3.0;
+/// Between it and the way round it, in m.
+const ROUND: f64 = 0.4;
 /// The length in m of what is renewed at a time.
 const RENEWS: f64 = 60.0;
 /// How much of the way ahead gets new speeds: so many s, but at least and at most so many m.
@@ -104,7 +108,8 @@ impl Way {
         let to = &circuit.targets[target];
         let across = (to[middle] - from.offsets[middle]).abs();
         let time = clamp((5.8 * across / (MOVE_PUSH * circuit.form.vigour)).sqrt(), MOVE_TIMES.0, MOVE_TIMES.1);
-        let length = (speed * time).max(STEEPEST * across);
+        let is_held_up = own.rivals.iter().any(|rival| rival.stands && rival.gap > 0.0 && rival.gap < NEXT);
+        let length = if is_held_up { (STEEPEST_ROUND * across).max(spacing) } else { (speed * time).max(STEEPEST * across) };
         self.offsets.copy_from_slice(&from.offsets);
         for k in lag..count * 3 / 4 {
             let i = (near + k) % count;
@@ -347,6 +352,9 @@ impl Desk {
             for rival in own.rivals {
                 let (its, its_offset, its_speed) = rival.after(time);
                 let (gap, aside) = (its - made, (its_offset - offset).abs());
+                if rival.stands && rival.is_passed(circuit, &way.offsets, own.distance, ROUND) {
+                    continue;
+                }
                 let apart = if is_moving || rival.future.is_moving { APART_MOVING } else { APART };
                 if aside > width + apart + rival.future.wide {
                     // `pilot::look` will brake for a stranger who turns in, so there is no way past them here.

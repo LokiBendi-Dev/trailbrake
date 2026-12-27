@@ -894,6 +894,24 @@ fn through_a_see_through_car() {
     assert!(with_rules < 1.0 && without > 1.8, "{with_rules} {without}");
 }
 
+/// Somebody stands on the road, and it stands half a metre behind them. So it goes back, and then round them.
+#[test]
+fn it_gets_round_somebody_who_stands() {
+    let contest = Contest::new(&oval(), &Start { grid: vec![0, 1], ..start(&[0.9], 3) }).unwrap();
+    let (state, metres) = (contest.field().states()[0].clone(), contest.field().runners()[0].progress().metres());
+    let place = contest.field().runners()[0].place().unwrap();
+    let gap = contest.circuit.form.length + 0.5;
+    let mut behind = state.clone();
+    let forward = contest.circuit.track().centre(place.distance).forward;
+    behind.chassis.position = behind.chassis.position - forward * gap;
+    let mut contest = contest.moving(&[(state, metres), (behind, metres - gap)]);
+    let stands = Order { input: ControlInput { brake: 1.0, ..ControlInput::NONE }, ..Order::NONE };
+    while contest.field().runners()[1].progress().metres() < metres + 50.0 {
+        contest.step(&[stands]);
+        assert!(contest.field().together().touches().is_empty() && contest.field().time() < 25_000);
+    }
+}
+
 /// A car whose reason to be see-through is over may be solid in any tick, so the drivers see it before that.
 #[test]
 fn a_car_that_waits_to_be_solid_is_seen() {

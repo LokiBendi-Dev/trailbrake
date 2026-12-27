@@ -2,7 +2,7 @@
 //! places against somebody from behind, up to the end of the third bend.
 
 use race::{Fate, Order};
-use racecraft::{field_of, Seat, Start, Tyres};
+use racecraft::{field_of, Contest, Seat, Start, Tyres};
 use tb_types::{Aids, ControlInput, DT};
 
 use crate::attacker::{Attacker, Skill};
@@ -17,6 +17,11 @@ const WEAKEST: f64 = 0.21;
 /// So many places they may lose to the attacker on average. They lose 1.0 in 120 starts, and lost 2.0 when they followed
 /// each other from as far as they follow a person.
 const MOST_LOST: f64 = 1.5;
+/// Where somebody stands who never sets off, by turns: how many cars are ahead of them. After so many ticks, every opponent
+/// has to be so many m away from its place on the grid, and has hit nobody faster than so many m/s.
+const STAYS: [usize; 4] = [0, 1, 4, 7];
+const GONE: (u64, f64) = (30_000, 150.0);
+const TOUCHES: f64 = 1.0;
 
 /// The time in s that the first car on the grid takes for `WAY`. A person stands behind it, or is it.
 fn time(ring: &Ring, share: Option<f64>) -> Result<f64, String> {
@@ -83,6 +88,43 @@ fn attack(ring: &Ring, skill: &Skill, seed: u64) -> Result<([f64; 4], Findings),
     if passed == marks.len() { Ok((won, found)) } else { Err(format!("start {seed}: the attacker doesn't get there")) }
 }
 
+/// Somebody stands on the grid with the brake held, as one does who isn't back yet. What the others do wrong then.
+fn stay(ring: &Ring, seed: u64) -> Result<Vec<String>, String> {
+    let ahead = STAYS[seed as usize % STAYS.len()];
+    let mut seats = vec![Seat::Person(ring.car())];
+    seats.extend(field_of(20.0 + 10.0 * seed as f64, OPPONENTS, seed).iter().map(|share| Seat::Driver(*share)));
+    let mut grid: Vec<usize> = (1..seats.len()).collect();
+    grid.insert(ahead, 0);
+    let places = grid.clone();
+    let start = Start { seats, grid, laps: 1, tyres: Tyres::Warm, seed };
+    let contest = ring.contest(&start)?;
+    let metres = |contest: &Contest| -> Vec<f64> {
+        contest.field().runners().iter().map(|runner| runner.progress().metres()).collect()
+    };
+    let (begin, mut end) = (metres(&contest), Vec::new());
+    let stands = ControlInput { brake: 1.0, aids: Aids::ALL, ..ControlInput::NONE };
+    let found = follow(
+        ring,
+        contest,
+        |_| Order { input: stands, ..Order::NONE },
+        |contest| {
+            end = metres(contest);
+            contest.field().time() > GONE.0
+        },
+    )?;
+    let mut wrong = Vec::new();
+    for (place, &seat) in places.iter().enumerate() {
+        let way = end[seat] - begin[seat];
+        if seat != 0 && way < GONE.1 {
+            wrong.push(format!("start {seed}, somebody stands in place {}: place {} only gets {way:.0} m away", ahead + 1, place + 1));
+        }
+    }
+    for contact in found.contacts.iter().filter(|contact| contact.speed > TOUCHES) {
+        wrong.push(format!("start {seed}, somebody stands in place {}: {contact:.1?}", ahead + 1));
+    }
+    Ok(wrong)
+}
+
 /// The mean, and how far off it may be.
 fn mean(numbers: &[f64]) -> (f64, f64) {
     let count = numbers.len().max(2) as f64;
@@ -96,6 +138,14 @@ pub fn starts(car: &Choice, words: &[String]) -> Result<(), String> {
     let count = words.first().map_or(Ok(0), |word| word.parse::<u64>()).map_err(|_| "see src/main.rs")?;
     let ring = Ring::real(car)?;
     get_away(&ring)?;
+    let mut wrong = Vec::new();
+    for result in side_by_side(2 * STAYS.len() as u64, |seed| stay(&ring, seed)) {
+        wrong.extend(result?);
+    }
+    wrong.iter().for_each(|wrong| println!("  {wrong}"));
+    if !wrong.is_empty() {
+        return Err(String::from("somebody doesn't get past a person who stays on the grid, or hits them"));
+    }
     if count > 0 { defend(&ring, count) } else { Ok(()) }
 }
 
