@@ -40,13 +40,35 @@ fn over_a_long_way_a_twentieth_is_free() {
     assert!(!first_lap(700.0, 0.75) && first_lap(700.0, 0.85));
 }
 
+/// What the judge says of car 0 in its third lap, which gains so many s on the clean laps over `off` m and the 100 m after
+/// them: what it gained by the judge's own measure, and whether that is too much. The reference has `piece` s for each
+/// piece, and the clean laps 0.4.
+fn third_lap(piece: f64, off: f64, gain: f64) -> (f64, bool) {
+    let mut world = World::with(2, Some(&Reference { times: vec![vec![piece; 150]], kinds: vec![0, 0] }));
+    let stretch = off + 100.0;
+    leave(&mut world, 7_000.0, off, stretch / (stretch / SPEED - gain));
+    (world.stewards.last_detour(0).unwrap(), !world.stewards.rulings().is_empty())
+}
+
 #[test]
-fn a_clean_lap_of_its_own_counts_for_more() {
-    let mut world = World::with(2, Some(&Reference { times: vec![vec![9.0; 150]], kinds: vec![0, 0] }));
-    // 0.4 s over 300 m. The reference would give 129 s.
-    leave(&mut world, 7_000.0, 200.0, 300.0 / 5.6);
-    assert!(world.stewards.last_detour(0).is_some_and(|gained| (gained - 0.4).abs() < 0.02));
-    assert_eq!(world.stewards.rulings().len(), 1);
+fn over_a_long_way_a_fiftieth_is_free_after_a_clean_lap() {
+    for (gain, is_ruled) in [(0.45, false), (0.55, true)] {
+        let (found, is) = third_lap(9.0, 200.0, gain);
+        assert!((found - gain).abs() < 0.02 && is == is_ruled, "{found}");
+    }
+    // The clean laps need 32 s, so 0.64 s are free.
+    assert!(!third_lap(9.0, 1_500.0, 0.58).1 && third_lap(9.0, 1_500.0, 0.7).1);
+}
+
+#[test]
+fn a_car_has_to_be_quicker_than_both() {
+    // Over 300 m the reference is 0.3 s quicker than the clean laps.
+    for (gain, is_ruled) in [(0.75, false), (0.85, true)] {
+        let (found, is) = third_lap(0.38, 200.0, gain);
+        assert!((found - (gain - 0.3)).abs() < 0.02 && is == is_ruled, "{found}");
+    }
+    // The clean laps need 40 s and the reference 30 s, so 0.6 s are free, and not 0.8.
+    assert!(!third_lap(0.3, 1_900.0, 10.53).1 && third_lap(0.3, 1_900.0, 10.7).1);
 }
 
 /// Each piece takes longer than the one before, so that another place gives another time.

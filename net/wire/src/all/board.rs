@@ -67,6 +67,15 @@ pub enum Drive {
     },
 }
 
+/// What the judge has decided about a player: they gained time off the road.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ruling {
+    /// The server's. Whoever joined later needn't hear of it.
+    pub tick: u64,
+    /// In ticks.
+    pub gained: u32,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
     /// The number of the place, below `MOST_PLAYERS`. It stays the same.
@@ -91,6 +100,8 @@ pub struct Entry {
     /// How many laps have got a time in this practice or race. It tells two apart that took equally long.
     pub timed: u32,
     pub fate: Fate,
+    /// The last one in this race.
+    pub ruling: Option<Ruling>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -105,6 +116,8 @@ pub struct Board {
     /// Of a race.
     pub laps: u32,
     pub has_contact: bool,
+    /// Whether races have a judge.
+    pub has_rules: bool,
     /// How many broadcast, at most `MOST_CASTERS`.
     pub casters: u8,
     /// By the numbers of their places.
@@ -123,7 +136,7 @@ impl Board {
 
     /// Without its version. It is cut into parts by `Parts::cut`.
     pub fn write(&self) -> Vec<u8> {
-        let Board { name, phase, ends, go_at, laps, has_contact, casters, players } = self;
+        let Board { name, phase, ends, go_at, laps, has_contact, has_rules, casters, players } = self;
         let mut to = Writer::new();
         write_text(&mut to, name, MOST_TEXT);
         to.write_u8(match phase {
@@ -137,6 +150,7 @@ impl Board {
         to.write_short_u64(*go_at);
         to.write_short_u64(*laps as u64);
         to.write_bool(*has_contact);
+        to.write_bool(*has_rules);
         to.write_u8(*casters);
         to.write_u8(players.len().min(MOST_PLAYERS) as u8);
         for entry in players.iter().take(MOST_PLAYERS) {
@@ -160,6 +174,7 @@ impl Board {
         let go_at = from.read_short_u64()?;
         let laps = u32::try_from(from.read_short_u64()?).ok()?;
         let has_contact = from.read_bool()?;
+        let has_rules = from.read_bool()?;
         let casters = from.read_u8().filter(|count| *count as usize <= MOST_CASTERS)?;
         let count = from.read_u8()? as usize;
         if count > MOST_PLAYERS {
@@ -174,7 +189,7 @@ impl Board {
             players.push(entry);
         }
         from.finish()?;
-        Some(Board { name, phase, ends, go_at, laps, has_contact, casters, players })
+        Some(Board { name, phase, ends, go_at, laps, has_contact, has_rules, casters, players })
     }
 }
 
@@ -264,7 +279,7 @@ fn read_drive(from: &mut Reader<'_>) -> Option<Drive> {
 }
 
 fn write_entry(to: &mut Writer, entry: &Entry) {
-    let Entry { place, stage, name, livery, setup, setup_number, is_ready, best, last, fate, .. } = entry;
+    let Entry { place, stage, name, livery, setup, setup_number, is_ready, best, last, fate, ruling, .. } = entry;
     to.write_u8(*place);
     let stage = match stage {
         Stage::Accepted => 0,
@@ -285,6 +300,10 @@ fn write_entry(to: &mut Writer, entry: &Entry) {
     to.write_short_u64(*setup_number as u64);
     write_count(to, *best);
     write_count(to, last.map(|last| last.ticks));
+    write_count(to, ruling.map(|ruling| ruling.tick));
+    if let Some(Ruling { gained, .. }) = ruling {
+        to.write_short_u64(*gained as u64);
+    }
     write_drive(to, &entry.drive);
     for splits in [&entry.sectors, &entry.last_sectors, &entry.best_sectors] {
         write_splits(to, splits);
@@ -318,6 +337,10 @@ fn read_entry(from: &mut Reader<'_>) -> Option<Entry> {
     if is_valid && last.is_none() {
         return None;
     }
+    let ruling = match read_count(from)? {
+        Some(tick) => Some(Ruling { tick, gained: u32::try_from(from.read_short_u64()?).ok()? }),
+        None => None,
+    };
     let drive = read_drive(from)?;
     let (sectors, last_sectors, best_sectors) = (read_splits(from)?, read_splits(from)?, read_splits(from)?);
     let timed = u32::try_from(from.read_short_u64()?).ok()?;
@@ -346,6 +369,7 @@ fn read_entry(from: &mut Reader<'_>) -> Option<Entry> {
         best_sectors,
         timed,
         fate,
+        ruling,
     })
 }
 

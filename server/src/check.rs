@@ -2,7 +2,7 @@
 
 use std::time::Instant;
 
-use host::World;
+use host::{Settings, World};
 use race::Phase;
 use racecraft::{field_of, Circuit, Contest, Seat, Start, Tyres};
 use sim::{State, Together};
@@ -16,7 +16,7 @@ const TICKS: usize = 3000;
 /// Of a tick. Above that, a full server would be late too often.
 const MOST_SHARE: f64 = 0.5;
 
-pub fn check(world: &World) -> Result<(), String> {
+pub fn check(world: &World, settings: &Settings) -> Result<(), String> {
     say(&format!("version {}, content {:016x}, {} on {}", world.version, world.content, world.car, world.track_name));
     if !drives::are_as_built() {
         return Err(String::from("this computer drives in another way than the game, so nobody could play here"));
@@ -27,8 +27,8 @@ pub fn check(world: &World) -> Result<(), String> {
     if share > MOST_SHARE {
         return Err(String::from("this computer is too slow for a full server"));
     }
-    if let Some(circuit) = &world.circuit {
-        let (begin, share) = opponents(circuit)?;
+    if let Some(circuit) = world.circuit.as_ref().filter(|_| settings.opponents.is_some()) {
+        let (begin, share) = opponents(circuit, settings.has_rules)?;
         say(&format!("with the computer's drivers in them {:.1}%, and {:.0} ms to begin a race", 100.0 * share, 1000.0 * begin));
         if share > MOST_SHARE {
             return Err(String::from("this computer is too slow for a full server with `opponents`"));
@@ -39,11 +39,14 @@ pub fn check(world: &World) -> Result<(), String> {
 
 /// How long it takes to begin a race of the computer's drivers alone, in s, and their share of a tick after the start,
 /// where all of them are close together.
-fn opponents(circuit: &Circuit) -> Result<(f64, f64), String> {
+fn opponents(circuit: &Circuit, has_rules: bool) -> Result<(f64, f64), String> {
     let seats = field_of(70.0, MOST_PLAYERS, 1).into_iter().map(Seat::Driver).collect();
     let start = Start { seats, grid: (0..MOST_PLAYERS).collect(), laps: 1, tyres: Tyres::Warm, seed: 1 };
     let clock = Instant::now();
     let mut contest = Contest::new(circuit, &start).map_err(|refusal| refusal.to_string())?;
+    if has_rules {
+        contest = contest.with_rules().map_err(|refusal| refusal.to_string())?;
+    }
     let begin = clock.elapsed().as_secs_f64();
     while contest.field().phase() != Phase::Racing {
         contest.step(&[]);

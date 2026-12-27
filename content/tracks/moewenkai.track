@@ -29,7 +29,7 @@ start = -250
 [centreline]
 # 1164 points, 3.0003 m apart all the way, and 3492.361 m once round. In Kornmarkt, with a radius of 14 m,
 # a smooth curve through them stays within 1 cm of the design. The digits matter: an error of e in a point bends the
-# curve by 4 e / 3^2, so 0.05 mm is 0.03 m/s^2 of up and down at 60 m/s, and a whole mm would be 0.6.
+# curve by 4 e / 3^2, so 0.05 mm is 0.08 m/s^2 of up and down at 60 m/s, and a whole mm would be 1.6.
 columns = x, y, z
 0, 0, 1.5
 -3.0003, 0, 1.5019

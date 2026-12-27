@@ -1,8 +1,9 @@
 //! The judge of a race: flags, who is see-through, and who drove into whom or gained time off the road.
 //!
 //! `Stewards::see` gets each car after each tick as a `Seen`, and the blows of that tick. The judge knows neither the
-//! track's shape nor the cars' physics: what is usual at a place is what the cars of this race did there. Only a car
-//! without a clean lap of its own is compared with a `Reference`, if there is one. docs/RACE-RULES.md has the rules and the reasons for each number.
+//! track's shape nor the cars' physics: what is usual at a place is what the cars of this race did there. Only
+//! time gained off the road is compared with a `Reference` as well, if there is one. docs/RACE-RULES.md has the rules and
+//! the reasons for each number.
 //!
 //! **A wrong ruling is worse than none.** So whatever isn't clear is a racing incident, and its `Excuse` says why.
 //!
@@ -21,7 +22,7 @@ mod sum;
 mod tests;
 
 pub use contact::{Contact, Excuse};
-pub use detour::{Measure, Outing};
+pub use detour::{Account, Against, Measure, Outing};
 pub use flags::Flag;
 pub use reference::{pieces, Reference};
 pub use shield::Reasons;
@@ -318,6 +319,11 @@ impl Stewards {
     /// compare it with yet.
     pub fn last_detour(&self, car: usize) -> Option<f64> {
         self.detours.get(car)?.compared
+    }
+
+    /// How the last stretch off the road was judged. It isn't in the hash, since nothing goes by it.
+    pub fn account(&self, car: usize) -> Option<&Account> {
+        self.detours.get(car)?.account.as_ref()
     }
 
     /// What the judge would compare this car with now if it had been off the road between two places, in m since the start

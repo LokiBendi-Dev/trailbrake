@@ -34,6 +34,8 @@ struct Flying {
 pub(super) struct Hands {
     pub(super) speed: f64,
     pub(super) aside: f64,
+    /// In reverse, and slowly.
+    pub(super) is_backwards: bool,
     pub(super) ups: u32,
     downs: u32,
     rest: u32,
@@ -41,11 +43,11 @@ pub(super) struct Hands {
 
 impl Hands {
     pub(super) fn new(speed: f64, aside: f64) -> Hands {
-        Hands { speed, aside, ups: 0, downs: 0, rest: 0 }
+        Hands { speed, aside, is_backwards: false, ups: 0, downs: 0, rest: 0 }
     }
 
     pub(super) fn begin(&mut self) {
-        *self = Hands::new(self.speed, self.aside);
+        *self = Hands { is_backwards: self.is_backwards, ..Hands::new(self.speed, self.aside) };
     }
 
     pub(super) fn input(&mut self, track: &Track, car: &Snapshot) -> ControlInput {
@@ -56,6 +58,13 @@ impl Hands {
         let own = car.body.orientation.inverse().rotate(goal);
         let steering = (6.0 * own.y / own.dot(own).max(1.0) * 2.4 / 0.5).clamp(-1.0, 1.0);
         self.rest = self.rest.saturating_sub(1);
+        if self.is_backwards {
+            if self.rest == 0 && car.gear > -1 {
+                (self.downs, self.rest) = (self.downs + 1, 400);
+            }
+            let throttle = if car.gear == -1 && speed < 8.0 { 0.4 } else { 0.0 };
+            return ControlInput { steering: 0.0, throttle, brake: 0.0, shift_up: self.ups, shift_down: self.downs, aids: Aids::ALL };
+        }
         if self.rest == 0 && car.engine_speed > 600.0 && car.gear < 5 {
             (self.ups, self.rest) = (self.ups + 1, 400);
         } else if self.rest == 0 && car.engine_speed < 250.0 && car.gear > 1 {
@@ -109,9 +118,14 @@ impl Net {
 
     /// The computer's drivers take the free places in races.
     pub(super) fn with_opponents(settings: Settings) -> Net {
+        Net::with_line(Settings { opponents: Some(70.0), ..settings })
+    }
+
+    /// On a track with a line for the judge.
+    pub(super) fn with_line(settings: Settings) -> Net {
         let world = world();
         let circuit = Circuit::unpractised(world.track.clone(), world.garage.car());
-        Net::on(Settings { opponents: Some(70.0), ..settings }, World { circuit: Some(circuit), ..world })
+        Net::on(settings, World { circuit: Some(circuit), ..world })
     }
 
     fn on(settings: Settings, world: World) -> Net {

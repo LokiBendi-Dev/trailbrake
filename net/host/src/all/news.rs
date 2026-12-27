@@ -2,7 +2,8 @@
 
 use tb_types::LapTime;
 use timing::Splits;
-use wire::{car_bytes, Board, Drive, Entry, Kept, News, Other, Own, Parts, Phase, ToPlayer, MOST_PLAYERS, PERIOD};
+use wire::{car_bytes, Board, Drive, Entry, Flag, Kept, News, Other, Outing, Own, Parts, Phase, Rules, ToPlayer};
+use wire::{MOST_PLAYERS, PERIOD};
 
 use super::Host;
 
@@ -97,6 +98,7 @@ impl Host {
                 best_sectors: player.best_sectors,
                 timed: details.laps as u32,
                 fate: player.fate,
+                ruling: player.ruling,
             })
         };
         Board {
@@ -106,6 +108,7 @@ impl Host {
             go_at: if self.phase == Phase::Race { self.go_at() } else { 0 },
             laps: self.settings.race_laps,
             has_contact: self.settings.has_contact,
+            has_rules: self.settings.has_rules,
             casters: self.caster_count() as u8,
             players: self.players.iter().enumerate().filter_map(entry).collect(),
         }
@@ -139,6 +142,29 @@ impl Host {
         standings
     }
 
+    /// What the judge shows this player all the time.
+    fn rules(&self, place: usize) -> Rules {
+        let field = self.running.as_ref().filter(|_| self.phase == Phase::Race).map(|running| running.field());
+        let Some((field, stewards)) = field.and_then(|field| Some((field, field.stewards()?))) else { return Rules::NONE };
+        if field.runners()[place].fate() != race::Fate::Racing {
+            return Rules::NONE;
+        }
+        Rules {
+            flag: match stewards.flag(place) {
+                race::Flag::None => Flag::None,
+                race::Flag::Blue => Flag::Blue,
+                race::Flag::Yellow { ahead } => Flag::Yellow { ahead },
+            },
+            is_wrong_way: stewards.is_wrong_way(place),
+            outing: match stewards.outing(place) {
+                race::Outing::None => Outing::None,
+                race::Outing::Off => Outing::Off,
+                race::Outing::Back { since } => Outing::Back { since },
+                race::Outing::Cleared { at } => Outing::Cleared { at },
+            },
+        }
+    }
+
     fn tell_player(&mut self, place: usize) {
         let is_on_road = self.is_on_road(place);
         let own_place = self.states()[place].chassis.position;
@@ -150,7 +176,7 @@ impl Host {
         });
         is_near &= self.settings.has_contact && is_touchable(place);
         let state = self.states()[place];
-        let standings = self.standings();
+        let (standings, rules) = (self.standings(), self.rules(place));
         let (tick, board) = (self.tick, &self.board);
         let Some(player) = &mut self.players[place] else { return };
         let (to, connection) = (player.address, player.connection);
@@ -168,6 +194,7 @@ impl Host {
             margin: player.inbox.take_margin(),
             own: if is_on_road { Some(Own { hash: sim::hash(&state), ..own }) } else { None },
             lap: player.laps.lap,
+            rules,
             others,
             standings,
         }));
