@@ -71,7 +71,7 @@ fn car(file: &mut Reader<'_>) -> Car {
         aids: AidsParams {
             abs: slips(file, "abs"),
             traction_control: slips(file, "traction_control"),
-            first_apart: file.number_or("abs", "first_apart", aids::FIRST_APART, 0.03, 1.0),
+            first_apart: file.number_or("abs", "first_apart", aids::FIRST_APART, aids::LEAST_APART, 1.0),
         },
         held: None,
     }

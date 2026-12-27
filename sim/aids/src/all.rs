@@ -36,12 +36,14 @@ pub struct AidsParams {
     pub first_apart: f64,
 }
 
+/// Below this the front brakes count as alike, so a smaller first step would do nothing.
+pub const LEAST_APART: f64 = 0.03;
 /// For a car that doesn't say.
 pub const FIRST_APART: f64 = 0.15;
 
 impl AidsParams {
     pub fn is_valid(&self) -> bool {
-        self.abs.is_valid() && self.traction_control.is_valid() && math::is_within(self.first_apart, 0.0, 1.0)
+        self.abs.is_valid() && self.traction_control.is_valid() && math::is_within(self.first_apart, LEAST_APART, 1.0)
     }
 }
 

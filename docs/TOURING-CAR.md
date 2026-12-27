@@ -174,7 +174,7 @@ The eight values stay. Their texts, remedies and limits depend on the driven axl
 | Locking on the throttle | More: it runs wide out of corners | More: it runs wide under power. Less: it turns better on the throttle. At 100 km/h it turns with 12.91 m/s² with one step less, and 12.78 with one more. |
 | "It runs wide when I get on the throttle" | Less locking, then a softer front bar | Less locking, then a stiffer rear bar |
 | "The tail comes round on the throttle" | Softer rear bar, then a stiffer front bar | "The tail comes round when I lift": more locking off the throttle, then a softer rear bar |
-| The first of the two limits in `[setup]` | Where a slide under power can still be caught | Where a slide from lifting can still be caught |
+| The first of the two limits in `[setup]` | Where a slide under power can still be caught | How far it goes aside when it brakes with one side on grass |
 
 - **`tools/check_setups`** has each sentence with the number that it is about. For this car it measures the locking in a hard turn under power, and the bars and springs by how hard the car turns after a lift at 150 km/h. Out of a slow bend one step of locking makes no difference.
 - **The limits need numbers of their own.** This car has 39% of a bend's load transfer in front, and the GT3 car's limits are above 46%. With those, `Garage::fit` quietly turned the rough car's "Lively" back into Standard.
@@ -231,7 +231,7 @@ What is new, and which mistake it finds:
 | `simlab hashes` of both older cars, before and after | A change to them that nobody wanted. `physics check` and `races rules check` have a reference car of their own and don't see the GT3 car. | By hand at each merge, seconds |
 | The same for this car between Rattle and stock Rust, in the step `same` of `ci.sh` | Other bits on Windows and Mac than on a Linux server | Exists for the roadster, seconds |
 | Full throttle in a turn, against the limiter that sees the true slip | The choking of section 2 | Rows in `simlab traction` and `hills`, under 1 s |
-| Lift in the middle of a bend: the nose turns in, and the tail stays. With a knock at the tail besides, the car spins, and somebody who reacts after 0.15 s and floors the throttle catches it. | A car that spins when one lifts, or a filter that countersteers too late | In the input lab, in place of the slide under power, under 2 s |
+| Lift in the middle of a bend: the nose turns in, and the tail stays. With a knock at the tail besides, the car spins, and somebody who reacts after 0.15 s and floors the throttle catches it. | A car that spins when one lifts: 5% less grip at the rear fails already. A filter that countersteers too late or too little shows only with the other two cars, since here the throttle does most of it. | In the input lab, in place of the slide under power, under 2 s |
 | The pull: more push on the right steers left, equal push does nothing, and it turns round when one lifts | A wrong sign, which would make the wheel fight the driver | A unit test |
 | A lap file without the driven axle is read | Lost laps | A unit test |
 
@@ -291,7 +291,7 @@ As of 2026-12-27, with `tools/check_car content/cars/touring.car` passing.
 | The same, GT3 car | 116.8 m | 121.9 m | 128.5 m |
 | The same, roadster | 192.4 m | 194.7 m | 211.6 m |
 
-`simlab` works out the best one for each car. Before, 140 m were allowed for every car. And the spin with the brakes held begins at 2.0 rad/s for this car in place of 3.0, so that it turns once and has speed left, like the others.
+`simlab` works out the best one for each car. Before, 140 m were allowed for both racing cars, and nobody asked it of the roadster. And the spin with the brakes held begins at 2.0 rad/s for this car in place of 3.0, so that it turns once and has speed left, like the others.
 
 **B. Decided without the owner,** each only for a car with driven front wheels. The roadster and the GT3 car keep every limit.
 
@@ -299,18 +299,20 @@ As of 2026-12-27, with `tools/check_car content/cars/touring.car` passing.
 |---|---|---|
 | 3. 0 to 100 km/h, foot flat, no aids | At most 5% quicker than the best start, and no upper limit. It takes 5.77 s. The start with limited slip keeps its 5%, and is 1% off. | First gear pushes harder than the front tyres hold |
 | 4. Slip of the driven wheels in the same start | Only asked of the start with limited slip | The same |
-| 5. Fastest circle | Only at speeds that the engine can hold there, by calculation. 250 km/h goes, and 100 to 200 stay. This holds for every car, and the GT3 car keeps all four. | Flat out it stays at 230 km/h there |
+| 5. Fastest circle | Only at speeds that the engine can hold there, by calculation. 250 km/h goes, and 100 to 200 stay. The GT3 car has to manage all four. | Flat out it stays at 230 km/h there |
 | 6. Grip lost after 10 s of wheelspin | In second gear, and at least 1%. It loses 2.0% at 117 °C. | In first the treads reach 103 °C and hold in full to 110 |
 | 7. Treads on a lap | From 50 °C in place of 65. They have 56 to 111. | The rear tyres have little to do, and grip is full from 55 |
 | 8. The first lap on cold tyres costs | From 1 s in place of 2. It costs 1.3. | This compound is at its best from 55 °C, the GT3 car's from 70 |
-| 9. Slides in the input lab | They begin with a lift and a knock at the tail, and end with full throttle and countersteering | It never slides under power. Who lifts and does nothing spins, as in real cars. |
+| 9. Slides in the input lab | They begin with a lift and a knock at the tail, and end with full throttle and countersteering. That a slide isn't caught with the foot where it was isn't asked. | It never slides under power. After the knock, who lifts and does nothing spins, and countersteering alone is enough at low speeds. A lift without a knock may not bring the tail out by 10°. |
 | 10. A locked wheel in the hairpin | Only the outer rear wheel counts, besides the front ones | The inner one is in the air, and rolls again within 0.1 s of coming down |
 | 11. 0.85 of the stick at 30 km/h | 76% of the best turn in place of 82. It gives 78. | The best turn needs the whole lock |
 | 12. The gamepad's motors at full throttle in a tight bend | Only the light one | The front wheels slide, and the tail doesn't |
 
+**Setups of this car** may miss three limits by a little, as those of the GT3 car may: 20% more time until locked wheels roll again, 5% more way for the stop with both pedals, and the outer wheels may leave the kerb at full throttle.
+
 Rows 6 to 8 rest on the compound's curve, which is an estimate. The front treads reach 111 °C where full grip ends at 110, so "within their full grip" is missed by 0.3% of grip.
 
-**C. Faults that were mended:** ABS hardly braked the light rear wheels on ribbed kerbs, a rim swung by itself, and the control unit took a rear wheel in the air for one on the road when the car rolled backwards. The lab's driver with keys let the car drift by half a metre before they pressed one, and now by a third.
+**C. Faults that were mended:** ABS hardly braked the light rear wheels on ribbed kerbs, a rim swung by itself, and the control unit took a rear wheel in the air for one on the road when the car rolled backwards. The lab's driver with keys let any car drift by half a metre before they pressed one, and now by a third.
 
 **D. The setup changes this car little.** Section 3 has the reason. If it only runs wide in the test drive, the bars won't cure it.
 

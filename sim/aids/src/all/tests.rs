@@ -205,7 +205,7 @@ fn slips_out_of_range_are_refused() {
         assert!(!AidsParams { abs: Slips { slip, slip_turning: 0.05 }, ..PARAMS }.is_valid());
         assert!(!AidsParams { traction_control: Slips { slip: 0.1, slip_turning: slip }, ..PARAMS }.is_valid());
     }
-    for first_apart in [-0.1, 1.1, f64::NAN] {
+    for first_apart in [-0.1, 0.02, 1.1, f64::NAN] {
         assert!(!AidsParams { first_apart, ..PARAMS }.is_valid());
     }
     // A turn never leaves more than a straight line.

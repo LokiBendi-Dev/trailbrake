@@ -359,7 +359,7 @@ pub fn catch(car: &Car, report: &mut Report) {
             if !calms && car.powertrain.is_front_driven {
                 // The key alone is enough at low speeds, and the throttle only ends it sooner.
             } else if !calms {
-                report.check(!is_caught, &format!("{label}, with the foot where it was: not caught"));
+                report.check(!is_caught, &format!("{label}, with the foot down: not caught"));
             } else if reaction <= slowest {
                 report.check(is_caught && back < 15.0, &format!("{label}: caught, without a swing back"));
             }

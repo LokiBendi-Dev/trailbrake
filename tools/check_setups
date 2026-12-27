@@ -98,6 +98,8 @@ KERB_MISSES_OF = {"touring": [
      "a car whose front wheels pull runs a little wide at full throttle, and so off the kerb"),
 ]}
 MOST_TAIL = 20.0
+# In m, with one side on grass: what MISSES leaves a setup.
+MOST_ASIDE = 1.05 * 1.5
 # The speeds in km/h at which a car may spin that brakes into a bend, by aids and road. Standard has 90, 85, 110, 100.
 SPINS = {"none level": 85, "none downhill": 80, "ABS level": 100, "ABS downhill": 90}
 # The GT3 car doesn't spin up to 185 as it is, where the lab ends for it. The touring car doesn't with any setup.
@@ -139,8 +141,8 @@ SAID_OF_FRONT = {
         "More: both front wheels push alike, and the car runs wide under power. Less: it turns better on the throttle.",
 }
 SENTENCES_OF_FRONT = [
-    ("FrontBar", "turning after a lift", -1), ("FrontBar", "lean", -1),
-    ("RearBar", "turning after a lift", 1), ("RearBar", "lean", -1),
+    ("FrontBar", "turning after a lift", -1), ("FrontBar", "turning on the throttle", -1), ("FrontBar", "lean", -1),
+    ("RearBar", "turning after a lift", 1), ("RearBar", "turning on the throttle", 1), ("RearBar", "lean", -1),
     ("FrontSpring", "turning after a lift", -1), ("FrontSpring", "lean", -1),
     ("RearSpring", "turning after a lift", 1), ("RearSpring", "lean", -1),
     ("PowerRamp", "turning on the throttle", -1),
@@ -319,6 +321,10 @@ class Check:
         self.require(tails and max(tails) < MOST_TAIL, f"{name} with 1.3% less grip behind: the tail comes round: {tails}")
 
     def is_worse(self, name):
+        if self.is_front_driven:
+            # Its limits hold how far it goes aside when it brakes with one side on grass, for it doesn't spin.
+            aside = re.search(r"steered: most turned.*\n.*furthest aside +([\d.]+) m", self.run("simlab", "abs", self.path(name)))
+            return float(aside.group(1)) > MOST_ASIDE
         lines = self.run("lab", "hairpin", self.path(name)).splitlines() + self.run("lab", "trail", self.path(name)).splitlines()
         return max(hairpin(lines)) >= MOST_TAIL or any(speed < self.spins[way] for way, (speed, _) in spins(lines).items())
 

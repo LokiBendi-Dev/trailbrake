@@ -155,7 +155,7 @@ fn fast_circles(car: &Car, report: &mut Report) {
         for _ in 0..20 {
             radius = speed * speed / bicycle.peak(radius);
         }
-        if !estimate.holds_on_circle(speed, radius) {
+        if car.powertrain.is_front_driven && !estimate.holds_on_circle(speed, radius) {
             report.note(&format!("{kmh:.0} km/h: the engine can't hold it on {radius:.0} m, so the car never gets to its limit there"));
             continue;
         }
