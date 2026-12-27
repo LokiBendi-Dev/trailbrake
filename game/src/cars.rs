@@ -127,6 +127,23 @@ mod tests {
         assert!(cars.wanted_by_server("gt3", 0, true).is_none());
     }
 
+    /// The body that is made up and the sound tell a racing car by its grip in a slow turn, each with a limit of 10.8 m/s^2.
+    /// A change to a car's tyres mustn't come near it.
+    #[test]
+    fn racing_cars_have_a_roof() {
+        let texts = [include_str!("shipped/roadster.car"), include_str!("shipped/gt3.car"), include_str!("shipped/touring.car")];
+        assert!(texts.len() == CARS.len());
+        for (text, is_racing) in texts.iter().zip([false, true, true]) {
+            let info = sim::info(&car_file::parse_car(text).unwrap());
+            assert!(if is_racing { info.turning_grip > 11.8 } else { info.turning_grip < 9.8 });
+            let shapes = view::generated(&info);
+            let glass = shapes.pieces.iter().filter(|(part, _)| *part == view::Part::Glass).flat_map(|(_, shape)| &shape.vertices);
+            let (back, front) = glass.fold((9.0_f32, -9.0_f32), |(back, front), vertex| (back.min(vertex.position[0]), front.max(vertex.position[0])));
+            // Windows go all round below a roof, and an open car has only a windscreen.
+            assert!((front - back > 1.5) == is_racing);
+        }
+    }
+
     /// It goes by the lines that are there, and not by which cars come with the game.
     #[test]
     fn the_opponents_have_a_car_that_they_have_practised_with() {

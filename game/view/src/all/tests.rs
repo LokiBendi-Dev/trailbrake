@@ -78,7 +78,6 @@ fn racing_car() -> CarInfo {
         track,
         wheel_radius,
         wheel_width,
-        warm_from: 70.0,
         ..axle(position)
     };
     CarInfo {
@@ -98,7 +97,6 @@ fn racing_car() -> CarInfo {
 fn front_heavy_car() -> CarInfo {
     let mut car = racing_car();
     (car.front.position, car.rear.position) = (1.02, -1.68);
-    (car.front.warm_from, car.rear.warm_from) = (49.0, 49.0);
     CarInfo { is_front_driven: true, turning_grip_by_square: 0.0002, ..car }
 }
 
@@ -372,6 +370,19 @@ fn has_a_roof_and_a_wing(car: &CarInfo) {
     // The glass goes all round.
     let (low, high) = bounds(&shape_of(car, Part::Glass));
     assert!(high[0] - low[0] > 1.5 && high[1] > 0.55 && low[1] < -0.55);
+    // Nothing of what is fixed to the body stays behind, and all of it is within the sphere that decides who is seen.
+    let shapes = generated(car);
+    let usual = generated(&racing_car());
+    let from_rear = |places: &Places, car: &CarInfo| [places.bonnet_camera.x, places.steering_wheel.x].map(|x| x - car.rear.position);
+    let [here, there] = [from_rear(&shapes.places, car), from_rear(&usual.places, &racing_car())];
+    assert!((0..2).all(|i| (here[i] - there[i]).abs() < 1e-6));
+    for ((part, shape), (_, other)) in shapes.pieces.iter().zip(&usual.pieces) {
+        if !matches!(part, Part::Wheels(_) | Part::Calipers(_) | Part::SteeringWheel) {
+            let (first, second) = (bounds(shape).0[0] - rear, bounds(other).0[0] - racing_car().rear.position as f32);
+            assert!((first - second).abs() < 1e-3);
+            assert!(shape.vertices.iter().all(|vertex| length_of(vertex.position) < super::others::RADIUS as f32));
+        }
+    }
 }
 
 /// In full bump, the tyres stay clear of the arches above them.

@@ -26,14 +26,14 @@ const BEHIND: f64 = 0.52;
 const PILLAR: f64 = -0.47;
 const COLUMNS: usize = 14;
 
-/// A car whose tyres are only warm above this many degrees Celsius has slicks, and is a closed racing car. The roadster's are
-/// warm from 35, the touring car's from 49 and the GT3 car's from 70.
-const SLICKS: f64 = 43.0;
+/// A car that holds more than this in m/s^2 in a slow turn stands on slicks, and is a closed racing car, as in the sound's
+/// `scene.rs`. The roadster holds 9.4, the touring car 12.2 and the GT3 car 12.9, with every setup.
+const SLICKS: f64 = 10.8;
 /// The middle between the axles, from the centre of mass, where the roof and all that is inside are made for: the GT3 car's.
 const MIDDLE: f64 = 0.053;
 
 pub(super) fn is_racing(car: &CarInfo) -> bool {
-    car.front.warm_from.min(car.rear.warm_from) > SLICKS
+    car.turning_grip > SLICKS
 }
 
 /// How far ahead of the usual place a closed car's cabin is. A heavy engine over the driven front wheels moves the centre of

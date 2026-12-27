@@ -18,7 +18,8 @@ pub const CARS: [Car; 3] = [
     Car { file: "touring", name: "Touring Car", about: "Its front wheels do the driving. It never slides under power: lift to turn it in." },
 ];
 
-/// What the player calls the car whose file has this name, without the ending. One of their own has only that name.
+/// What the player calls the car whose file has this name, without the ending. Any other file is called by its own
+/// name, but one of the player's own that has the name of one of these can't be told apart here.
 pub fn name_of_car(file: &str) -> &str {
     CARS.iter().find(|car| car.file == file).map_or(file, |car| car.name)
 }
