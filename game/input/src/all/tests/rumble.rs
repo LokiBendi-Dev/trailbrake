@@ -1,7 +1,7 @@
 use super::super::{rumble, Rumbler};
 use super::{car, near, snapshot, wheel};
 use std::f64::consts::TAU;
-use tb_types::{AidsReport, Blow, Fault, Ribs, Snapshot, SurfaceKind, Wheel};
+use tb_types::{AidsReport, Blow, CarInfo, Fault, Ribs, Snapshot, SurfaceKind, Wheel};
 
 fn felt(snapshot: &Snapshot) -> (f64, f64) {
     Rumbler::new(&car()).strengths(snapshot)
@@ -151,6 +151,12 @@ fn a_slip_that_an_aid_holds_is_not_felt_twice() {
     assert!(felt(&spinning) == (0.9, 0.2));
     spinning.aids.throttle = 0.3;
     assert!(felt(&spinning) == (0.0, 0.3));
+    // In a car that is driven in front, it is the front wheels that it holds.
+    let front = Rumbler::new(&CarInfo { is_front_driven: true, ..car() });
+    assert!(front.strengths(&spinning) == (0.9, 0.3));
+    (spinning.wheels[0], spinning.wheels[2]) = (spinning.wheels[2], spinning.wheels[0]);
+    assert!(front.strengths(&spinning) == (0.0, 0.3));
+    (spinning.wheels[0], spinning.wheels[2]) = (spinning.wheels[2], spinning.wheels[0]);
     // A tail that comes out is the driver's: 0.3 of 0.5 to the side are 0.6 of 2.9167, which is halfway from 1 to 2.5.
     spinning.wheels[2].slip_ratio = 0.4;
     spinning.wheels[2].slip_tangent = -0.3;

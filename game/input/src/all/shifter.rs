@@ -40,7 +40,7 @@ impl Shifter {
         Shifter {
             ratios: car.gear_ratios.clone(),
             up_speeds: car.shift_speeds.clone(),
-            radius: car.rear.wheel_radius,
+            radius: car.driven_axle().wheel_radius,
             up: 0,
             down: 0,
             seen: (0, 0),
