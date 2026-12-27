@@ -78,7 +78,7 @@ def layout_errors(circuit):
         for i in range(max(1, math.ceil(2 * (end - start))) + 1):
             s = min(end, start + 0.5 * i)
             edge = circuit.edge(s, side)
-            expect(offset > edge, f"a row of the wall at {s:.0f} m, side {side}, near {nearest_corner(circuit, s).name}, stands on the road or its kerb: it is {offset:.2f} m out, and they reach {edge:.2f} m")
+            expect(offset > edge + 0.3, f"a row of the wall at {s:.0f} m, side {side}, near {nearest_corner(circuit, s).name}, stands on the road or its kerb, or nearly: it is {offset:.2f} m out, and they reach {edge:.2f} m")
     for s, room in zip(circuit.stations, circuit.rooms()):
         for side in SIDES:
             wall, edge = circuit.wall_at(s, side), circuit.edge(s, side)
