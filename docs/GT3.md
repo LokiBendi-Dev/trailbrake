@@ -279,7 +279,7 @@ With the roadster, the stranger was also hit from behind twice, with the seeds 5
 | GT3, hardest contact | 4.41 | 3.47 | **5.74** | 0.00 | 4.05 |
 | GT3, longest time off the road | 0.64 | 0.00 | 0.00 | 0.00 | 0.00 |
 
-Nobody hit the stranger from behind. On the Rabenkamm, opponents still drove into a stranger who braked hard or stood in the way. That was mended the same day, see "Strangers who brake or weave" in [M4-OPPONENTS.md](M4-OPPONENTS.md).
+Nobody hit the stranger from behind. On the Rabenkamm, opponents still drove into a stranger who braked hard or stood in the way. What was changed for that on the same day, and that it hasn't passed the 500 races yet, stands under "Strangers who brake or weave" in [M4-OPPONENTS.md](M4-OPPONENTS.md).
 
 **The GT3 doesn't pass `tools/check_setups --all`,** and didn't before the ABS was mended. `ci.sh` only drives the roadster's setups. In four of its checks (`simlab abs`, `simlab traction`, kerbs, and laps without practice), 75 of 189 setups missed a limit before, and 83 do now, counted before the few misses that `check_setups` allows. The new ones are over kerbs, 39 instead of 4: it stops sooner there than before, in 7.32 m instead of 7.40 m, but a smooth kerb, by which that is judged, gained more. Elsewhere it got better: 17 instead of 19 run wide without practice, none instead of 7 lock a wheel with both pedals down in a bend, and none instead of 28 lose the car's speed. A few setups also spin without aids sooner than the check allows. Standard passes all of it. With the roadster, two random setups miss a limit by a little, before and after.
 

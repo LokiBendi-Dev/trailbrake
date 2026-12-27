@@ -104,6 +104,7 @@ fn entry(place: u8, random: &mut Random) -> Entry {
         place,
         stage: [Stage::Accepted, Stage::Present, Stage::Away, Stage::Watching][random.below(4) as usize],
         name: String::from(["Anna", "B 2", "sixteen letters!"][random.below(3) as usize]),
+        livery: random.below(LIVERIES as u64) as u8,
         setup: values(random),
         setup_number: random.next() as u32,
         is_ready: random.is_heads(),
@@ -141,7 +142,7 @@ fn to_server(random: &mut Random) -> ToServer {
             old: random.next(),
             name: String::from("Anna"),
             role: if random.is_heads() {
-                Role::Driver(values(random))
+                Role::Driver { setup: values(random), livery: random.below(LIVERIES as u64) as u8 }
             } else {
                 Role::Caster(String::from(["", "a code", "thirty-two characters, all of it"][random.below(3) as usize]))
             },

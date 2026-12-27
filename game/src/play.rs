@@ -172,9 +172,11 @@ fn driven(
             outcome = run.take_picture(backend, path).map(|()| Over::End);
         }
         // Also after a failure, which mustn't cost what the player has just set.
-        let (livery, has_gauges) = game.painter.shown;
+        let (livery, own, has_gauges) = game.painter.shown;
+        let own = if own == livery { String::new() } else { format!("\nown livery: {own}") };
+        let watched = game.painter.watched.map_or(String::new(), |livery| format!("\nwatched: {livery}"));
         let body = format!(
-            "\nbody: {}, {} meshes of cars\nlivery: {livery}, gauges {}",
+            "\nbody: {}, {} meshes of cars\nlivery: {livery}, gauges {}{own}{watched}",
             game.painter.body().name(),
             game.painter.car_meshes(),
             if has_gauges { "on the screen" } else { "only in the car" }
