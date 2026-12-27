@@ -215,7 +215,7 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 | The same on Office One's RTX 2070 | 5.5 ms, as [M2-LOOKS.md](M2-LOOKS.md) says since 2026-12-27. Not measured with these steps. |
 | Triangles of a car's body | As many as before, see section 3 |
 | A model's file | About 2.6 MB, now 2.3 to 2.5. The game refuses only more than 20. |
-| Memory of the proofs | The verdict of `game` was 3.7 to 4.0 GB at the split. It is measured after steps 1, 3 and 4, and that of the network's packages after step 5. I expect 200 to 300 more lines in `game/src`, which has 7,813 of at most 10,000. If the verdict takes more than 4.4 GB, the new code goes into a package below. |
+| Memory of the proofs | The verdict of `game` was 3.7 to 4.0 GB at the split. It is measured after steps 1, 3 and 4, and that of the network's packages after step 5. I expect 200 to 300 more lines in `game/src`, which has 7,813 of at most 10,000. If the verdict takes more than 4.4 GB, the new code goes into a package below. After step 4 the verdict took 3,985 MB. |
 
 **A time counts only if today's roadster took its usual 2.25 to 2.30 ms in the same run,** and as the middle one of at least three rounds. On a busy card the same GT3 field took 2.8 instead of 2.44.
 
