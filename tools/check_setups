@@ -69,6 +69,7 @@ MISSES_OF = {"gt3": [
     ("reverse", r"on a quarter of the brakes", None, 0.25, "with more brake in front, even a quarter locks the front wheels backwards"),
 ], "touring": [
     ("skidpad", r"the same, against the car as it is", MOST, 1.02, "with the stiffest rear bar the rear tyres give way first, and a stiffer front bar helps them"),
+    ("abs", r"change of lane", LEAST, 0.98, "the softest rear and the stiffest front bar make it turn in a little less"),
     ("abs", r"switched on with locked wheels", MOST, 1.2, "with more brake in front, its wheels take longer to roll again"),
     ("traction", r"and its stop", MOST, 1.2, "backwards the rear wheels do most of the braking, and with a long final ratio the car gets faster first"),
 ]}
