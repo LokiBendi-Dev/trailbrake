@@ -375,6 +375,31 @@ fn a_four_hums_twice_per_turn() {
 }
 
 #[test]
+fn a_racing_car_is_louder_and_brighter_and_its_gears_whine() {
+    let racing = CarInfo { turning_grip: 15.0, cylinders: 8, ..car() };
+    let sound = |car: &CarInfo, engine: f64, around: f64| {
+        let mut voice = Voice::new(car, RATE);
+        voice.set_volumes(Volumes { engine, tyres: 0.0, around });
+        play(&mut voice, Some(&shot(5000.0, 200.0, 1.0, 40.0)), 1.5)[24000..].to_vec()
+    };
+    let engine = sound(&racing, 1.0, 0.0);
+    let turn = 5000.0 / 60.0;
+    // Eight fire four times per turn.
+    for other in [0.5, 1.0, 2.0, 5.0] {
+        assert!(band(&engine, 4.0 * turn) > 5.0 * band(&engine, other * turn), "{other}");
+    }
+    let quiet = sound(&CarInfo { turning_grip: 9.4, ..racing.clone() }, 1.0, 0.0);
+    let louder = power(&engine) / power(&quiet);
+    let brighter = band(&engine, 32.0 * turn) / band(&quiet, 32.0 * turn) / louder;
+    assert!(louder > 1.4 && brighter > 1.2, "{louder} and {brighter}");
+    // The rear axle's teeth at 40 m/s, and those that turn with the engine.
+    let (whine, calm) = (sound(&racing, 0.0, 1.0), sound(&car(), 0.0, 1.0));
+    for teeth in [41.0 * 40.0 / 0.3 / std::f64::consts::TAU, 19.0 * turn] {
+        assert!(band(&whine, teeth) > 5.0 * band(&calm, teeth), "{teeth}");
+    }
+}
+
+#[test]
 fn load_makes_the_engine_louder_and_brighter() {
     let sound = |torque: f64, throttle: f64| {
         let mut voice = Voice::new(&car(), RATE);

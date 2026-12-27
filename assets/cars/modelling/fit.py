@@ -4,8 +4,8 @@ import math
 
 import numpy as np
 
-from .dimensions import EYES, along, steered
-from .surface import joined
+from .dimensions import along, steered
+from .surface import clip, joined
 
 # docs/M2-LOOKS.md, section 3: triangles at most, over both sides of what is on both.
 LIMITS = {"body": 45000, "cabin": 16000, "driver": 5000, "steering_wheel": 3500, "glass": 500, "brake_lamps": 600,
@@ -45,12 +45,15 @@ class Report:
 
 def check(parts, car):
     report = Report()
-    print("Fit of the model to", "content/cars/roadster.car:")
+    print(f"Fit of the model to content/cars/{car.name}.car:")
     triangles(parts, report)
     wheels(parts, car, report)
     outline(parts, car, report)
     arches(parts, car, report)
-    view(parts, car, report)
+    if car.is_closed:
+        past_pillars(parts, car, report)
+    else:
+        view(parts, car, report)
     backs(parts, report)
     screen(parts, report)
     return report.faults
@@ -94,10 +97,16 @@ def outline(parts, car, report):
     front = paint[np.abs(paint[:, 0] - car.front.x) < 0.05]
     report.near("deck over the front wheels", front[:, 2].max(), own.deck, 0.030)
     report.near("deck at the tail", paint[paint[:, 0] < own.tail + 0.08][:, 2].max(), own.deck, 0.030)
-    hoops = p[p[:, 2] > 1.05]
-    report.near("hoops, top", hoops[:, 2].max(), own.roof, 0.030)
-    report.near("hoops, place along the car", 0.5 * (hoops[:, 0].min() + hoops[:, 0].max()), own.roof_position, 0.030)
-    report.near("hoops, width", 2 * np.abs(hoops[:, 1]).max(), own.roof_width, 0.030)
+    if car.is_closed:
+        # Of the paint only, since a wing reaches as high. Its triangles are cut there, as in tools/model/fit.py.
+        skin = joined([mesh for name, mesh in parts.by_material("body").items() if name in ("paint", "stripe")])
+        skin = clip(skin, skin.points[:, 2] - (own.roof - 0.19))
+        what, high = "roof", skin.points[skin.points[:, 0] > own.tail + 0.8]
+    else:
+        what, high = "hoops", p[p[:, 2] > 1.05]
+    report.near(f"{what}, top", high[:, 2].max(), own.roof, 0.030)
+    report.near(f"{what}, place along the car", 0.5 * (high[:, 0].min() + high[:, 0].max()), own.roof_position, 0.030)
+    report.near(f"{what}, width", 2 * np.abs(high[:, 1]).max(), own.roof_width, 0.030)
 
 
 def turned(points, steer, lean):
@@ -152,8 +161,9 @@ def backs(parts, report):
             right = np.array([-math.sin(a), math.cos(a), 0.0])
             above = np.cross(towards, right)
             way = (-towards).tolist()
-            for i in np.arange(-2.3, 2.3, 0.02):
-                for k in np.arange(-1.4, 1.4, 0.02):
+            # Not at round numbers, where a ray would run within a flat side of a tyre or a wall.
+            for i in np.arange(-2.4963, 2.5, 0.02):
+                for k in np.arange(-1.3963, 1.4, 0.02):
                     start = 4 * towards + i * right + k * above + (0.13, 0, 0.55)
                     place, normal, _, _ = tree.ray_cast(start.tolist(), way)
                     if place is None:
@@ -163,7 +173,7 @@ def backs(parts, report):
                         wrong += 1
                         places.append(tuple(round(v, 2) for v in place))
     most = 1e-4
-    report.say(f"holes: {wrong} of {seen} rays from outside meet the back of a triangle" + (f", as at {places[0]}" if places else ""), wrong <= most * seen)
+    report.say(f"holes: {wrong} of {seen} rays from outside meet the back of a triangle" + (f", as at {places[0]} and {places[len(places) // 2]}" if places else ""), wrong <= most * seen)
 
 
 def view(parts, car, report):
@@ -175,7 +185,7 @@ def view(parts, car, report):
         a, reached = math.radians(degrees), 2.0
         for down in np.arange(2, -45, -0.25):
             e = math.radians(down)
-            hit = tree.ray_cast(EYES, (math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)), 6.0)[0]
+            hit = tree.ray_cast(car.eyes, (math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)), 6.0)[0]
             if hit is not None:
                 hits.append(hit)
                 break
@@ -188,8 +198,28 @@ def view(parts, car, report):
             worst, at = more, 2 * i - 70
     report.say(f"view of the road: at worst {worst:+.2f} degrees higher than today's car hides, {at:+d} degrees to the left, by the point ({hits[(at + 70) // 2][0]:.2f}, {hits[(at + 70) // 2][1]:.2f}, {hits[(at + 70) // 2][2]:.2f})", worst <= VIEW_SLACK)
     ahead = free[34:37]
-    print(f"        straight ahead the road is free from {EYES[2] / math.tan(math.radians(-max(ahead))):.1f} m, and with today's car from {EYES[2] / math.tan(math.radians(15.5)):.1f} m")
-    _, _, _, far = tree.find_nearest(EYES)
+    print(f"        straight ahead the road is free from {car.eyes[2] / math.tan(math.radians(-max(ahead))):.1f} m, and with today's car from {car.eyes[2] / math.tan(math.radians(15.5)):.1f} m")
+    _, _, _, far = tree.find_nearest(car.eyes)
+    report.say(f"nothing solid within 15 cm of the driver's eyes: {100 * far:.0f} cm", far > 0.15)
+
+
+# In a closed car, only a pillar may hide the horizon, and it may be so many degrees wide. Together with the mirror it may
+# hide so much of the road, which is free from so many degrees below the horizon elsewhere. Above it is sky up to the roof.
+PILLAR, MIRROR, ROAD, SKY = 6, 14, -4.5, 8.0
+
+
+def past_pillars(parts, car, report):
+    """What the driver sees through the windows."""
+    tree = tree_of(joined([parts.whole(part) for part in ("body", "cabin", "steering_wheel", "brake_lamps")]))
+    hit = lambda a, e: tree.ray_cast(car.eyes, (math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)), 6.0)[0]
+    for what, low, most in (("horizon", -0.5, PILLAR), ("road", ROAD, MIRROR)):
+        hidden = [d for d in range(-SEEN, SEEN + 1) if any(hit(math.radians(d), math.radians(up)) is not None for up in np.arange(low, 0.1, 0.5))]
+        for name, own in (("right", [d for d in hidden if d < 0]), ("left", [d for d in hidden if d > 0])):
+            report.say(f"the {what} is hidden over {len(own)} degrees on the {name}, at most {most}" + (f", from {own[0]:+d} to {own[-1]:+d}" if own else ""), len(own) <= most)
+        report.say(f"the {what} is free within 10 degrees of straight ahead", all(abs(d) > 10 for d in hidden))
+    top = next((up for up in np.arange(0, 40, 0.25) if hit(0.0, math.radians(up)) is not None), 40)
+    report.say(f"straight ahead, the roof begins {top:.1f} degrees above the horizon, at least {SKY}", top >= SKY)
+    _, _, _, far = tree.find_nearest(car.eyes)
     report.say(f"nothing solid within 15 cm of the driver's eyes: {100 * far:.0f} cm", far > 0.15)
 
 

@@ -2,6 +2,7 @@
 //!
 //! The car stands, so a change to the tyres or the engine changes no picture.
 
+use crate::cars::COMMON;
 use crate::files::{Built, Making, NewCar};
 use crate::options::Options;
 use crate::painter::{graphics, turn_to};
@@ -9,6 +10,7 @@ use crate::picture;
 use crate::stage::Stage;
 use math::{vec3, Quat, Vec3, LEFT};
 use session::OtherCar;
+use settings::Values;
 use sim::Observer;
 use scenery::post_for;
 use tb_types::{ControlInput, Graphics, Plane, Quality, Road, Snapshot, TrackPoint};
@@ -208,6 +210,13 @@ pub fn views() -> Vec<View> {
     ]
 }
 
+/// Of any other car than the common one, whose pictures have the track as well: from five sides, against the sky, and from
+/// inside, alone and with others in the mirror.
+fn views_of_a_car() -> Vec<View> {
+    let own = ["front", "side", "back", "above", "shade", "sky", "cockpit", "mirror"];
+    views().into_iter().filter(|view| own.contains(&view.name)).collect()
+}
+
 /// Twelve cars from the cameras for whoever watches a race. Only `--measure` draws them.
 pub fn shows() -> Vec<View> {
     let show = |name: &'static str, show: Show| View {
@@ -238,7 +247,9 @@ pub fn draw_all(
         return Err(String::from("the car has no model that can be shown"));
     }
     let mut has_track = false;
-    let views = views();
+    let garage = &options.garage;
+    let stem = garage.stem(options.first_car(&Values::standard()));
+    let (views, prefix) = if stem == garage.stem(COMMON) { (views(), String::new()) } else { (views_of_a_car(), format!("{stem}_")) };
     for view in &views {
         if view.place.is_some() && !has_track {
             stage.show_track()?;
@@ -246,7 +257,7 @@ pub fn draw_all(
         }
         let latest = set_up(&mut stage, view)?;
         stage.draw(&latest, None, view.has_display, 0.0)?;
-        picture::write(&format!("{folder}/{}.ppm", view.name), stage.size.0, stage.size.1, &stage.rgba)?;
+        picture::write(&format!("{folder}/{prefix}{}.ppm", view.name), stage.size.0, stage.size.1, &stage.rgba)?;
     }
     let errors = stage.close()?;
     Ok(format!("{} pictures in {folder}\nvalidation errors: {errors}", views.len()))
