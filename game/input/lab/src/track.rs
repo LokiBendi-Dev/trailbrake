@@ -253,7 +253,7 @@ const SPUN: f64 = 45.0;
 
 /// Whether a racing car spins on the brakes, for `lab all`. It isn't meant to at any speed, so three tell, and `trail`
 /// would drive 17. A spin at speeds between these only, so within 105 to 135 or 145 to 175 km/h, isn't found here.
-/// `check_setups` runs `trail`, for the stick only, and lets the GT3 car spin from some speeds on.
+/// `check_setups` runs `trail`, and lets the GT3 car spin by stick from some speeds on.
 pub fn trail_of_racing_car(car: &Car, report: &mut Report) {
     const SPEEDS: [f64; 3] = [100.0, 140.0, 180.0];
     report.title("trail: braking into a turn of 150 degrees at three speeds, with the worst share of the brakes");
@@ -286,9 +286,11 @@ pub fn trail(car: &Car, report: &mut Report) {
     for (aids, aids_name, climb, road_name, least) in WAYS {
         for source in SOURCES {
             let (mut turn_in, mut looked, mut last, mut has_spun, mut has_fault) = (slowest, 0.0, 0.0, false, false);
+            let mut gets_round = true;
             while !has_spun && turn_in <= fastest {
-                let (worst, fails, _) = worst_tail(car, source, aids, climb, turn_in);
+                let (worst, fails, is_round) = worst_tail(car, source, aids, climb, turn_in);
                 has_fault = has_fault || fails;
+                gets_round = gets_round && is_round;
                 if turn_in == looks_at {
                     looked = worst;
                 }
@@ -302,6 +304,8 @@ pub fn trail(car: &Car, report: &mut Report) {
             report.line(&format!("  {aids_name}  {road_name}  {}  {turn_in:13.0}  {looked:15.1}  {last:29.1}", name_of(source)));
             let label = format!("{} {}, {}", aids_name.trim_end(), road_name.trim_end(), name_of(source).trim_end());
             report.check(!has_fault && turn_in > least, &format!("trail with {label}: no spin up to {least:.0} km/h"));
+            // A car that hardly turns doesn't spin either.
+            report.check(gets_round, &format!("trail with {label}: gets round"));
         }
     }
 }

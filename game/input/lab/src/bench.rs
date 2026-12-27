@@ -3,8 +3,10 @@
 use input::{Filter, Motion, Rumbler, Shifter};
 use math::vec3;
 use sim::{Car, Observer, State};
+use std::sync::atomic::Ordering;
 use tb_types::{ControlInput, RawInput, Snapshot, Source, DT};
 
+use crate::report::FAULTS;
 use crate::road::TestRoad;
 
 pub const KMH: f64 = 1.0 / 3.6;
@@ -129,8 +131,8 @@ impl<'a> Bench<'a> {
                 self.latest = self.observer.after(self.car, &self.road, &self.state, &self.control, &feedback);
             }
             Err(_) => {
-                // Not every check asks for it, and tools/check_setups lets some of them pass.
                 if !self.has_fault {
+                    FAULTS.fetch_add(1, Ordering::Relaxed);
                     println!("  a fault {:.3} s into the next row's drive", self.seconds());
                 }
                 self.has_fault = true;
