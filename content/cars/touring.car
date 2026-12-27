@@ -15,8 +15,9 @@ inertia = 412, 1865, 2002
 # Of the body at rest. Estimate: a road car's body, lowered, with a heavy engine that sits high for a racing car's. Hand: the
 # whole car's is (1145 * 0.45 + 160 * 0.32) / 1305 = 0.434.
 mass_height = 0.45
-# Estimate: 35 degrees at the road wheels, a little more than in the other cars, since the front has to pull it round.
-steering_lock = 0.61
+# Estimate: 32 degrees at the road wheels, as in the other cars. With 35, a steering wheel's rim that nobody holds began to
+# swing by itself, as `simlab/wheel` shows.
+steering_lock = 0.5585
 # Estimate, as in the GT3 car.
 ackermann = 0.30
 # Hand: 5 degrees of caster (estimate) at a wheel radius of 0.325 m: 0.325 * tan(5) = 0.028. The tyre's own trail adds.
