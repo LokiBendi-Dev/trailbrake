@@ -111,28 +111,36 @@ pub(super) fn boards(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
     }
 }
 
+/// `behind` a wall's face in m.
+pub(super) fn behind_wall(track: &Parts, distance: f64, side: usize, behind: f64) -> Option<Vec3> {
+    let line = &track.lay.line;
+    let foot = face(track, distance, side)?.0;
+    Some(foot + axes(&line.frame_at(line.wrapped(distance))).1 * (SIGNS[side] * behind))
+}
+
 /// Distances of the middles of all boards, which stand `behind` the wall's face in m. They are `APART` there and not on the
 /// road, since the inside of a bend is shorter.
-fn middles(track: &Parts, along: &Along, behind: f64) -> Vec<f64> {
+pub(super) fn middles(track: &Parts, along: &Along, behind: f64) -> Vec<f64> {
     const STEP: f64 = 0.25;
-    let line = &track.lay.line;
+    // A row of exactly one board has room for it, however its length is rounded.
+    const CLOSE: f64 = 1e-6;
     let mut middles = Vec::new();
     // How far it is to the next one, along the boards.
     let mut left = 0.5 * BOARD.0;
     let mut last = None;
     let mut past = 0.0;
-    while past < along.range.reach - 0.5 * BOARD.0 {
+    while past <= along.range.reach - 0.5 * BOARD.0 + CLOSE {
         let distance = along.range.from + past;
-        let place = face(track, distance, along.side).map(|(foot, _)| {
-            foot + axes(&line.frame_at(line.wrapped(distance))).1 * (SIGNS[along.side] * behind)
-        });
+        let place = behind_wall(track, distance, along.side, behind);
         if let (Some(from), Some(to)) = (last, place) {
-            let way: Vec3 = to - from;
-            left -= way.length();
-        }
-        if left <= 0.0 {
-            middles.push(distance);
-            left += APART;
+            let step: Vec3 = to - from;
+            let step = step.length();
+            left -= step;
+            // Outside a bend, a step is longer here than on the road, so the place is within it.
+            while left <= CLOSE {
+                middles.push(distance + STEP * (left / step).min(0.0));
+                left += APART;
+            }
         }
         last = place;
         past += STEP;
