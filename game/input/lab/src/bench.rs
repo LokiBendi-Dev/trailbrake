@@ -128,7 +128,13 @@ impl<'a> Bench<'a> {
             Ok(feedback) => {
                 self.latest = self.observer.after(self.car, &self.road, &self.state, &self.control, &feedback);
             }
-            Err(_) => self.has_fault = true,
+            Err(_) => {
+                // Not every check asks for it, and tools/check_setups lets some of them pass.
+                if !self.has_fault {
+                    println!("  a fault {:.3} s into the next row's drive", self.seconds());
+                }
+                self.has_fault = true;
+            }
         }
         self.ticks += 1;
     }

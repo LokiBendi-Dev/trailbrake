@@ -57,7 +57,7 @@ Read in the code at 6a24a97. About 1,000 changed car files went through `simlab`
 | Lively | 90 | 80 | 105 | 95 | 114.95 |
 | Asked of every setup | 85 | 80 | 100 | 90 | |
 
-- **Standard itself isn't safe there.** The setups can't change that, so the limits only keep a player from making it much worse. With keys, no setup within the limits spins below 105.
+- **Standard itself isn't safe there.** The setups can't change that, so the limits only keep a player from making it much worse. With keys, no setup within the limits spins below 115 km/h on the level and 105 downhill, and with ABS none up to 120. `check_setups` asks for that too, in `SPINS_WITH_KEYS`. For the racing cars it asks that no setup spins with keys up to 180.
 - **The GT3 car and the touring car** don't spin at any speed that the lab drives, up to 180 km/h. So for them `lab all`, which `ci.sh` runs, asks at 100, 140 and 180 km/h, in the same eight ways, that they get round without a spin. `lab trail` with its 17 speeds is still part of `check_setups`, but `ci.sh` runs that for the roadster only. For the other two, run it by hand: `tools/check_setups content/cars/gt3.car`. Of the GT3 car, four mistakes show that the three notice one: 40% less downforce at the rear, 4% and 8% less grip of the rear tyres, and the brakes 20% to the back. The old check of these eight ways let all four pass, though other checks of the lab failed. 20% less downforce shows at 180 km/h only.
 - **What the three speeds can't find** is a car that spins only somewhere between two of them, so within 105 to 135 or 145 to 175 km/h. None of ten mistakes that were tried did that. The owner knows, and agreed on 2026-12-27. A simulation that fails only at one of the other 14 speeds isn't found either.
 - The weights come from the speeds of 300 cars. A point of the share is worth 3.6 to 4.7 km/h. A point of brake balance is worth 0.35 to 0.39 of that with ABS and 0.52 to 0.67 without, so 0.45 is between the two. The locking on the throttle doesn't matter, and a shorter final drive costs up to 14 km/h for each 1.0.
@@ -187,9 +187,9 @@ It opens from the start screen and the pause.
 
 | Row | Limit |
 |---|---|
-| Fault, in any program | None |
+| Fault of the simulation, in any program | None. The programs print a line for each, so one counts even in a row that a setup may miss. |
 | Tail in hairpin, flick and swerve, by stick and keys | As for Standard |
-| Speed from which a car spins, braking into a bend | The table in section 1 |
+| Speed from which a car spins, braking into a bend | By stick, the table in section 1. By keys, `SPINS_WITH_KEYS`. A racing car also has to get round at 100, 140 and 180 km/h. |
 | Laps without aids, with both, with keys for pedals | Valid, all wheels on the road |
 | ABS and TC | As for Standard, but for `MISSES` |
 | Kerbs, in all rows of `simlab/kerbs` | No fault, and no longer in the air than Standard may be. The nose of a softly sprung car may strike the highest kerb while it brakes. |

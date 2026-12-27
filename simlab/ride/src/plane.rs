@@ -54,7 +54,7 @@ fn turning(car: &Car, radius: f64) {
             ..ControlInput::NONE
         };
         let Ok(feedback) = sim::step(car, &Plane::FLAT, &mut state, &input) else {
-            println!("  fault");
+            println!("  a fault after {time:.3} s");
             return;
         };
         time += DT;

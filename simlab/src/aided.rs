@@ -106,6 +106,10 @@ impl<'a, R: Road> Trip<'a, R> {
     pub fn step(&mut self, input: ControlInput) -> bool {
         let input = ControlInput { aids: self.aids, ..input };
         if sim::step_by(self.car, &self.road, &mut self.state, &input, self.tick).is_err() {
+            // Not every row asks for it, and tools/check_setups lets some of them pass.
+            if !self.has_fault {
+                println!("  a fault {:.3} s into the next row's drive", self.seconds);
+            }
             self.has_fault = true;
             return false;
         }
