@@ -12,14 +12,8 @@ from lap import GRAVITY, KMH
 BANK = (0.9, 3.0)
 # The slope of an edge against the centreline, as the surface leans over: more feels like a ramp.
 EDGE_SLOPE = 0.012
-# Change of lateral acceleration along the centreline in m/s^3: more is a jerk that no driver can follow.
-JERK = 25.0
 # An inside edge, wall or run-off may use this much of the centreline's radius. At 1, the lines across the track meet.
 INSIDE = 0.85
-# The most speed across a wall in km/h with which each car hits it that goes straight on. A tyre barrier takes 60. No
-# run-off of a sensible size keeps the GT3 car to that, so it gets what it does at the worst place of the Falkenbruchring,
-# which has been driven and accepted: 167.41, into Köhlerkehre from 250 km/h. Don't raise it for another track.
-IMPACT = {"roadster": 60.0, "gt3": 167.5}
 # What a car loses that slides, by the kind of ground, in g: asphalt, kerb, grass, gravel.
 SLIDING = {0: 0.70, 1: 0.60, 2: 0.35, 3: 0.60}
 # How far a smooth curve through the file's points may be from the design in m.
@@ -71,9 +65,20 @@ def layout_errors(circuit):
                 expect(inside * offset < INSIDE, f"the {what} at {s:.0f} m reaches past the corner's centre")
             wall, ground = circuit.wall_at(s, side), circuit.ground_end(s, side)
             is_pit = any(layers is parts.PIT_LANE for a, b, its, layers in circuit.ground if its == side and circuit.is_within(s, a, b))
-            expect(is_pit or wall >= ground + 0.5, f"the run-off at {s:.0f} m, side {side}, ends {ground:.1f} m out, and the wall is at {wall}")
+            if targets.is_paved:
+                edge = circuit.edge(s, side)
+                expect(wall >= edge + 0.5, f"the wall at {s:.0f} m, side {side}, near {nearest_corner(circuit, s).name}, is {wall:.1f} m out, and the kerb ends at {edge:.1f} m")
+                expect(ground >= wall, f"the asphalt at {s:.0f} m, side {side}, ends {ground:.1f} m out, before the wall at {wall:.1f} m")
+            else:
+                expect(is_pit or wall >= ground + 0.5, f"the run-off at {s:.0f} m, side {side}, ends {ground:.1f} m out, and the wall is at {wall}")
             count = sum(1 for a, b, its, _ in circuit.ground if its == side and circuit.is_within(s, a, b))
             expect(count <= 1, f"two kinds of run-off lie on each other at {s:.0f} m, side {side}")
+    # The rows of the file, which only come near to the walls that the layout wants.
+    for start, end, side, offset, _ in circuit.walls:
+        for i in range(max(1, math.ceil(2 * (end - start))) + 1):
+            s = min(end, start + 0.5 * i)
+            edge = circuit.edge(s, side)
+            expect(offset > edge, f"a row of the wall at {s:.0f} m, side {side}, near {nearest_corner(circuit, s).name}, stands on the road or its kerb: it is {offset:.2f} m out, and they reach {edge:.2f} m")
     for s, room in zip(circuit.stations, circuit.rooms()):
         for side in SIDES:
             wall, edge = circuit.wall_at(s, side), circuit.edge(s, side)
@@ -270,7 +275,7 @@ def _across(circuit, s, x, y):
 def crash_errors(circuit, crashes, name):
     errors = []
     for s, crash in crashes:
-        if crash and crash[2] * KMH > IMPACT[name]:
+        if crash and crash[2] * KMH > circuit.targets.impact[name]:
             corner = nearest_corner(circuit, s)
             errors.append(f"straight on from {s:.0f} m near {corner.name}, the {name} hits the wall after {crash[0]:.0f} m with {crash[2] * KMH:.0f} km/h across it")
     return _first_of_each(errors)
@@ -286,14 +291,14 @@ def driving_errors(circuit, lap, longest):
         if lightness > targets.lightness:
             errors.append(f"the crest at {s:.0f} m takes {100 * lightness:.0f}% of the weight away")
         change = abs(circuit.line.at(s + 5)[3] - circuit.line.at(s)[3]) / 5 * lap.speed[i] ** 3
-        if change > JERK:
+        if change > targets.jerk:
             errors.append(f"the curvature at {s:.0f} m changes too fast for {lap.speed[i] * KMH:.0f} km/h: {change:.0f} m/s^3")
     if not targets.longest_stretch[0] <= longest <= targets.longest_stretch[1]:
         errors.append(f"the longest flat-out stretch is {longest:.0f} m")
     slowest = min(range(n), key=lambda i: lap.speed[i])
     corner = nearest_corner(circuit, lap.stations[slowest])
     speed = lap.speed[slowest] * KMH
-    if not (targets.hairpin_speed[0] <= speed <= targets.hairpin_speed[1] and lap.gear[slowest] == 2):
+    if not (targets.hairpin_speed[0] <= speed <= targets.hairpin_speed[1] and lap.gear[slowest] == targets.lowest_gear):
         errors.append(f"the slowest place is {corner.name} with {speed:.0f} km/h in gear {lap.gear[slowest]}")
     for i, s in enumerate(lap.stations):
         # The line has to stay where the asphalt or a kerb is.

@@ -2,14 +2,16 @@
 """Makes a track's file from its layout, checks it, estimates a lap and draws a map.
 
     track.py NAME [--out FOLDER]    writes content/tracks/NAME.track, and the pictures into FOLDER
-    track.py [NAME] --check         changes nothing, and fails if a file isn't what its layout gives
+    track.py [NAME] --check         changes nothing, and fails if a file isn't what its layout gives. It draws only with --out.
 
 The layouts are in layouts/, and without a name it takes all of them. If a rule is broken, it says which and where,
 writes only the pictures, and exits with 1. The pictures go to target/track/NAME unless you name a folder, which has one
 folder for each track if you name none. They are SVG, and PNG too if rsvg-convert is installed.
 """
 import argparse
+import contextlib
 import importlib
+import io
 import math
 import shutil
 import subprocess
@@ -22,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check
 import draw
-from circuit import WALL_STEP, Circuit, nearest_corner
+from circuit import Circuit, nearest_corner
 from geometry import LEFT, RIGHT, LayoutError
 from lap import CLEARANCE, KMH, Car, Lap, racing_line, read_car
 
@@ -178,10 +180,10 @@ def file_text(circuit):
     add("[walls]")
     add(f"# The rows of a side follow each other without a gap, and one goes over smoothly into the next. Where a wall comes")
     if layout.NOSES:
-        add(f"# closer or goes away, their offsets differ by up to {WALL_STEP:g} m. Inside {slow.name}, one row joins those of its two")
+        add(f"# closer or goes away, their offsets differ by up to {circuit.targets.wall_step:g} m. Inside {slow.name}, one row joins those of its two")
         add("# legs, which almost meet in a point there.")
     else:
-        add(f"# closer or goes away, their offsets differ by up to {WALL_STEP:g} m.")
+        add(f"# closer or goes away, their offsets differ by up to {circuit.targets.wall_step:g} m.")
     add("columns = from, to, side, offset, height")
     for start, end, side, offset, height in circuit.walls:
         add(f"{number(start, 2)}, {number(end, 2)}, {side}, {number(offset, 2)}, {number(height, 1)}")
@@ -211,12 +213,27 @@ def main():
     if not options.check and not options.name:
         parser.error("which track is to be written?")
     folders = [options.out if options.out and options.name else (options.out or TOP / "target/track") / name for name in names]
-    good = [make(name, options.check, folder) for name, folder in zip(names, folders)]
+    if options.check and not options.out:
+        folders = [None] * len(names)
+    # Each track has a process of its own, and what it says comes in one piece.
+    with ProcessPoolExecutor(len(names)) as pool:
+        good = []
+        for is_good, said in pool.map(told, names, [options.check] * len(names), folders):
+            print(said, end="", flush=True)
+            good.append(is_good)
     sys.exit(0 if all(good) else 1)
 
 
+def told(name, is_check, folder):
+    """What `make` gives, and what it says."""
+    said = io.StringIO()
+    with contextlib.redirect_stdout(said):
+        is_good = make(name, is_check, folder)
+    return is_good, said.getvalue()
+
+
 def make(name, is_check, folder):
-    """Whether all is well."""
+    """Whether all is well. Without a `folder`, it draws nothing."""
     path = TOP / f"content/tracks/{name}.track"
     try:
         circuit = Circuit(load(name))
@@ -225,7 +242,7 @@ def make(name, is_check, folder):
         return False
     errors = check.layout_errors(circuit)
     tried = lines(circuit)
-    laps = {car: estimate(circuit, Car(read_car(car_file(car))), tried) for car in check.IMPACT}
+    laps = {car: estimate(circuit, Car(read_car(car_file(car)), circuit.targets.lowest_gear), tried) for car in circuit.targets.impact}
     crashes = {car: check.run_off(circuit, lap) for car, lap in laps.items()}
     lap = laps["roadster"]
     stretch = longest_stretch(circuit, lap)
@@ -240,7 +257,8 @@ def make(name, is_check, folder):
             errors.append(f"{kind} through the points is {1000 * across:.1f} mm beside the design and {1000 * high:.1f} mm above it")
 
     report(circuit, lap, crashes, stretch, fits)
-    pictures(circuit, lap, folder)
+    if folder:
+        pictures(circuit, lap, folder)
     for message in errors:
         print(f"ERROR: {message}")
     if errors:
@@ -271,7 +289,7 @@ def report(circuit, lap, crashes, stretch, fits):
     n = len(lap.stations)
     times = [lap.total if s >= circuit.length else lap.time[round(s / circuit.length * n)] for s in bounds]
     print("Sectors " + ", ".join(f"{b - a:.1f} s" for a, b in zip(times, times[1:])) + f". Longest flat-out stretch {stretch[1] - stretch[0]:.0f} m, from {stretch[0]:.0f} m.")
-    shares = {g: sum(1 for x in lap.gear if x == g) for g in range(2, 7)}
+    shares = {g: sum(1 for x in lap.gear if x == g) for g in range(circuit.targets.lowest_gear, 7)}
     print("Share of the lap's length by gear: " + ", ".join(f"{g}: {100 * c / n:.0f}%" for g, c in shares.items()))
     print("\n No  Corner        Turn   Radius  Angle  Bank  Speed  Gear  Lateral")
     for no, name, side, radius, angle, bank, speed, gear, across in corner_rows(circuit, lap):

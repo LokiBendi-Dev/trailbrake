@@ -38,6 +38,7 @@ impl Marks {
         match track {
             "falkenbruch" => Ok(Marks { first_bend: 550.0, start: [240.0, 494.0, 660.0, 942.0] }),
             "rabenkamm" => Ok(Marks { first_bend: 453.0, start: [252.0, 397.0, 442.0, 793.0] }),
+            "moewenkai" => Ok(Marks { first_bend: 225.0, start: [170.0, 212.0, 663.0, 930.0] }),
             _ => Err(format!("simlab/race/src/whole.rs doesn't know where the first bends of {track} are")),
         }
     }

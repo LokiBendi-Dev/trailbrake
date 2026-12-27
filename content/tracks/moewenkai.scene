@@ -1,0 +1,60 @@
+# What stands beside the Möwenkai, apart from the walls and stands in moewenkai.track. Nobody drives by this: it is only how
+# things look, so a change here leaves lap times and recordings as they are. falkenbruch.scene and rabenkamm.scene explain
+# the sections.
+#
+# Units are m. Distances run along the centreline as in moewenkai.track, and a stretch may go over the start line.
+# `side` is 1 for left and -1 for right. Of two rows for the same place, the last one counts.
+# On the right of the quay nothing may stand, since pits may come there one day.
+
+[signs]
+name = Möwenkai
+
+[barriers]
+columns = from, to, side, kind
+# Tyres where a car goes straight on. All other walls are of concrete.
+165, 215, 1, 2  # Zollhaus
+700, 790, -1, 2  # Burgberg
+880, 930, 1, 2  # Rosentor
+1450, 1508, 1, 2  # Kornmarkt
+1700, 1758, -1, 2  # Apotheke
+2214, 2262, 1, 2  # Speicher
+2644, 2718, 1, 2  # Leuchtturm
+2985, 3062, 1, 2  # Promenade
+
+[fences]
+columns = from, to, side, height
+3080, 240, 1, 3.2
+640, 960, -1, 3.2
+860, 1100, 1, 3.2
+1420, 1530, 1, 3.2
+1680, 1880, -1, 3.2
+2180, 2290, 1, 3.2
+2400, 2480, 1, 3.2
+2620, 2740, 1, 3.2
+2930, 3090, 1, 3.2
+
+[boards]
+columns = from, to, side, up
+3300, 3470, -1, 0
+20, 110, 1, 0
+300, 480, 1, 0
+500, 640, -1, 0
+1280, 1400, -1, 0
+1560, 1680, -1, 0
+1900, 2150, 1, 0
+2760, 2920, 1, 0
+
+[banks]
+# Until houses stand there, ground that hides what is behind the inside of a corner, as they will.
+columns = from, to, side, height, wide
+150, 245, -1, 5, 4  # Zollhaus
+650, 800, 1, 5, 4  # Burgberg
+865, 1090, -1, 5, 4  # Rosentor and Domplatz
+1165, 1270, 1, 5, 4  # Lange Gasse
+1690, 1870, 1, 5, 4  # Apotheke and Werfttor
+2195, 2285, -1, 5, 4  # Speicher
+2325, 2395, 1, 5, 4  # Trockendock
+2405, 2470, -1, 5, 4  # Fischmarkt
+2515, 2590, 1, 5, 4  # Slip
+2635, 2735, -1, 5, 4  # Leuchtturm
+2940, 3070, -1, 5, 4  # Promenade

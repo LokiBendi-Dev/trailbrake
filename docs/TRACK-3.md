@@ -65,7 +65,7 @@ Easing curves come on top of each corner's radius. The speeds are the slowest in
 
 Banking is 1 to 2° everywhere. The heights above the water go through: 1.5 m on the quay and up to 30 m before Zollhaus, 2.5 m at 10 m after it, 15.5 m at 30 m before Burgberg, 19.5 m at the end of Rosentor, 20.5 m at 60 m after Domplatz, 19.5 m at 60 m before Kornmarkt, 16.5 m at 10 m after it, 6 m at 20 m before Apotheke, 2.8 m at 20 m after Werfttor, 2 m from 200 m after it to Speicher, and 1.5 m at Leuchtturm. In the draft the curve through them dips to 1.34 m on the quay, about 85 m after the line, so the quay gets one more height there.
 
-**The two fast corners are different on purpose.** At Burgberg all three cars lift within its first 12 m, and right at its end they brake for Rosentor. Promenade is flat out except for a lift of about 0.2 s, so it is about courage and about the exit of Leuchtturm. It is too easy if a car that never lifts stays on the asphalt. Step 1 tries that with each car, and takes a radius of 80 m if one does. After step 1 the layout stays as it is, since lines and houses depend on it.
+**The two fast corners are different on purpose.** At Burgberg all three cars lift within its first 12 m, and right at its end they brake for Rosentor. Promenade is flat out except for a lift of about 0.2 s, so it is about courage and about the exit of Leuchtturm. **It is easier than that:** in step 1 all three cars went through without lifting at all, and with no wheel beside the asphalt. A radius of 80 m changes nothing, since the road is wide enough to straighten a bend of only 48°. A radius of 50 m on a road of 11 m does: whoever never lifts then runs wide, and the GT3 car into the wall, twice, while a driver is off the throttle for 1.0 to 1.6 s and still takes it at 139 to 180 km/h. The layout stays as drawn until the owner says otherwise.
 
 ### Where one gets past
 
@@ -103,7 +103,7 @@ The tool lets a car leave the road from every place at racing speed, without bra
 
 The GT3 car keeps its limit. **The roadster can't keep 60** on a street circuit with fast corners between walls. No car gets damaged in this game, so a hit costs time and nothing else. The touring car has no limit of its own in the tool yet. It gets one the way the GT3 car got its: what it does at the worst place of the Falkenbruchring.
 
-These numbers are from the draft, where most of the strip before the wall is grass. Paved, a car slides on with more grip, so step 1 calculates them again.
+These numbers are from the draft, where most of the strip before the wall is grass. Paved, by the tool in step 1: the roadster stays below its 90 everywhere, the GT3 car hits hardest at Zollhaus with 153, and the touring car stays below its 125.6.
 
 ## 2. Where things stand
 
@@ -131,8 +131,18 @@ Read in the code at ea6caba, and tried in a copy of it outside the repository, w
 
 - **Roadster and GT3 car:** with both aids a lap takes 0.32 s longer, and 0.3 are allowed. Step 1 finds out where the aids lose it.
 - **GT3 car on cold tyres:** neither of two laps was clean, and the first lost 12.9 s, where 6 are allowed. New tyres are warm unless a player chooses cold ones, so this meets only those. Step 1 finds out where the car leaves the road.
-- **Neither limit is raised to fit.** If the layout is the reason and not a mistake, the owner gets the numbers and a proposal.
+- **Neither limit is raised to fit.** Below is what step 1 found, with a proposal.
 - **Touring car:** it has a wheel in the air for 7.5% of all trials together. Step 1 looks at where that is, and whether it does harm.
+
+**What step 1 found,** on the paved track with 3 m between its points. All three cars lap it cleanly, also on a line over the kerbs. `lap check` still says no in four places, and in none of them is the tool or the layout mistaken:
+
+| Limit | Now | Why | Proposal, for the Möwenkai only |
+|---|---|---|---|
+| Both aids cost at most 0.3 s | Roadster 0.38, GT3 car 0.34 s | Traction control costs time on the way out of the slowest corners, here Kornmarkt, Apotheke and Leuchtturm. The Falkenbruchring has one such corner, and costs 0.23 and 0.21 s. | 0.45 s |
+| GT3 car from cold tyres: one of two laps clean, the first 2 to 6 s slower | None, 12.6 s | The trial's driver doesn't know that the tyres are cold, and runs wide at Zollhaus, Rosentor, Kornmarkt and Speicher. Elsewhere there is run-off, and here a wall. The game starts on warm tyres. | It has to get round twice by itself. No clean lap, and up to 15 s. |
+| Touring car from cold tyres: 1 to 6 s | 0.68 s | It loses less, as on the Rabenkamm | From 0.5 s |
+
+Until the owner has agreed, `ci.sh` doesn't run `lap check` on this track.
 
 **Races** on the draft, with twelve of each car. The touring car wasn't tried.
 
@@ -333,6 +343,6 @@ If `ci.sh` or `game/check.sh` gets more than 10 s longer, the owner decides what
 | 6. The name | Möwenkai. The other tracks have birds in their names too. A short search on the web found no race track of this name. | Another name. None was searched for yet. |
 | 7. Room for pits | Kept free, as on the Rabenkamm | Houses on both sides of the quay, which looks better and rules pits out |
 | 8. When players get it | Once all steps are done, as with the Rabenkamm | After step 3, bare |
-| 9. Promenade | The computer's trial in step 1 stands in for the first drive: a radius of 80 m if a car that never lifts stays on the asphalt, and else 92 m as drawn | The owner's drive decides, and lines and houses wait for it |
+| 9. Promenade | 92 m as drawn, though it turned out to be flat out for all three cars | 50 m, on a road of 11 m instead of 13. One then has to lift. Lines and the houses there would be made again. |
 | 10. Pushed into a wall | The lap is invalid too, no matter whose fault it was | Only one's own mistakes count. The clock would have to judge who caused it. |
 | 11. Best times from before the rule | They stay, also if a wall helped | All best times on every track begin again |
