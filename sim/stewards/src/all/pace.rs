@@ -119,8 +119,8 @@ impl Pace {
         way.count += 1;
     }
 
-    /// What others drive at this distance in m/s: the middle one of at least two, or what the car did there itself.
-    pub(super) fn usual(&self, car: usize, distance: f64) -> Option<f64> {
+    /// What others drive at this distance in m/s: the middle one of at least two.
+    pub(super) fn others(&self, car: usize, distance: f64) -> Option<f64> {
         self.between(distance, |piece| self.middle(car, piece))
     }
 
@@ -155,10 +155,7 @@ impl Pace {
                 count += 1;
             }
         }
-        if count >= 2 {
-            return Some(sorted[count / 2]);
-        }
-        self.speed(car, piece)
+        if count >= 2 { Some(sorted[count / 2]) } else { None }
     }
 
     /// The sum of the least times from one place to another in s, both in m since the start of the race. `None` if the car

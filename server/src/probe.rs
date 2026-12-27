@@ -32,8 +32,8 @@ pub fn probe(address: &str) -> Result<(), String> {
             }
             let time = sent.map_or(0.0, |sent| sent.elapsed().as_secs_f64() * 1000.0);
             say(&format!(
-                "\"{}\" has {} of {} players, version {}, content {:016x}, and answers in {time:.0} ms",
-                proof.name, proof.players, proof.most_players, proof.version, proof.content
+                "\"{}\" has {} of {} players, version {}, content {:016x}, {} on {}, and answers in {time:.0} ms",
+                proof.name, proof.players, proof.most_players, proof.version, proof.content, proof.car, proof.track
             ));
             return Ok(());
         }

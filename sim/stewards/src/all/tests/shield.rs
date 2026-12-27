@@ -33,8 +33,11 @@ fn in_the_way() {
     assert!(!is_see_through(&world));
     world.run(200);
     assert!(is_see_through(&world) && world.stewards.reasons(0).is_in_the_way);
+    // Not by going quicker for a moment.
     world.cars[0].along = 6.0;
-    world.run(10);
+    world.run(900);
+    assert!(is_see_through(&world));
+    world.run(110);
     assert!(!is_see_through(&world));
     // Where others drive at 50 m/s, 6 m/s are too slow.
     let mut world = World::after(3, 4_500.0);
@@ -46,8 +49,42 @@ fn in_the_way() {
     for car in 1..3 {
         world.put(car, world.cars[0].metres + 400.0 * car as f64);
     }
-    world.run(10);
+    world.run(1_010);
     assert!(!is_see_through(&world));
+}
+
+#[test]
+fn nobody_can_creep_on_for_good() {
+    let mut world = World::after(3, 1_500.0);
+    let mut yellow = 0;
+    for tick in 0..30_000 {
+        world.cars[0].along = if tick % 4_900 < 4_800 { 1.0 } else { 30.0 };
+        world.put(1, world.cars[0].metres - 100.0);
+        world.step(&[]);
+        yellow += matches!(world.stewards.flag(1), Flag::Yellow { .. }) as u32;
+    }
+    assert!(is_see_through(&world) && yellow > 4_000 && yellow < 5_000);
+}
+
+#[test]
+fn hits_count_only_if_asked_for() {
+    let after_two = |is_asked: bool| {
+        let mut world = World::new(4);
+        world.stewards = Stewards::new(LENGTH, &[BUILD; 4]);
+        if is_asked {
+            world.stewards = world.stewards.with_hits();
+        }
+        world.run(94_000);
+        world.put(0, world.cars[1].metres - 12.0);
+        for _ in 0..2 {
+            world.run(4_000);
+            world.step(&[Blow { cars: [0, 1], speed: 4.0 }]);
+            assert_eq!(world.stewards.contacts()[0].excuse, None);
+        }
+        world.run(1_100);
+        (world.stewards.rulings().len(), is_see_through(&world))
+    };
+    assert_eq!((after_two(false), after_two(true)), ((0, false), (2, true)));
 }
 
 #[test]
@@ -83,7 +120,7 @@ fn driving_into_others() {
         world.stewards.shields[0].has_hit(world.time);
         let from = world.time;
         world.step(&[]);
-        while is_see_through(&world) {
+        while is_see_through(&world) && world.time < from + 100_000 {
             world.step(&[]);
         }
         (world.time - from) / 1_000

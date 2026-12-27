@@ -28,7 +28,8 @@ fn quicker_off_the_road_is_a_gain() {
     let found = gains(&leave(60.0, |_, _| {}));
     assert!(found.len() == 1 && (found[0] - 0.73).abs() < 0.05);
     assert!(gains(&leave(53.0, |_, _| {})).is_empty());
-    assert!(gains(&leave(40.0, |_, _| {})).is_empty());
+    let slower = leave(40.0, |_, _| {});
+    assert!(gains(&slower).is_empty() && slower.stewards.last_detour(0).is_some_and(|gained| gained < -0.5));
 }
 
 #[test]
@@ -52,11 +53,39 @@ fn whoever_was_hit_or_warned_is_excused() {
         world.step(&[]);
     }
     assert!(gains(&world).is_empty());
-    let warned = leave(60.0, |_, world| {
+    let warned = leave(60.0, |tick, world| {
+        world.cars[0].is_off = (1_000..3_000).contains(&tick);
         world.put(1, world.cars[0].metres + 100.0);
         world.cars[1].along = 0.0;
     });
     assert!(gains(&warned).is_empty());
+}
+
+#[test]
+fn a_touch_on_the_way_excuses_nothing() {
+    let mut world = World::after(2, 7_000.0);
+    world.run(4_000);
+    world.cars[0].along = 60.0;
+    for tick in 0..8_000 {
+        world.cars[0].is_off = tick < 3_000;
+        world.step(if tick == 2_900 { &[Blow { cars: [0, 1], speed: 0.6 }] } else { &[] });
+    }
+    assert_eq!(gains(&world).len(), 1);
+}
+
+#[test]
+fn the_first_kilometre_says_nothing() {
+    // In the second lap at a place that each has driven once, in the first km after the start or behind it.
+    let at = |metres: f64| {
+        let mut world = World::after(2, LENGTH + metres);
+        world.cars[0].along = 70.0;
+        for tick in 0..6_000 {
+            world.cars[0].is_off = tick < 2_000;
+            world.step(&[]);
+        }
+        gains(&world).len()
+    };
+    assert_eq!((at(300.0), at(1_300.0)), (0, 1));
 }
 
 #[test]

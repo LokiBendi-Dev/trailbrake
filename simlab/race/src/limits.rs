@@ -317,107 +317,83 @@ pub fn side_by_side<T: Send>(count: u64, job: impl Fn(u64) -> T + Sync) -> Vec<T
     results.into_iter().map(|result| result.1).collect()
 }
 
+impl Findings {
+    /// Of one more race, or of several.
+    fn add(&mut self, found: Findings) {
+        self.passes += found.passes;
+        self.abreast += found.abreast;
+        self.abreast_hit += found.abreast_hit;
+        self.back_and_forth += found.back_and_forth;
+        self.worst_off = self.worst_off.max(found.worst_off);
+        self.returns += found.returns;
+        self.out += found.out;
+        self.faults += found.faults;
+        self.time += found.time;
+        self.mean_tick += found.mean_tick;
+        self.contacts.extend(found.contacts);
+    }
+}
+
 /// What a number may be at most.
+#[derive(Clone)]
 struct Limit {
     what: &'static str,
     found: f64,
     most: f64,
+    /// The greatest of all races, which grows with their number. All others are for each race or minute, or may not happen
+    /// at all.
+    is_greatest: bool,
 }
 
-/// `races limits RACES LAPS SEED [trace]`
-pub fn limits(words: &[String]) -> Result<(), String> {
-    let number = |i: usize| words.get(i).and_then(|word| word.parse::<u64>().ok()).ok_or("see src/main.rs");
-    let (count, laps, seed) = (number(0)?, number(1)? as u32, number(2)?);
-    let traces = words.iter().any(|word| word == "trace");
-    let ring = Ring::real()?;
-    let mut all = Findings::default();
-    let is_run_into = |contact: &&Contact| {
-        contact.ahead == STRANGER && contact.is_from_behind && !contact.was_beside && contact.speed > 0.5
-    };
-    for (i, found) in side_by_side(count, |i| race(&ring, laps, seed + i)).into_iter().enumerate() {
-        let found = found?;
-        if traces {
-            if found.worst_off > 0.5 {
-                println!("  race {}: an opponent was off the road for {:.1} s", seed + i as u64, found.worst_off);
-            }
-            for contact in found.contacts.iter().filter(|contact| contact.speed > 2.0 || is_run_into(contact)) {
-                println!("  race {}: {contact:.1?}", seed + i as u64);
-            }
-        }
-        all.passes += found.passes;
-        all.abreast += found.abreast;
-        all.abreast_hit += found.abreast_hit;
-        all.back_and_forth += found.back_and_forth;
-        all.worst_off = all.worst_off.max(found.worst_off);
-        all.returns += found.returns;
-        all.out += found.out;
-        all.faults += found.faults;
-        all.time += found.time;
-        all.mean_tick += found.mean_tick / count as f64;
-        all.contacts.extend(found.contacts);
+/// A group's greatest may be so many times what is allowed, if those of the other groups are within it.
+const MOST_ALONE: f64 = 2.0;
+
+/// Whether an opponent drove into the stranger's tail.
+fn is_run_into(contact: &Contact) -> bool {
+    contact.ahead == STRANGER && contact.is_from_behind && !contact.was_beside && contact.speed > 0.5
+}
+
+/// `races limits RACES LAPS SEED... [trace]`: so many races from each seed.
+pub fn limits(car: &str, words: &[String]) -> Result<(), String> {
+    let traces = words.last().is_some_and(|word| word == "trace");
+    let words = &words[..words.len() - traces as usize];
+    let numbers: Result<Vec<u64>, String> =
+        words.iter().map(|word| word.parse().map_err(|_| String::from("see src/main.rs"))).collect();
+    let numbers = numbers?;
+    let [count, laps, seeds @ ..] = &numbers[..] else { return Err(String::from("see src/main.rs")) };
+    if *count == 0 || seeds.is_empty() {
+        return Err(String::from("see src/main.rs"));
     }
-    // The stranger looks to nobody beside it, so the hits that it makes from behind are its own.
-    let hard: Vec<&Contact> =
-        all.contacts.iter().filter(|contact| contact.speed > 2.0 && contact.behind != STRANGER).collect();
-    let late: Vec<&&Contact> = hard.iter().filter(|contact| contact.at >= FIRST_BEND).collect();
-    let fastest = |contacts: &mut dyn Iterator<Item = &Contact>| {
-        contacts.fold(0.0_f64, |most, contact| most.max(contact.speed))
-    };
-    let races = count as f64;
-    let minutes = all.time / 60.0 * (CARS - 1) as f64;
-    println!(
-        "{count} races of {laps} laps from seed {seed}, with {:.1} passes each, {} cars put back and {:.0} us a tick",
-        all.passes as f64 / races,
-        all.returns,
-        all.mean_tick * 1e6
-    );
-    println!(
-        "  {} of the {} contacts above 2 m/s were with the stranger, and the others were at up to {:.1} m/s",
-        hard.iter().filter(|contact| contact.ahead == STRANGER).count(),
-        hard.len(),
-        fastest(&mut hard.iter().copied().filter(|contact| contact.ahead != STRANGER))
-    );
-    let own = || all.contacts.iter().filter(|contact| contact.speed > 2.0 && contact.behind == STRANGER);
-    println!("  and the stranger drove into others {} times, at up to {:.1} m/s", own().count(), fastest(&mut own()));
-    println!("  {} pairs came into a bend side by side, and {} of them hit each other", all.abreast, all.abreast_hit);
-    let pairs = Limit {
-        what: "of the pairs side by side hit each other faster than 1 m/s",
-        found: all.abreast_hit as f64 / all.abreast.max(1) as f64,
-        most: 0.04,
-    };
-    let mut limits = vec![
-        Limit {
-            what: "contacts a race up to the end of the first bend",
-            found: (hard.len() - late.len()) as f64 / races,
-            most: 2.0,
-        },
-        Limit { what: "contacts a race after it", found: late.len() as f64 / races, most: 1.0 },
-        Limit {
-            what: "m/s, the hardest one after it",
-            found: fastest(&mut late.iter().map(|contact| **contact)),
-            most: 5.0,
-        },
-        Limit {
-            what: "times the stranger was hit from behind",
-            found: all.contacts.iter().filter(is_run_into).count() as f64,
-            most: 0.0,
-        },
-        Limit {
-            what: "changes of mind there and back, a minute and car",
-            found: all.back_and_forth as f64 / minutes,
-            most: 4.0,
-        },
-        Limit { what: "s off the road, of any opponent", found: all.worst_off, most: 1.0 },
-        Limit { what: "of the cars out", found: all.out as f64 / races / CARS as f64, most: 0.01 },
-        Limit { what: "faults", found: all.faults as f64, most: 0.0 },
-    ];
-    if count >= ENOUGH_RACES {
-        limits.push(pairs);
-    } else {
-        println!("  --     {:.2} {}, which only {ENOUGH_RACES} races or more judge", pairs.found, pairs.what);
+    let ring = Ring::real(car)?;
+    let mut whole = Findings::default();
+    let mut groups = Vec::new();
+    for &seed in seeds {
+        let mut group = Findings::default();
+        for (i, found) in side_by_side(*count, |i| race(&ring, *laps as u32, seed + i)).into_iter().enumerate() {
+            let found = found?;
+            if traces {
+                trace(&found, seed + i as u64);
+            }
+            group.add(found);
+        }
+        println!("{count} races of {laps} laps from seed {seed}, {}", told(&group, *count));
+        groups.push(judged(&group, *count));
+        whole.add(group);
+    }
+    let mut limits = groups[0].clone();
+    if groups.len() > 1 {
+        let races = count * groups.len() as u64;
+        println!("all {races} races together, {}", told(&whole, races));
+        println!("  Of a greatest number, the middle one of the groups counts, and none may be over {MOST_ALONE} times the limit.");
+        limits = judged(&whole, races);
+        for (at, limit) in limits.iter_mut().enumerate().filter(|(_, limit)| limit.is_greatest) {
+            let each: Vec<f64> = groups.iter().map(|group| group[at].found).collect();
+            println!("  --     {each:.2?} {}", limit.what);
+            limit.found = middle(&each, limit.most);
+        }
     }
     let mut broken = 0;
-    for Limit { what, found, most } in &limits {
+    for Limit { what, found, most, .. } in &limits {
         let is_kept = found <= most;
         broken += !is_kept as u32;
         println!("  {} {found:.2} {what}, and {most} are allowed", if is_kept { "ok    " } else { "BROKEN" });
@@ -425,10 +401,95 @@ pub fn limits(words: &[String]) -> Result<(), String> {
     if broken > 0 { Err(format!("{broken} limits are broken")) } else { Ok(()) }
 }
 
+/// What counts of the greatest numbers of several groups: the middle one, or the greatest if that is far too much.
+fn middle(each: &[f64], most: f64) -> f64 {
+    let mut each = each.to_vec();
+    each.sort_by(f64::total_cmp);
+    let greatest = each[each.len() - 1];
+    if greatest > MOST_ALONE * most { greatest } else { each[each.len() / 2] }
+}
+
+fn trace(found: &Findings, seed: u64) {
+    if found.worst_off > 0.5 {
+        println!("  race {seed}: an opponent was off the road for {:.1} s", found.worst_off);
+    }
+    for contact in found.contacts.iter().filter(|contact| contact.speed > 2.0 || is_run_into(contact)) {
+        println!("  race {seed}: {contact:.1?}");
+    }
+}
+
+/// The stranger looks to nobody beside it, so the hits that it makes from behind are its own.
+fn hard(all: &Findings) -> Vec<&Contact> {
+    all.contacts.iter().filter(|contact| contact.speed > 2.0 && contact.behind != STRANGER).collect()
+}
+
+fn fastest<'a>(contacts: impl Iterator<Item = &'a Contact>) -> f64 {
+    contacts.fold(0.0_f64, |most, contact| most.max(contact.speed))
+}
+
+/// What so many races were like, besides the limits.
+fn told(all: &Findings, count: u64) -> String {
+    let races = count as f64;
+    let hard = hard(all);
+    let own = || all.contacts.iter().filter(|contact| contact.speed > 2.0 && contact.behind == STRANGER);
+    let mut text = format!(
+        "with {:.1} passes each, {} cars put back and {:.0} us a tick\n",
+        all.passes as f64 / races,
+        all.returns,
+        all.mean_tick / races * 1e6
+    );
+    text.push_str(&format!(
+        "  {} of the {} contacts above 2 m/s were with the stranger, and the others were at up to {:.1} m/s\n",
+        hard.iter().filter(|contact| contact.ahead == STRANGER).count(),
+        hard.len(),
+        fastest(hard.iter().copied().filter(|contact| contact.ahead != STRANGER))
+    ));
+    text.push_str(&format!("  and the stranger drove into others {} times, at up to {:.1} m/s\n", own().count(), fastest(own())));
+    text.push_str(&format!(
+        "  {} pairs came into a bend side by side, and {} of them hit each other",
+        all.abreast, all.abreast_hit
+    ));
+    if count < ENOUGH_RACES {
+        text.push_str(&format!("\n  --     {:.2} {PAIRS}, which only {ENOUGH_RACES} races or more judge", pairs(all)));
+    }
+    text
+}
+
+const PAIRS: &str = "of the pairs side by side hit each other faster than 1 m/s";
+
+fn pairs(all: &Findings) -> f64 {
+    all.abreast_hit as f64 / all.abreast.max(1) as f64
+}
+
+/// The limits of docs/M4-OPPONENTS.md for so many races.
+fn judged(all: &Findings, count: u64) -> Vec<Limit> {
+    let hard = hard(all);
+    let late: Vec<&Contact> = hard.iter().copied().filter(|contact| contact.at >= FIRST_BEND).collect();
+    let races = count as f64;
+    let minutes = all.time / 60.0 * (CARS - 1) as f64;
+    let limit = |what: &'static str, found: f64, most: f64| Limit { what, found, most, is_greatest: false };
+    let greatest = |what: &'static str, found: f64, most: f64| Limit { what, found, most, is_greatest: true };
+    let run_into = all.contacts.iter().filter(|contact| is_run_into(contact)).count();
+    let mut limits = vec![
+        limit("contacts a race up to the end of the first bend", (hard.len() - late.len()) as f64 / races, 2.0),
+        limit("contacts a race after it", late.len() as f64 / races, 1.0),
+        greatest("m/s, the hardest one after it", fastest(late.iter().copied()), 5.0),
+        limit("times the stranger was hit from behind", run_into as f64, 0.0),
+        limit("changes of mind there and back, a minute and car", all.back_and_forth as f64 / minutes, 4.0),
+        greatest("s off the road, of any opponent", all.worst_off, 1.0),
+        limit("of the cars out", all.out as f64 / races / CARS as f64, 0.01),
+        limit("faults", all.faults as f64, 0.0),
+    ];
+    if count >= ENOUGH_RACES {
+        limits.push(limit(PAIRS, pairs(all), 0.04));
+    }
+    limits
+}
+
 /// `races ticks`: how long the ticks of one race take, with nothing beside it. The race runs three times. It is the same
 /// each time, so what is slow in only one of them is the computer's other work, and the second line leaves that out.
-pub fn ticks() -> Result<(), String> {
-    let ring = Ring::real()?;
+pub fn ticks(car: &str) -> Result<(), String> {
+    let ring = Ring::real(car)?;
     let (mut all, mut fastest) = (Vec::new(), Vec::new());
     for _ in 0..3 {
         let times = race_times(&ring)?;
@@ -472,4 +533,30 @@ fn race_times(ring: &Ring) -> Result<Vec<f64>, String> {
         times.push(began.elapsed().as_secs_f64() * 1e6);
     }
     Ok(times)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One group by itself may be over the limit by chance, but neither two of three nor one by far. Of two, both count.
+    #[test]
+    fn of_the_greatest_numbers_the_middle_one_counts() {
+        assert!(middle(&[6.0, 4.0, 3.0], 5.0) == 4.0 && middle(&[6.0, 5.5, 3.0], 5.0) == 5.5);
+        assert!(middle(&[10.1, 4.0, 3.0], 5.0) == 10.1 && middle(&[4.0, 6.0], 5.0) == 6.0);
+    }
+
+    /// What may never happen counts in every group, and all else is a mean.
+    #[test]
+    fn only_the_two_greatest_numbers_are_judged_by_group() {
+        let hit = Contact { behind: 3, ahead: STRANGER, at: 900.0, speed: 3.0, is_from_behind: true, was_beside: false, last: 0 };
+        let found = Findings { contacts: vec![hit], worst_off: 0.5, time: 60.0, ..Findings::default() };
+        let limits = judged(&found, 1);
+        let greatest: Vec<f64> = limits.iter().filter(|limit| limit.is_greatest).map(|limit| limit.found).collect();
+        assert!(greatest == [3.0, 0.5]);
+        assert!(limits.iter().any(|limit| limit.most == 0.0 && limit.found == 1.0 && !limit.is_greatest));
+        let mut two = found.clone();
+        two.add(found);
+        assert!(judged(&two, 2).iter().any(|limit| limit.most == 0.0 && limit.found == 2.0));
+    }
 }

@@ -12,9 +12,11 @@ const CREEPS: f64 = 5.0;
 const TOLD: u64 = 500;
 const WRONG_LONG: u64 = 2_000;
 const SLOW_LONG: u64 = 5_000;
-/// Yellow ends once a car has driven normally for so long, and is shown from so long after the start on.
+/// Yellow and "in the way" end once a car has driven normally for so long. Yellow is shown from so long after the start on,
+/// and after the car was put back, since it has to get going first.
 const NORMAL: u64 = 1_000;
 const EARLY: u64 = 20_000;
+const STARTS: u64 = 5_000;
 /// See-through for the second hit, and for each further one.
 const SECOND: u64 = 30_000;
 const FURTHER: u64 = 60_000;
@@ -54,6 +56,9 @@ pub(super) struct Shield {
     state: State,
     wrong_since: u64,
     slow_since: u64,
+    /// Since when it isn't slow any more. Only after `NORMAL` does that count, so that nobody can creep on for good.
+    quick_since: u64,
+    put_back: u64,
     is_driven: bool,
     hits: u32,
     /// The time for driving into others ends here.
@@ -69,6 +74,8 @@ impl Shield {
             state: State::Solid,
             wrong_since: 0,
             slow_since: 0,
+            quick_since: 0,
+            put_back: 0,
             is_driven: true,
             hits: 0,
             until: 0,
@@ -78,8 +85,8 @@ impl Shield {
     }
 
     /// It stands in a free place now.
-    pub(super) fn is_put_back(&mut self) {
-        (self.wrong_since, self.slow_since, self.is_danger) = (0, 0, false);
+    pub(super) fn is_put_back(&mut self, time: u64) {
+        (self.wrong_since, self.slow_since, self.is_danger, self.put_back) = (0, 0, false, time);
     }
 
     /// It drove into another car, in a clear case.
@@ -123,15 +130,19 @@ impl Shield {
             self.wrong_since = 0;
         }
         let least = if usual >= 0.0 { SLOW * usual } else { CREEPS };
-        if now.along < least {
+        let is_slow = now.along < least;
+        if is_slow {
             self.slow_since = if self.slow_since == 0 { time } else { self.slow_since };
-        } else {
+            self.quick_since = 0;
+        } else if self.quick_since == 0 {
+            self.quick_since = time;
+        } else if since(time, self.quick_since) >= NORMAL {
             self.slow_since = 0;
         }
         let begins = |then: u64| then > 0 && time >= then + TOLD;
-        if self.wrong_since > 0 || self.slow_since > 0 {
+        if self.wrong_since > 0 || is_slow {
             self.normal_since = 0;
-            self.is_danger |= time >= EARLY && (begins(self.wrong_since) || begins(self.slow_since));
+            self.is_danger |= time >= EARLY && since(time, self.put_back) >= STARTS && (begins(self.wrong_since) || is_slow && begins(self.slow_since));
         } else if self.normal_since == 0 {
             self.normal_since = time;
         } else if since(time, self.normal_since) >= NORMAL {

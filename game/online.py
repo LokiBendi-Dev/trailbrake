@@ -118,7 +118,7 @@ def main():
 
     quiet_port, quiet = serve("quiet")
     race_port, race = serve("race", "race_laps = 1", "practice_minutes = 5", f"caster_code = {CODE}")
-    solo_port, solo = serve("solo", "race_laps = 1", "practice_minutes = 5", "opponents = yes")
+    solo_port, solo = serve("solo", "race_laps = 1", "practice_minutes = 5", "opponents = yes", "car = gt3")
     time.sleep(0.5)
     paula = play("pages", by_the_pages(quiet_port))
     # Its content has no version beside it, so it isn't the one that the server has.
@@ -126,6 +126,7 @@ def main():
     refused = play("refused", List(6000).do("quit"), "--join", f"localhost:{quiet_port}", content=f"{folder}/other/content")
     nowhere = play("nowhere", List(6000).do("quit"), "--join", "nowhere.invalid")
     anna = play("anna", racing(), "--join", f"localhost:{race_port}", "--player", "Anna")
+    # The player has the roadster, so the game has to change to the GT3 first, and asks again.
     alone = play("alone", racing(), "--join", f"localhost:{solo_port}", "--player", "Solo")
     casts = ("--join", f"localhost:{race_port}", "--broadcast", "--player", "Tilda", "--code")
     # It is there before the others and sees all of the race. What drivers press does nothing.
@@ -176,6 +177,8 @@ def main():
     code = alone.end(50)
     out = alone.text()
     check("alone", code == 0 and " 0 faults," in out, f"the game ends well: {code}")
+    asked = out.find('OtherCar("gt3")'), out.find("This is gt3"), out.find("Server: Online")
+    check("alone", -1 < asked[0] < asked[1] < asked[2], "the server says what everybody drives, and the game changes to it")
     check("alone", "Server: Race at tick" in out, "one player is enough for a race")
 
     for name, one in (("quiet", quiet), ("race", race), ("solo", solo)):

@@ -110,6 +110,29 @@ fn no_yellow_far_away_or_just_after_the_start() {
 }
 
 #[test]
+fn yellow_from_20_s_after_the_start_and_5_s_after_being_put_back() {
+    let shows = |run: u64| {
+        let mut world = World::new(2);
+        world.run(run - 2_000);
+        world.cars[0].along = 0.0;
+        world.put(1, world.cars[0].metres - 100.0);
+        world.cars[1].along = 0.0;
+        world.run(2_000);
+        matches!(flag(&world), Flag::Yellow { .. })
+    };
+    assert_eq!((shows(19_900), shows(20_100)), (false, true));
+    // It gets going again.
+    let mut world = World::after(3, 1_500.0);
+    world.put_back(0, 1_500.0);
+    for tick in 0..8_000 {
+        world.cars[0].along = (tick as f64 * 0.007).min(SPEED);
+        world.put(1, world.cars[0].metres - 150.0);
+        world.step(&[]);
+        assert_eq!(flag(&world), Flag::None);
+    }
+}
+
+#[test]
 fn yellow_before_blue() {
     let mut world = lapping(50.0);
     world.put(2, 7_150.0);

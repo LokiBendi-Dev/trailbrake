@@ -236,14 +236,108 @@ fn nobody_knows_what_is_usual_in_the_first_lap() {
 }
 
 #[test]
-fn two_alone_go_by_the_lap_before() {
+fn two_alone_have_no_judge() {
+    // The car ahead could brake for nothing at the same place in each lap, and nobody would know.
     let mut world = World::after(2, 4_600.0);
     world.put(0, world.cars[1].metres - 12.0);
-    world.run(3_100);
-    world.cars[0].along = 53.0;
-    world.run(2_000);
+    world.run(5_000);
     world.step(&[HIT]);
-    assert_eq!(excuse(&world), None);
+    assert_eq!(excuse(&world), Some(Excuse::Unknown));
+}
+
+/// Car 0 follows car 1 for 6 s and then hits it. `change` happens so many ticks before, for one look.
+fn before(ago: u64, change: impl Fn(&mut World, bool)) -> Option<Excuse> {
+    let mut world = World::after(4, 4_600.0);
+    world.put(0, world.cars[1].metres - 12.0);
+    world.run(6_000 - ago);
+    change(&mut world, true);
+    world.run(40);
+    change(&mut world, false);
+    world.run(ago - 40);
+    world.step(&[HIT]);
+    excuse(&world)
+}
+
+#[test]
+fn each_time_limit_from_both_sides() {
+    let limit = |excuse: Excuse, ticks: u64, change: &dyn Fn(&mut World, bool)| {
+        assert_eq!((before(ticks - 100, change), before(ticks + 100, change)), (Some(excuse), None));
+    };
+    limit(Excuse::InTrouble, 3_000, &|world, is_now| world.cars[1].is_off = is_now);
+    limit(Excuse::InTrouble, 3_000, &|world, is_now| world.cars[1].is_at_wall = is_now);
+    for car in [0, 1] {
+        limit(Excuse::InTrouble, 3_000, &|world, is_now| world.cars[car].epoch += is_now as u64);
+        limit(Excuse::Yellow, 3_000, &|world, is_now| if is_now { world.stewards.known[car].saw_yellow = world.time });
+        limit(Excuse::Pushed, 1_500, &|world, is_now| {
+            if is_now {
+                world.step(&[Blow { cars: [car, 2], speed: 1.0 }]);
+            }
+        });
+    }
+    limit(Excuse::WereBeside, 2_000, &|world, is_now| world.put(0, world.cars[1].metres - if is_now { 1.0 } else { 12.0 }));
+    limit(Excuse::MovedOver, 2_000, &|world, is_now| world.cars[1].offset = if is_now { 2.5 } else { 0.0 });
+}
+
+#[test]
+fn both_have_to_race_and_be_driven() {
+    for car in [0, 1] {
+        assert_eq!(after(HIT, |_, world| world.cars[car].is_racing = false), Some(Excuse::NotRacing));
+        assert_eq!(after(HIT, |_, world| world.cars[car].is_driven = false), Some(Excuse::NotDriven));
+        // It finished one tick ago.
+        let mut world = chase(HIT, |_, _| {});
+        world.run(2_000);
+        world.put(0, world.cars[1].metres - 12.0);
+        world.run(3_000);
+        world.cars[car].is_racing = false;
+        world.step(&[HIT]);
+        assert_eq!(excuse(&world), Some(Excuse::NotRacing));
+    }
+}
+
+#[test]
+fn not_in_the_first_8_s() {
+    let start = |ticks: u64| {
+        let mut world = World::new(2);
+        world.put(0, -112.0);
+        world.run(ticks);
+        world.step(&[HIT]);
+        excuse(&world)
+    };
+    assert_eq!((start(7_900), start(8_100)), (Some(Excuse::NotRacing), Some(Excuse::Unknown)));
+}
+
+#[test]
+fn a_car_that_creeps_is_in_trouble() {
+    let slow = |along: f64| after(HIT, move |tick, world| if tick == 1_790 { world.cars[1].along = along });
+    assert_eq!((slow(4.9), slow(5.1)), (Some(Excuse::InTrouble), Some(Excuse::Slowed)));
+}
+
+#[test]
+fn it_is_ruled_after_3_s_at_last() {
+    let mut world = chase(HIT, |_, _| {});
+    let mut touch = |ticks: u64| {
+        for _ in 0..ticks {
+            world.step(&[Blow { cars: [0, 1], speed: 0.6 }]);
+        }
+        world.stewards.rulings().len()
+    };
+    assert_eq!((touch(2_900), touch(200), touch(4_000)), (0, 1, 1));
+}
+
+#[test]
+fn a_light_touch_hides_no_hard_hit_after_it() {
+    let mut world = chase(HIT, |_, _| {});
+    world.run(4_000);
+    world.put(0, world.cars[1].metres - 12.0);
+    world.cars[0].along = SPEED;
+    world.run(3_000);
+    let before = world.stewards.rulings().len();
+    for _ in 0..3_500 {
+        world.step(&[Blow { cars: [0, 1], speed: 0.6 }]);
+    }
+    world.step(&[Blow { cars: [0, 1], speed: 9.0 }]);
+    world.run(2_000);
+    assert_eq!(world.stewards.rulings().len(), before + 1);
 }
 
 #[test]

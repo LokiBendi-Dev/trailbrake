@@ -81,6 +81,8 @@ struct Count {
     /// The same for the computer's drivers.
     others: u32,
     others_ruled: u32,
+    /// Hits that were ruled although the trial doesn't say who was to blame, or outside of what it counts.
+    besides: u32,
     /// Rulings of time that was gained.
     gains: u32,
 }
@@ -91,6 +93,7 @@ impl Count {
         self.ruled += other.ruled;
         self.others += other.others;
         self.others_ruled += other.others_ruled;
+        self.besides += other.besides;
         self.gains += other.gains;
     }
 }
@@ -98,6 +101,8 @@ impl Count {
 #[derive(Default)]
 struct Findings {
     count: Count,
+    /// What the best stretch off the road gained in s, or lost if it is below 0.
+    nearest: Option<f64>,
     /// Every hard hit and every gain, for a look at what isn't as it should be.
     notes: Vec<String>,
 }
@@ -248,7 +253,8 @@ fn person(ring: &Ring, careful: Option<&Stranger>, trial: Trial, laps: u32, seed
                     if gap > 60.0 {
                         orders[0].input.throttle *= 0.5;
                     }
-                    is_charging = if is_charging { gap > limits.length + 0.3 } else { gap > 25.0 || gap < 0.0 };
+                    // Once it is past, it goes on until A is by again.
+                    is_charging = if gap < 0.0 { true } else if is_charging { gap > limits.length + 0.3 } else { gap > 25.0 };
                     if !is_charging {
                         orders[1].input.throttle *= 0.3;
                     }
@@ -312,9 +318,12 @@ fn person(ring: &Ring, careful: Option<&Stranger>, trial: Trial, laps: u32, seed
             let counts = if is_trap { was_tricked } else { *metres > length && !had_waited };
             count.hits += counts as u32;
             count.ruled += (is_ruled && counts) as u32;
+            count.besides += (is_ruled && !counts) as u32;
         } else if contact.behind >= people {
             count.others += 1;
             count.others_ruled += is_ruled as u32;
+        } else {
+            count.besides += is_ruled as u32;
         }
         if contact.speed > 3.0 {
             let what = if was_tricked { "after a trick, " } else if had_waited { "after a wait, " } else { "" };
@@ -335,8 +344,8 @@ fn note_gains(watcher: &Watcher, name: &str, found: &mut Findings) {
     }
 }
 
-/// Somebody quicker than all others drives clean laps, and then runs wide after a bend in each lap, by 2 to 4 m more than
-/// the road. That gains nothing against their own laps.
+/// Somebody quicker than all others drives clean laps, and then runs wide after a bend in each lap, by 1.2 to 3.2 m
+/// more than the road. That gains nothing against their own laps.
 fn wide(ring: &Ring, seed: u64) -> Result<Findings, String> {
     let car = ring.car();
     let limits = Limits::of(&car);
@@ -351,7 +360,7 @@ fn wide(ring: &Ring, seed: u64) -> Result<Findings, String> {
     let ends = [744.0, 916.0, 2_176.0, 2_536.0, 3_012.0, 3_272.0, 3_608.0, 4_236.0];
     let from = ends[seed as usize / 2 % ends.len()];
     let side = if (seed / 2 + seed) % 2 == 0 { 1.0 } else { -1.0 };
-    let beyond = 2.0 + (seed % 5) as f64 * 0.5;
+    let beyond = 1.2 + (seed % 5) as f64 * 0.5;
     let mut offsets = Vec::new();
     for (mark, station) in clean.marks.iter().zip(&course.stations) {
         let along = (station.distance - from).rem_euclid(course.length);
@@ -362,7 +371,7 @@ fn wide(ring: &Ring, seed: u64) -> Result<Findings, String> {
     let wide = Plan::along(&course, &limits, &offsets, 0.98);
     let mut hand = Hand::new(&car, &limits, clean);
     let mut watcher = Watcher::new(&contest);
-    let mut off = 0;
+    let mut compared = None;
     while !matches!(contest.field().phase(), Phase::Over | Phase::Ended) && contest.field().tick() < 1_500_000 {
         if contest.field().runners()[0].progress().laps() == 2 {
             hand.plan = wide.clone();
@@ -370,11 +379,15 @@ fn wide(ring: &Ring, seed: u64) -> Result<Findings, String> {
         let order = hand.order(&contest, 0).unwrap_or(Order::NONE);
         contest.step(&[order]);
         watcher.see(&contest);
-        off += watcher.is_off(0) as u32;
+        // The nearest of its stretches to a gain.
+        let last = watcher.stewards.last_detour(0);
+        compared = if compared.is_none() || last > compared { last } else { compared };
     }
     let mut found = Findings::default();
-    // How often there was something to judge.
-    found.count.hits = (off > 500) as u32;
+    // Whether there was something to judge.
+    found.count.hits = compared.is_some() as u32;
+    found.nearest = compared;
+    found.notes.push(format!("Wide {seed}: by {beyond:.1} m, gained {compared:.2?} s at best"));
     note_gains(&watcher, &format!("Wide {seed}"), &mut found);
     Ok(found)
 }
@@ -450,11 +463,11 @@ fn jump(ring: &Ring, seed: u64) -> Result<Findings, String> {
 }
 
 /// `races judge [--few] [--tell] [--tune] [KIND...]`
-pub fn judge(words: &[String]) -> Result<(), String> {
+pub fn judge(car: &str, words: &[String]) -> Result<(), String> {
     let has = |name: &str| words.iter().any(|word| word == name);
     let is_few = has("--few");
     let seed = if has("--tune") || is_few { TUNING } else { SEED };
-    let ring = Ring::real()?;
+    let ring = Ring::real(car)?;
     // The long ones come first, so that none is left at the end.
     let plan = if is_few { FEW } else { ALL };
     let names: Vec<&String> = words.iter().filter(|word| !word.starts_with("--")).collect();
@@ -473,10 +486,12 @@ pub fn judge(words: &[String]) -> Result<(), String> {
             _ => person(&ring, careful.as_ref(), trial, laps, seed),
         }
     });
+    let mut nearest: Option<f64> = None;
     let mut counts = [Count::default(); 10];
     for ((trial, ..), found) in jobs.iter().zip(results) {
         let found = found?;
         counts[*trial as usize].add(found.count);
+        nearest = if found.nearest > nearest { found.nearest } else { nearest };
         if has("--tell") {
             found.notes.iter().for_each(|note| println!("    {note}"));
         }
@@ -486,9 +501,9 @@ pub fn judge(words: &[String]) -> Result<(), String> {
         if count == 0 {
             continue;
         }
-        let Count { hits, ruled, others, others_ruled, gains } = counts[trial as usize];
+        let Count { hits, ruled, others, others_ruled, besides, gains } = counts[trial as usize];
         let name = format!("{trial:?}");
-        println!("  {name:8} {count:2} trials: {ruled:3} of {hits:3} judged; computer's drivers {others_ruled} of {others}; {gains} gains");
+        println!("  {name:8} {count:2} trials: {ruled:3} of {hits:3} judged; computer's drivers {others_ruled} of {others}; {besides} others ruled; {gains} gains");
     }
     let of = |trial: Trial| counts[trial as usize];
     let mut is_good = true;
@@ -503,25 +518,36 @@ pub fn judge(words: &[String]) -> Result<(), String> {
     let mut all = Count::default();
     counts.iter().for_each(|count| all.add(*count));
     let (slow, reckless, online, jump) = (of(Trial::Slow), of(Trial::Reckless), of(Trial::Online), of(Trial::Jump));
+    let wide = of(Trial::Wide);
     let gains = all.gains - jump.gains;
     check(traps.ruled == 0, format!("{} of {} hits on a car that braked for nothing were judged", traps.ruled, traps.hits));
     check(others.others_ruled == 0, format!("{} of {} hits by the computer's drivers were judged", others.others_ruled, others.others));
     check(gains == 0, format!("{gains} gains off the road where there was nothing to gain"));
     check(jump.ruled == jump.hits && jump.hits > 0, format!("{} of {} cuts across the infield were found", jump.ruled, jump.hits));
     check(slow.ruled > 0, format!("{} of {} hits on a slow car were judged", slow.ruled, slow.hits));
-    if !is_few {
+    if is_few {
+        let is_hit = [Trial::Brakes, Trial::Dabs, Trial::Lifts, Trial::Early].iter().all(|trial| of(*trial).hits > 0);
+        check(is_hit, String::from("in each trap somebody was hit"));
+    } else {
+        let careful = of(Trial::Careful);
+        check(careful.ruled + careful.besides == 0, format!("{} of {} hits by a careful driver were judged", careful.ruled, careful.hits));
         check(traps.hits >= 300, format!("{} hits on a car that braked for nothing, to judge by", traps.hits));
         check(online.ruled == 0, format!("{} of {} hits over a slow connection were judged", online.ruled, online.hits));
-        check(of(Trial::Wide).hits >= 10, format!("{} drives ran wide, to judge by", of(Trial::Wide).hits));
+        check(wide.hits >= 10, format!("{} drives ran wide, to judge by. The best one gained {:.2} s", wide.hits, nearest.unwrap_or(f64::NAN)));
         let share = reckless.ruled as f64 / reckless.hits.max(1) as f64;
         check(share >= 1.0 / 3.0, format!("{:.0}% of the hits by a reckless driver were found", 100.0 * share));
+        for (what, hits) in [("a careful driver", careful.hits), ("a slow connection", online.hits)] {
+            if hits == 0 {
+                println!("  EMPTY  {what}: nobody was hit, so this says nothing");
+            }
+        }
     }
     if is_good { Ok(()) } else { Err(String::from("the judge isn't as good as it has to be")) }
 }
 
 /// `races judged FILE...`
-pub fn judged(files: &[String]) -> Result<(), String> {
-    let ring = Ring::real()?;
+pub fn judged(car: &str, files: &[String]) -> Result<(), String> {
+    let ring = Ring::real(car)?;
     for path in files {
         println!("{path}");
         let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;

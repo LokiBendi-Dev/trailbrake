@@ -104,7 +104,7 @@ A see-through car can't touch anybody, gives no tow and gets none.
 | Reason | Begins | Ends |
 |---|---|---|
 | Wrong way | After 2 s, faster than 3 m/s | When it drives the right way |
-| In the way: slower than 0.35 of what others drive there, or than 5 m/s where nobody has driven yet | After 5 s, counted from the lights going out at the earliest | When it is quicker than that |
+| In the way: slower than 0.35 of what others drive there, or than 5 m/s where nobody has driven yet | After 5 s, counted from the lights going out at the earliest | When it has been quicker than that for 1 s, so that nobody can creep on for good |
 | Nobody steers it, since the player's connection stalls | At once, on servers only | With the first input |
 | Drove into others: the second hit that was judged | At once | After 30 s, and after 60 s for each further one. Losing the tow is small, and driving through others would be a reward, so it doesn't last. |
 
@@ -127,7 +127,7 @@ A see-through car can't touch anybody, gives no tow and gets none.
 | Flag | Shown to | From | Until |
 |---|---|---|---|
 | Blue | Whoever is about to be lapped | A solid car that still races, and is at least half a lap further, is less than 1.5 s behind on the road | It is past, more than 2.5 s behind, or no longer one of these |
-| Yellow | All who are less than 300 m before the place, along the track | A car there is in the way or drives the wrong way for 0.5 s, 20 s after the start or later | It has driven normally for 1 s, is see-through, was put back or is out |
+| Yellow | All who are less than 300 m before the place, along the track | A car there is in the way or drives the wrong way for 0.5 s, 20 s after the start or later, and 5 s after it was put back, since it has to get going | It has driven normally for 1 s, is see-through, was put back or is out |
 
 - **Yellow ends once the car can't be hit,** so nobody can hold it up for more than about 5 s at a time.
 - **If both would show,** it is yellow.
@@ -142,34 +142,34 @@ Judged in the tick of the blow. **All of these must hold,** or it is a racing in
 | 1 | The blow was at 3 m/s or more, and at least what the car's hardest braking makes in 0.25 s: 3 m/s for the roadster, about 4.4 for the GT3 car | Leaning on each other. Online the other car is shown carried on by up to 235 ms, and braking alone makes that error. |
 | 2 | Middles more than 0.7 of a car's length apart along the track, and less than 1.5 m across it | Side by side, corner to corner |
 | 3 | They weren't beside each other in the last 2 s | Two who fight for a bend |
-| 4 | The car ahead didn't come more than 0.7 m towards the other's lane in the last 2 s | Moving over in front of somebody |
+| 4 | The car ahead didn't come more than 0.7 m towards the other's lane in the last 2 s, from more than 0.85 of its width beside it. From nearer, it was in front already, and all move that much along a line through a bend. | Moving over in front of somebody |
 | 5 | The car ahead was on the road for 3 s, touched no wall, doesn't slide, wasn't just put back, and is faster than 5 m/s | Spins, coming back onto the road, obstacles |
 | 6 | It was no slower than 0.8 of what is usual there, and in the last 4 s it lost no more than 2% of its own speed there a lap earlier. That speed counts as at least 0.95 of what is usual, or else the same trick in each lap would pass for a habit. | Braking for nothing, also lightly |
 | 7 | Neither was hit by a third car in the last 1.5 s | Being pushed into somebody |
 | 8 | Both were racing before that tick, somebody steered both, and the lights went out 8 s ago or more | The start, the lap after the finish, a stalled connection |
 | 9 | Neither was shown a yellow flag in the last 3 s | Braking for a crash ahead |
 
-**Usual** is the middle one of what at least two other cars did there, each by its last time. With fewer, it is what the car ahead did there itself, a lap earlier. So two people alone have no judge in their first lap.
+**Usual** is the middle one of what at least two other cars did there, each by its last time. With fewer, nobody is judged: a car that brakes for nothing at the same place in each lap would look usual. So nobody is judged in the first lap, and never in a race of two.
 
-**One blow:** touches of the same two cars belong together until they haven't touched for 1 s. The hardest one so far counts, with how the cars were at that moment. So a light tap doesn't hide the hard hit after it.
+**One blow:** touches of the same two cars belong together until they haven't touched for 1 s. The hardest one so far counts, with how the cars were at that moment. So a light tap doesn't hide the hard hit after it, also if the tap was judged as harmless already.
 
 ### Time gained off the road
 
 | | |
 |---|---|
 | Begins | When the car touches the ground and no wheel is over asphalt or kerb, as `sim/timing` says it |
-| Ends | 100 m after a wheel is back on the road and has stayed there for 1 s |
+| Ends | 100 m after a wheel is back on the road and has stayed there |
 | Compared with | The better one of the car's own clean time for that stretch in an earlier lap, and the sum of the least clean times of all cars for each piece of 20 m. **Without a clean lap of its own, nothing is judged,** since a quick driver is quicker than slow opponents everywhere. |
 | Clean | Not off the road in the 3 s before or after, and not in the first 1,000 m after the start |
 | Gained | If it was faster than that by more than 0.3 s |
 | A jump | A stretch in less time than at 100 m/s is always a gain, also in the first lap. That is a cut across an infield. |
-| Not judged | If the car was hit in the 2 s before, or was shown a yellow flag in the last 3 s |
+| Not judged | If the car was hit in the 2 s before it left the road, or was shown a yellow flag in the 3 s before. What happens later doesn't make it quicker. A jump always counts. |
 
 | State | Becomes |
 |---|---|
 | On the road | Off |
 | Off | Back, with a wheel on the road. Judged by the time so far, if it crosses the line at the end. Dropped, if it is put back or out: it goes back to where it left. |
-| Back | Off again, as one stretch, within 1 s. Judged after 100 m, at the end of the race, **or when it is put back,** since it keeps its new place then. |
+| Back | Off again, as one stretch, within the 100 m. Judged after them, at the end of the race, **or when it is put back,** since it keeps its new place then. |
 
 ### Messages, and seconds later
 
@@ -392,6 +392,6 @@ While step 1 was built, these came up:
 | 10 | **Two known failures keep the full `races judge` out of `tools/check_races`** | Lower goals, which would hide what is open |
 | 11 | **Flags and see-through are in the crate already,** with tests, but no race uses them. Its hash comes with step 2, which needs it first. | |
 | 12 | **The slow connection is made up in `races judge`,** by a follower who sees others 235 ms late, and not with `simlab/net` | The made-up net, in step 5 |
-| 13 | **A stretch off the road goes on** if the car leaves the road again within the 100 m after it, not only within 1 s | |
+| 13 | **A race of two has no judge for contact,** since nothing tells a trick from a habit there | The lap before, which lets the same trick through in each lap |
 
 **Still open, and only yours:** whether seconds come at all. It can wait until you have driven with the messages.

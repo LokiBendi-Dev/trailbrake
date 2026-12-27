@@ -118,9 +118,11 @@ struct Known {
     /// After the last tick.
     last: Seen,
     past: Past,
-    /// What others drive at its place in m/s, as of the last look. Below 0, nobody knows.
+    /// What others drive at its place in m/s, as of the last look, or what it did a lap earlier if there are too few of
+    /// them. Below 0, nobody knows.
     usual: f64,
-    /// What it drove there itself a lap earlier, but at least `OWN` of `usual`.
+    /// What it drove there itself a lap earlier, but at least `OWN` of `usual`. Below 0 without enough others: alone,
+    /// it could do the same trick in each lap.
     own: f64,
     /// Since the lights went out, in ticks. 0 is never.
     put_back: u64,
@@ -144,6 +146,7 @@ pub struct Stewards {
     flags: Flags,
     rulings: Vec<Ruling>,
     count: u32,
+    rules_hits: bool,
 }
 
 /// So much of what others drive at a place is asked of each car there. Below that, its own last lap doesn't count: it may
@@ -178,7 +181,15 @@ impl Stewards {
             flags: Flags::new(),
             rulings: Vec::with_capacity(MOST_RULINGS),
             count: 0,
+            rules_hits: false,
         }
+    }
+
+    /// Also rules on who drove into whom, and lets whoever did it twice be see-through. It isn't good enough for a race yet:
+    /// see "What step 1 found" in docs/RACE-RULES.md. Without it, `contacts` still tells.
+    pub fn with_hits(mut self) -> Stewards {
+        self.rules_hits = true;
+        self
     }
 
     /// The next tick. `time` is in ticks since the lights went out, and before that, nothing is judged. `cars` has one for
@@ -193,11 +204,11 @@ impl Stewards {
         }
         self.time = time;
         let mut hits = [None; MOST_CARS];
-        self.judge_contacts(blows, &mut hits);
+        self.judge_contacts(cars, blows, &mut hits);
         for car in 0..count {
             let gained = self.follow(car, &cars[car]);
             // By the number of the car, contact first.
-            if let Some(kind) = hits[car] {
+            if let Some(kind) = hits[car].filter(|_| self.rules_hits) {
                 self.shields[car].has_hit(time);
                 self.rule(car, kind);
             }
@@ -234,7 +245,7 @@ impl Stewards {
             known.put_back = time;
             known.past = Past::new();
             (known.usual, known.own) = (-1.0, -1.0);
-            self.shields[car].is_put_back();
+            self.shields[car].is_put_back(time);
         }
         known.last = *now;
         if !now.is_there {
@@ -255,8 +266,9 @@ impl Stewards {
             gained = gained.or(self.detours[car].go_on(&last, now, time, is_excused, car, &self.pace));
         }
         if (time + car as u64) % LOOK == 0 {
-            known.usual = self.pace.usual(car, now.distance).unwrap_or(-1.0);
-            known.own = self.pace.own(car, now.distance).unwrap_or(known.usual).max(OWN * known.usual);
+            let (others, own) = (self.pace.others(car, now.distance), self.pace.own(car, now.distance));
+            known.usual = others.or(own).unwrap_or(-1.0);
+            known.own = others.map_or(-1.0, |others| own.unwrap_or(others).max(OWN * others));
             known.past.add(now.offset, now.along, known.own);
         }
         gained
@@ -288,6 +300,12 @@ impl Stewards {
 
     pub fn reasons(&self, car: usize) -> Reasons {
         self.shields.get(car).map_or(Reasons::default(), |shield| shield.reasons(self.time))
+    }
+
+    /// What a car gained in s when it was last off the road, or lost if it is below 0. `None` if there was nothing to
+    /// compare it with yet.
+    pub fn last_detour(&self, car: usize) -> Option<f64> {
+        self.detours.get(car)?.compared
     }
 
     /// The shortest way from one distance along the track to another in m, positive forward.

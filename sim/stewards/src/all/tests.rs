@@ -29,7 +29,7 @@ impl World {
             ..Seen::NOWHERE
         };
         let mut world = World {
-            stewards: Stewards::new(LENGTH, &vec![BUILD; count]),
+            stewards: Stewards::new(LENGTH, &vec![BUILD; count]).with_hits(),
             cars: (0..count).map(car).collect(),
             time: 0,
         };

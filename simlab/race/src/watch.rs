@@ -35,7 +35,7 @@ impl Watcher {
         }
         let count = builds.len();
         Watcher {
-            stewards: Stewards::new(race.track().info().length, &builds),
+            stewards: Stewards::new(race.track().info().length, &builds).with_hits(),
             contacts: Vec::new(),
             rulings: Vec::new(),
             cars: vec![Seen::NOWHERE; count],
@@ -47,10 +47,6 @@ impl Watcher {
 
     pub fn count(&self) -> usize {
         self.cars.len()
-    }
-
-    pub fn is_off(&self, place: usize) -> bool {
-        self.cars[place].is_off
     }
 
     /// After each tick.

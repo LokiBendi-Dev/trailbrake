@@ -205,6 +205,8 @@ fn to_player(random: &mut Random) -> ToPlayer {
             number: random.next(),
             version: String::from("d288238"),
             content: random.next(),
+            car: String::from("roadster"),
+            track: String::from("falkenbruch"),
             name: String::from("Anna's server"),
             players: 3,
             most_players: 12,

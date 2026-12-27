@@ -1,7 +1,7 @@
 //! Who drove into whose back.
 
 use super::past::LATE;
-use super::{since, Blow, Build, Kind, Known, Stewards, MOST_CARS};
+use super::{since, Blow, Build, Kind, Known, Seen, Stewards, MOST_CARS};
 
 /// The softest blow that is judged in m/s, and one that is as hard as what the harder braking car loses in so many s.
 /// Online, others are shown carried on by nearly that long, and braking alone makes that error.
@@ -50,7 +50,7 @@ pub enum Excuse {
     InTrouble,
     /// It braked, or drove slower than others do there.
     Slowed,
-    /// Nobody has driven there yet, so nobody knows what is usual.
+    /// Fewer than two others have driven there yet, so nobody knows what is usual.
     Unknown,
     /// A third car hit one of them.
     Pushed,
@@ -103,7 +103,7 @@ impl Contacts {
 
 impl Stewards {
     /// The blows of a tick, and which contacts are over. A car's own ruling goes to its place in `rulings`.
-    pub(super) fn judge_contacts(&mut self, blows: &[Blow], rulings: &mut [Option<Kind>; MOST_CARS]) {
+    pub(super) fn judge_contacts(&mut self, cars: &[Seen], blows: &[Blow], rulings: &mut [Option<Kind>; MOST_CARS]) {
         let (time, count) = (self.time, self.known.len());
         let is_pair = |blow: &&Blow| blow.cars[0] != blow.cars[1] && blow.cars.iter().all(|&car| car < count);
         for blow in blows.iter().filter(is_pair) {
@@ -111,7 +111,7 @@ impl Stewards {
             self.contacts.hits[a.min(b)][a.max(b)] = time;
         }
         for blow in blows.iter().filter(is_pair) {
-            self.judge_blow(blow);
+            self.judge_blow(cars, blow);
         }
         if time % 20 == 0 {
             self.look_beside();
@@ -146,7 +146,7 @@ impl Stewards {
         0.5 * (self.builds[a].length + self.builds[b].length)
     }
 
-    fn judge_blow(&mut self, blow: &Blow) {
+    fn judge_blow(&mut self, cars: &[Seen], blow: &Blow) {
         let [a, b] = blow.cars;
         let away = self.between(self.known[a].last.distance, self.known[b].last.distance);
         let (behind, ahead) = if away >= 0.0 { (a, b) } else { (b, a) };
@@ -157,11 +157,14 @@ impl Stewards {
         if let Some(at) = at {
             let contact = &mut self.contacts.open[at];
             contact.last = self.time;
-            if contact.is_judged || !(blow.speed > contact.speed) {
+            // A harder blow counts, also after a light one that was no one's fault for good.
+            if contact.is_judged && contact.excuse.is_none() || !(blow.speed > contact.speed) {
                 return;
             }
         }
-        let excuse = self.excuse(behind, ahead, away.abs(), blow.speed);
+        // One that finished before this tick races no more.
+        let is_racing = [behind, ahead].iter().all(|&car| cars.get(car).is_some_and(|now| now.is_racing));
+        let excuse = if is_racing { self.excuse(behind, ahead, away.abs(), blow.speed) } else { Some(Excuse::NotRacing) };
         let (speed, time) = (blow.speed, self.time);
         let contact = Contact { behind, ahead, speed, time, excuse, is_judged: false, last: time };
         match at {
