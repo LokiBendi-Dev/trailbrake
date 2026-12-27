@@ -51,7 +51,7 @@ pub fn load(
         (Some(looks), None) => upload_looks(backend, looks)?,
         (None, None) => return Err(String::from("the images of the world are missing")),
     };
-    let woods = plant(&looks, &track.track, trees, &mut pieces);
+    let woods = plant(&looks, &track, trees, &mut pieces);
     let mut scenery = Vec::new();
     match upload_pieces(backend, devices, frames, pieces, &mut scenery, failing) {
         Ok(Some(vertices)) => {

@@ -252,6 +252,15 @@ What one sees is as for the car, whose pattern is in `main`:
 
 From the names of the corners: rows of vines at Weinberg and Rebstock, a chapel at Kapelle, steep banks at Hohlweg, open meadow at Lichtung, and forest on the ridge. It goes into `content/tracks/rabenkamm.scene`, the file that [TRACK-LOOKS.md](TRACK-LOOKS.md) brings, so laps, lines and recordings stay valid. Until then, the track has the trees, stands and walls that a track file can have, and these look like those of the Falkenbruchring.
 
+**As built in step 6,** after the owner had seen pictures of a trial:
+
+- **Banks** (`[banks]`) raise the ground behind a wall, only in the picture. No car gets there, so the track's file stays as it is, and so does all that depends on it. At Hohlweg they are 7 and 8 m high and steep, with trees on them. At Weinberg and Rebstock they are gentle slopes, since vines on flat land are only a green strip. At Lichtung nothing stands.
+- **Vines** (`[vines]`) stand in straight rows. Their leaves begin right above the ground, and no post stands at the end of a row: from the road one looks up at them, and they looked like small trees. A row ends before its slope gets flat, or it bends over the top and stands as an arch against the sky. The leaves are the oak's, from the sheet of the trees.
+- **The chapel** (`[chapels]`) stands straight ahead at the end of the start straight, on a small hill 19 m behind the wall. It is 1.7 times as large as a small one, so that one sees it from the start.
+- **Nothing stands on the left from Kessel to Weinberg,** which is kept for pits.
+- **The reader refuses** numbers that make no sense, and files that would take forever to build. Tests in `game/src/cameras.rs` look at the shipped files of both tracks: nothing stands before a wall or hides a car from a replay camera. They found that the leg of the gantry over the start hid it on the Rabenkamm, so the cameras now look past that too.
+- **Speed** on an RTX 3080 at 1920x1080 on Medium: the slowest view takes 1.85 ms, and 1.79 ms without the scenery, of at most 2.3. The track's picture takes 0.95 s to make on a busy PC, and 0.57 s without the scenery, of at most 1.5. It has 1.6 million triangles, which take 108 MB, where the Falkenbruchring has 1.0 million and 73 MB.
+
 ## 5. Steps
 
 One branch for each step. Each leaves the game whole, so it can land by itself.

@@ -6,7 +6,7 @@ use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
 use tb_types::{Aids, CarInfo, Finish, Images, LapTimes, Material, Mesh, Phase, Quad, Quality, Shape, Texture};
-use crate::files::NewLooks;
+use crate::files::{NewLooks, NewTrack};
 use scenery::{post_for, ImageFile, Piece, Post, Tree, TreeShape};
 use track::Track;
 use view::{Angle, Ghost, Kind, Other, Picture, Placed, Shot, Viewer, Woods, World};
@@ -472,13 +472,13 @@ pub fn upload_looks(backend: &mut Backend, looks: NewLooks) -> Result<(Looks, us
 
 /// The track's trees. If the graphics card hasn't what they are made of, plain ones join the `pieces` that are still to be
 /// uploaded.
-pub fn plant(looks: &Looks, track: &Track, trees: Vec<Tree>, pieces: &mut Vec<Piece>) -> Woods {
+pub fn plant(looks: &Looks, track: &NewTrack, trees: Vec<Tree>, pieces: &mut Vec<Piece>) -> Woods {
     if !looks.has_sheets {
         scenery::leave_out_sheets(pieces);
     }
     if !looks.has_woods() {
         if !trees.is_empty() {
-            pieces.append(&mut scenery::plain_trees(track, &scenery::Scene::default()));
+            pieces.append(&mut scenery::plain_trees(&track.track, &track.scene));
         }
         return Woods::default();
     }

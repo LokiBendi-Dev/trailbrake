@@ -36,8 +36,8 @@ columns = from, to, side, up
 
 [marshals]
 columns = at, side
-440, -1
-860, -1
+405, -1
+925, -1
 1130, 1
 1440, -1
 1700, 1
@@ -46,7 +46,7 @@ columns = at, side
 2800, -1
 3100, 1
 3480, -1
-3760, -1
+3720, -1
 4010, 1
 4350, -1
 
@@ -60,7 +60,8 @@ columns = at
 2030
 
 [vines]
-# Rows of vines, straight away from the road and turned by so many degrees.
+# Rows of vines, straight away from the road and turned by so many degrees. `offset` is from the centreline to where they
+# begin, and `depth` is how far they go on. On a bank, they end at its top.
 columns = from, to, side, offset, depth, turn
 448, 640, 1, 34, 75, 0  # Weinberg
 440, 590, -1, 23, 55, 0
@@ -69,8 +70,9 @@ columns = from, to, side, offset, depth, turn
 
 [banks]
 # Ground that rises right behind the wall: so high, and over how many m. The road seems to be cut into the hill, or runs
-# below a slope with vines.
+# below a slope with vines. No car gets there, so it is in no height of the track's file.
 columns = from, to, side, height, wide
+230, 420, -1, 6, 24  # Kapelle
 415, 690, 1, 14, 60  # Weinberg
 415, 640, -1, 10, 45
 560, 920, -1, 13, 55  # Rebstock
@@ -79,12 +81,13 @@ columns = from, to, side, height, wide
 3730, 4000, -1, 8, 5.5
 
 [trees]
-# More of them than in rabenkamm.track, with the same columns: on top of the banks.
+# More of them than in rabenkamm.track, with the same columns: on top of the banks at Hohlweg.
 columns = from, to, side, offset, depth, density
 3770, 3880, 1, 23, 26, 0.022
 3750, 3985, -1, 26, 30, 0.022
 
 [chapels]
-# `turn` is where the door looks: 0 is ahead on the start straight, and 180 back to it.
-columns = at, side, offset, turn
-342, -1, 88, 172
+# With three oaks. `turn` is where the door looks: 0 is ahead on the start straight, and 180 back to it. With a `size` of
+# 1, the tower is 17 m high.
+columns = at, side, offset, turn, size
+336, -1, 76, 172, 1.7

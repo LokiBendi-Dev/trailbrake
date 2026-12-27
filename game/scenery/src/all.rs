@@ -52,6 +52,11 @@ pub struct Piece {
 /// About how much of the track is in one piece, in m.
 const CHUNK: f64 = 60.0;
 
+/// Where the gantry over the start line stands.
+fn gate_feet(track: &Track) -> [Vec3; 2] {
+    furniture::gate_feet(&track.parts())
+}
+
 /// The ground below each board beside the track.
 fn board_feet(track: &Track) -> Vec<Vec3> {
     let track = &track.parts();

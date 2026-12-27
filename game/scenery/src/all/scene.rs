@@ -28,7 +28,7 @@ pub(super) struct Spot {
     pub side: usize,
 }
 
-/// A field of vines. Its rows go away from the road, turned by `turn` in degrees.
+/// A field of vines, so far from the centreline. Its rows go away from the road, turned by `turn` in degrees.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Vines {
     pub range: Range,
@@ -48,13 +48,14 @@ pub(super) struct Bank {
     pub wide: f64,
 }
 
-/// `turn` is where its door looks, in degrees from the world's x to its y.
+/// `turn` is where its door looks, in degrees from the world's x to its y. With a `size` of 1, its tower is 17 m high.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Chapel {
     pub at: f64,
     pub side: usize,
     pub offset: f64,
     pub turn: f64,
+    pub size: f64,
 }
 
 /// The default is for a track without such a file: walls of concrete, and nothing else.
@@ -112,7 +113,7 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
             rows(file, "bridges", ["at"]),
             rows(file, "vines", ["from", "to", "side", "offset", "depth", "turn"]),
             rows(file, "banks", ["from", "to", "side", "height", "wide"]),
-            rows(file, "chapels", ["at", "side", "offset", "turn"]),
+            rows(file, "chapels", ["at", "side", "offset", "turn", "size"]),
             rows(file, "trees", ["from", "to", "side", "offset", "depth", "density"]),
         )
     })?;
@@ -121,23 +122,6 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
         check(row.line, row.values[0], 1.0, length)?;
         over.push(row.values[0]);
     }
-    let span = |from: f64, to: f64| Range { from, reach: if to < from { to - from + length } else { to - from } };
-    let vines = few(vines)?.iter().map(|row| {
-        let [from, to, side, offset, depth, turn] = row.values;
-        Vines { range: span(from, to), side: side_of(side), offset, depth, turn }
-    }).collect();
-    let banks = few(banks)?.iter().map(|row| {
-        let [from, to, side, height, wide] = row.values;
-        Bank { range: span(from, to), side: side_of(side), height, wide }
-    }).collect();
-    let chapels = few(chapels)?.iter().map(|row| {
-        let [at, side, offset, turn] = row.values;
-        Chapel { at, side: side_of(side), offset, turn }
-    }).collect();
-    let forests = few(forests)?.iter().map(|row| {
-        let [from, to, side, offset, depth, density] = row.values;
-        Forest { range: span(from, to), side: side_of(side), offset, depth, density }
-    }).collect();
     let line = boards.first().map_or(0, |row| row.line);
     let boards = stretches(&few(boards)?, length, "how high a board begins in m", 0.0, 6.0)?;
     if boards.iter().map(|along| along.range.reach).sum::<f64>() > MOST_BOARDS * length {
@@ -151,16 +135,19 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
         marshals: spots(&few(marshals)?, length)?,
         masts: spots(&few(masts)?, length)?,
         bridges: over,
-        vines,
-        banks,
-        chapels,
-        forests,
+        vines: fields(&few(vines)?, length)?,
+        banks: slopes(&few(banks)?, length)?,
+        chapels: churches(&few(chapels)?, length)?,
+        forests: woods(&few(forests)?, length)?,
     })
 }
 
 /// So that a file doesn't take forever: a section has so many rows at most, and boards go so many times round the lap.
 const MOST_ROWS: usize = 200;
 const MOST_BOARDS: f64 = 3.0;
+/// The same for banks, and for all land from the road to the far ends of the vines, in m^2.
+const MOST_BANKS: f64 = 2.0;
+const MOST_VINES: f64 = 200_000.0;
 
 fn few<const N: usize>(rows: Vec<Row<N>>) -> Result<Vec<Row<N>>, TextError> {
     match rows.get(MOST_ROWS) {
@@ -179,10 +166,73 @@ fn whole(rows: Vec<Row<4>>, what: &str) -> Result<Vec<Row<4>>, TextError> {
     Ok(rows)
 }
 
-/// It may go over the start line.
-fn reach_of(row: &Row<4>, length: f64) -> f64 {
-    let [from, to, _, _] = row.values;
-    if to < from { to - from + length } else { to - from }
+/// From one distance to another. It may go over the start line.
+fn range(line: usize, from: f64, to: f64, side: f64, length: f64) -> Result<Range, TextError> {
+    check(line, from, side, length)?;
+    check(line, to, side, length)?;
+    Ok(Range { from, reach: if to < from { to - from + length } else { to - from } })
+}
+
+fn fields(rows: &[Row<6>], length: f64) -> Result<Vec<Vines>, TextError> {
+    let (mut all, mut land) = (Vec::new(), 0.0);
+    for row in rows {
+        let [from, to, side, offset, depth, turn] = row.values;
+        let range = range(row.line, from, to, side, length)?;
+        // The rows are straight, so a long field in a bend would have some that run along the road.
+        within(row.line, "a field's length along the road in m", range.reach, 5.0, 500.0)?;
+        within(row.line, "a field's offset in m", offset, 5.0, 300.0)?;
+        within(row.line, "a field's depth in m", depth, 5.0, 300.0)?;
+        within(row.line, "how far the rows are turned in degrees", turn, -60.0, 60.0)?;
+        land += range.reach * (offset + depth);
+        if land > MOST_VINES {
+            return wrong(row.line, format!("there are too many vines: from the road to their far ends, all fields may take {MOST_VINES} m^2"));
+        }
+        all.push(Vines { range, side: side_of(side), offset, depth, turn });
+    }
+    Ok(all)
+}
+
+fn slopes(rows: &[Row<5>], length: f64) -> Result<Vec<Bank>, TextError> {
+    let (mut all, mut whole) = (Vec::new(), 0.0);
+    for row in rows {
+        let [from, to, side, height, wide] = row.values;
+        let range = range(row.line, from, to, side, length)?;
+        within(row.line, "a bank's height in m", height, 0.5, 30.0)?;
+        within(row.line, "over how many m a bank rises", wide, 2.0, 100.0)?;
+        whole += range.reach;
+        if whole > MOST_BANKS * length {
+            return wrong(row.line, format!("all banks together may be {MOST_BANKS} laps long at most"));
+        }
+        all.push(Bank { range, side: side_of(side), height, wide });
+    }
+    Ok(all)
+}
+
+fn churches(rows: &[Row<5>], length: f64) -> Result<Vec<Chapel>, TextError> {
+    let mut all = Vec::new();
+    for row in rows {
+        let [at, side, offset, turn, size] = row.values;
+        check(row.line, at, side, length)?;
+        within(row.line, "a chapel's offset in m", offset, 10.0, 500.0)?;
+        within(row.line, "where a chapel's door looks in degrees", turn, -360.0, 360.0)?;
+        within(row.line, "a chapel's size", size, 0.5, 3.0)?;
+        all.push(Chapel { at, side: side_of(side), offset, turn, size });
+    }
+    Ok(all)
+}
+
+/// With the limits that a track's file has.
+fn woods(rows: &[Row<6>], length: f64) -> Result<Vec<Forest>, TextError> {
+    let mut all = Vec::new();
+    for row in rows {
+        let [from, to, side, offset, depth, density] = row.values;
+        let range = range(row.line, from, to, side, length)?;
+        within(row.line, "a forest's offset in m", offset, 2.0, 1000.0)?;
+        within(row.line, "a forest's depth in m", depth, 1.0, 500.0)?;
+        within(row.line, "a forest's density in trees per m^2", density, 0.0, 1.0)?;
+        all.push(Forest { range, side: side_of(side), offset, depth, density });
+    }
+    Ok(all)
 }
 
 fn rows<const N: usize>(file: &mut Reader<'_>, section: &str, columns: [&str; N]) -> Vec<Row<N>> {
@@ -193,12 +243,9 @@ fn stretches(rows: &[Row<4>], length: f64, what: &str, low: f64, high: f64) -> R
     let mut all = Vec::new();
     for row in rows {
         let [from, to, side, value] = row.values;
-        check(row.line, from, side, length)?;
-        check(row.line, to, side, length)?;
-        if !math::is_within(value, low, high) {
-            return wrong(row.line, format!("{what} has to be from {low} to {high}, found {value}"));
-        }
-        all.push(Along { range: Range { from, reach: reach_of(row, length) }, side: side_of(side), value });
+        let range = range(row.line, from, to, side, length)?;
+        within(row.line, what, value, low, high)?;
+        all.push(Along { range, side: side_of(side), value });
     }
     Ok(all)
 }
@@ -221,6 +268,10 @@ fn check(line: usize, distance: f64, side: f64, length: f64) -> Result<(), TextE
         return wrong(line, format!("a side is 1 for left or -1 for right, found {side}"));
     }
     Ok(())
+}
+
+fn within(line: usize, what: &str, value: f64, low: f64, high: f64) -> Result<(), TextError> {
+    if math::is_within(value, low, high) { Ok(()) } else { wrong(line, format!("{what} has to be from {low} to {high}, found {value}")) }
 }
 
 fn wrong<T>(line: usize, message: String) -> Result<T, TextError> {

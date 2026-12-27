@@ -237,29 +237,45 @@ fn hills() -> Vec<View> {
         View { place: at(1420.0, 0.0), speed: 50.0, ..still("descent") },
         View { place: at(2000.0, 0.0), speed: 60.0, ..still("dip") },
         View { place: at(4600.0, 0.0), speed: 60.0, ..still("pits") },
-        View { place: at(110.0, -2.0), speed: 50.0, ..still("t_chapel") },
-        View { place: at(330.0, -3.0), camera: beside(vec3(-14.0, 12.0, 3.0), vec3(60.0, -50.0, 5.0), 50.0), ..still("t_chapel2") },
-        View { place: at(455.0, 0.0), speed: 40.0, ..still("t_weinberg") },
-        View { place: at(520.0, 0.0), camera: beside(vec3(-10.0, -9.0, 4.5), vec3(20.0, 30.0, 0.0), 55.0), ..still("t_vines") },
-        View { place: at(640.0, 0.0), speed: 40.0, ..still("t_rebstock") },
-        View { place: at(3790.0, 0.0), speed: 45.0, ..still("t_hohlweg") },
-        View { place: at(3850.0, 0.0), camera: beside(vec3(-9.0, 5.0, 3.0), vec3(30.0, -8.0, 2.0), 60.0), ..still("t_bank") },
-        View { place: at(1700.0, 0.0), speed: 55.0, ..still("t_lichtung") },
-        from_above("t_air", vec3(260.0, -90.0, 75.0), vec3(430.0, 150.0, 10.0)),
-        from_above("t_close", vec3(300.0, 6.0, 14.0), vec3(368.0, -25.0, 10.0)),
-        View { place: at(560.0, 3.0), camera: beside(vec3(-6.0, 26.0, 3.2), vec3(10.0, 40.0, 4.0), 60.0), ..still("t_rows") },
+        // The chapel at the end of the start straight, and from the first corner.
+        View { place: at(110.0, -2.0), speed: 50.0, ..still("straight") },
+        View { place: at(330.0, -3.0), camera: beside(vec3(-14.0, 12.0, 3.0), vec3(60.0, -50.0, 5.0), 50.0), ..still("chapel") },
+        // Vines on both sides, and close.
+        View { place: at(455.0, 0.0), speed: 40.0, ..still("weinberg") },
+        View { place: at(640.0, 0.0), speed: 40.0, ..still("rebstock") },
+        View { place: at(560.0, 3.0), camera: beside(vec3(-6.0, 26.0, 3.2), vec3(10.0, 40.0, 4.0), 60.0), ..still("vines") },
+        // Between the banks, and over the open meadow.
+        View { place: at(3790.0, 0.0), speed: 45.0, ..still("hohlweg") },
+        View { place: at(1700.0, 0.0), speed: 55.0, ..still("lichtung") },
         from_above("whole", vec3(20.0, -260.0, 700.0), vec3(20.0, 420.0, 0.0)),
         from_above("valley", vec3(-900.0, 1050.0, 170.0), vec3(100.0, 700.0, 0.0)),
     ]
 }
 
+fn is_on_the_rabenkamm(options: &Options) -> bool {
+    options.track.as_ref().is_some_and(|path| path.ends_with("rabenkamm.track"))
+}
+
 /// The views of the options' track.
 pub fn views_of(options: &Options) -> Vec<View> {
     let mut all = views();
-    if options.track.as_ref().is_some_and(|path| path.ends_with("rabenkamm.track")) {
+    if is_on_the_rabenkamm(options) {
         all.extend(hills());
     }
     all
+}
+
+/// Which pictures `--looks` draws of the car with this name, and what their names begin with. Those of the common car are
+/// kept on the first track, and of another track only what it alone has.
+fn pictures_of(options: &Options, stem: &str, common: &str) -> (Vec<View>, String) {
+    if stem != common {
+        (views_of_a_car(), format!("{stem}_"))
+    } else if is_on_the_rabenkamm(options) {
+        let kept = ["straight", "chapel", "weinberg", "rebstock", "hohlweg"];
+        (hills().into_iter().filter(|view| kept.contains(&view.name)).collect(), String::from("rabenkamm_"))
+    } else {
+        (views(), String::new())
+    }
 }
 
 /// Twelve cars from the cameras for whoever watches a race. Only `--measure` draws them.
@@ -296,7 +312,7 @@ pub fn draw_all(
     let mut has_track = false;
     let garage = &options.garage;
     let stem = garage.stem(options.first_car(&Values::standard()));
-    let (views, prefix) = if stem == garage.stem(COMMON) { (views_of(options), String::new()) } else { (views_of_a_car(), format!("{stem}_")) };
+    let (views, prefix) = pictures_of(options, stem, garage.stem(COMMON));
     for view in &views {
         if view.place.is_some() && !has_track {
             stage.show_track()?;

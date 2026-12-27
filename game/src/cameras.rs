@@ -133,6 +133,19 @@ mod tests {
         track::parse_track(include_str!("shipped/falkenbruch.track")).unwrap()
     }
 
+    /// Each shipped track with what stands beside it, and its fixed cameras.
+    fn shipped() -> [(Track, scenery::Scene, &'static str); 2] {
+        let one = |track: &str, scene: &str, cameras: &'static str| {
+            let track = track::parse_track(track).unwrap();
+            let scene = scenery::read_scene(scene, track.info().length).unwrap();
+            (track, scene, cameras)
+        };
+        [
+            one(include_str!("shipped/falkenbruch.track"), include_str!("shipped/falkenbruch.scene"), include_str!("shipped/falkenbruch.cameras")),
+            one(include_str!("shipped/rabenkamm.track"), include_str!("shipped/rabenkamm.scene"), ""),
+        ]
+    }
+
     fn file(rows: &str) -> String {
         format!("[fixed]\ncolumns = {}\n{rows}", COLUMNS.join(", "))
     }
@@ -168,14 +181,18 @@ mod tests {
     }
 
     /// `scenery::sees` knows of hills, walls, trees and boards. This looks at all that is really drawn beside the track,
-    /// and finds what somebody puts into `falkenbruch.scene` in front of a camera. One may lose the car behind a post, but
+    /// and finds what somebody puts into a `.scene` in front of a camera. One may lose the car behind a post, but
     /// not at two places in a row, which are 5 m apart.
     #[test]
-    fn nothing_beside_the_falkenbruchring_hides_the_car_from_a_camera() {
-        let track = track();
+    fn nothing_beside_a_track_hides_the_car_from_a_camera() {
+        for (track, scene, cameras) in shipped() {
+            check_cameras(&track, &scene, cameras);
+        }
+    }
+
+    fn check_cameras(track: &Track, scene: &scenery::Scene, cameras: &str) {
         let length = track.info().length;
-        let scene = scenery::read_scene(include_str!("shipped/falkenbruch.scene"), length).unwrap();
-        let mut things = scenery::pieces(&track, &scene);
+        let mut things = scenery::pieces(track, scene);
         // The ground throws no shadow, and nets and people aren't in the way of anything.
         things.retain(|piece| piece.casts);
         let is_hidden = |eye: Vec3, car: Vec3| {
@@ -191,12 +208,13 @@ mod tests {
                     })
             })
         };
-        let posts = scenery::posts(&track);
+        let posts = scenery::posts(track);
         let mut stretches: Vec<(Vec3, f64, f64)> = Vec::new();
         for (i, post) in posts.iter().enumerate() {
             stretches.push((post.eye, post.from, posts.get(i + 1).map_or(length, |next| next.from)));
         }
-        for camera in parse(&track, include_str!("shipped/falkenbruch.cameras")).0 {
+        // An empty file isn't one of cameras.
+        for camera in if cameras.is_empty() { Vec::new() } else { parse(track, cameras).0 } {
             stretches.push((camera.eye, camera.from, if camera.to < camera.from { camera.to + length } else { camera.to }));
         }
         assert!(stretches.len() > 25);
@@ -213,14 +231,18 @@ mod tests {
         }
     }
 
-    /// A car can touch only what the track's file knows of. So nothing of `falkenbruch.scene` stands before a wall and lower
-    /// than cars are.
+    /// A car can touch only what the track's file knows of. So nothing of a `.scene` stands before a wall and lower than cars
+    /// are.
     #[test]
-    fn nothing_beside_the_falkenbruchring_stands_before_a_wall() {
-        let track = track();
-        let scene = scenery::read_scene(include_str!("shipped/falkenbruch.scene"), track.info().length).unwrap();
-        let plain = scenery::pieces(&track, &scenery::Scene::default());
-        let mut found = scenery::pieces(&track, &scene);
+    fn nothing_beside_a_track_stands_before_a_wall() {
+        for (track, scene, _) in shipped() {
+            check_walls(&track, &scene);
+        }
+    }
+
+    fn check_walls(track: &Track, scene: &scenery::Scene) {
+        let plain = scenery::pieces(track, &scenery::Scene::default());
+        let mut found = scenery::pieces(track, scene);
         // The ground, the start and the boards before corners are the same in both.
         found.retain(|piece| !plain.iter().any(|other| other.origin == piece.origin && other.radius == piece.radius));
         let mut seen = 0;
@@ -229,7 +251,8 @@ mod tests {
             for vertex in &piece.shape.vertices {
                 let [x, y, z] = vertex.position;
                 let point = piece.origin + vec3(x as f64, y as f64, z as f64);
-                if point.z - track.ground(point, &mut near).point.z > 1.9 {
+                // Where a bank ends, its edge is below the ground.
+                if !math::is_within(point.z - track.ground(point, &mut near).point.z, -0.1, 1.9) {
                     continue;
                 }
                 let Some(place) = track.place(point, &mut near) else { continue };

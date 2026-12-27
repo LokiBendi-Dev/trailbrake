@@ -14,7 +14,7 @@ const MOST: f64 = 7000.0;
 /// Trees of one square of this size in m are one mesh.
 const SQUARE: f64 = 75.0;
 /// From a wall's face to the trunk behind it, in m. The crowns begin above most walls, so they may hang over them.
-const WALL_GAP: f64 = 4.0;
+pub(super) const WALL_GAP: f64 = 4.0;
 /// And to a bush or a fern, of which the largest is 2.8 m wide to each side.
 const LOW_GAP: f64 = 3.0;
 
