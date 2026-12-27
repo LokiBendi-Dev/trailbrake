@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import check
 import draw
 from circuit import WALL_STEP, Circuit, nearest_corner
-from geometry import LayoutError
+from geometry import LEFT, RIGHT, LayoutError
 from lap import CLEARANCE, KMH, Car, Lap, racing_line, read_car
 
 TOP = Path(__file__).resolve().parents[2]
@@ -134,6 +134,9 @@ def file_text(circuit):
     add("sector_starts = " + ", ".join(number(s, 1) for s in circuit.sectors))
     add("# The car begins this far before the line.")
     add(f"start = {number(layout.START, 1)}")
+    if getattr(layout, "POLE", LEFT) == RIGHT:
+        add("# The first car of a race stands on the outside of the first corner.")
+        add("pole = right")
     add("")
     add("[centreline]")
     add(f"# {len(circuit.stations)} points, {spacing:.4f} m apart all the way, and {circuit.length:.3f} m once round. In {slow.name}, with a radius of {slow.radius:g} m,")
