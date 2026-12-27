@@ -745,15 +745,20 @@ It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it p
 
 **It works from the first lap on, and in clean driving it hasn't been wrong there.** `races clean` asks the judge itself about every stretch that somebody drove without leaving the road, as if they had been off it.
 
-**Preliminary, with few races, until the opponents' repair is final.** Stretches of 100, 200, 400 and 800 m:
+**The numbers, with the opponents as they are since their repair.** Races of 12, 16 for each row and 8 for the one with touring cars among roadsters. Stretches of 100, 200, 400 and 800 m:
 
-| Cars, races of 12 | First lap, wrong | Greatest gain | Later laps, wrong | Greatest gain |
+| Cars | First lap, wrong | Greatest gain | Later laps, wrong | Greatest gain |
 |---|---|---|---|---|
-| Roadster, 8 races | 0 of 41,617 | 0.28 s | 92 of 78,810 | 0.48 s |
-| GT3 car, 4 races | 0 of 20,778 | −0.00 s | 239 of 39,068 | 0.56 s |
-| Touring car on the GT3 car's line, 4 races | 0 of 20,880 | 0.15 s | 326 of 38,916 | 1.39 s |
-| People in touring cars, among roadsters, 4 races | 0 of 20,880 | 0.11 s | 142 of 37,893 | 0.90 s |
-| Rabenkamm, roadster on a calculated line, 4 races | 0 of 22,847 | −0.00 s | 132 of 42,780 | 0.68 s |
+| Falkenbruchring, roadster | 0 of 83,273 | 0.34 s | 168 of 157,424 | 1.15 s |
+| GT3 car | 0 of 82,931 | 0.25 s | 640 of 156,817 | 1.82 s |
+| Touring car on the GT3 car's line | 0 of 83,215 | 0.30 s | 616 of 156,494 | 1.67 s |
+| Three people in touring cars among roadsters, all cars | 0 of 41,550 | 0.23 s | 211 of 69,500 | 0.75 s |
+| Only those three people | 0 of 10,436 | | 170 of 19,878 | |
+| Rabenkamm, roadster | 0 of 91,434 | 0.11 s | 69 of 173,737 | 0.74 s |
+| GT3 car | 0 of 91,124 | 0.19 s | 450 of 171,420 | 1.39 s |
+| Touring car | 0 of 91,386 | 0.09 s | 721 of 171,284 | 2.38 s |
+
+So in the first lap none of 564,913 was wrong, and at least 0.5 s are free there. The Rabenkamm was driven on the practised lines that come with the races there.
 
 - **A race never sees a car without its setup.** Neither does a recording: both have only the car as it is driven. So two cars are of one kind if they differ at most in the eight values of a setup, and the opponents' car stands for its kind as it comes with the game. Only a kind that no opponent drives, today the touring car among roadsters, has the reference of the first such car with its setup. From its own setup, the touring car can get 1.1 s a lap quicker. Between the extremes of all setups lie 1.7 s with that car, 4.0 with the GT3 car and 4.4 with the roadster. **That is fine for a message, and has to be settled before 6a,** since it can change a ruling. The simplest way: the recording and the race keep the car's file and the setup apart, or a reference is made for each car with its own setup.
 - **A cut in the first lap gets its message.** In `races judge`, somebody drives straight on over a meadow where the road goes round. At the speed that should gain 2 s against the reference, the judge says 2.0 s. At the speed that should gain nothing, it says 0.0 s, and there is no ruling. The first one also wins a place, and is listed for it.
@@ -762,16 +767,17 @@ It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it p
 - **"No penalty" comes in the first lap now.** The owner would have seen it in place of a line that only goes away.
 - **Today's rule for later laps is wrong more often than the table above says,** over long stretches and when somebody quick was held up before, or drives among weak opponents. **No player sees any of it who stays on the road:** the judge compares only somebody who had all wheels off it, and in the trial every clean stretch is judged as if they had been. Whoever really goes off could read "You gained 0.4 s off the road" in place of "No penalty", but only if they were quicker over the whole stretch than all clean laps so far.
 
-**Proposal for 6a: in later laps a car has to be 0.3 s quicker than both,** the least clean times and the reference. The same clean stretches of later laps, where the car has a clean lap, in 48 races with the three cars on the Falkenbruchring:
+**Proposal for 6a: in later laps a car has to be quicker than both,** the least clean times and the reference, by 0.3 s and at least 2% of the time. The same clean stretches of later laps, where the car has a clean lap, in 96 races with the three cars on both tracks:
 
-| Later laps, compared with | Wrong of 412,650 | Greatest gain | Of 1 s it finds, over 200 m | Of 2 s |
-|---|---|---|---|---|
-| The least clean times, 0.3 s free, as today | 1,428 | 1.82 s | 85 to 88% | 99 to 100% |
-| The same, with at least 5% free | 270 | 1.82 s | 84 to 88% | 99% |
-| The reference, 0.5 s and 5% free | 0 | 0.34 s | 59 to 62% | 91 to 92% |
-| **Whichever of the two is quicker, 0.3 s free** | **0** | **0.13 s** | **68 to 71%** | **94 to 95%** |
+| Later laps, compared with | Wrong of 871,141 | Greatest gain | Of 1 s it finds, over 200 m | Of 2 s, over 200 m | Of 2 s, over 800 m |
+|---|---|---|---|---|---|
+| The least clean times, 0.3 s free, as today | 2,671 | 2.38 s | 85 to 90% | 99 to 100% | 71 to 81% |
+| The same, with at least 5% free | 628 | 2.38 s | 84 to 89% | 99 to 100% | 48 to 63% |
+| The reference, 0.5 s and 5% free | 0 | 0.35 s | 52 to 62% | 89 to 95% | 19 to 34% |
+| Whichever of the two is quicker, 0.3 s free | 8 | 0.33 s | 63 to 71% | 92 to 97% | 37 to 48% |
+| **The same, with at least 2% free** | **0** | **0.33 s** | **63 to 71%** | **92 to 97%** | **35 to 47%** |
 
-So the reference is the safer measure in later laps too, but alone it finds less. Both together were never wrong, and find more than the reference alone. Over 800 m they find 44 to 48% of the gains of 2 s, where today's rule finds 71 to 78%. For a message, today's rule can stay.
+So the reference is the safer measure in later laps too, but alone it finds less. The 8 wrong ones are all of the roadster on the Rabenkamm, over 800 m. The 2% were chosen after seeing them, so 6a has to try them on races of other seeds. For a message, today's rule can stay.
 
 ### Decided
 
