@@ -4,7 +4,7 @@
 use driver::{Course, Driver, Hands, Limits, Plan, Style};
 use math::clamp;
 use race::{Fate, Order};
-use racecraft::Contest;
+use racecraft::{Circuit, Contest};
 use tb_types::{Aids, DT};
 
 use crate::whole::{course_of, Ring};
@@ -32,24 +32,29 @@ pub struct Skill {
     course: Course,
     limits: Limits,
     plan: Plan,
-    /// Of the grip, on any way that it takes.
-    grip: f64,
+    /// Whose practised grip it counts on, on any way that it takes. Without one, on the calculated grip.
+    practised: Option<Circuit>,
 }
-
-/// Practice finds more grip than there is by calculation, 1.12 as the middle, and it leaves a little.
-const PRACTISED: f64 = 1.09;
 
 impl Skill {
     pub fn new(ring: &Ring) -> Skill {
         let (course, limits) = (course_of(ring.circuit.track()), Limits::of(&ring.car()));
         let plan = Plan::new(&course, &limits, &Style { margin: LINE_MARGIN, ..Style::FAST });
-        Skill { course, limits, plan, grip: 1.0 }
+        Skill { course, limits, plan, practised: None }
     }
 
-    /// On the opponents' own line and at their pace. The calculated one is some 3 s a lap slower.
+    /// On the opponents' own line and at their pace. The calculated one is some 3 s a lap slower, and the practised one
+    /// with the same grip everywhere 0.5 s.
     pub fn practised(ring: &Ring) -> Skill {
         let (course, limits) = (course_of(ring.circuit.track()), Limits::of(&ring.car()));
-        Skill { plan: ring.circuit.plan_beside(1.0, &[]), course, limits, grip: PRACTISED }
+        Skill { plan: ring.circuit.plan_beside(1.0, &[]), course, limits, practised: Some(ring.circuit.clone()) }
+    }
+
+    /// The speeds on a way.
+    fn along(&self, offsets: &[f64]) -> Plan {
+        let Some(circuit) = &self.practised else { return Plan::along(&self.course, &self.limits, offsets, 1.0) };
+        let beside: Vec<f64> = offsets.iter().zip(&self.plan.marks).map(|(offset, mark)| offset - mark.offset).collect();
+        circuit.plan_beside(1.0, &beside)
     }
 
     fn station(&self, distance: f64) -> usize {
@@ -158,7 +163,7 @@ impl<'a> Attacker<'a> {
             let way = k as f64 * skill.course.length / count as f64;
             self.offsets[i] = math::blend(offset, self.offsets[i], eased((way - 30.0) / 150.0));
         }
-        self.plan = Plan::along(&skill.course, &skill.limits, &self.offsets, skill.grip);
+        self.plan = skill.along(&self.offsets);
     }
 
     /// Goes on as before, or back to its line, or past one of the next cars on one side.
@@ -178,7 +183,7 @@ impl<'a> Attacker<'a> {
         let mut best = self.judge(distance, own, others, &self.offsets, &self.plan) + 2.0;
         for aim in aims {
             let offsets = self.way(distance, own.speed, aim);
-            let plan = Plan::along(&skill.course, &skill.limits, &offsets, skill.grip);
+            let plan = skill.along(&offsets);
             let score = self.judge(distance, own, others, &offsets, &plan);
             if score > best {
                 (best, self.offsets, self.plan) = (score, offsets, plan);

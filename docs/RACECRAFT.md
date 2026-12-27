@@ -1,6 +1,6 @@
 # Racecraft: opponents that fight
 
-Status: a plan of 2026-12-27. The owner made the decisions in section 9 on the same day. Nobody else has reviewed it. Step 1 has begun. The opponents as they are today are described in [M4-OPPONENTS.md](M4-OPPONENTS.md).
+Status: a plan of 2026-12-27. The owner made the decisions in section 9 on the same day. Nobody else has reviewed it. Step 1 is built, and changed nothing about how the opponents drive. The opponents as they are today are described in [M4-OPPONENTS.md](M4-OPPONENTS.md).
 
 ## Overview
 
@@ -42,6 +42,29 @@ Two cars, 2 laps, and an opponent of strength 100 that starts behind. The person
 - **No check sees any of this.** `races chase` asks whether a quicker opponent passes a slower *opponent*. There both tell each other what they are about to do. Nothing races one against one with a person.
 
 These are few tries with simple programs as people. They are enough to find causes, but not to judge a repair. That is what step 1 is for.
+
+### What the yardstick says
+
+`races duel` of 2026-12-27, for the drivers as they are before step 2: 192 starts for each car, 90 s each. The first number is the GT3's, the second the roadster's. "Near" is the share of the time within 1 s of the other car.
+
+| The other car | Slower alone, a lap | The opponent gets past | Near | Brakes for nothing, a minute | Changes of way, a minute | There and back, a minute |
+|---|---|---|---|---|---|---|
+| A person at 90% | 2.8 / 3.3 s | **0 / 0 of 12** | 12 / 16% | 2.3 / 2.6 | 21 / 22 | 3.7 / 6.2 |
+| At 93% | 1.8 / 2.2 s | **0 / 0 of 12** | 11 / 14% | 2.1 / 2.2 | 18 / 20 | 3.0 / 5.9 |
+| At 96% | 1.0 / 1.1 s | **0 / 0 of 12** | 11 / 12% | 1.8 / 1.4 | 17 / 16 | 3.2 / 4.7 |
+| At 98% | 0.4 / 0.5 s | **0 / 0 of 12** | 10 / 11% | 1.6 / 1.3 | 15 / 14 | 2.8 / 3.9 |
+| Covers the inside, 90% | 2.8 / 3.3 s | 2 / 1 of 12 | 16 / 21% | 2.8 / 3.3 | 22 / 22 | 4.5 / 5.8 |
+| Covers the inside, 96% | 1.0 / 1.1 s | 1 / 1 of 12 | 15 / 14% | 2.2 / 2.2 | 17 / 16 | 3.2 / 4.2 |
+| Another opponent, 90% | 2.8 / 3.3 s | 6 / 10 of 12 | 91 / 78% | 2.2 / 2.4 | 12 / 15 | 3.8 / 4.6 |
+| Another opponent, 96% | 1.0 / 1.1 s | 3 / 2 of 12 | 92 / 97% | 1.5 / 1.6 | 9 / 6 | 3.2 / 1.5 |
+
+- **Behind a person the opponent loses 3 to 6 s a lap against driving alone,** even behind one who is only 0.5 s slower. It stays near other opponents, since those tell it what they will do.
+- **Nothing here had a contact above 1 m/s.** So there is room to be braver.
+- **A person who leaves room and one who looks at nobody give the same numbers today,** to the last digit, since the opponent never gets beside either. They will differ once it does.
+- **An attacker from behind** passes in 14 / 11 of 48 starts, and the place is won back 0 / 4 times. The GT3 ends 50 to 180 m behind after some of these passes. Blows above 1 m/s: 3 / 8, the hardest 2.8 / 7.4 m/s, mostly by the attacker from behind.
+- **This attacker is too tame to judge defending.** Alone it is up to 0.2 / 0.5 s a lap slower than the opponent when it keeps planning new ways. It presses for the first bends, then loses touch, and is near for only 2 to 4% of the time. It has to follow closer before step 6.
+
+**It notices changes.** Opponents who don't brake for a car ahead were planted: behind covering drivers, blows above 1 m/s went from 0 to 3 of 24, up to 6.6 m/s. With cause 1 below mended, the GT3 was near a person for 40 to 87% of the time instead of 10 to 12%, and still never got past.
 
 ### Two real races
 
@@ -233,7 +256,7 @@ Each step is a branch of its own, ends with `tools/check_races` for both cars, w
 | **4. Right of way** | One definition, the room that is due, lane and throttle beside somebody, careless people | Two cars side by side into each of the four bends: no contact above 1 m/s in 48 of 50, and no lift by whoever has the right |
 | **5. The ways, and keeping to them** | The table above, the moment to call it off, decisions over several ticks | Past a person at 90% within 3 laps and still ahead 300 m later, in 45 of 50 starts. That is what the limit asks between opponents today, for a car that is 3% quicker. |
 | **Second test version** | "They attack" | The owner has tried it |
-| **6. Defending and passing back** | The rival's answer, one move, looking back farther | Against an attacker of equal pace, ahead at the end in half of the duels, for at most 1 s a lap |
+| **6. Defending and passing back** | The rival's answer, one move, looking back farther | Against an attacker of equal pace, ahead at the end in half of the duels, for at most 1 s a lap. **That says nothing yet:** against the tame attacker of step 1 it holds already, in 34 and 41 of 48. A sharper attacker and a new goal come first. |
 | **7. Character, and fine tuning** | Bravery, mistakes under pressure. A program that tries out the ten or so numbers of the score over thousands of duels, and proves the result with seeds that it never saw. | No two opponents alike, and all limits hold on the fresh seeds |
 | **Third test version** | A race of 12, from the back, the middle and the front | The owner accepts it |
 
@@ -254,7 +277,7 @@ Each step is a branch of its own, ends with `tools/check_races` for both cars, w
 
 **Counted:** passes, and those still ahead 300 m later. Places won back within two bends. The fastest person who is still passed. Time lost against driving alone. Contacts, by speed and by who had the right. Braking for nothing. Lifting beside somebody. Changes of way, and those there and back within 3 s.
 
-**Time:** one second of computing drives about 26 s of a duel, measured on the busy PC. So a start with 45 s of driving takes less than 2 s, and 200 of them some 20 s on all 24 threads of a free PC.
+**Time:** 192 duels take 62 s on the 6 cores of the owner's Windows PC, for one car. `races duel KIND` drives only one kind of driver, and `races duel few` 8 duels in some seconds.
 
 - **Nothing in `ci.sh` yet.** A short run would find nothing there today: following with no distance and hardly any brakes was planted, and 8 duels didn't notice, since the cars are seldom close enough. `races rude` finds that. A limit comes with step 2, when they do get close.
 - **In `tools/check_races`:** 200 starts for each car, as a new limit.
