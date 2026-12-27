@@ -80,6 +80,9 @@ pub struct ChassisParams {
     pub steering_arm: f64,
     /// The share of the rack's force that reaches the driver's hands: 1 without power steering. It moves no car.
     pub steering_feel: f64,
+    /// How far outside its steering axis a driveshaft pushes a front wheel, in m. With driven front wheels, the one that
+    /// pushes harder then pulls at the rack. At 0 nothing does. It moves no car either.
+    pub steering_offset: f64,
     /// Force coefficients in N/(m/s)^2. Lift ones push down at the axles. `side_drag` is the drag of the
     /// car's flank, and gives the side force at small angles too.
     pub drag: f64,

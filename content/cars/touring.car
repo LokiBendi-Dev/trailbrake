@@ -47,8 +47,13 @@ roof_position = -0.35
 roof_width = 1.15
 
 [power_steering]
-# The share of the rack's force that the driver feels. Source: electric help. The value is an estimate.
-feel = 0.35
+# The share of the rack's force that the driver feels. Source: electric help. The value is an estimate. With 0.35 and the
+# pull below, one rim of the 60 in `wheel_lab` swings by itself, and with 0.32 none does.
+feel = 0.30
+# How far outside its steering axis a front wheel is pushed, in m, so that it pulls at the rim under power. Estimate: 0.04 m
+# in such a car, and half of it to start with. Hand: 962 N m from the differential, by the wheel's 0.325 m, are 3.0 kN, and
+# those times this offset and by the steering arm are the rack's force.
+offset = 0.02
 
 [front_axle]
 # Hand: the front wheels carry (1145 * 1.679 / 2.70 + 84) * 9.81 = 7809 N, which is 3904 N each and 61% of the car (source: at

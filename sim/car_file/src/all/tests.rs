@@ -322,6 +322,9 @@ fn a_car_may_have_power_steering() {
     let with = |feel: &str| read_car(&format!("{VALID}\n[power_steering]\nfeel = {feel}\n"));
     assert!(with("0.4").unwrap().chassis.steering_feel == 0.4);
     assert!(with("1.5").is_err() && with("light").is_err());
+    assert!(with("0.4").unwrap().chassis.steering_offset == 0.0);
+    assert!(with("0.4\noffset = 0.02").unwrap().chassis.steering_offset == 0.02);
+    assert!(with("0.4\noffset = 0.5").is_err());
 }
 
 #[test]

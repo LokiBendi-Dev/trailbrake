@@ -116,6 +116,7 @@ fn chassis(file: &mut Reader<'_>) -> ChassisParams {
         steering_arm: file.number(section, "steering_arm"),
         // In a section of its own, since best laps and practised lines don't depend on it.
         steering_feel: file.number_or("power_steering", "feel", 1.0, 0.0, 1.0),
+        steering_offset: file.number_or("power_steering", "offset", 0.0, 0.0, 0.1),
         drag: file.number(section, "drag"),
         side_drag: file.number(section, "side_drag"),
         drag_height: file.number(section, "drag_height"),
