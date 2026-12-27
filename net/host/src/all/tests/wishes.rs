@@ -22,45 +22,69 @@ fn drive_off(net: &mut Net) {
 }
 
 /// The server has given up on the player, but the game may not know. It is back with the next packet.
+fn is_heard_again_after(time: u64, is_mute: bool) {
+    let mut net = racing(Settings { practice_minutes: 1, race_laps: 9, ..settings() }, &["Anna", "Berta"]);
+    drive_off(&mut net);
+    (net.seats[1].is_mute, net.seats[1].is_frozen) = (is_mute, !is_mute);
+    net.run(time);
+    assert!(net.stage(1) == Some(Stage::Away), "{time}");
+    (net.seats[1].is_mute, net.seats[1].is_frozen) = (false, false);
+    net.run_until(1500, |net| net.stage(1) == Some(Stage::Present) && net.drives(1));
+    net.run(70 * SECOND);
+    assert!(net.stage(1) == Some(Stage::Present) && net.drives(1) && net.went(1) > 0.01, "{time}");
+    assert!(!net.has_note(|note| matches!(note, Note::Left { .. })));
+}
+
 #[test]
 fn who_is_heard_again_is_present() {
-    for (time, is_mute) in [(5100, false), (5500, false), (9000, false), (6000, true)] {
-        let mut net = racing(Settings { practice_minutes: 1, race_laps: 9, ..settings() }, &["Anna", "Berta"]);
-        drive_off(&mut net);
-        (net.seats[1].is_mute, net.seats[1].is_frozen) = (is_mute, !is_mute);
-        net.run(time);
-        assert!(net.stage(1) == Some(Stage::Away), "{time}");
-        (net.seats[1].is_mute, net.seats[1].is_frozen) = (false, false);
-        net.run_until(1500, |net| net.stage(1) == Some(Stage::Present) && net.drives(1));
-        net.run(70 * SECOND);
-        assert!(net.stage(1) == Some(Stage::Present) && net.drives(1) && net.went(1) > 0.01, "{time}");
-        assert!(!net.has_note(|note| matches!(note, Note::Left { .. })));
-    }
+    is_heard_again_after(5100, false);
+}
+
+#[test]
+fn who_is_heard_again_a_little_later_is_present() {
+    is_heard_again_after(5500, false);
+}
+
+#[test]
+fn who_is_heard_again_after_long_is_present() {
+    is_heard_again_after(9000, false);
+}
+
+#[test]
+fn who_was_mute_is_present_again() {
+    is_heard_again_after(6000, true);
 }
 
 /// Whether the connection ends or the player leaves: whoever has finished has finished.
-#[test]
-fn the_winner_may_go_before_the_results() {
-    for says_so in [false, true] {
-        let mut net = racing(Settings { practice_minutes: 1, race_laps: 1, ..settings() }, &["Anna", "Berta"]);
-        net.seats[1].hands.speed = 8.0;
-        let has_finished = |net: &Net| net.player(0).is_some_and(|player| matches!(player.fate, Fate::Finished { .. }));
-        net.run_until(200 * SECOND, has_finished);
-        if says_so {
-            net.seats[0].guest.leave();
-        } else {
-            (net.seats[0].is_cut, net.seats[0].is_frozen) = (true, true);
-        }
-        net.run_until(100 * SECOND, |net| net.host.phase() == Phase::Results);
-        let has_won = |note: &Note| match note {
-            Note::Result { position: 1, name, laps: 1, ticks: Some(_) } => name == "Anna",
-            _ => false,
-        };
-        assert!(net.has_note(has_won), "{says_so}");
-        assert!(net.has_note(|note| matches!(note, Note::Result { position: 2, name, .. } if name == "Berta")));
-        let board = net.host.board();
-        assert!(board.players.iter().any(|entry| matches!(entry.fate, Fate::Finished { .. })) != says_so);
+fn the_winner_goes_before_the_results(says_so: bool) {
+    let mut net = racing(Settings { practice_minutes: 1, race_laps: 1, ..settings() }, &["Anna", "Berta"]);
+    net.seats[1].hands.speed = 8.0;
+    let has_finished = |net: &Net| net.player(0).is_some_and(|player| matches!(player.fate, Fate::Finished { .. }));
+    net.run_until(200 * SECOND, has_finished);
+    if says_so {
+        net.seats[0].guest.leave();
+    } else {
+        (net.seats[0].is_cut, net.seats[0].is_frozen) = (true, true);
     }
+    net.run_until(100 * SECOND, |net| net.host.phase() == Phase::Results);
+    let has_won = |note: &Note| match note {
+        Note::Result { position: 1, name, laps: 1, ticks: Some(_) } => name == "Anna",
+        _ => false,
+    };
+    assert!(net.has_note(has_won), "{says_so}");
+    assert!(net.has_note(|note| matches!(note, Note::Result { position: 2, name, .. } if name == "Berta")));
+    let board = net.host.board();
+    assert!(board.players.iter().any(|entry| matches!(entry.fate, Fate::Finished { .. })) != says_so);
+}
+
+#[test]
+fn the_winner_may_be_cut_off_before_the_results() {
+    the_winner_goes_before_the_results(false);
+}
+
+#[test]
+fn the_winner_may_leave_before_the_results() {
+    the_winner_goes_before_the_results(true);
 }
 
 /// The second one is wanted before the first has been confirmed, and it is the one that counts.
