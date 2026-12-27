@@ -159,6 +159,7 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 | They come back later, or the server was started again | Given anew, by their wish |
 | A broadcast's viewer | Has no car and no wish, and sees the list |
 | Before the first list has arrived | By number, as offline |
+| The computer's cars, until the first list of a race has arrived | By number too. That is a few hundredths of a second as the grid appears, or longer if packets get lost. |
 | A place is taken again at once | The new car can have the old livery until the next list arrives. Name and setup have the same delay today. |
 
 - **Only equal versions play together,** so there is no old format to care for. Two builds without a version both call themselves "development". Whoever tests this step uses `tools/install-test` on both sides, which gives them one.

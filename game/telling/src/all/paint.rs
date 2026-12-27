@@ -132,10 +132,10 @@ impl Paints {
         SCHEMES[self.index(number)].main
     }
 
-    /// The name of a car's livery, as in the settings, or of the player's.
-    pub fn name(&self, number: Option<usize>) -> &'static str {
+    /// That of the car in the picture, with its name as in the settings. It is the player's if no number is given.
+    pub fn shown(&self, number: Option<usize>) -> (Livery, &'static str) {
         let at = number.map_or(self.own(), |number| self.index(number));
-        settings::LIVERIES.get(at).copied().unwrap_or("unknown")
+        (livery_of(&SCHEMES[at]), settings::LIVERIES.get(at).copied().unwrap_or("unknown"))
     }
 
     /// The player's: the one that they chose, or what the server gave them. It is also for a ghost and a kept lap.
@@ -189,8 +189,8 @@ mod tests {
         let entry = |place: u8, livery: u8| wire::Entry { livery, ..crate::all::online::tests::entry(place, wire::Stage::Present, None) };
         let board = Board { players: vec![entry(0, 5), entry(2, 0), entry(3, 255)], ..crate::all::online::tests::board(wire::Phase::Race, None) };
         let paints = Paints::online(Some(2), 5, Some(&board));
-        assert!(paints.colour(0) == SCHEMES[5].main && paints.name(Some(0)) == "Yellow" && paints.colour(3) == SCHEMES[12].main);
-        assert!(paints.livery(2) == livery_of(&SCHEMES[0]) && paints.players() == paints.livery(2) && paints.name(None) == "Orange");
+        assert!(paints.colour(0) == SCHEMES[5].main && paints.shown(Some(0)).1 == "Yellow" && paints.colour(3) == SCHEMES[12].main);
+        assert!(paints.livery(2) == livery_of(&SCHEMES[0]) && paints.players() == paints.livery(2) && paints.shown(None) == (paints.players(), "Orange"));
         assert!(Paints::online(Some(2), 5, None) == Paints::new(Some(2), 5));
         assert!(Paints::online(None, 5, Some(&board)).players() == livery_of(&SCHEMES[5]));
     }

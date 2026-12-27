@@ -79,8 +79,9 @@ pub struct Painter {
     pub has_mirror: bool,
     /// The gauges are on the screen also while the car's own display is in the picture.
     pub has_gauges: bool,
-    /// What the last picture had, for the report: the livery's name, and whether the gauges were on the screen.
-    pub shown: (&'static str, bool),
+    /// What the last picture had, for the report: the car's livery, the player's own, and whether the gauges were on the
+    /// screen.
+    pub shown: (&'static str, &'static str, bool),
     /// The livery of the last kept lap or drive in the picture.
     pub watched: Option<&'static str>,
     /// That the graphics card draws with.
@@ -131,7 +132,7 @@ impl Painter {
             has_radar: true,
             has_mirror: true,
             has_gauges: true,
-            shown: ("none", true),
+            shown: ("none", "none", true),
             watched: None,
             quality: Quality::Medium,
             captions: Captions::new(letters),
@@ -309,7 +310,8 @@ impl Painter {
         };
         look.viewer.set_others(seen.others.iter().map(other));
         look.viewer.set_rim(seen.rim);
-        look.viewer.set_livery(seen.followed.map_or(seen.paints.players(), |number| seen.paints.livery(number)));
+        let (paint, livery) = seen.paints.shown(seen.followed);
+        look.viewer.set_livery(paint);
         // A lap's last tick is already at the beginning of the next one.
         let post = previous.place.filter(|_| look.is_beside).and_then(|place| post_for(&self.posts, place.distance));
         let beside = post.map(|post| Shot::Beside { eye: post.eye, other: None });
@@ -334,8 +336,7 @@ impl Painter {
         let has_dash = look.viewer.has_display();
         let has_gauges = self.has_gauges || !has_dash;
         look.hud.set_gauges(has_gauges);
-        let livery = seen.paints.name(seen.followed);
-        self.shown = (livery, has_gauges);
+        self.shown = (livery, seen.paints.shown(None).1, has_gauges);
         if is_guest {
             self.watched = Some(livery);
         }
