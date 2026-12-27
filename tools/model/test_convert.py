@@ -114,6 +114,9 @@ class Contract(unittest.TestCase):
             for part in ("body", "cabin"):
                 car.boxes[part] = [("alloy" if own[0] == zone else own[0], *own[1:]) for own in car.boxes[part]]
             self.refused(f"nothing has paint of the zone `{zone}`", car.file())
+        car = Car()
+        car.boxes["cabin"] = [("paint roof", (0, 0.1), (0, 0.1), (0.2, 0.3))]
+        self.refused("`cabin` is nothing but paint", car.file())
 
     def test_the_display(self):
         for name in ("display", "display_corner"):
@@ -122,6 +125,8 @@ class Contract(unittest.TestCase):
             self.refused("only one of the nodes", car.file())
         for name, why, change in (
             ("display", "aren't at right angles", {"translation": None, "rotation": None, "matrix": [-1, 0, 0, 0, 0.1, 1, 0, 0, 0, 0, -1, 0, 0.33, 0.30, 0.45, 1]}),
+            # So little that the axes nearly pass.
+            ("display", "edges aren't at right angles", {"translation": None, "rotation": None, "matrix": [-1, 0, 0, 0, 0.002, 1, 0, 0, 0, 0, -1, 0, 0.33, 0.30, 0.45, 1]}),
             ("display", "looks away from the driver", {"rotation": [0, 0, 0, 1]}),
             ("display_corner", "isn't in its plane", {"translation": [0.24, 0.35, 0.451]}),
             ("display_corner", "has no size", {"translation": [0.33, 0.35, 0.45]}),

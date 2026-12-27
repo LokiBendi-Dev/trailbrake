@@ -7,7 +7,7 @@ from .surface import Mesh, divided, joined
 
 # In the order of their numbers in the game, 0 to 7.
 ZONES = ("paint", "stripe", "paint middle", "paint low", "paint nose", "paint tail", "paint flash", "paint roof")
-# The edges on the flanks lean back by so much for each metre up.
+# The edges on the flanks lean forward by so much for each metre up.
 LEAN = 0.9
 # Where they are at half height, from the axles: nose from the front one, and tail and flash from the rear one.
 NOSE, TAIL, FLASH = -0.45, 0.15, 0.50

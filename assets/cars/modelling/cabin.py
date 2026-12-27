@@ -158,7 +158,7 @@ def dashboard(add, edge):
     for i in (0, -1):
         # The pad's first point is behind its second one here, so the edge begins with that.
         line = [*pad_rows[i][1:], *knee_rows[i]]
-        # From here one sees all of the edge.
+        # From here one sees nearly all of the edge: the two triangles that fold over are smaller than 1 cm².
         middle = (0.5 * (line[0][0] + line[-1][0]), ys[i], 0.620)
         fan = Mesh([middle, *line], [(0, k, k + 1) for k in range(1, len(line))], np.tile((0.0, -1.0, 0.0), (len(line) + 1, 1)))
         # Seen from the right, the edge goes round against the clock.

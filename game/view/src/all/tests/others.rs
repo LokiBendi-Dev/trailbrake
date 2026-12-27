@@ -274,3 +274,26 @@ fn a_split_car_is_whole() {
         assert!((is.position, is.packed_normal, is.surface) == (was.position, was.packed_normal, was.surface));
     }
 }
+
+/// Each zone has a shape and a colour of its own, whoever's car it is.
+#[test]
+fn every_zone_of_the_paint_has_its_colour() {
+    let zone = |zone: usize| Mesh(70 + zone as i32);
+    let livery = |first: f32| -> Livery { std::array::from_fn(|i| [first, 0.1 * i as f32, 0.5]) };
+    let mut shapes = meshes_of(&car());
+    shapes.pieces.retain(|(part, _)| !matches!(part, Part::Livery(_)));
+    shapes.pieces.extend((0..ZONES).map(|i| (Part::Livery(i as u8), zone(i))));
+    let mut viewer = on_scenery();
+    let own = moved(&at_rest(), vec3(0.0, 0.0, 7.0));
+    (viewer.shapes, viewer.other_shapes) = (shapes.clone(), shapes);
+    viewer.set_livery(livery(0.9));
+    viewer.set_ghost(Some(Ghost { car: moved(&own, vec3(9.0, 0.0, 0.0)), solid: 0.5 }));
+    viewer.set_others([Other { livery: livery(0.2), ..at(&own, 20.0, 3.0) }]);
+    let picture = look(&mut viewer, &own, FRAME);
+    for i in 0..ZONES {
+        let mut tints: Vec<[f32; 4]> = picture.draws.iter().filter(|draw| draw.mesh == zone(i)).map(|draw| draw.tint).collect();
+        tints.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let of = |first: f32, solid: f32| [first, 0.1 * i as f32, 0.5, solid];
+        assert!(tints == [of(0.2, 1.0), of(0.9, 0.5), of(0.9, 1.0)], "{i}: {tints:?}");
+    }
+}

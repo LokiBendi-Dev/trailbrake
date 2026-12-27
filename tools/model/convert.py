@@ -95,6 +95,8 @@ def display(nodes):
         return None
     middle, (out, right, up) = nodes["display"].place, nodes["display"].axes
     refuse_if(gltf.dot(gltf.cross(out, right), up) < 0.99999, "the display's axes aren't at right angles")
+    # The game refuses twice as much.
+    refuse_if(abs(gltf.dot(right, up)) > 0.0005, "the display's edges aren't at right angles")
     refuse_if(gltf.dot(out, gltf.minus(nodes["driver_eye"].place, middle)) <= 0, "the display looks away from the driver")
     corner = gltf.minus(nodes["display_corner"].place, middle)
     refuse_if(abs(gltf.dot(corner, out)) > 0.0001, "the display's corner isn't in its plane")
@@ -110,6 +112,7 @@ def agree(nodes):
             refuse_if((piece.material == "glass") != (name == "glass"), f"`{name}` has the material `{piece.material}`")
             is_right = name in ("body", "cabin") or name == "driver" and piece.material == fit.ZONES[0]
             refuse_if(piece.material in fit.ZONES and not is_right, f"`{name}` has paint of the zone `{piece.material}`")
+        refuse_if(all(piece.material in fit.ZONES for piece in node.pieces) and node.pieces, f"`{name}` is nothing but paint")
     zones = {piece.material for name in ("body", "cabin") for piece in nodes[name].pieces}
     for zone in fit.ZONES:
         refuse_if(zone not in zones, f"nothing has paint of the zone `{zone}`")
