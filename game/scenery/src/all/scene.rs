@@ -78,19 +78,20 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
             rows(file, "bridges", ["at"]),
         )
     })?;
-    let boards_in_all: f64 = boards.iter().map(|row| reach_of(row, length)).sum();
-    if boards_in_all > MOST_BOARDS * length {
-        return wrong(boards[0].line, format!("all boards together may be {MOST_BOARDS} laps long at most"));
-    }
     let mut over = Vec::new();
     for row in &few(bridges)? {
         check(row.line, row.values[0], 1.0, length)?;
         over.push(row.values[0]);
     }
+    let line = boards.first().map_or(0, |row| row.line);
+    let boards = stretches(&few(boards)?, length, "how high a board begins in m", 0.0, 6.0)?;
+    if boards.iter().map(|along| along.range.reach).sum::<f64>() > MOST_BOARDS * length {
+        return wrong(line, format!("all boards together may be {MOST_BOARDS} laps long at most"));
+    }
     Ok(Scene {
         barriers: stretches(&whole(few(barriers)?, "a barrier's kind")?, length, "a barrier's kind", 1.0, 2.0)?,
         fences: stretches(&few(fences)?, length, "a fence's height in m", 1.0, 6.0)?,
-        boards: stretches(&few(boards)?, length, "how high a board begins in m", 0.0, 6.0)?,
+        boards,
         pits: stretches(&whole(few(pits)?, "the number of floors")?, length, "the number of floors", 1.0, 3.0)?,
         marshals: spots(&few(marshals)?, length)?,
         masts: spots(&few(masts)?, length)?,
@@ -98,7 +99,7 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
     })
 }
 
-/// A graphics card holds 4096 meshes, so a section has so many rows at most, and boards go so many times round the lap.
+/// So that a file doesn't take forever: a section has so many rows at most, and boards go so many times round the lap.
 const MOST_ROWS: usize = 200;
 const MOST_BOARDS: f64 = 3.0;
 

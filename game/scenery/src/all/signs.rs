@@ -4,7 +4,7 @@ use super::Piece;
 use super::build::{Builder, chance};
 use super::furniture::{BAND, DARK, FOOT, ORANGE, STEEL, WHITE, axes};
 use super::ground::on_ground;
-use super::scene::{Scene, Spot};
+use super::scene::{Along, Scene, Spot};
 use super::sheet;
 use math::{UP, Vec3};
 use tb_types::{Finish, Material};
@@ -84,12 +84,12 @@ pub(super) fn boards(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
     /// Boards of one mesh.
     const GROUP: usize = 12;
     for (number, along) in scene.boards.iter().enumerate() {
-        let count = ((along.range.reach + APART - BOARD.0) / APART) as usize;
-        for first in (0..count).step_by(GROUP) {
+        let places = middles(track, along, if along.value == 0.0 { 0.0 } else { BEHIND });
+        for first in (0..places.len()).step_by(GROUP) {
             let (mut builder, mut pictures) = (Builder::new(), Builder::new());
-            for i in first..(first + GROUP).min(count) {
+            for i in first..(first + GROUP).min(places.len()) {
                 let half = 0.5 * BOARD.0;
-                let Some(post) = post(track, along.range.from + i as f64 * APART + half, along.side, half, half) else { continue };
+                let Some(post) = post(track, places[i], along.side, half, half) else { continue };
                 // Three of a brand in a row, as whoever pays for them wants it.
                 let brand = (chance((i / 3) as i64, number as i64, 70) * sheet::BOARDS as f64) as usize;
                 if along.value == 0.0 {
@@ -109,6 +109,35 @@ pub(super) fn boards(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
             pictures.finish_sheet(pieces);
         }
     }
+}
+
+/// Distances of the middles of all boards, which stand `behind` the wall's face in m. They are `APART` there and not on the
+/// road, since the inside of a bend is shorter.
+fn middles(track: &Parts, along: &Along, behind: f64) -> Vec<f64> {
+    const STEP: f64 = 0.25;
+    let line = &track.lay.line;
+    let mut middles = Vec::new();
+    // How far it is to the next one, along the boards.
+    let mut left = 0.5 * BOARD.0;
+    let mut last = None;
+    let mut past = 0.0;
+    while past < along.range.reach - 0.5 * BOARD.0 {
+        let distance = along.range.from + past;
+        let place = face(track, distance, along.side).map(|(foot, _)| {
+            foot + axes(&line.frame_at(line.wrapped(distance))).1 * (SIGNS[along.side] * behind)
+        });
+        if let (Some(from), Some(to)) = (last, place) {
+            let way: Vec3 = to - from;
+            left -= way.length();
+        }
+        if left <= 0.0 {
+            middles.push(distance);
+            left += APART;
+        }
+        last = place;
+        past += STEP;
+    }
+    middles
 }
 
 const LAMP: Finish = Finish::new(Material::Plastic, [0.75, 0.75, 0.72]);

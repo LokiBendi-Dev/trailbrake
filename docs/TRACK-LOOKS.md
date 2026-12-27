@@ -1,6 +1,6 @@
 # A track that looks real
 
-Status: approved by the owner on 2026-12-26, with the decisions in section 7. Steps 1 and 2 are in `main`. The owner drove step 3 and accepted it on 2026-12-26. Steps 4 and 5 were made in the night after that and wait for the owner's look. Section 7 lists what was decided without them.
+Status: approved by the owner on 2026-12-26, with the decisions in section 7. Steps 1 and 2 are in `main`. The owner drove step 3 and accepted it on 2026-12-26. Steps 4 to 6 were made in the night after that and wait for the owner's look. Section 7 lists what was decided without them.
 
 ## Overview
 
@@ -142,7 +142,9 @@ If a limit is missed, the trees' distances shrink first, then their shadows in t
 - **Reviewed** by an agent that hadn't worked on it. It found ten things, all mended. The largest were trees as solid squares on a graphics card that refuses the sheet, and 4 ms for the view "beside the forest".
 - **Step 5, as built:** `content/tracks/falkenbruch.scene` says what stands where, and it is written by hand. Rails of steel run through the forest, walls of tyres stand where a car ends up that brakes too late, and concrete stays around the stadium. Fences of wire stand on the walls before stands and the outside of fast corners. There are eight kinds of boards of made-up brands, people on the stands, at the pits and at the marshals' posts, a pit building of two floors, 16 posts of marshals, seven masts with lamps, two bridges and a truss with the start's lights. The face of each wall stays where a car touches it, so the `.track` file, all lap times and all recordings are as before. People and boards are drawn by [a script](../assets/beside/README.md), without scans or fonts. The wire of a fence is a material of its own, `Net`: the shader works out how much of each pixel the wires hide, so a fence neither flickers nor vanishes from afar. Without the `.scene` file, all walls are of concrete and nothing else stands there.
 - **Speed after step 5,** on the same card and settings: the slowest view is still "beside the forest", with 2.24 ms of at most 2.3. All others take 1.75 ms at most, the stands 0.71 ms and the start 0.77 ms. The track's picture is made in 0.5 s, where the same measurement without the `.scene` file gives 0.47 s. It has 1.0 instead of 0.6 million triangles, which take 73 MB on the card, and all images take 31 MB. **Still to be measured on the M1 Pro.**
-- **For step 6:** the forest's floor is as bright as mown grass, and trees don't darken the ground beyond their shadows.
+- **Reviewed** by an agent that hadn't worked on it. The largest things that it found, all mended: boards stood up to 0.8 m before a wall that slants, and so did a marshals' light panel; a long but valid `.scene` file could have filled the card. A second agent looked at the fixes and at step 6, and found boards that cut into each other inside a bend. A test now looks at the shipped files. **Known and left:** wire is drawn before all car glass and ghosts, so a car's window seen through a fence has no wire before it.
+- **Step 6, as built:** `game/scenery/src/all/canopy.rs` works out how much of the sky each place sees between trees and stands, on a grid of 3 m. The ground gets that much less of the sky's light, down to a third in the densest forest, and old leaves and earth lie on the grass of a dense forest. Trees get up to 23% darker, most of all in the middle of a forest. Mown grass is a little less green. In the pictures for the distance, trunks are 10 cm thicker to each side, since the crowns of far pines seemed to float. The land's grid is four times finer below trees, and the strip along the track is finer too, which is 90,000 triangles more in all.
+- **Speed after step 6:** as after step 5, in pairs of runs one after the other. "Beside the forest" takes 2.25 to 2.3 ms, so nothing more fits into that view. Coarser trees in long lenses would save 0.1 ms (`NEAREST` in `game/view/src/all/woods.rs`, 0.42 instead of 0.25), but one sees it.
 - **Step 1 stands alone.** It needs no decision but the look, and can go out by itself.
 - **In parallel:** while step 2 is under way, one agent can already model trees and objects. After it, steps 3, 4 and 5 touch different files.
 - **If only half gets done,** do 1 to 4. Step 5 can grow over many releases.
@@ -172,6 +174,7 @@ Made by the owner on 2026-12-26:
 - **The brands on the boards** are made up: Schlupf, Knirsch, Ölfink, Zapflust, Spritzig and Radio Waldkauz, beside Falkenbruchring and Trailbrake. Nobody has checked whether a real company has one of these names.
 - **Which wall is of what:** rails in the forest, tyres at the end of the braking zones, concrete in the stadium. A row in `falkenbruch.scene` changes it.
 - **The start's lights** hang there and stay dark. To let them count down needs a signal from the race, which can come later.
+- **The forest's floor** is brown with old leaves, and the road looks as before. Grass is a little less green than in step 3, which the owner had accepted.
 - **People don't move,** and nobody walks beside the track.
 
 **Out for now:** other hours and weather, wet roads, glow, temporal antialiasing, the track mirrored in the paint, working mirrors, bumps in the road, skid marks that stay.

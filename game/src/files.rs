@@ -135,12 +135,19 @@ pub struct NewWoods {
     pub trees: Vec<Tree>,
 }
 
+/// The backend holds 4096 meshes, and trees and cars need some of them.
+const MOST_PIECES: usize = 3600;
+
 /// Makes the picture of a track. `images` is the folder of the images that its surfaces are made of.
 pub fn start_building(track: NewTrack, images: &str) -> Making<Built> {
     let folder = String::from(images);
     Making {
         thread: thread::spawn(move || {
             let mut pieces = scenery::pieces(&track.track, &track.scene);
+            if pieces.len() > MOST_PIECES {
+                complain(&format!("the track's scene has {} parts, which is too many, so there is little beside it", pieces.len()));
+                pieces = scenery::pieces(&track.track, &scenery::Scene::default());
+            }
             let images = read_images(&folder);
             // Without the holes of their sheets, leaves and people would be solid squares.
             let has_sheets = images.iter().any(|file| file.kind == Images::Sheet && file.layers == scenery::SHEETS);

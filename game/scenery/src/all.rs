@@ -6,6 +6,7 @@
 
 mod barriers;
 mod build;
+mod canopy;
 mod furniture;
 mod ground;
 mod images;
@@ -71,8 +72,9 @@ pub fn pieces(track: &Track, scene: &Scene) -> Vec<Piece> {
     let stations = Stations::new(track);
     ground_pieces(track, &stations, &mut pieces);
     ground::undercoat(track, &mut pieces);
-    for (from, to) in stations.chunks() {
-        barriers::walls(track, scene, &stations, from, to, &mut pieces);
+    let mut free = [0.0; 2];
+    for chunk in stations.chunks() {
+        barriers::walls(track, scene, &stations, chunk, &mut free, &mut pieces);
     }
     furniture::start(track, &mut pieces);
     furniture::boards(track, &stations.pace, &mut pieces);

@@ -90,12 +90,12 @@ fn part<'a>(track: &'a Parts, stations: &Stations, i: usize, side: usize) -> Opt
     })
 }
 
-pub(super) fn walls(track: &Parts, scene: &Scene, stations: &Stations, from: usize, to: usize, pieces: &mut Vec<Piece>) {
+/// `free` is from where on along each wall the next tyres have room, in m from the first station on. It is kept from one
+/// call to the next.
+pub(super) fn walls(track: &Parts, scene: &Scene, stations: &Stations, (from, to): (usize, usize), free: &mut [f64; 2], pieces: &mut Vec<Piece>) {
     let whole = track.lay.line.length;
     for side in 0..2 {
         let (mut builder, mut tyres, mut nets) = (Builder::new(), Builder::new(), Builder::new());
-        // From where on along the wall the next tyres have room, in m from the part's beginning.
-        let mut free = 0.0;
         for i in from..to {
             let Some(part) = part(track, stations, i, side) else { continue };
             let middle = 0.5 * (part.distances[0] + part.distances[1]);
@@ -105,14 +105,17 @@ pub(super) fn walls(track: &Parts, scene: &Scene, stations: &Stations, from: usi
                 Barrier::Rail => rail(&part, &mut builder),
                 Barrier::Tyres => {
                     concrete(&part, BEHIND_TYRES, &mut builder);
-                    free = stacks(&part, free, &mut tyres);
+                    let next = (i + 1) % stations.gaps();
+                    let next = 0.5 * (stations.distance(next) + stations.distance(next + 1));
+                    let goes_on = scene.barrier(next, side, whole) == kind;
+                    free[side] = stacks(&part, free[side], goes_on, &mut tyres);
                     if tyres.triangles() > MOST_TYRES {
                         std::mem::replace(&mut tyres, Builder::new()).finish(pieces);
                     }
                 }
             }
             if kind != Barrier::Tyres {
-                free = 0.0;
+                free[side] = 0.0;
             }
             if kind != Barrier::Rail {
                 for end in 0..2 {
@@ -203,11 +206,12 @@ const CORNERS: usize = 6;
 const MOST_TYRES: usize = 3000;
 
 /// Side by side, however short the part is. The first stack begins at `free`, and the result is the same for the next part.
-fn stacks(part: &Part, free: f64, builder: &mut Builder) -> f64 {
+/// If the tyres don't go on there, none reaches over the end.
+fn stacks(part: &Part, free: f64, goes_on: bool, builder: &mut Builder) -> f64 {
     let [from, to] = part.distances;
     let reach = (part.point(1, 0.0, 0.0) - part.point(0, 0.0, 0.0)).length();
     // Those whose middle is here.
-    let count = ((reach - free) / (2.0 * RADIUS) + 0.5).floor().max(0.0) as usize;
+    let count = ((reach - free) / (2.0 * RADIUS) + if goes_on { 0.5 } else { 0.0 }).floor().max(0.0) as usize;
     for i in 0..count {
         let share = (free + (2 * i + 1) as f64 * RADIUS) / reach;
         // The wall is a straight line between two stations, and the tyres touch it from behind.

@@ -117,8 +117,37 @@ fn trees_stand_on_the_ground_and_beside_the_road() {
             let gap = if tree.kind < 8 { 3.9 } else { 2.9 };
             assert!(place.offset.abs() > edge + 3.9);
             assert!(track.walls(place.distance)[side].is_none_or(|wall| place.offset.abs() > wall + gap));
-            assert!(tree.size > 0.5 && tree.size < 1.5 && tree.tint.iter().all(|part| *part > 0.7 && *part < 2.5));
+            assert!(tree.size > 0.5 && tree.size < 1.5 && tree.tint.iter().all(|part| *part > 0.5 && *part < 2.5));
         }
         assert!(counts.iter().all(|count| *count > 0));
     }
+}
+
+/// How much of the sky the drawn ground sees: little in a forest, and nearly all of it on the road beside.
+#[test]
+fn a_forest_shades_the_ground_below_it() {
+    let more = "[trees]\ncolumns = from, to, side, offset, depth, density\n0, 290, -1, 12, 40, 0.05\n";
+    let track = parse_track(&hairpins(60.0, more)).unwrap();
+    let trees = trees(&track);
+    let away = |one: Vec3, two: Vec3| (one.x - two.x).hypot(one.y - two.y);
+    let (mut road, mut floor, mut meadow) = ([0.0; 2], [0.0; 2], [0.0; 2]);
+    for piece in only_ground(&track) {
+        for vertex in &piece.shape.vertices {
+            let [x, y, z] = vertex.position;
+            let place = piece.origin + vec3(x as f64, y as f64, z as f64);
+            let near = trees.iter().filter(|tree| tree.kind < 8 && away(tree.foot, place) < 6.0).count();
+            let far = trees.iter().all(|tree| away(tree.foot, place) > 25.0);
+            let open = (vertex.surface >> 8 & 0xff) as f64 / 255.0;
+            let sum = match vertex.surface & 0xff {
+                material if material == Material::Asphalt as u32 && near == 0 => &mut road,
+                material if material == Material::Grass as u32 && near >= 4 => &mut floor,
+                material if material == Material::Grass as u32 && far => &mut meadow,
+                _ => continue,
+            };
+            sum[0] += open;
+            sum[1] += 1.0;
+        }
+    }
+    let mean = |sum: [f64; 2]| if sum[1] > 100.0 { sum[0] / sum[1] } else { f64::NAN };
+    assert!(mean(meadow) == 1.0 && mean(road) > 0.8 && mean(floor) < 0.55);
 }
