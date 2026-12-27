@@ -105,6 +105,7 @@ pub struct Joins {
     pub wish: Wish,
     /// The names of the car and the track that everybody has there.
     pub names: (String, String),
+    place: Place,
 }
 
 impl Kept {
@@ -168,8 +169,8 @@ pub struct Game<'a> {
     wish: Option<Wish>,
     /// As in `Joins`.
     there: (String, String),
-    /// The game has changed to that for this wish.
-    has_tried: bool,
+    /// The game has changed to that for this wish, or has tried.
+    tried: Option<Place>,
     /// What the player reads if there is no connection.
     why_not: String,
     /// Since when the player is on the server.
@@ -271,7 +272,10 @@ impl<'a> Game<'a> {
     ) -> Game<'a> {
         let Kept { store, keeper, settings, servers, mut wheel, joins } = kept;
         let has_wish = joins.is_some();
-        let (wish, there) = joins.map_or((None, Default::default()), |joins| (Some(joins.wish), joins.names));
+        let (wish, there, tried) = match joins {
+            Some(Joins { wish, names, place }) => (Some(wish), names, Some(place)),
+            None => (None, Default::default(), None),
+        };
         wheel.change_session(&session);
         let has_track = painter.track().is_some();
         let sound = if options.mute { None } else { Some(Sound::new(&info, volumes(settings.present()))) };
@@ -305,7 +309,7 @@ impl<'a> Game<'a> {
             servers,
             wish,
             there,
-            has_tried: has_wish,
+            tried,
             why_not: String::new(),
             is_there_since: None,
             rejoins: has_wish,
@@ -552,7 +556,7 @@ impl<'a> Game<'a> {
     /// Asks a server for a place, in the next frame. False if there is no asking, which a notice explains. If everybody
     /// drives another car or on another track there, the game changes to that, and asks again.
     pub fn join(&mut self, wish: Wish) -> bool {
-        self.has_tried = false;
+        self.tried = None;
         self.ask(wish)
     }
 
@@ -583,10 +587,8 @@ impl<'a> Game<'a> {
 
     /// While the game changes to the car and the track that everybody has on the server.
     pub fn joins(&self) -> Option<Joins> {
-        if !self.rejoins || !self.has_tried {
-            return None;
-        }
-        Some(Joins { wish: self.wish.clone()?, names: self.there.clone() })
+        let place = self.tried.filter(|_| self.rejoins)?;
+        Some(Joins { wish: self.wish.clone()?, names: self.there.clone(), place })
     }
 
     /// The server has another car or track, and `place` is the same here. A drive alone takes the session's place, since only
@@ -600,26 +602,27 @@ impl<'a> Game<'a> {
             self.wanted = Some(place.car);
         }
         self.fetch_track(place.track, present);
-        (self.has_tried, self.rejoins) = (true, true);
+        (self.tried, self.rejoins) = (Some(place), true);
     }
 
     /// Changes to what the server has, or says why there is no connection.
     fn notice_end(&mut self, end: &End) {
         // The server may have begun anew with another track since, which is worth another try.
         if self.is_there_since.take().is_some_and(|since| since.elapsed() >= Duration::from_secs(STAY)) {
-            self.has_tried = false;
+            self.tried = None;
         }
         let options = self.options;
-        let mut has_tried = false;
+        let (mut has_it, mut has_tried) = (false, false);
         if let End::Because(guest::Why::Elsewhere { car, track, content }) = end {
-            let same = same_place(&options.garage, &options.tracks, *content, content_of, racing::read);
+            let present = Place { car: self.car, track: options.track_number().unwrap_or(0) };
+            let same = same_place(&options.garage, &options.tracks, present, *content, content_of, racing::read);
             // Only once for each wish, since a server that says something else each time mustn't keep the game busy.
-            if let (Some(place), false) = (same, self.has_tried) {
+            if let (Some(place), false) = (same, self.tried.is_some()) {
                 return self.go_to_servers(place, car, track);
             }
-            has_tried = same.is_some();
+            (has_it, has_tried) = (same.is_some(), same.is_some() && same == self.tried);
         }
-        self.why_not = online::reason(end, has_tried, &options.garage, &options.tracks);
+        self.why_not = online::reason(end, has_it, has_tried, &options.garage, &options.tracks);
         say(&format!("Not connected: {}", self.why_not));
     }
 

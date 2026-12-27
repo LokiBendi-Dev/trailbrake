@@ -71,9 +71,9 @@ fn version(cars: &str) -> String {
     if version.is_empty() { String::from(DEVELOPMENT) } else { version }
 }
 
-/// Why there is no connection any more, or never was one. `has_tried` if the game has the server's car and track, but couldn't
-/// change to them.
-pub fn reason(end: &End, has_tried: bool, cars: &Cars, tracks: &Tracks) -> String {
+/// Why there is no connection any more, or never was one. `has_it` if the game has the server's car and track, and
+/// `has_tried` if it couldn't change to them.
+pub fn reason(end: &End, has_it: bool, has_tried: bool, cars: &Cars, tracks: &Tracks) -> String {
     match end {
         End::NotFound(message) => format!("There is no such server: {message}."),
         End::Because(why) => match why {
@@ -100,6 +100,7 @@ pub fn reason(end: &End, has_tried: bool, cars: &Cars, tracks: &Tracks) -> Strin
             }
             guest::Why::Elsewhere { car, track, .. } => match place_of(cars, tracks, car, track) {
                 _ if has_tried => format!("{}, and your game couldn't change to that.", told(car, track)),
+                _ if has_it => format!("{} now. Try again, and your game changes to that.", told(car, track)),
                 Ok(_) => String::from("The server has another car or track than your game, though the version is the same."),
                 Err(missing) => format!("{}, and your game has no {missing}.", told(car, track)),
             },
@@ -391,13 +392,14 @@ mod tests {
     fn who_is_elsewhere_learns_where() {
         let cars = Cars::new("content/cars", None, Vec::new());
         let tracks = Tracks::new("content/tracks", None, false);
-        let of = |car: &str, track: &str, has_tried: bool| {
+        let of = |car: &str, track: &str, has_it: bool, has_tried: bool| {
             let (car, track) = (String::from(car), String::from(track));
-            reason(&End::Because(guest::Why::Elsewhere { car, track, content: 1 }), has_tried, &cars, &tracks)
+            reason(&End::Because(guest::Why::Elsewhere { car, track, content: 1 }), has_it, has_tried, &cars, &tracks)
         };
         let could = "Everybody drives the GT3 on the track Falkenbruchring there, and your game couldn't change to that.";
-        assert!(of("gt3", "falkenbruch", true) == could);
-        assert!(of("gt3", "falkenbruch", false).ends_with("though the version is the same."));
-        assert!(of("gt3", "oval", false) == "Everybody drives the GT3 on the track oval there, and your game has no oval.");
+        assert!(of("gt3", "falkenbruch", true, true) == could);
+        assert!(of("gt3", "falkenbruch", true, false).ends_with("there now. Try again, and your game changes to that."));
+        assert!(of("gt3", "falkenbruch", false, false).ends_with("though the version is the same."));
+        assert!(of("gt3", "oval", false, false) == "Everybody drives the GT3 on the track oval there, and your game has no oval.");
     }
 }

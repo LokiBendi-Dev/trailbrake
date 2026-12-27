@@ -17,7 +17,7 @@ import time
 
 from ride import DOWN, ENTER, ESCAPE, KEY_W, UP, List
 
-BACKSPACE, KEY_T, KEY_V, RIGHT = 42, 23, 25, 79
+BACKSPACE, KEY_T, KEY_V, RIGHT, KEY_F5 = 42, 23, 25, 79, 62
 VERSION = "a check"
 CODE = "seen by nobody"
 
@@ -157,7 +157,6 @@ def main():
     # The player has the roadster, so the game has to change to the GT3 first, and asks again.
     alone = play("alone", racing(), "--join", f"localhost:{solo_port}", "--player", "Solo")
     casts = ("--join", f"localhost:{race_port}", "--broadcast", "--player", "Tilda", "--code")
-    # It is there before the others and sees all of the race. What drivers press does nothing.
     # The game changes for this server once, which is all that it does for one wish. Then that begins anew elsewhere.
     taken = play("taken", List(60000).do("quit"), "--join", f"localhost:{moving_port}", "--all-tracks")
     moved = []
@@ -172,6 +171,7 @@ def main():
 
     mover = threading.Thread(target=move)
     mover.start()
+    # It is there before the others and sees all of the race. What drivers press does nothing.
     tilda = play("tilda", watching(), *casts, CODE)
     guesser = play("guesser", List(6000).do("quit"), *casts, "not the code")
     time.sleep(3)
@@ -187,7 +187,10 @@ def main():
     stays = lambda: List(60000).do("quit")
     altered_content = other_content(folder, "altered", lambda text: text + "\n# Mine.\n", "cars/gt3.car")
     shutil.copy("content/tracks/test-oval.track", f"{folder}/renamed.track")
-    follower = play("follower", stays(), *to_far)
+    # It presses F5 all the way, which would change to the car of --compare and so spoil the change to the server's.
+    pressing = List(300).keys(*[KEY_F5] * 150, gap=60)
+    pressing.time += 60000
+    follower = play("follower", pressing.do("quit"), *to_far, "--compare", "content/cars/touring.car")
     altered = play("altered", stays(), *to_far, content=altered_content)
     broken = play("broken", stays(), *to_far, "--fail-track", "5")
     # The server's track under another name. Its content tells.
