@@ -594,15 +594,14 @@ fn defence() {
     assert!(of(past, -3.0, 46.0, begun).is_none());
 }
 
-/// Behind a slower car, it takes no way whose bends come too soon for the brakes. In a race, one did, and slid straight on
-/// off the road.
+/// Behind a slower car that stays on its lane, it takes no way whose bends come too soon for the brakes. In a race, one did,
+/// and slid straight on off the road.
 #[test]
 fn no_way_comes_too_late() {
     let circuit = oval();
     let caps = circuit.caps(0.9);
     let lap = circuit.plan(&circuit.limits, 0.9);
     let book = Book { circuit: &circuit, limits: &circuit.limits, lap: &lap, caps: &caps };
-    let told = Future::standing(0, 0.0);
     let mut desk = Desk::new(&circuit);
     let mut most: f64 = 0.0;
     for station in (0..circuit.count()).step_by(5) {
@@ -611,7 +610,14 @@ fn no_way_comes_too_late() {
             let speed = caps[target][station].min(45.0);
             let offset = circuit.targets[target][station];
             let distance = (station as f64 + 0.5) * circuit.spacing();
-            let rivals = [Rival::of(&Sight { speed: speed - 5.0, ..standing(0.0, offset) }, 12.0, &told, 0)];
+            let (gap, slower) = (12.0, speed - 5.0);
+            let mut told = Future::standing(0, offset);
+            for step in 0..STEPS + 1 {
+                told.way[step] = slower * step as f64 * STEP;
+                told.offset[step] = circuit.targets[target][circuit.station(distance + gap + told.way[step])];
+            }
+            let sight = Sight { speed: slower, ..standing(0.0, told.offset[0]) };
+            let rivals = [Rival::of(&sight, gap, &told, 0)];
             let own = Situation { tick: 0, distance, offset, speed, gear: 3, air: 1.0, share: 0.9, rivals: &rivals };
             let (mut way, mut plan) = (Way::along(&circuit, target), lap.clone());
             desk.choose(&book, &own, &mut way, &mut plan);
