@@ -46,6 +46,11 @@ columns = from, to, side, up
 1900, 2150, 1, 0
 2760, 2920, 1, 0
 
+[bridges]
+# A footbridge between the warehouses, behind the last braking board of Speicher, or its legs would hide the boards
+columns = at
+2188
+
 [houses]
 # Rows of houses along the road. `offset` is from the wall's face to their fronts: 4 m or more, so that there is a pavement,
 # and room for the braking boards. `floors` is what most of them have. `style` is 1 for old town houses, 2 for warehouses
