@@ -245,15 +245,15 @@ Three sets of drivers, each over the same 150 races with the roadster. The three
   3. The driver brakes again. With that slope, the speed seems up to 3.5 m/s higher than it is, so wheels that roll seem to lock, and ABS opens the brakes. With the pedal all the way down, the car's braking falls from 11 to 1.4 m/s² within 1.4 s.
 - **The two races that break the limit, 114 and 541, have the same fault at the same place:** a learnt slope of -2.17 and -2.5 m/s², a speed up to 3.5 and 3.9 m/s too high, and hardly any braking left with the pedal all the way down.
 - **A person gets it too.** In the simulation, the roadster brakes from 230 km/h with the pedal all the way down for 1.8 s, lets go for 0.1 s and brakes again. From there, at 147 km/h, it needs 86.6 m down to 10 km/h, and 72.2 m without the fault. From 150 km/h it is 24.1 m instead of 18.7 m. The GT3 loses less: 6 m from 101 km/h if the pedal was down by 70% and let go for 0.1 s, and nothing if it was all the way down.
-- **A trial with a mended ABS** learned a slope only once the brake had been open for 0.2 s, and drove the same 150 races with the drivers of step 4. It isn't in the game:
+- **A trial with a mended ABS** learned a slope only once the brake had been open for 0.2 s, and drove 250 races with each car and the drivers of step 4. The seeds 701 and 801 are fresh, and nobody has driven them without the trial. It isn't in the game:
 
-  | Seed | Longest time off the road | Hardest contact |
-  |---|---|---|
-  | 101 | 0 s | 3.20 m/s |
-  | 201 | 0 s | 4.79 m/s |
-  | 501 | 0 s | **7.70 m/s** |
+  | Hardest contact, for the seeds | 101 | 201 | 501 | 701 | 801 |
+  |---|---|---|---|---|---|
+  | Roadster, in m/s | 3.20 | 4.79 | **7.70** | 4.75 | 4.00 |
+  | GT3, in m/s | 2.31 | **5.27** | **5.25** | 4.89 | 4.51 |
 
-  **`check_races` would have passed this,** since the middle one of the three is 4.79 m/s and none is over 10. So its rule lets one hit from behind at 7.70 m/s through. The coordinator of the night had asked for every group to keep the limits, so it wasn't built.
+  Nobody was off the road in any of the 500 races, and the stranger was never hit from behind. All other limits held in every group.
+- **What `check_races` would have said of it,** with its three seeds: the roadster passes, since the middle one is 4.79 m/s and none is over 10. So its rule lets one hit from behind at 7.70 m/s through. The GT3 fails, since its middle one is 5.25 m/s, where it was 4.54 m/s before. So mending the ABS alone puts everybody on the road again, but not every limit right. The coordinator of the night had asked for every group to keep the limits, so it wasn't built.
 - **The whole trial is one condition,** in `advance` of `sim/aids/src/all/reference.rs`. Before `state.slope` learns from wheels that roll freely, `if !is_braked && error.abs() < 2.0` becomes `if !is_braked && is_freed && error.abs() < 2.0`. A test for it: full brakes for 1.8 s, the pedal let go for 0.1 s, and full brakes again. The stop from there may take no more road than one that begins at that speed.
 - **A second fault is in the drivers.** The contact at 7.70 m/s, in race 506, had good brakes, at 10 to 12 m/s² all the time. The driver took a way for which the car was some 4 m/s too quick, and ran into the one ahead. The third row above was meant for that. The two changes haven't been tried together.
 - **To decide:** whether to mend the ABS, and then the drivers. For the ABS, lap times differ by 0.002 s at most, and both practised lines stay the same to the last byte. But the reference drives change, so best times begin again and older recordings can't be played. `RULES` and the setups weren't checked. Recommended: both, one after the other, each on its own branch, and judged over seeds that nothing was tuned on.
