@@ -93,6 +93,8 @@ RULES = [
     ("game/content", ("game/laps", "game/model", "game/scenery", "game/session", "game/settings", "game/setups", "game/store", "game/view", "sim", "types", *LOWEST)),
     # The cameras for who watches a race. Only its tests need a car.
     ("game/spectator", ("game/caption", "game/content", "game/moment", "game/scenery", "game/session", "game/view", "sim/car_file", "sim/sim", "sim/track", *PLAIN)),
+    # What drivers and viewers are told, also on a server. It draws nothing: the display and the captions do.
+    ("game/telling", ("game/caption", "game/content", "game/hud", "game/moment", "game/session", "game/settings", "game/store", "game/view", "net", "sim", "types", "text", *LOWEST)),
     # It has a page, a file and the player's keys, and so it uses the packages for these.
     ("game/settings", ("game/menu", "game/store", "game/input", "types", "text", *LOWEST)),
     # The screen, the sound and the devices, which know neither the physics nor the backend.

@@ -1,7 +1,7 @@
 //! From how a race is to what viewers are told of it: `caption::Story`, from a race on this computer or on a server.
 
 use crate::online;
-use crate::painter::livery;
+use crate::paint::livery;
 use caption::{Driven, Gap, Line, Part, Rank, Sector, State, Story};
 use hud::Lights;
 use moment::{Car, Gaps, Moment};

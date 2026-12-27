@@ -13,9 +13,8 @@ use track::Track;
 use view::in_window;
 use wire::{clean_name, content_of, Board, Drive, Entry, Phase, Refusal, Role, Stage, MOST_CODE, MOST_NAME, MOST_TEXT};
 
-use crate::options::Options;
-use crate::files::stem;
-use crate::racing::read;
+use content::files::stem;
+use content::racing::read;
 
 /// Whom to join, and as whom.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,16 +28,16 @@ pub struct Wish {
 /// Of a build that has no name of its own.
 const DEVELOPMENT: &str = "development";
 
-/// All that the server wants to know. `car` is the number of the one that the player brings along, and `setup` its setup, as
-/// in `setups::Dressed`.
+/// All that the server wants to know. `car_path` is the file of the car that the player brings along, `cars` the folder of
+/// all of them, and `setup` the car's setup, as in `setups::Dressed`. The track comes with the path of its file.
 pub fn invitation(
     wish: &Wish,
-    options: &Options,
-    car: usize,
-    track: &Option<Track>,
+    car_path: &str,
+    cars: &str,
+    track: Option<(&str, &Track)>,
     setup: &str,
 ) -> Result<Invitation, String> {
-    let (Some(track_path), Some(track)) = (&options.track, track) else {
+    let Some((track_path, track)) = track else {
         return Err(String::from("there is no track to drive on"));
     };
     let place = link::place_of(&wish.address, link::USUAL_PORT)?;
@@ -46,12 +45,11 @@ pub fn invitation(
     if name.is_empty() {
         return Err(String::from("your name needs letters or digits"));
     }
-    let car_path = options.garage.path(car);
     let (car, track_text) = (read(car_path)?, read(track_path)?);
     let garage = car_file::parse_garage(&car).map_err(|error| format!("{car_path}: {error}"))?;
     let request = guest::Request {
         name,
-        version: version(&options.cars),
+        version: version(cars),
         car: String::from(stem(car_path)),
         content: content_of(&car, &track_text),
         role: wish.casts.as_ref().map_or(Role::Driver(values(setup)), |code| Role::Caster(clean_name(code, MOST_CODE))),
