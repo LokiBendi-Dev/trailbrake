@@ -67,6 +67,7 @@ impl Standings {
             behind,
             is_beside_left: is_beside(1.0),
             is_beside_right: is_beside(-1.0),
+            is_see_through: race.rules.is_see_through,
             dots: others
                 .iter()
                 .map(|other| Dot { place: other.latest.body.position, colour: livery(other.number) })

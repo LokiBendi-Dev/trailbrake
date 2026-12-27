@@ -30,6 +30,16 @@ pub(super) fn is_at_top(width: f64) -> bool {
     room_at_top(width) >= NARROWEST
 }
 
+/// How wide the text can be, and where it begins from the top, in a window of this width. `above` and `at_the_sides` are as
+/// for `draw`.
+pub(super) fn room(width: f64, above: f64, at_the_sides: f64) -> (f64, f64) {
+    if is_at_top(width) {
+        (room_at_top(width), above.max(0.0) + if above > 0.0 { GAP } else { MARGIN })
+    } else {
+        (width - 2.0 * MARGIN - INDENT - PAD, laps::BOTTOM.max(map::BOTTOM).max(at_the_sides) + MARGIN)
+    }
+}
+
 /// `above` is how far down the top of the window is taken in the middle, and `at_the_sides` there, in units of the design. Gives the place in the window below the
 /// notice, in pixels from the top.
 pub(super) fn draw(canvas: &mut Canvas<'_>, text: &str, above: f64, at_the_sides: f64, scale: f64) -> f64 {
@@ -37,12 +47,7 @@ pub(super) fn draw(canvas: &mut Canvas<'_>, text: &str, above: f64, at_the_sides
     if !(scale > 0.0) {
         return 0.0;
     }
-    let width = window.w / scale;
-    let (room, top) = if is_at_top(width) {
-        (room_at_top(width), above.max(0.0) + if above > 0.0 { GAP } else { MARGIN })
-    } else {
-        (width - 2.0 * MARGIN - INDENT - PAD, laps::BOTTOM.max(map::BOTTOM).max(at_the_sides) + MARGIN)
-    };
+    let (room, top) = room(window.w / scale, above, at_the_sides);
     let capital = scale * TEXT;
     let lines = wrapped(canvas, text, capital, scale * room.min(WIDEST), LINES);
     let mut widest: f64 = 0.0;

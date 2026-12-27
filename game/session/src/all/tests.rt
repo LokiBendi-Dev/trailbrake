@@ -1337,7 +1337,7 @@ fn in_steps_time_passes_only_when_told_to_and_always_alike() {
 #[test]
 #[unconfined]
 fn a_race_runs_on_the_real_thread_and_ends_at_once() {
-    let session = Session::start_race(racing::contest(&[0.8], 1), (), (), true).unwrap();
+    let session = Session::start_race(racing::contest(&[0.8], 1), (), (), true, false).unwrap();
     session.go_on_after(6);
     thread::sleep(Duration::from_millis(20));
     let mut others = Vec::new();

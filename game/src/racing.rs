@@ -21,6 +21,7 @@ pub struct RaceOptions {
     /// From 0 to 100.
     pub strength: f64,
     pub grid: GridPlace,
+    pub has_rules: bool,
 }
 
 /// Where the player starts.
@@ -86,7 +87,7 @@ impl Ring {
             tyres: tyres(new_tyres),
             seed,
         };
-        Contest::new(&self.circuit, &start).map_err(|refusal| refusal.to_string())
+        Ok(with_rules(race, Contest::new(&self.circuit, &start).map_err(|refusal| refusal.to_string())?))
     }
 
     pub fn prepare(
@@ -108,12 +109,17 @@ impl Ring {
             laps: race.laps,
             tyres: tyres(new_tyres),
             seed,
+            has_rules: race.has_rules,
             program: String::from(program),
         };
         let start = header.start().ok_or("the car can't be read")?;
-        let contest = Contest::new(&self.circuit, &start).map_err(|refusal| refusal.to_string())?;
+        let contest = with_rules(race, Contest::new(&self.circuit, &start).map_err(|refusal| refusal.to_string())?);
         Ok(Prepared { contest, header })
     }
+}
+
+fn with_rules(race: &RaceOptions, contest: Contest) -> Contest {
+    if race.has_rules { contest.with_rules() } else { contest }
 }
 
 fn tyres(new_tyres: NewTyres) -> Tyres {

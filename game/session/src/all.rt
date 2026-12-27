@@ -30,7 +30,7 @@ pub use course::{Course, Stand};
 pub use notes::{Lapped, Note};
 pub use online::{Connection, End, Invitation, OnlineNow};
 pub use others::OtherCar;
-pub use racer::{RaceNow, RaceTape, Standing, NOBODY};
+pub use racer::{RaceNow, RaceTape, RulesNow, Standing, NOBODY};
 pub use runner::NewTyres;
 pub use tape::{Jump, Tape};
 
@@ -250,15 +250,16 @@ impl Session {
     ///
     /// `reset`, `begin`, `change_car` and `set_new_tyres` do nothing in a race: whoever wants one of these starts another
     /// session. There are no notes either, so nothing that is driven in a race counts as a lap of the player's.
+    /// `is_in_steps` is as for `start_in_steps`.
     #[unconfined]
-    pub fn start_race<T, L>(contest: Contest, tape: T, line: L, is_paused: bool) -> Option<Session>
+    pub fn start_race<T, L>(contest: Contest, tape: T, line: L, is_paused: bool, is_in_steps: bool) -> Option<Session>
     where
         T: RaceTape + Send + 'static,
         L: Line + Send + 'static,
     {
         let racer = Racer::new(contest, tape, 0)?;
         let first = Shared::new(racer.news(0), &racer);
-        Some(Session::run(first, racer, line, is_paused))
+        Some(Session::run_with(first, racer, line, is_paused, None, is_in_steps))
     }
 
     /// A race without a person, for somebody to watch, which hasn't begun yet. `None` if there is a person in it, or no

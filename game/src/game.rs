@@ -22,15 +22,16 @@ use crate::wheel::Wheel;
 use crate::worn::Worn;
 use crate::{complain, say};
 use audio::Volumes;
-use hud::{Force, Lights, Race, Rival, Sector};
+use hud::{Banner, BannerKind, Force, Lights, Race, Rival, Sector};
 use input::{Control, Devices};
 use laps::{Film, Laps, Opening};
 use menu::{Answer, Device};
 use moment::{Car as Seat, Moment};
-use race::{Fate, Phase as RacePhase};
+use race::{Fate, Flag, Kind, Phase as RacePhase, Ruling};
 use racecraft::Contest;
 use session::{
-    Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, Session, Timing, WheelNow, NOBODY,
+    Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, RulesNow, Session, Timing, WheelNow,
+    NOBODY,
 };
 use settings::{Keeper, Names, Setting, Settings, Values};
 use setups::{Dressed, Outcome, Setups};
@@ -49,6 +50,8 @@ const LAST_SAVE_MS: u64 = 1000;
 const LAST_LAPS_MS: u64 = 5000;
 /// How long a drive waits for the setup of a car that has just been chosen.
 const RECALL_MS: u64 = 500;
+/// The distance to a yellow flag's car is told in steps of so many m.
+const STEP: f64 = 50.0;
 /// How many cameras there are.
 const CAMERAS: usize = 4;
 
@@ -209,6 +212,9 @@ pub struct Game<'a> {
     notes: Vec<Note>,
     /// What the notices say as long as it holds.
     lasting: Option<String>,
+    /// The one that the driver is shown, and the number of the last ruling that they were told.
+    flag: Option<Banner>,
+    ruling: u32,
     /// The wheel had run away in the last frame, and has no force.
     was_locked: bool,
     /// Of the graphics card, and the driver has been told.
@@ -260,6 +266,8 @@ impl<'a> Game<'a> {
             next: None,
             is_race: false,
             race: None,
+            flag: None,
+            ruling: 0,
             is_show: false,
             watching: Watching::new(),
             sight: None,
@@ -674,7 +682,7 @@ impl<'a> Game<'a> {
                 self.dress_opponents(backend, self.has_rivals_car());
                 let (tape, writer) =
                     recording::start_race(&self.options.recordings, &self.label.track_name, &header);
-                (Session::start_race(contest, tape, self.wheel.way(), true), writer)
+                (Session::start_race(contest, tape, self.wheel.way(), true, self.options.is_fast), writer)
             }
             // Nobody could watch its recording, since that holds only what people did.
             Next::Show(contest) => {
@@ -708,6 +716,8 @@ impl<'a> Game<'a> {
         self.lost_recording = None;
         self.reloads = 0;
         self.race = None;
+        (self.flag, self.ruling) = (None, 0);
+        self.notice.forget_rules(self.painter.hud());
     }
 
     /// The others look and sound like the player's car, unless they have another one. That is uploaded before the first race
@@ -1183,6 +1193,7 @@ impl<'a> Game<'a> {
         self.notice_online();
         self.rejoin();
         self.notice_race(reading);
+        self.notice_rules(reading);
         self.notice_lasting(reading);
         self.notice_jumps(backend, reading)?;
         self.notice_lost_recording();
@@ -1202,7 +1213,10 @@ impl<'a> Game<'a> {
         }
         self.follow_setups(is_before_drive);
         self.follow_new_tyres(is_before_drive);
-        self.notice.pass(self.painter.hud(), frame_time);
+        self.notice.pass(self.painter.hud(), frame_time, reading.phase == Phase::Running);
+        if let (true, Some(sound)) = (self.notice.takes_ring(), &mut self.sound) {
+            sound.ring();
+        }
         Ok(())
     }
 
@@ -1266,6 +1280,27 @@ impl<'a> Game<'a> {
         }
         if let Some(race) = &self.race {
             say(&format!("Race: {:?} at tick {}, place {}", race.phase, reading.latest.tick, race.place()));
+        }
+    }
+
+    /// The flags and what the judge has decided about the player.
+    fn notice_rules(&mut self, reading: &Reading) {
+        let rules = reading.race.map_or(RulesNow::NONE, |race| race.rules);
+        let flag = banner_of(&rules);
+        if flag != self.flag {
+            let kind = |flag: &Option<Banner>| flag.as_ref().map(|flag| flag.kind);
+            if kind(&flag) != kind(&self.flag) {
+                let text = flag.as_ref().map_or("none", |flag| &flag.text);
+                say(&format!("Flag at tick {}: {text}", reading.latest.tick));
+            }
+            self.notice.fly(self.painter.hud(), flag.clone());
+            self.flag = flag;
+        }
+        if let Some(ruling) = rules.ruling.filter(|ruling| ruling.number > self.ruling) {
+            self.ruling = ruling.number;
+            let text = ruling_text(&ruling);
+            say(&format!("Ruling at tick {}: {text}", reading.latest.tick));
+            self.notice.rule(self.painter.hud(), text);
         }
     }
 
@@ -1610,6 +1645,7 @@ fn race_options(values: &Values) -> RaceOptions {
             1 => GridPlace::Middle,
             _ => GridPlace::Front,
         },
+        has_rules: values.choice(Setting::Rules) > 0,
     }
 }
 
@@ -1624,6 +1660,25 @@ fn volumes(values: &Values) -> Volumes {
         engine: all * values.share(Setting::EngineVolume),
         tyres: all * values.share(Setting::TyreVolume),
         around: all,
+    }
+}
+
+/// What the driver is shown first, if there is anything.
+fn banner_of(rules: &RulesNow) -> Option<Banner> {
+    let (kind, text) = match rules.flag {
+        _ if rules.is_wrong_way => (BannerKind::WrongWay, String::from("Wrong way")),
+        Flag::Yellow { ahead } => (BannerKind::Yellow, format!("Yellow: car in {:.0} m", (ahead / STEP).ceil().max(1.0) * STEP)),
+        Flag::Blue => (BannerKind::Blue, String::from("Blue: let them past")),
+        Flag::None => return None,
+    };
+    Some(Banner { kind, text })
+}
+
+fn ruling_text(ruling: &Ruling) -> String {
+    match ruling.kind {
+        Kind::Gain { seconds } => format!("You gained {seconds:.1} s off the road"),
+        // Races don't ask the judge for this yet.
+        Kind::Hit { .. } => String::from("You hit somebody from behind"),
     }
 }
 

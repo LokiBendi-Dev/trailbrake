@@ -1,7 +1,7 @@
 use super::tools::{Chance, Filter, HIGHEST_RATE, LOWEST_RATE};
 use super::others::VOICES;
 use super::scene::{Facts, Scene};
-use super::{example, Other, Others, Pace, Voice, Volumes};
+use super::{example, Other, Others, Pace, Tone, Voice, Volumes};
 use math::{vec3, IDENTITY};
 use tb_types::{AidsReport, AxleInfo, Blow, Body, CarInfo, ControlInput, Fault, Ribs, Snapshot, SurfaceKind, Wheel, RPM_PER_RAD_S};
 
@@ -689,5 +689,49 @@ fn the_gears_whine_with_the_driven_wheels() {
     for (is_front_driven, spin) in [(true, 55.0), (false, 25.0)] {
         let facts = Facts::new(&CarInfo { is_front_driven, ..car() });
         assert!(Scene::of(&made, &facts).wheel_spin == spin);
+    }
+}
+
+/// `count` samples of it, above a sound that is there already.
+fn toned(tone: &mut Tone, count: usize, below: f32) -> Vec<f32> {
+    let mut samples = vec![below; count];
+    samples.chunks_mut(480).for_each(|block| tone.play(block));
+    samples
+}
+
+#[test]
+fn a_tone_sounds_once_and_ends() {
+    let mut tone = Tone::new(RATE);
+    assert!(is_silent(&toned(&mut tone, 4800, 0.0)));
+    tone.ring();
+    let first = toned(&mut tone, 9600, 0.0);
+    // Again while it sounds is nothing.
+    tone.ring();
+    let rest = toned(&mut tone, 48000, 0.0);
+    assert!(is_safe(&first) && is_silent(&rest[9600 + 480..]));
+    assert!(band(&first, 880.0) > 10.0 * band(&first, 2500.0) && power(&first) > 1e-4);
+    // It begins and ends without a click.
+    let all: Vec<f32> = first.iter().chain(&rest).copied().collect();
+    assert!(all[0].abs() < 1e-3 && all.windows(2).all(|pair| (pair[1] - pair[0]).abs() < 0.04));
+    tone.ring();
+    assert!(!is_silent(&toned(&mut tone, 480, 0.0)));
+}
+
+#[test]
+fn a_tone_is_as_loud_as_wanted_and_never_too_loud() {
+    let power_at = |volume: f64| {
+        let mut tone = Tone::new(RATE);
+        tone.set_volume(volume);
+        tone.ring();
+        power(&toned(&mut tone, 9600, 0.0))
+    };
+    assert!(power_at(0.0) == 0.0 && power_at(f64::NAN) == 0.0 && power_at(1.0) > 3.0 * power_at(0.5));
+    for rate in [0, LOWEST_RATE, HIGHEST_RATE, u32::MAX] {
+        for below in [-1.0, 0.0, 1.0] {
+            let mut tone = Tone::new(rate);
+            tone.set_volume(f64::MAX);
+            tone.ring();
+            assert!(is_safe(&toned(&mut tone, 9600, below)));
+        }
     }
 }
