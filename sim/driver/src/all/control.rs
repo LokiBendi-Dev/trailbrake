@@ -29,6 +29,9 @@ impl Hands {
 /// for 2.4 to 3.7 times the grip in the first 0.75 s, where a tenth of the steering is left, and later for 1.4 times, where a
 /// third is.
 const SPINS_STRAIGHT: f64 = 6.0;
+/// So far in m past its line, on the side that it is drifting to, a car may come in the next second before it steers in full
+/// all the same. Less costs a slow driver time at the start.
+const OVERSHOOT: f64 = 3.0;
 
 /// Whether the car gets away from the grid just now.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -288,7 +291,7 @@ impl Driver {
             bend = clamp(to_turn, -1.0, 1.0) * 0.25;
         }
         let mut steering = self.steer(seen, snapshot, bend, &ahead);
-        if self.launch == Launch::Clear {
+        if self.launch == Launch::Clear && !self.overshoots(seen) {
             // Front wheels that spin hardly turn the car, and the more they are turned, the less they push.
             steering /= 1.0 + SPINS_STRAIGHT * (axle_used(snapshot, 0) - 1.0).max(0.0);
         }
@@ -311,6 +314,13 @@ impl Driver {
         let wanted = acceleration + SPEED_GAIN * (speed - seen.ahead);
         let (throttle, brake) = self.pedals(seen, snapshot, wanted, pace.slope.along);
         ControlInput { steering, throttle, brake, ..self.shifted(snapshot, brake > 0.05) }
+    }
+
+    /// Whether it leaves its line on the side that it is drifting to, if nothing turns it.
+    fn overshoots(&self, seen: &Seen) -> bool {
+        let drift = seen.speed * elementary::sin(seen.course);
+        let error = self.error + drift;
+        error * drift > 0.0 && error.abs() > OVERSHOOT
     }
 
     /// The steering that makes the car's middle bend its way by `bend` in 1/m, where the plan is as `aim`.

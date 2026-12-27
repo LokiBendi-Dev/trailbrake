@@ -474,16 +474,19 @@ fn gears_are_shifted_once_each() {
         driver.launch(Launch::Over);
         assert!(driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down > 0);
     }
-    let steered = |is_front_driven: bool, launch: Launch| {
+    let steered_at = |offset: f64, heading: f64, is_front_driven: bool, launch: Launch| {
         let mut driver = Driver::new(&limits(), &CarInfo { is_front_driven, ..info() }, Hands::QUICK, DT);
         driver.launch(launch);
-        let mut spinning = driving(MIDDLE, 1.0, 10.0);
+        let mut spinning = driving(MIDDLE + LEFT * offset, heading, 10.0);
         (spinning.wheels[0].grip_used, spinning.wheels[1].grip_used) = (1.4, 1.4);
         (0..1000).fold(0.0, |_, _| driver.drive(&plan, &spinning).steering)
     };
+    let steered = |is_front_driven: bool, launch: Launch| steered_at(-4.0, 0.3, is_front_driven, launch);
     assert!(steered(true, Launch::Clear).abs() < 0.5 * steered(true, Launch::Over).abs());
     assert!(steered(true, Launch::HeldUp) == steered(true, Launch::Over));
     assert!(steered(false, Launch::Clear) == steered(false, Launch::Over));
+    // One that is about to shoot past its line steers in full.
+    assert!(steered_at(1.0, 0.3, true, Launch::Clear) == steered_at(1.0, 0.3, true, Launch::Over));
     // Driven wheels that turn faster than the road keep the gear, and which these are is the car's own.
     let mut spinning = driving(MIDDLE, 0.0, 17.0);
     for wheel in 0..2 {

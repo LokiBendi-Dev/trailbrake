@@ -354,5 +354,6 @@ As of 2026-12-27, on the Falkenbruchring.
 | Strength 0 | 0.255 s later | 0.208 s later | 0.21 s later |
 
 - **When somebody stays on the grid,** the others have to turn out of the queue at once, and holding the wheels straight cost them 15 m. So then they don't: 11 opponents behind a car that stands get 294 m far in 12 s on average, over 10 grids, as far as if they always steered in full.
+- **A car that is about to shoot past its lane steers in full, too.** Held straight, four cars in 150 races went off the road before the line, for up to 1.5 s: they changed to the outer lane where the road bends, and steered back too little. Now it steers in full once it would be more than 3 m past its lane a second later. At 2 m, a driver at strength 0 loses 0.216 s at the start, and at 3 m nothing.
 - **`races rules check` has a race with front-wheel drive,** so a change to these drivers can't pass unnoticed and leave old recordings that come out differently.
 - **The margin at strength 0 is thin.** 0.2 s of it are the time that this driver waits on purpose, and the rest is what the steering still costs.
