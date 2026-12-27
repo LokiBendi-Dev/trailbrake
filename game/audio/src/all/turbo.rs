@@ -45,13 +45,25 @@ impl Turbo {
         }
     }
 
+    /// Where the wheel's speed goes in this scene, and the air's pressure by the wheel's speed.
+    fn goal(&self, scene: &Scene) -> (f64, f64) {
+        let share = clamp(scene.engine_speed / self.speed_limit, 0.0, 1.0);
+        // The exhaust's flow drives it. The boost is held from the middle of the engine's speeds on. It goes by the
+        // throttle and not by the gas, since the valve stays shut while a shift, the limiter or an aid cuts the fuel.
+        let flow = scene.throttle * smooth_step(0.1, 0.65, share);
+        (0.25 * share + 0.75 * flow, flow)
+    }
+
+    /// As if this scene had lasted for a while, so that nothing is left of what was before.
+    pub fn begin(&mut self, scene: &Scene) {
+        let (spin, flow) = self.goal(scene);
+        (self.spin, self.pressure) = (spin, flow * spin);
+    }
+
     /// Once per `CHUNK` samples.
     pub fn control(&mut self, scene: &Scene) {
         let time = CHUNK as f64 / self.rate;
-        let share = clamp(scene.engine_speed / self.speed_limit, 0.0, 1.0);
-        // The exhaust's flow drives it. The boost is held from the middle of the engine's speeds on.
-        let flow = scene.gas * smooth_step(0.1, 0.65, share);
-        let goal = 0.25 * share + 0.75 * flow;
+        let (goal, flow) = self.goal(scene);
         self.spin += (goal - self.spin) * share_in(time, if goal > self.spin { SPOOLING } else { COASTING });
         let pressed = flow * self.spin;
         self.pressure += (pressed - self.pressure) * share_in(time, if pressed > self.pressure { BUILD_UP } else { RELEASE });

@@ -109,9 +109,9 @@ def dressed(own, name, look):
 
         kind, colour = LOOKS[name]
         rough, metal = ROUGH[kind]
-        shader.inputs["Coat Weight"].default_value = 1.0 if kind == "Paint" else 0.0
+        shader.inputs["Coat Weight"].default_value = 1.0 if kind in ("Livery", "Paint") else 0.0
         shader.inputs["Coat Roughness"].default_value = 0.09
-        shader.inputs["Specular IOR Level"].default_value = 0.0 if kind in ("Plain", "Paint") else 0.5
+        shader.inputs["Specular IOR Level"].default_value = 0.0 if kind in ("Plain", "Livery", "Paint") else 0.5
     shader.inputs["Base Color"].default_value = (*colour, 1)
     shader.inputs["Roughness"].default_value = rough
     shader.inputs["Metallic"].default_value = metal

@@ -185,6 +185,9 @@ impl Voice {
         self.to = scene;
         self.round = scene;
         self.rounder = scene;
+        if let Some(turbo) = &mut self.turbo {
+            turbo.begin(&scene);
+        }
         self.moment = Some(moment(snapshot));
     }
 

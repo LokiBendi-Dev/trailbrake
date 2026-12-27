@@ -95,7 +95,7 @@ Wheels and calipers are those of the **left** side. The game mirrors them for th
 | Material | Where |
 |---|---|
 | `paint` | Skin, mirrors, and the dashboard before the passenger |
-| `stripe` | Two stripes along the car |
+| `stripe` | Stripes along the car |
 | `dark plastic` | Underbody, wells, insides of openings, mirror arms, tub |
 | `alloy` | Rims, hoops, exhausts |
 | `rubber`, `brake disc`, `caliper` | Wheels |

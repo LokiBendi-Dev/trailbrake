@@ -50,7 +50,7 @@ FORM = Form(
 
 def skin(car, level):
     def swell(points, normals):
-        """The arches stand out like pieces that were added to a road car: a flat edge of 5 cm that ends in a step."""
+        """The arches swell softly out of the flanks: a flat edge of 3.5 cm, and then a slope over 8.5 cm."""
         points = points.copy()
         x, y, z = points.T
         for axle in (car.front, car.rear):
