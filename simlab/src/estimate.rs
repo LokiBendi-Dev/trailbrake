@@ -239,6 +239,26 @@ impl<'a> Estimate<'a> {
         distance
     }
 
+    /// The shortest distance in which the car can slow down from one speed to another, both in m/s: all tyres at their peak,
+    /// whatever the brake balance, with the load that this moves to the front, and the air that presses and drags. ABS can
+    /// get close to it, and nothing beats it.
+    pub fn best_stop(&self, from: f64, to: f64) -> f64 {
+        let chassis = &self.car.chassis;
+        let (mut left, mut distance) = (from, 0.0);
+        while left > to && distance < 1000.0 {
+            let pressure = left * left;
+            let mut force = 0.0;
+            for _ in 0..30 {
+                let moved = force * self.mass_height / self.wheelbase;
+                force = most_forward(&self.car.front_tyre, self.front_load + moved + chassis.downforce_front * pressure)
+                    + most_forward(&self.car.rear_tyre, self.rear_load - moved + chassis.downforce_rear * pressure);
+            }
+            distance += left * DT;
+            left -= ((force + chassis.drag * pressure) / self.mass).max(0.1) * DT;
+        }
+        distance
+    }
+
     fn deceleration(&self, speed: f64) -> f64 {
         let (chassis, parts) = (&self.car.chassis, &self.car.powertrain);
         let (front_radius, rear_radius) = (self.front_radius, self.rear_radius);
