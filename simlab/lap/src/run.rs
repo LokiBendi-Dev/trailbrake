@@ -137,6 +137,8 @@ pub fn drive<L: Layout>(car: &Car, layout: &L, limits: &Limits, plan: &Plan, ord
         let feedback = match sim::step_by(car, layout, &mut state, &input, orders.tick) {
             Ok(feedback) => feedback,
             Err(fault) => {
+                // Practice goes on with another plan, so it has to be said here.
+                println!("  a fault after {:.3} s of a drive", result.time);
                 result.fault = Some(fault);
                 break;
             }
