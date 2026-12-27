@@ -947,6 +947,18 @@ fn who_lets_somebody_by() {
     assert!(!lifts(&[rival(-1.0, 2.5, 50.0, false)], 40.0) && !lifts(&[rival(20.0, 2.5, 50.0, true)], 40.0));
 }
 
+#[test]
+fn who_is_held_up_at_the_start() {
+    use driver::Launch;
+    let told = Future::standing(0, 0.0);
+    let rival = |gap: f64, speed: f64| Rival::of(&Sight { speed, ..standing(0.0, 0.0) }, gap, &told, 0);
+    let is = |rivals: &[Rival]| super::pilot::launch(true, rivals, 5.0);
+    assert!(is(&[]) == Launch::Clear && is(&[rival(39.0, 0.0)]) == Launch::HeldUp && is(&[rival(41.0, 0.0)]) == Launch::Clear);
+    // Not by whoever gets away nearly as fast, or is behind.
+    assert!(is(&[rival(8.0, 4.5), rival(-8.0, 0.0)]) == Launch::Clear && is(&[rival(8.0, 4.5), rival(16.0, 3.5)]) == Launch::HeldUp);
+    assert!(super::pilot::launch(false, &[rival(8.0, 0.0)], 5.0) == Launch::Over);
+}
+
 /// Somebody who is much quicker laps an opponent within a few hundred m, without a contact and without being passed back.
 #[test]
 fn a_leader_gets_past() {

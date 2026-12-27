@@ -68,31 +68,51 @@ pub struct Seen {
     pub faults: u32,
 }
 
+/// The same car with driven front wheels, and with smaller ones behind, since the free wheels' size counts. The file decides
+/// more than the axle by both, so it has to be read again.
+pub fn front_driven(text: &str) -> std::result::Result<Car, String> {
+    let text = text.replace("[powertrain]", "[powertrain]\ndrive = front");
+    let (before, after) = text.rsplit_once("tyre_radius = 0.306").ok_or("its rear wheels have another size")?;
+    car_file::parse_car(&format!("{before}tyre_radius = 0.300{after}")).map_err(|error| error.to_string())
+}
+
 pub struct Result {
     pub digest: u64,
     /// Lines for people, who can see from them how much has changed.
     pub figures: Vec<String>,
     pub seen: Seen,
+    /// Of the drives with driven front wheels alone.
+    pub seen_in_front: Seen,
 }
 
 /// Whether this program, on this computer, drives as those do that the best laps and the hashes come from.
 pub fn are_as_built() -> bool {
     let Ok(car) = car_file::parse_car(include_str!("reference.car")) else { return false };
+    let Ok(front) = front_driven(include_str!("reference.car")) else { return false };
     let Ok(track) = track::parse_track(include_str!("reference.track")) else { return false };
-    let digest = format!("digest {:016x}", all(&car, &track).digest);
+    let digest = format!("digest {:016x}", all(&car, &front, &track).digest);
     include_str!("drives.txt").lines().next() == Some(digest.as_str())
 }
 
-pub fn all(car: &Car, track: &Track) -> Result {
-    let mut result = Result { digest: 0, figures: Vec::new(), seen: Seen::default() };
+/// `front` is the car with driven front wheels. It only drives on the slope, since kerbs, grass and laps are the same for it.
+pub fn all(car: &Car, front: &Car, track: &Track) -> Result {
+    let mut result = Result { digest: 0, figures: Vec::new(), seen: Seen::default(), seen_in_front: Seen::default() };
     let mut digest = Digest { value: OFFSET };
     laps(car, track, &mut digest, &mut result);
-    let normal = vec3(0.06, -0.08, 1.0).normalized_or(UP);
-    for (name, aids) in [("without aids", Aids::NONE), ("with aids", Aids { has_abs: true, has_traction_control: true })] {
-        slope(car, Plane { normal, surface: Surface { grip: 0.7, ..Surface::ASPHALT } }, name, aids, &mut digest, &mut result);
-    }
+    slopes(car, "", &mut digest, &mut result);
+    let seen = std::mem::take(&mut result.seen);
+    slopes(front, " with driven front wheels", &mut digest, &mut result);
+    result.seen_in_front = std::mem::replace(&mut result.seen, seen);
     result.digest = digest.value;
     result
+}
+
+fn slopes(car: &Car, what: &str, digest: &mut Digest, result: &mut Result) {
+    let normal = vec3(0.06, -0.08, 1.0).normalized_or(UP);
+    let road = Plane { normal, surface: Surface { grip: 0.7, ..Surface::ASPHALT } };
+    for (aids, name) in [(Aids::NONE, "without aids"), (Aids { has_abs: true, has_traction_control: true }, "with aids")] {
+        slope(car, road, &format!("{name}{what}"), aids, digest, result);
+    }
 }
 
 fn note(seen: &mut Seen, before: &Snapshot, now: &Snapshot) {

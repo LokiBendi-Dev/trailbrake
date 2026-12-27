@@ -1,6 +1,6 @@
 //! One driver of the computer: races by its plan and by what the others do, and knows when it is stuck.
 
-use driver::{Driver, Hands, Limits, Mode, Plan};
+use driver::{Driver, Hands, Launch, Limits, Mode, Plan};
 use math::{clamp, vec3, Vec3};
 use race::{Dice, Digest, Fate, Order, Runner, Wish, MOST_CARS};
 use tb_types::{Aids, ControlInput, DT};
@@ -84,6 +84,8 @@ const STRETCH: f64 = 150.0;
 const VARIATION: f64 = 0.015;
 /// If it isn't as quick as `Form::launched` after so many ticks, somebody is in its way.
 const LAUNCH_TIME: u64 = 5_000;
+/// Somebody less than so many m ahead holds it up at the start if they are slower than it is by more than so many m/s.
+const HOLDS_UP: (f64, f64) = (40.0, 1.0);
 /// Who is at least so many laps further laps it, as in `sim/stewards`.
 const LAPS: f64 = 0.5;
 /// Somebody comes to lap it if they are less than so many s behind it and quicker than so many m/s. The
@@ -331,8 +333,9 @@ impl Pilot {
         if is_queueing || is_blocked_behind {
             self.driver.wait();
         }
-        let mut input = self.driver.drive(&self.plan, snapshot);
         self.is_launching &= speed < view.circuit.form.launched && view.time < LAUNCH_TIME;
+        self.driver.launch(launch(self.is_launching, rivals, speed));
+        let mut input = self.driver.drive(&self.plan, snapshot);
         if self.is_launching {
             (input.throttle, input.brake) = if view.time < delay(self.share) { (0.0, 1.0) } else { (1.0, 0.0) };
         }
@@ -471,6 +474,15 @@ pub(super) fn lets_by(form: &Form, rivals: &[Rival], offset: f64, speed: f64, pl
         let is_quick = speed > LETS_BY * rival.speed && speed > LETS_BY * planned(0.0);
         (is_beside || comes(rival) && !is_towing) && is_quicker && is_quick
     })
+}
+
+pub(super) fn launch(is_launching: bool, rivals: &[Rival], speed: f64) -> Launch {
+    let holds_up = |rival: &Rival| rival.gap > 0.0 && rival.gap < HOLDS_UP.0 && rival.speed < speed - HOLDS_UP.1;
+    match is_launching {
+        false => Launch::Over,
+        true if rivals.iter().any(holds_up) => Launch::HeldUp,
+        true => Launch::Clear,
+    }
 }
 
 struct Look {

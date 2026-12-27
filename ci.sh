@@ -26,7 +26,7 @@ platform-tsan 2  500
 wheels        2  500
 setups        9 1000 build
 gt3           6 1000 build
-touring       5 1000 build
+touring       6 1000 build
 laps          7 1500 build
 conditions    5  300 build
 opponents     4  500 build
@@ -109,16 +109,14 @@ step() {
         conditions) simlab/check/conditions.sh - bazel-bin/game/input/lab/lab ;;
         # Whether best laps still count: the drives that tell. If they changed, it says what to do.
         physics) bazel-bin/simlab/physics/physics check ;;
-        # The GT3 car gets the same checks as the roadster.
-        gt3)
-            tools/check_car content/cars/gt3.car
-            cmp target/gt3/falkenbruch.line content/tracks/falkenbruch.gt3.line || {
-                echo "the GT3's practised line has changed: copy target/gt3/falkenbruch.line to content/tracks/falkenbruch.gt3.line"
+        # The racing cars get the same checks as the roadster. The touring car is the only one with driven front wheels.
+        gt3|touring)
+            tools/check_car "content/cars/$1.car"
+            cmp "target/$1/falkenbruch.line" "content/tracks/falkenbruch.$1.line" || {
+                echo "its practised line has changed: copy target/$1/falkenbruch.line to content/tracks/falkenbruch.$1.line"
                 return 1
             }
             ;;
-        # So does the touring car, the only one with driven front wheels.
-        touring) tools/check_car content/cars/touring.car ;;
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
