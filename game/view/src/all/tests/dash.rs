@@ -41,7 +41,7 @@ fn signs_lie_on_the_glass_of_a_car_that_is_turned() {
         assert!(are_near(viewer.eye().unwrap() + place_of(&drawn[0]), snapshot.body.position + place, 1e-5));
         assert!(are_near(axis_of(&drawn[0], 0), turn(glass.right) * (10.0 * scale), 1e-7));
         assert!(are_near(axis_of(&drawn[0], 1), turn(glass.up) * (30.0 * scale), 1e-7));
-        // They face the driver, or one would see their backs, which aren't drawn.
+        // They face the driver, or one would see the letters from behind, mirrored.
         assert!(axis_of(&drawn[0], 2).dot(place_of(&drawn[0])) < 0.0);
         assert!(drawn[0].tint == [0.1, 0.2, 0.3, 1.0] && drawn[0].flags == 0);
     }

@@ -9,6 +9,8 @@ player=$out/players/cars
       5260:key:19 6500:key:41 6600:key:82 6650:key:82 6750:key:40 6900:key:82 6950:key:82 7000:key:82 7050:key:80 7060:key:19 \
       8300:key:41 8400:key:82 8450:key:82 8550:key:40 8700:key:82 8750:key:82 8800:key:82 8850:key:79 8905:key:79 8915:key:19
   echo "10000 quit 0 0"; } > "$out/cars.hands"
+mkdir -p "$player"
+printf '[display]\ncockpit_gauges = car\n' > "$player/settings.txt"
 handed cars --data "$player" --recordings "$out/recordings"
 finish cars 1500
 ! grep -q "^Reload at tick [1-9]" "$out/cars" || fail "a drive began before its car had come"
@@ -24,6 +26,7 @@ driven() { # NAME
 [ "$(ls "$player/setups")" = $'gt3\ngt3.txt' ] || late "the GT3's setup is in $(ls "$player/setups")"
 is_set "car = touring" "after the last change"
 is_set "livery = white" "after the first page"
+grep -qx "livery: White, gauges only in the car" "$out/cars" || late "the last car has $(grep "^livery" "$out/cars")"
 
 # The same player, whose touring car can't be read now. So the roadster takes its place. They choose the GT3, and then the
 # broken one again with "Drive" in the same moment: the GT3 stays, with its own setup.
@@ -37,3 +40,5 @@ finish unread 300
 [ "$(grep -c "touring.car: line 1: " "$out/unread.err")" = 2 ] || late "the broken car wasn't refused twice"
 [ "$(driven unread)" = "1194 55000 " ] || late "with a broken car, the drives' cars and front bars were $(driven unread)"
 is_set "car = gt3" "after a car that can't be read"
+# There are no models beside these cars, so the made-up body has no display.
+grep -qx "livery: White, gauges on the screen" "$out/unread" || late "the GT3 has $(grep "^livery" "$out/unread")"

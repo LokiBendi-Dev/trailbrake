@@ -1,6 +1,6 @@
 # Three extras for the GT3 car: display, headlamps, liveries
 
-Status: a plan of 2026-12-27, tried out with throwaway code. The owner has decided, and it is being built on the branch `gt3-extras`. Claude Fable 5.2, GPT-6.2 Sol, GPT-6.2 Astra and Gemini 4 Neon reviewed it, and their findings are worked in. Section 9 has the decisions.
+Status: steps 1 to 4 are built on the branch `gt3-extras`, and wait for the owner's test. Step 5, liveries online, comes after it. The text below is the plan of 2026-12-27, put right where it was built differently. Claude Fable 5.2, GPT-6.2 Sol, GPT-6.2 Astra and Gemini 4 Neon reviewed it, and their findings are worked in. Section 9 has the decisions.
 
 ## Overview
 
@@ -125,9 +125,10 @@ Nothing in `types`, `backend` or the shaders changes.
 ### What the player sees
 
 - **"Livery" on the start page, between "Car" and "Track".** Left and right go through 13 liveries, each named by its main colour: orange, blue, red, white and so on.
-- **While "Car" or "Livery" is selected, the picture shows the car from in front, beside the page.** Today one sees the cockpit there. It is a camera of the start page and no setting: it ends as soon as something else is selected, another page opens or the drive begins. While a car is loading, or if it can't be loaded, the one before stays in the picture, as now.
+- **While "Car" or "Livery" is selected, the picture shows the car from in front, beside the page.** Elsewhere on the page one sees the cockpit. It is a camera of the start page (`BEFORE_THE_CAR` in `game.rs`) and no setting: it ends as soon as something else is selected, another page opens or the drive begins. While a car is loading, or if it can't be loaded, the one before stays in the picture, as now.
 - **Every car of a field is different.** Each livery has a main colour of its own, a second and a third one, and a pattern. The dots on the map, the captions and the standings have the main colour. The large dot of the car in the picture stays white.
 - **It is one choice for all three cars.** The same number means the same colours, and each car has its own zones.
+- **Six patterns** share the 13 liveries: stripes along the middle, nose and tail, the low parts, a wide band over the middle and the roof, the back, and a slanted band with thin stripes. The table `SCHEMES` in `paint.rs` has them.
 - **None recalls a real team or sponsor.** That rules out known pairs too, such as light blue with orange, black with gold, or white with stripes in two blues and red.
 
 ### Who gets which
@@ -211,7 +212,7 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 | | Limit |
 |---|---|
 | Graphics card, slowest view, steps 1 to 4 together | No car takes more than 0.02 ms longer than before. At most 2.3 ms with roadsters, and 2.5 with GT3 or touring cars, as [M2-LOOKS.md](M2-LOOKS.md) says now. |
-| The same on Office One's RTX 2070, before the merge into `main` | 4.5 ms, as today. It was never measured with GT3 cars. |
+| The same on Office One's RTX 2070 | 5.5 ms, as [M2-LOOKS.md](M2-LOOKS.md) says since 2026-12-27. Not measured with these steps. |
 | Triangles of a car's body | As many as before, see section 3 |
 | A model's file | About 2.6 MB, now 2.3 to 2.5. The game refuses only more than 20. |
 | Memory of the proofs | The verdict of `game` was 3.7 to 4.0 GB at the split. It is measured after steps 1, 3 and 4, and that of the network's packages after step 5. I expect 200 to 300 more lines in `game/src`, which has 7,813 of at most 10,000. If the verdict takes more than 4.4 GB, the new code goes into a package below. |
@@ -227,10 +228,10 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 | The shift lamps come on out of order, or too late | Unit test beside that of the bar | under 0.1 s |
 | Somebody who watches sees their own ABS and TC, or those of the car before | Unit test in `hud`: two cars with different aids, one after the other | under 0.1 s |
 | Signs aren't drawn, are beside the display, or the gauges are hidden without one | Unit test in `game/view`: how many draws, and where, for each camera and without a display | under 0.1 s |
-| A letter is missing or looks wrong | One new picture in `tools/looks`, close to the display, with times and gaps set. In the usual pictures the letters are so small that the comparison might miss one. | about 0.1 s |
-| A zone is missing or has the wrong colour | `convert.py` refuses an empty one. One new picture shows four cars from near. | about 0.1 s |
+| A letter is missing or looks wrong | New pictures `display` in `tools/looks`, one for each car that has it, close to the display, with times and gaps set. In the usual pictures the letters are so small that the comparison might miss one. | about 0.1 s |
+| A zone is missing or has the wrong colour | `convert.py` refuses an empty one. New pictures `liveries` show all six patterns from near, for the GT3 and the touring car. | about 0.1 s |
 | Two cars look alike, for any choice of the player | The test in `paint.rs`, for all 13 choices and without a player | none |
-| Ghost, kept lap, map or captions have another colour than the car, or paint changes with the camera | Unit test of the table in `telling`. The part `laps.sh` prints the livery of the kept lap. | under 0.1 s |
+| Ghost, kept lap, map or captions have another colour than the car, or paint changes with the camera | Unit test of the table in `telling`. That a kept lap gets the player's is one line in `game.rs`, which no test sees. | under 0.1 s |
 | The models don't fit any more | `convert.py --check` and `test_convert.py`, extended by two zones of the same colour and a display that is moved and turned | none |
 | A damaged file brings the reader down | The tests of `game/model`, extended | none |
 | Meshes are left behind after another car | `models.sh` and `laps.sh` count 21 meshes for the roadster today, and get the new number | none |

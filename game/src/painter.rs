@@ -79,6 +79,8 @@ pub struct Painter {
     pub has_mirror: bool,
     /// The gauges are on the screen also while the car's own display is in the picture.
     pub has_gauges: bool,
+    /// What the last picture had, for the report: the livery's name, and whether the gauges were on the screen.
+    pub shown: (&'static str, bool),
     /// That the graphics card draws with.
     pub quality: Quality,
     /// For viewers of a race.
@@ -127,6 +129,7 @@ impl Painter {
             has_radar: true,
             has_mirror: true,
             has_gauges: true,
+            shown: ("none", true),
             quality: Quality::Medium,
             captions: Captions::new(letters),
         };
@@ -325,7 +328,9 @@ impl Painter {
         look.hud.set_mirror(has_mirror);
         look.viewer.set_mirror(look.hud.mirror(size));
         let has_dash = look.viewer.has_display();
-        look.hud.set_gauges(self.has_gauges || !has_dash);
+        let has_gauges = self.has_gauges || !has_dash;
+        look.hud.set_gauges(has_gauges);
+        self.shown = (seen.paints.name(seen.followed), has_gauges);
         let dash = if has_dash { look.hud.dash(latest) } else { Vec::new() };
         let sign = |sign: &hud::Sign| {
             let hud::Sign { shape, x, y, width, height, colour } = *sign;

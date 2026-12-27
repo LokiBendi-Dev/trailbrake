@@ -110,6 +110,13 @@ impl Paints {
         self.scheme(number).main
     }
 
+    /// The name of a car's livery, as in the settings.
+    pub fn name(&self, number: Option<usize>) -> &'static str {
+        let scheme = number.map_or(&SCHEMES[self.chosen], |number| self.scheme(number));
+        let at = SCHEMES.iter().position(|other| other.main == scheme.main);
+        at.and_then(|at| settings::LIVERIES.get(at)).copied().unwrap_or("unknown")
+    }
+
     /// The one that the player chose, for a car that is alone, a ghost or a kept lap.
     pub fn players(&self) -> Livery {
         livery_of(&SCHEMES[self.chosen])
@@ -162,6 +169,20 @@ mod tests {
         assert!(Paints::new(None, 0).players() == view::usual());
         for (scheme, name) in SCHEMES.iter().zip(settings::LIVERIES) {
             assert!(apart(scheme.main, scheme.second) > 0.25, "{name}");
+            let [red, green, blue] = scheme.main;
+            let is_named_so = match name {
+                "Red" | "Pink" => red > 2.0 * green && red > 2.0 * blue && (blue > 0.1) == (name == "Pink"),
+                "Orange" | "Brown" => red > green && green > blue && (red > 0.5) == (name == "Orange"),
+                "Yellow" => red > green && green > 0.5 && blue < 0.1,
+                "Green" | "Lime" => green > red && green > blue && (green > 0.4) == (name == "Lime"),
+                "Blue" | "Sky blue" => blue > green && green > red && (green > 0.3) == (name == "Sky blue"),
+                "Purple" => blue > red && red > 2.0 * green,
+                "White" => blue > 0.6,
+                "Grey" => blue > 0.2 && blue - red < 0.05,
+                "Black" => red.max(green).max(blue) < 0.05,
+                _ => false,
+            };
+            assert!(is_named_so, "{name}: {:?}", scheme.main);
         }
     }
 }
