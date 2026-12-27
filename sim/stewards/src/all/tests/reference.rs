@@ -51,8 +51,8 @@ fn third_lap(piece: f64, off: f64, gain: f64) -> (f64, bool) {
 }
 
 #[test]
-fn less_is_free_after_a_clean_lap() {
-    for (gain, is_ruled) in [(0.35, false), (0.45, true)] {
+fn over_a_long_way_a_fiftieth_is_free_after_a_clean_lap() {
+    for (gain, is_ruled) in [(0.45, false), (0.55, true)] {
         let (found, is) = third_lap(9.0, 200.0, gain);
         assert!((found - gain).abs() < 0.02 && is == is_ruled, "{found}");
     }
@@ -63,12 +63,12 @@ fn less_is_free_after_a_clean_lap() {
 #[test]
 fn a_car_has_to_be_quicker_than_both() {
     // Over 300 m the reference is 0.3 s quicker than the clean laps.
-    for (gain, is_ruled) in [(0.65, false), (0.75, true)] {
+    for (gain, is_ruled) in [(0.75, false), (0.85, true)] {
         let (found, is) = third_lap(0.38, 200.0, gain);
         assert!((found - (gain - 0.3)).abs() < 0.02 && is == is_ruled, "{found}");
     }
-    // The clean laps need 32 s and the reference 24 s, so 0.48 s are free, and not 0.64.
-    assert!(!third_lap(0.3, 1_500.0, 8.42).1 && third_lap(0.3, 1_500.0, 8.55).1);
+    // The clean laps need 40 s and the reference 30 s, so 0.6 s are free, and not 0.8.
+    assert!(!third_lap(0.3, 1_900.0, 10.53).1 && third_lap(0.3, 1_900.0, 10.7).1);
 }
 
 /// Each piece takes longer than the one before, so that another place gives another time.

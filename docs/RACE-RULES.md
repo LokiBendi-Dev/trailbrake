@@ -163,7 +163,7 @@ This is how it is built, since step 4c with the reference lap of section 9, and 
 | Ends | 100 m after a wheel is back on the road and has stayed there |
 | Compared with | The sum of the least clean times for each piece of 20 m, of all cars of the same kind, or the reference lap if that is quicker. **Without a clean lap of its own, a car is compared with the reference lap alone,** since a quick driver is quicker than slow opponents everywhere. |
 | Clean | Not off the road in the 3 s before or after, and not in the first 1,000 m after the start |
-| Gained | If it was faster than that by more than 0.4 s and 2% of the time. Without a clean lap of its own, by more than 0.5 s and 5%. |
+| Gained | If it was faster than that by more than 0.5 s, and by more than 2% of the time. Without a clean lap of its own, by more than 5%. |
 | A jump | A stretch in less time than at 100 m/s is always a gain, also in the first lap. That is a cut across an infield. |
 | Not judged | If the car was hit in the 2 s before it left the road, or was shown a yellow flag in the 3 s before. What happens later doesn't make it quicker. A jump always counts. |
 
@@ -175,14 +175,14 @@ This is how it is built, since step 4c with the reference lap of section 9, and 
 
 ### Messages, and seconds later
 
-**Until step 6 a ruling is a message** and changes nothing about the result. It says only what is certain: "You hit Anna from behind", "You gained 0.4 s off the road".
+**Until step 6 a ruling is a message** and changes nothing about the result. It says only what is certain: "You hit Anna from behind", "You gained 0.6 s off the road".
 
 **Step 6 adds seconds.** Section 9 says which come first:
 
 | For | Seconds |
 |---|---|
 | Contact from behind that made the other car spin, leave the road or lose a place to a third car within 3 s. Not if it was put back by its own wish, or left. | 5 |
-| Time gained off the road | Twice the gain, rounded up to whole seconds, but at most 5 s more than the gain. So 0.4 s cost 1 s, and a jump that saves 30 s costs 35. |
+| Time gained off the road | Twice the gain, rounded up to whole seconds, but at most 5 s more than the gain. So 0.6 s cost 2 s, and a jump that saves 30 s costs 35. |
 
 - **Time stays time.** `Finish::ticks` is the time on the road, and the seconds stand beside it. Finished cars go by laps, then by both together, then as today. So nobody falls behind a car that they lapped.
 - **All who show results use the same sum:** both pages of results, the captions, the order that the game works out itself online, and the server's log. Today each of them takes the difference of the times.
@@ -569,7 +569,7 @@ While step 4 was built, these came up:
 | On a track without a practised line | A smooth line, which is worked out in 10 to 22 ms, and 3 ms on the oval. So it works on the narrow test track too, and on the Rabenkamm until somebody has practised there. |
 | Files | None that are new, and nothing to renew when a car changes |
 | Who makes it | `sim/racecraft`, and later the server. **`sim/race` and `sim/stewards` may not know `sim/driver`,** by `tools/check_packages.py`, so they get plain numbers: the times, and which car has which. |
-| Without one | The race judges by the clean laps alone, with 0.4 s and 2% free, and nothing but a jump in the first lap. If the numbers make no sense, such as a time of 0, the race doesn't load. |
+| Without one | The race judges by the clean laps alone, with 0.5 s and 2% free, and nothing but a jump in the first lap. If the numbers make no sense, such as a time of 0, the race doesn't load. |
 | Before the line | The grid is at distances below 0. They count as the end of the lap before. |
 | The same everywhere | It is made of the same sums as the opponents' plans. Its times go into the hash of a race with rules, so `races rules check` compares all of them between both compilers. |
 
@@ -585,7 +585,7 @@ While step 4 was built, these came up:
 
 | The car has driven this stretch cleanly in an earlier lap | Compared with | Free |
 |---|---|---|
-| Yes | Whichever is quicker: the reference, or the sum of the least clean times for each piece of 20 m, **only of the same kind of car,** or a quicker kind would excuse a cut | 0.4 s, and at least 2% of that time |
+| Yes | Whichever is quicker: the reference, or the sum of the least clean times for each piece of 20 m, **only of the same kind of car,** or a quicker kind would excuse a cut | 0.5 s, and at least 2% of that time |
 | No, so always in the first lap | The reference | 0.5 s, and at least 5% of the reference's time for the stretch |
 
 All else stays as it is built: 100 m after coming back, what is excused, and that a jump always counts.
@@ -597,7 +597,7 @@ All else stays as it is built: 100 m after coming back, what is excused, and tha
 | The reference as it is | 0.28 / 0.23 s | 51 / 53% |
 | The reference, scaled to the quickest tenth of the driver's own pace so far | 1.04 / 0.94 s | 57 / 57% |
 
-So scaling finds little more and is wrong by four times as much. The price is that a slow driver can win up to what they are slower than the reference, plus 0.5 s, **in any lap**, with 0.4 s in place of the 0.5 s once they have a clean one. After step 4c that was different for later laps: they were compared with real laps alone, which blamed quick drivers. One's own last lap alone would be a bad measure for the same reason: in the trials, clean driving "gained" up to 5 s on it.
+So scaling finds little more and is wrong by four times as much. The price is that a slow driver can win up to what they are slower than the reference, plus 0.5 s, **in any lap**. After step 4c that was different for later laps: they were compared with real laps alone, which blamed quick drivers. One's own last lap alone would be a bad measure for the same reason: in the trials, clean driving "gained" up to 5 s on it.
 
 **Quicker drivers.** Nobody is judged who stays on the road. In clean driving the owner was at most 0.47 s quicker than the reference over 100 to 400 m, once, with the GT3 car in a later lap. In the first lap it was 0.39 s.
 
@@ -687,7 +687,7 @@ If the same time off gained time as well, only the higher one of the two counts.
 
 | Gain | Seconds: twice the gain, rounded up, but at most the gain and 5 s, rounded up |
 |---|---|
-| 0.4 s, in a later lap | 1 |
+| 0.6 s | 2 |
 | 1.2 s | 3 |
 | 7.3 s | 13, since 12.3 is less than 14.6 |
 
@@ -783,18 +783,29 @@ So the reference is the safer measure in later laps too, but alone it finds less
 
 Both are built while there are only messages, so that the owner tries what later costs seconds. Measured on `main` after 4c, with new seeds: 296 races of 12 with the three cars on both tracks, on the practised lines, but the touring car on the GT3 car's on the Falkenbruchring. Every clean stretch of 100, 200, 400 and 800 m is judged as if the car had been off the road, so each ruling is wrong.
 
-**Later laps: quicker than both, by 0.4 s and at least 2%.** 176 races, 1,588,194 stretches where the car has a clean lap:
+**Later laps: quicker than both, by 0.5 s and at least 2%.** 176 races, 1,588,194 stretches where the car has a clean lap:
 
 | Quicker than both by | Wrong | Closest to a ruling | Of 1 s it finds, over 200 m | Of 2 s, over 200 m | Of 2 s, over 800 m |
 |---|---|---|---|---|---|
 | The least clean times alone, 0.3 s, as before | 5,973 | 1.74 s over | 85 to 88% | 99 to 100% | 71 to 78% |
 | 0.3 s | 7 | 0.08 s over | 62 to 69% | 93 to 97% | 33 to 47% |
 | 0.3 s and at least 2% | 0 | 0.02 s short | 62 to 69% | 93 to 97% | 31 to 46% |
-| **0.4 s and at least 2%** | **0** | **0.11 s short** | **56 to 65%** | **91 to 96%** | **30 to 45%** |
+| 0.4 s and at least 2% | 0 | 0.11 s short | 56 to 65% | 91 to 96% | 30 to 45% |
+| **0.5 s and at least 2%** | **0** | **0.12 s short** | **49 to 60%** | **89 to 95%** | **26 to 42%** |
 
 - **The table has the reference as it was before,** without other people's setups. With the one below, the rule is a little milder still.
-- **What it misses:** a third to nearly half of the gains of 1 s over 200 m, where the rule before missed 1 in 7. Of 2 s over 800 m it misses more than half. Weaker drivers can win the most, since they are slower than both anyway.
-- **Why that is worth it:** a gain that is missed costs others little. A wrong one costs somebody at least 1 s for driving well.
+- **What it misses:** about half of the gains of 1 s over 200 m, where the rule before missed 1 in 7. Of 2 s over 800 m it misses more than half. Weaker drivers can win the most, since they are slower than both anyway.
+- **Why that is worth it:** a gain that is missed costs others little. A wrong one costs somebody at least 2 s for driving well.
+
+**The owner's races decided for 0.5 s.** 11 of them, all of 27 December, were judged like that by today's judge, each in the program that recorded it:
+
+| | Clean stretches | Greatest gain | More than 0.3 s | 0.4 s | 0.5 s |
+|---|---|---|---|---|---|
+| No clean lap yet | 4,347 | 0.37 s | 6 | 0 | **0** |
+| Later laps | 1,733 | 0.41 s, over 100 m | 3 | 1 | **0** |
+
+- **They left the road 23 times in a way that could be compared, and were slower each time.** So no limit here would have made a difference to them.
+- **0.09 s are left.** That isn't much, since others may be quicker. Before it costs seconds, races of several evenings should be looked at like this.
 
 **Setups: the quickest of its kind in the race.**
 
@@ -814,7 +825,7 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 - **Its price: a very quick setup of one player makes the measure a little milder for all others with this kind of car.** So a gain of theirs may be missed, but nobody is blamed for it.
 - **A slow setup wins nothing** beside the opponents' car. If no opponent drives this kind and all have slow setups, the reference is as slow as they are.
 - **The format of recordings stays,** since the race knows each car as it is driven. But `JUDGE` changes, so races with the rules on from before can't be played.
-- **What this doesn't show:** these people are programs. The owner was once 0.47 s quicker than the reference, in a later lap. The new reference takes the setup's part out of that, but not the driver's. So their next races come first, before it costs seconds.
+- **What this doesn't show:** these people are programs. The owner's races, above, are the only ones of a person.
 
 ### Decided
 
@@ -829,5 +840,5 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 | 37 | **Seconds for time gained come alone in the game, before the server's step,** once 4c was right in your races. Contact costs nothing. | Seconds only after the second test version, as planned until now |
 | 38 | **No penalty for being off often** | Three times free, then 5 s each: 10 to 15 s in your second race |
 | 39 | **The limit for a hit from behind stays,** and contact has no message | A line that blames nobody, "Contact with Anna", as the one for being off the road. Or 3 m/s for all, which blames 10 of 236 wrongly with the touring car. |
-| 40 | **In later laps a car has to be quicker than both,** the least clean times and the reference, by 0.4 s and at least 2% | The least clean times alone, which blame quick drivers among slow ones. Or 0.3 s and 2%, which was within 0.02 s of a wrong ruling. |
+| 40 | **In later laps a car has to be quicker than both,** the least clean times and the reference, by 0.5 s and at least 2% | The least clean times alone, which blame quick drivers among slow ones. Or 0.4 s, which finds more small gains, and would have been wrong once in the owner's races. |
 | 41 | **The reference is the quickest of its kind in the race,** each with its own setup | The car as it comes, with 0.6 s free for everybody. As safe in the trials, and it finds more gains over 800 m. |
