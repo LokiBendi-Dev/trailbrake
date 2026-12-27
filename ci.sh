@@ -127,7 +127,7 @@ step() {
             last lap-kerbs $lap $track.track kerbs laps 4 check & jobs+=($!)
             # Whether each car can be driven on the Rabenkamm, with its hills.
             for car in roadster gt3 touring; do
-                last lap-rabenkamm-$car $lap content/tracks/rabenkamm.track car content/cars/$car.car check & jobs+=($!)
+                last lap-rabenkamm-$car $lap content/tracks/rabenkamm.track car content/cars/$car.car check line target/rabenkamm.$car.line & jobs+=($!)
             done
             last lap $lap $track.track check line target/falkenbruch.roadster.line
             # The opponents drive this line, so it has to be the one of today's track, car and driver.
@@ -137,6 +137,12 @@ step() {
             }
             for job in "${jobs[@]}"; do
                 wait "$job"
+            done
+            for car in roadster gt3 touring; do
+                cmp target/rabenkamm.$car.line content/tracks/rabenkamm.$car.line || {
+                    echo "the practised line has changed: copy target/rabenkamm.$car.line to content/tracks/ and commit it"
+                    return 1
+                }
             done
             ;;
         # Whether recorded races can still be played. If not, it says what to do.
