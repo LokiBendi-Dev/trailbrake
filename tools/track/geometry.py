@@ -69,13 +69,13 @@ class Corner:
 class Centreline:
     """Closed, from the start line at the origin."""
 
-    def __init__(self, elements, heading):
+    def __init__(self, elements, heading, turns=RIGHT):
         # The free lengths and the corners' places are filled in below, and the layout stays as it is.
         self.elements = copy.deepcopy(elements)
         self.corners = [e for e in self.elements if isinstance(e, Corner)]
         turned = sum(c.side * c.angle for c in self.corners)
-        if abs(turned + 360) > 1e-9:
-            raise LayoutError(f"the corners turn by {turned:g} degrees instead of -360, once round clockwise")
+        if abs(turned - 360 * turns) > 1e-9:
+            raise LayoutError(f"the corners turn by {turned:g} degrees instead of {360 * turns}, once round")
         self._close(heading)
         self._build(heading)
 

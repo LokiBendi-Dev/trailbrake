@@ -45,14 +45,14 @@ pub(super) fn draws(draws: &mut Vec<Draw>, pieces: &[Placed], eye: &Eye, lens: &
     }
 }
 
-/// The height of the land around the scenery: below all of it, so that it never comes through.
+/// The height of the land around the scenery: a little below its widest piece, which is the level land up to the horizon.
+/// A valley is lower, but the land has a hole there.
 pub(super) fn land_height(pieces: &[Placed]) -> f64 {
-    let mut lowest = f64::MAX;
-    for piece in pieces {
-        lowest = lowest.min(piece.origin.z);
+    match pieces.iter().max_by(|a, b| a.radius.total_cmp(&b.radius)) {
+        Some(widest) => widest.origin.z - LAND_DEPTH,
+        None => 0.0,
     }
-    if lowest < f64::MAX { lowest - LAND_DEPTH } else { 0.0 }
 }
 
-/// How far a piece's ground may be below its origin, in m.
+/// In m.
 const LAND_DEPTH: f64 = 3.0;

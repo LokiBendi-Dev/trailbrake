@@ -32,8 +32,8 @@ def main():
     own = [row for row in rows if row["lap"] == last]
     if own[-1]["distance [m]"] - own[0]["distance [m]"] < 4000:
         own = [row for row in rows if row["lap"] == last - 1]
-    circuit = Circuit()
-    lap = track.estimate(circuit, Car(read_car(track.CAR)))
+    circuit = Circuit(track.load("falkenbruch"))
+    lap = track.estimate(circuit, Car(read_car(track.car_file("roadster"))), track.lines(circuit))
     print(f"the driver {own[-1]['lap_time [s]']:.1f} s, the estimate {lap.total:.1f} s")
     print(" No  corner         driver  estimate           at m    offset m        most g   s behind at the end")
     print("                      km/h      km/h        driver est  driver est     driver est")
