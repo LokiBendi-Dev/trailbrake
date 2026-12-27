@@ -1,7 +1,7 @@
 //! The pictures as numbers. The car is a round one, so that distances can be worked out by hand.
 
 use math::{vec3, wrap_half, Quat, Vec3, FORWARD, LEFT, UP, ZERO};
-use tb_types::{AidsReport, AxleInfo, Body, ControlInput, Ribs, SurfaceKind, Wheel};
+use tb_types::{AidsReport, AxleInfo, Body, ControlInput, Quality, Ribs, SurfaceKind, Wheel};
 
 use super::pose::blend_snapshots;
 use super::*;

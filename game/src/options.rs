@@ -37,7 +37,7 @@ usage: game [OPTION]...
   --manual         start with shifting by hand; 3 or the D-pad's up switches it at any time
   --cold-tyres     new tyres are as cold as the air, at the start, after a reset and with F5
   --mute           no sound
-  --quality LEVEL  low, medium or high, for shadows and grain, instead of the player's setting
+  --quality LEVEL  low, medium or high, for shadows, grain and trees, instead of the player's setting
   --scale PERCENT  how large the world is drawn before it fills the image, instead of the player's setting: 50, 60, 70, 80,
                    90 or 100
   --data DIR       the player's folder, for the settings and all else that the game keeps: $XDG_DATA_HOME/trailbrake if

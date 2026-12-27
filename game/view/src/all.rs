@@ -46,7 +46,7 @@ pub use car::{generated, lit, split, CarShapes, Part, Places, FRONT, REAR};
 pub use others::Other;
 pub use shot::Shot;
 pub use woods::{Kind, Tree, Woods, DISTANCES};
-use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Mirror, Plane, Road, Segment, Shape, Snapshot};
+use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Mirror, Plane, Quality, Road, Segment, Shape, Snapshot};
 
 /// Towards the sun: (-6, 6, 7) / 11, whose length is 1. It stands 40 degrees high in the afternoon, so that slopes and
 /// the car's sides differ in brightness.
@@ -151,6 +151,7 @@ pub struct Viewer {
     landmarks: Vec<Landmark>,
     scenery: Vec<Placed>,
     woods: Woods,
+    quality: Quality,
     /// Of the land around the scenery.
     land_height: f64,
     has_motion: bool,
@@ -185,6 +186,7 @@ impl Viewer {
             landmarks: landmarks::all(),
             scenery: Vec::new(),
             woods: Woods::default(),
+            quality: Quality::Medium,
             land_height: 0.0,
             has_motion: true,
             ghost: None,
@@ -207,6 +209,11 @@ impl Viewer {
     /// The trees of the scenery.
     pub fn set_woods(&mut self, woods: Woods) {
         self.woods = woods;
+    }
+
+    /// How finely trees and the shadows of other cars are drawn, from now on. It is `Medium` at first.
+    pub fn set_quality(&mut self, quality: Quality) {
+        self.quality = quality;
     }
 
     /// Whether the driver's head gives way to the acceleration, and kerbs shake the chase camera. They do at first.
@@ -421,11 +428,11 @@ impl Viewer {
         let flags = shadows.of_player();
         let driver = if self.is_inside() { flags | Draw::UNSEEN } else { flags };
         let livery = self.livery.unwrap_or(self.shapes.livery);
-        let look = Look { flags, driver, tint: WHITE, livery, is_far: false, rim: self.rim };
+        let look = Look { flags, small: flags, driver, tint: WHITE, livery, is_far: false, rim: self.rim };
         if !self.is_absent {
             car::draws(&mut draws, &self.shapes, &[Drawn { pose, latest, look }], eye.position);
         }
-        others::draws(&mut draws, &self.other_shapes, others, eye.position);
+        others::draws(&mut draws, &self.other_shapes, others, self.quality, eye.position);
         if self.scenery.is_empty() {
             for landmark in &self.landmarks {
                 let foot = vec3(landmark.x, landmark.y, 0.0);
@@ -439,7 +446,7 @@ impl Viewer {
             }
         } else {
             scenery::draws(&mut draws, &self.scenery, eye, lens, Some(shadows));
-            woods::draws(&mut draws, &self.woods, eye, lens, Some(shadows));
+            woods::draws(&mut draws, &self.woods, self.quality, eye, lens, Some(shadows));
         }
         self.far_draws(&mut draws, eye.position);
         self.see_through_draws(&mut draws, pose, others, eye.position);
@@ -468,7 +475,7 @@ impl Viewer {
                 let place = pose_between(car, car, 1.0);
                 let tint = [1.0, 1.0, 1.0, clamp(*solid, 0.0, 1.0) as f32];
                 let livery = self.shapes.livery;
-                let look = Look { flags: Draw::GHOST, driver: Draw::GHOST, tint, livery, is_far: false, rim: None };
+                let look = Look { flags: Draw::GHOST, small: Draw::GHOST, driver: Draw::GHOST, tint, livery, is_far: false, rim: None };
                 car::draws(&mut ghost, &self.shapes, &[Drawn { pose: &place, latest: car, look }], eye);
                 is_nearer = (place.body.position - eye).length() < own;
             }

@@ -145,6 +145,8 @@ impl Stage {
             has_display,
             watch: self.shot.map(|shot| Watch { shot: Some(shot), is_missing: false, told: None }),
         };
+        // What this image will have.
+        self.painter.quality = self.backend.stats().map_err(graphics)?.wanted_quality();
         let painted = self.painter.paint(&seen, seconds, 60.0, self.size);
         let (width, height) = self.size;
         self.backend.draw_offscreen(width, height, &scene_of(&painted), &mut self.rgba).map_err(graphics)?;
