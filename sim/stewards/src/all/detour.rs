@@ -8,10 +8,12 @@ use super::Seen;
 
 /// The stretch goes on for so many m after the car is back on the road.
 const AFTER: f64 = 100.0;
-/// In s. The computer's drivers were quicker than the least times by up to 0.17 s without leaving the road.
-const LEAST: f64 = 0.3;
-/// The same against the reference, which nobody has driven, and at least this share of its time. Clean drivers in the first
-/// lap were quicker than it by up to 0.4 s, and one person by 0.47 s later on.
+/// In s, and at least this share of the stretch's time, where the car has a clean lap. Clean drivers were quicker by up to
+/// 0.38 s than both the least clean times and the reference.
+const LEAST: f64 = 0.4;
+const LEAST_SHARE: f64 = 0.02;
+/// The same where it has none, against the reference alone. Clean drivers in the first lap were quicker than it by up to
+/// 0.46 s.
 const BEST: f64 = 0.5;
 const BEST_SHARE: f64 = 0.05;
 /// Nobody drives faster in m/s, so whoever did has jumped across the infield.
@@ -32,10 +34,13 @@ pub struct Measure {
 impl Measure {
     /// From one place to another, in m since the start of the race.
     pub(super) fn of(pace: &Pace, car: usize, from: f64, to: f64) -> Option<Measure> {
-        if let Some(time) = pace.least(car, from, to) {
-            return Some(Measure { time, free: LEAST });
+        let best = pace.best(car, from, to);
+        if let Some(least) = pace.least(car, from, to) {
+            // Slow opponents, or a queue, make the least times too long for somebody quick.
+            let time = best.map_or(least, |best| least.min(best));
+            return Some(Measure { time, free: LEAST.max(LEAST_SHARE * time) });
         }
-        let time = pace.best(car, from, to)?;
+        let time = best?;
         Some(Measure { time, free: BEST.max(BEST_SHARE * time) })
     }
 }

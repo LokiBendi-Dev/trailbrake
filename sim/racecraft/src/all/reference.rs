@@ -12,26 +12,42 @@ use super::contest::Contest;
 const SLOWEST: f64 = 0.1;
 
 impl Contest {
-    /// Cars that differ only in their setup are of one kind. The opponents' car is as it comes with the game. Of any other,
-    /// the first one in the race counts with its setup, since nobody here knows the car without it.
+    /// Cars that differ only in their setup are of one kind. At each place the quickest of them counts, each with its own
+    /// setup. The opponents' car always counts for its kind, as it comes with the game.
     pub fn reference(&self) -> Reference {
         let own = &self.circuit.car;
-        let mut cars: Vec<&Car> = Vec::new();
+        // Those of each kind that aren't the same.
+        let mut cars: Vec<Vec<&Car>> = Vec::new();
         let mut kinds = Vec::with_capacity(self.race.count());
         for place in 0..self.race.count() {
             // Nobody asks about an empty place.
-            let car = self.race.car(place).filter(|car| !car_file::is_same_but_for_setup(car, own)).unwrap_or(own);
-            let known = cars.iter().position(|other| car_file::is_same_but_for_setup(car, other));
-            kinds.push(known.unwrap_or(cars.len()));
+            let car = self.race.car(place).unwrap_or(own);
+            let known = cars.iter().position(|others| car_file::is_same_but_for_setup(car, others[0]));
+            let kind = known.unwrap_or(cars.len());
             if known.is_none() {
-                cars.push(car);
+                cars.push(vec![if car_file::is_same_but_for_setup(car, own) { own } else { car }]);
             }
+            if !cars[kind].contains(&car) {
+                cars[kind].push(car);
+            }
+            kinds.push(kind);
         }
-        Reference { times: cars.iter().map(|car| self.circuit.times(car, self.race.pieces())).collect(), kinds }
+        Reference { times: cars.iter().map(|cars| self.circuit.quickest(cars, self.race.pieces())).collect(), kinds }
     }
 }
 
 impl Circuit {
+    /// For each piece, the time of the car that is quickest there.
+    fn quickest(&self, cars: &[&Car], pieces: usize) -> Vec<f64> {
+        let mut least = vec![f64::INFINITY; pieces];
+        for car in cars {
+            for (least, time) in least.iter_mut().zip(self.times(car, pieces)) {
+                *least = least.min(time);
+            }
+        }
+        least
+    }
+
     /// How long a car needs for each of so many equal pieces of the lap in s, on the line and with the grip of its file.
     fn times(&self, car: &Car, pieces: usize) -> Vec<f64> {
         let marks = Plan::along(&self.course, &Limits::of(car), &self.line.offsets, 1.0).marks;

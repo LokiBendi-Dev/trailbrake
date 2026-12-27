@@ -1108,7 +1108,8 @@ fn getting_away() {
     assert!(asked(&mut contest, 0, false, &[ahead]).input.throttle == 0.0);
 }
 
-/// The judge's first lap: a kind for each car, whatever its setup, and the time that it needs at each place.
+/// What the judge compares with: a kind for each car, whatever its setup, and the time that the quickest one of the kind
+/// needs at each place.
 #[test]
 fn each_kind_of_car_has_a_reference_lap() {
     let (mut dressed, mut heavy) = (car(), car());
@@ -1117,20 +1118,27 @@ fn each_kind_of_car_has_a_reference_lap() {
     heavy.chassis.sprung_mass *= 1.3;
     let mut other = heavy.clone();
     other.powertrain.final_ratio *= 1.05;
+    let kindred = [[car(), dressed.clone()], [heavy.clone(), other.clone()]];
     let mut seats: Vec<Seat> = [dressed, heavy, other].map(Seat::Person).to_vec();
     seats.extend([Seat::Empty, Seat::Driver(0.8)]);
     let contest = Contest::new(&oval(), &Start { seats, grid: vec![0, 1, 2, 4], ..start(&[], 1) }).unwrap();
     let Reference { times, kinds } = contest.reference();
     assert!(kinds == [0, 1, 1, 0, 0] && times.len() == 2);
-    for (times, car) in times.iter().zip([&contest.circuit.car, contest.race().car(1).unwrap()]) {
+    for (times, cars) in times.iter().zip(kindred) {
         let circuit = &contest.circuit;
-        let plan = driver::Plan::along(&circuit.course, &Limits::of(car), &circuit.line.offsets, 1.0);
-        assert!((times.iter().sum::<f64>() - plan.time).abs() < 0.01);
+        let plans = cars.map(|car| driver::Plan::along(&circuit.course, &Limits::of(&car), &circuit.line.offsets, 1.0));
+        // Neither is the quicker one everywhere, or this shows less than it should.
+        let mut ahead = [0; 2];
         for (piece, time) in times.iter().enumerate() {
-            let middle = &plan.marks[(piece * 2 + 1) * plan.marks.len() / (2 * times.len())];
-            let way = circuit.course.length / times.len() as f64 * middle.spacing / circuit.spacing();
-            assert!((time * middle.speed / way - 1.0).abs() < 0.03, "{piece}: {time} s at {} m/s", middle.speed);
+            let at = (piece * 2 + 1) * plans[0].marks.len() / (2 * times.len());
+            let speeds = [0, 1].map(|car| plans[car].marks[at].speed);
+            ahead[(speeds[1] > speeds[0]) as usize] += 1;
+            let way = circuit.course.length / times.len() as f64 * plans[0].marks[at].spacing / circuit.spacing();
+            assert!((time * speeds[0].max(speeds[1]) / way - 1.0).abs() < 0.03, "{piece}: {time} s at {speeds:?} m/s");
         }
+        assert!(ahead[0] > 0 && ahead[1] > 0, "{ahead:?}");
+        let sum = times.iter().sum::<f64>();
+        assert!(plans.iter().all(|plan| sum < plan.time + 0.01 && sum > plan.time - 1.0));
     }
     assert!(times[1].iter().sum::<f64>() > times[0].iter().sum::<f64>() + 0.5);
 }
