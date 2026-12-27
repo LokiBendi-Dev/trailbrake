@@ -27,6 +27,9 @@
 //!     races starts [COUNT]                whether opponents get away from the grid as a person at full throttle does, and
 //!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one
+//!     races strangers [COUNT [FROM]] [trace]
+//!                                         three opponents come up behind somebody who brakes early, or who drives back onto
+//!                                         the road in front of them: how hard they hit each other. FROM is the first trial
 //!     races duel [few|KIND]               one opponent against one other car, from close starts at speed: whether it presses,
 //!                                         gets past, holds its place and drives fairly, as docs/RACECRAFT.md wants
 //!     races duel trace KIND SHARE TURN    one of them, with what the opponent does and why every 0.1 s
@@ -51,6 +54,7 @@ mod rules;
 mod slope;
 mod stalls;
 mod starts;
+mod strangers;
 mod watch;
 mod whole;
 
@@ -80,6 +84,7 @@ fn main() -> std::process::ExitCode {
         Some("duel") => duel::duel(&choice, &words[1..]),
         Some("rude") => rude::rude(&choice, &words[1..]),
         Some("slope") => slope::slope(&choice),
+        Some("strangers") => strangers::strangers(&choice, &words[1..]),
         Some("judge") => judge::judge(&choice, &words[1..]),
         Some("judged") => judge::judged(&choice, &words[1..]),
         Some("stalls") => stalls::stalls(&choice, &words[1..]),
