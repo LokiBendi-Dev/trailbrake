@@ -294,3 +294,28 @@ fn walls_and_stands_look_to_the_track() {
     }
     assert!(walls > 200 && seats > 200);
 }
+
+/// The first car's box is on its side, where `sim/race` puts the car, and the next one's is on the other.
+#[test]
+fn the_grid_is_painted_where_cars_stand() {
+    for (text, first) in [(String::from(OVAL), 1.0), (OVAL.replace("[track]\n", "[track]\npole = right\n"), -1.0)] {
+        let track = parse_track(&text).unwrap();
+        let mut pieces = Vec::new();
+        super::super::furniture::start(&track.parts(), &mut pieces);
+        let mut boxes = [0, 0];
+        for piece in pieces.iter().filter(|piece| !piece.casts) {
+            for vertex in &piece.shape.vertices {
+                let [x, y, z] = vertex.position;
+                let place = track.place(piece.origin + vec3(x as f64, y as f64, z as f64), &mut Segment::UNKNOWN.clone()).unwrap();
+                let before = track.info().length - place.distance;
+                // The start's sign hangs nearer to the line.
+                if (before > 5.0 && before < 8.0) || (before > 13.0 && before < 16.0) {
+                    let side = if before < 8.0 { first } else { -first };
+                    assert!(place.offset * side > 1.0);
+                    boxes[(before > 8.0) as usize] += 1;
+                }
+            }
+        }
+        assert!(boxes == [12, 12]);
+    }
+}

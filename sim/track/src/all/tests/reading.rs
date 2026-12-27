@@ -98,6 +98,7 @@ fn bad_rows_are_refused_with_their_line() {
     assert!(error.line == line_of("sector_starts") && error.message.contains("increase"));
     assert!(refused("start = -12", "start = -1200").line == line_of("start"));
     assert!(refused("name = Test oval", "name =").line > 0);
+    assert!(refused("start = -12", "start = -12\npole = middle").message.contains("left, right"));
 }
 
 #[test]

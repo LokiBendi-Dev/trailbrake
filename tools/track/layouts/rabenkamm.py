@@ -88,6 +88,8 @@ CORNER_COUNT = 14
 
 # Where the car begins: on the start straight, far enough before the line that the first lap is as quick as the next ones.
 START = -250.0
+# On the racing line, which is outside before Kapelle.
+POLE = RIGHT
 
 
 def sectors(at):
