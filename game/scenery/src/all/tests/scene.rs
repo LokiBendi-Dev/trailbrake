@@ -81,20 +81,25 @@ fn what_needs_a_sheet_can_be_left_out() {
 /// Boards are 4 m wide, and in a bend a metre of the road is longer or shorter where they stand.
 #[test]
 fn boards_stand_side_by_side_also_in_a_bend() {
+    let read = |rows: &str, track: &Track| {
+        let text = format!("[boards]\ncolumns = from, to, side, up\n{rows}");
+        read_scene(&text, track.parts().lay.line.length).unwrap()
+    };
     let walls = "[walls]\ncolumns = from, to, side, offset, height\n0, 600, 1, 9, 1\n0, 600, -1, 14, 1\n";
     let track = parse_track(&hairpins(30.0, walls)).unwrap();
-    let rows = "[boards]\ncolumns = from, to, side, up\n280, 380, 1, 1\n280, 380, -1, 1\n100, 104, -1, 1\n";
-    let scene = read_scene(rows, track.parts().lay.line.length).unwrap();
-    for (row, along) in scene.boards.iter().enumerate() {
+    for along in &read("280, 380, 1, 1\n280, 380, -1, 1\n", &track).boards {
         let middles = signs::middles(&track.parts(), along, 1.5);
-        if row == 2 {
-            // Just one has room there.
-            assert!(middles.len() == 1);
-            continue;
-        }
         assert!(middles.len() > 10);
         let places: Vec<Vec3> = middles.iter().map(|&at| signs::behind_wall(&track.parts(), at, along.side, 1.5).unwrap()).collect();
         // Straight from one to the next, which is 4.25 m along a bend of 4.5 m at least.
         assert!(places.windows(2).all(|two| (4.09..4.26).contains(&(two[1] - two[0]).length())));
+    }
+    // A row of 4 m has room for just one, also where a wall begins, as at 400 and 890 m. The oval's straights bend a little.
+    let track = oval();
+    for from in [400, 500, 890] {
+        let mut pieces = Vec::new();
+        signs::boards(&track.parts(), &read(&format!("{from}, {}, 1, 1\n", from + 4), &track), &mut pieces);
+        // The picture, and what holds it.
+        assert!(pieces.len() == 2 && pieces.iter().any(|piece| piece.flags & Draw::LEAVES != 0 && piece.shape.vertices.len() == 4));
     }
 }
