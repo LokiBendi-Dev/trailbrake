@@ -1,8 +1,9 @@
 //! The judge of a race: flags, who is see-through, and who drove into whom or gained time off the road.
 //!
 //! `Stewards::see` gets each car after each tick as a `Seen`, and the blows of that tick. The judge knows neither the
-//! track's shape nor the cars' physics: what is usual at a place is what the cars of this race did there. Only a car
-//! without a clean lap of its own is compared with a `Reference`, if there is one. docs/RACE-RULES.md has the rules and the reasons for each number.
+//! track's shape nor the cars' physics: what is usual at a place is what the cars of this race did there. Only
+//! time gained off the road is compared with a `Reference` as well, if there is one. docs/RACE-RULES.md has the rules and
+//! the reasons for each number.
 //!
 //! **A wrong ruling is worse than none.** So whatever isn't clear is a racing incident, and its `Excuse` says why.
 //!
