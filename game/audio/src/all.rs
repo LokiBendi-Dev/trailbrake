@@ -91,7 +91,7 @@ impl Voice {
             chance: Chance::new(0x9E37_79B9_7F4A_7C15, rate),
             engine: Engine::new(&facts, rate),
             tyres: Tyres::new(rate),
-            around: Around::new(rate),
+            around: Around::new(facts.is_racing, rate),
             mix: Mix::new(rate),
             from: Scene::default(),
             to: Scene::default(),

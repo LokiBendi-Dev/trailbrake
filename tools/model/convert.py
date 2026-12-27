@@ -1,12 +1,12 @@
 #!/usr/bin/python3 -I
-"""Makes the car's model that the game reads, from the glTF file that Blender wrote.
+"""Makes the model of each car that the game reads, from the glTF file that Blender wrote.
 
-    convert.py             writes content/cars/roadster.model
-    convert.py --check     changes nothing, and fails if the file isn't what the inputs give
-    convert.py --report    also says what it measured, and works with either
+    convert.py [CAR]...             writes content/cars/CAR.model
+    convert.py [CAR]... --check     changes nothing, and fails if the file isn't what the inputs give
+    convert.py [CAR]... --report    also says what it measured, and works with either
 
-It reads assets/cars/roadster.glb and content/cars/roadster.car, or what --glb and --car name, and writes to --out. It stops
-if the glTF file isn't as assets/cars/README.md promises (gltf.py), or if the model doesn't fit the car file (fit.py).
+It reads assets/cars/CAR.glb and content/cars/CAR.car. Without a CAR, it takes every one that has a glTF file. It stops
+if that file isn't as assets/cars/README.md promises (gltf.py), or if the model doesn't fit the car file (fit.py).
 game/model/src/all.rs describes the format. It needs nothing but Python, and gives the same bytes with each version.
 """
 import argparse
@@ -57,6 +57,8 @@ VERSION = 2
 # The file's own numbers, which the reader turns into the game's. Livery is the paint that each car has in its own colour.
 MATERIALS = {"Plain": 0, "Glow": 1, "Paint": 2, "Plastic": 3, "Rubber": 4, "Metal": 5, "Glass": 6, "Steel": 7, "Livery": 8}
 # The reader refuses more.
+# The cars with a roof, as in assets/cars/modelling/dimensions.py. All others are open.
+CLOSED = ("gt3",)
 MOST_BYTES, MOST_VERTICES, MOST_INDICES = 20_000_000, 300_000, 1_000_000
 
 
@@ -99,36 +101,48 @@ def agree(nodes):
     refuse_if(gltf.dot(axis[0], wheel[0]) < 0.99999, "the steering wheel doesn't turn round the steering axis")
 
 
-def convert(glb, car):
+def convert(glb, car, is_closed=False):
     """The model's bytes, and the fit that the caller has to look at. `car` is the text of a car file."""
     nodes = gltf.read(glb, LOOKS)
     agree(nodes)
-    return encode(nodes), fit.check(nodes, fit.read_car(car))
+    return encode(nodes), fit.check(nodes, fit.read_car(car), is_closed)
+
+
+def names():
+    """Of all cars that have a file from Blender or a model. One without the other is a fault."""
+    found = {path.stem for path in (TOP / "assets/cars").glob("*.glb")} | {path.stem for path in (TOP / "content/cars").glob("*.model")}
+    refuse_if(not found, "there is no car with a model")
+    return sorted(found)
+
+
+def make(name, is_check, is_report):
+    """The model of one car, or what is wrong with it."""
+    glb, car, out = TOP / f"assets/cars/{name}.glb", TOP / f"content/cars/{name}.car", TOP / f"content/cars/{name}.model"
+    data, own = convert(glb.read_bytes(), car.read_text(), name in CLOSED)
+    if is_report:
+        print("\n".join([f"{name}:", *own.said]))
+    if own.faults:
+        raise ModelError("\nconvert.py: ".join(f"the model doesn't fit: {fault}" for fault in own.faults))
+    if not is_check:
+        out.write_bytes(data)
+        print(f"wrote {out}, {len(data)} bytes")
+    elif not out.exists() or out.read_bytes() != data:
+        raise ModelError(f"{out} isn't what {glb} gives. Run tools/model/convert.py.")
+    else:
+        print(f"convert.py: {out.name} is up to date")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("car", nargs="*", help="its name, as in content/cars, without an ending")
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--report", action="store_true")
-    parser.add_argument("--glb", type=Path, default=TOP / "assets/cars/roadster.glb")
-    parser.add_argument("--car", type=Path, default=TOP / "content/cars/roadster.car")
-    parser.add_argument("--out", type=Path, default=TOP / "content/cars/roadster.model")
     options = parser.parse_args()
     try:
-        data, own = convert(options.glb.read_bytes(), options.car.read_text())
+        for name in options.car or names():
+            make(name, options.check, options.report)
     except (ModelError, OSError) as error:
         sys.exit(f"convert.py: {error}")
-    if options.report:
-        print("\n".join(own.said))
-    if own.faults:
-        sys.exit("\n".join(f"convert.py: the model doesn't fit: {fault}" for fault in own.faults))
-    if options.check:
-        if not options.out.exists() or options.out.read_bytes() != data:
-            sys.exit(f"convert.py: {options.out} isn't what {options.glb} gives. Run tools/model/convert.py.")
-        print(f"convert.py: {options.out.name} is up to date")
-    else:
-        options.out.write_bytes(data)
-        print(f"wrote {options.out}, {len(data)} bytes")
 
 
 if __name__ == "__main__":

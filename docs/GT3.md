@@ -1,6 +1,6 @@
 # A GT3 car
 
-Status: the owner made the decisions in section 8 on 2026-12-26. Steps 1 to 4 are built, and one limit of the races is open, in section 8.
+Status: the owner made the decisions in section 8 on 2026-12-26. Steps 1 to 5 are built, and one limit of the races is open, in section 8.
 
 ## Overview
 
@@ -148,6 +148,14 @@ What the trials showed:
 - **Until then** the made-up body gets a wing and a roof line, so that opponents look like something.
 - **Sound:** a V8 with a louder exhaust and gears that whine. The engine model fires evenly, so the burble of a big American V8 is out.
 
+**As built in step 5:**
+
+- **`assets/cars/gt3.py`** builds the car from numbers, as `roadster.py` does, and both share `modelling/file.py`. Pedals, driver and the ways to draw, cut and roll the skin are the roadster's. It takes about a minute, and [assets/cars/README.md](../assets/cars/README.md) lists what is on the car.
+- **What a closed car has to let its driver see:** the roadster's limits compare with an open cockpit, so this car has its own. A pillar may hide 6° of the horizon on each side, and pillar and mirror together 14° of the road. Nothing nearer than about 13 m is judged, which is 4.5° below the horizon. Within 10° of straight ahead, the roof begins at least 8° above it.
+- **`tools/model/convert.py`** makes the models of all cars that have a `.glb`, and takes a car's name for one of them.
+- **The sound of a racing car** goes to every car that holds more than 12 m/s² in a slow turn, since such a car stands on slicks: a catalyst and a silencer that let the rasp out, stronger bangs on lifting, and gears with straight teeth. The roadster's sound is the same to the last bit.
+- **`tools/looks`** draws every car that has a model. Those of the GT3 are eight views of the car, with `gt3_` before their names.
+
 ## 5. Steps
 
 One branch for each step, merged only after the owner agrees. Every step ends with `tools/macos/check`.
@@ -205,6 +213,17 @@ On 2026-12-27, while the owner slept, by their wish to go on with what is recomm
 1. **Several seeds together (decision 8):** `check_races` drives 50 races from each of the seeds 101, 201 and 501, 150 in all, with each car. Rates and what may never happen are judged over all 150. The hardest contact and the longest time off the road are the greatest of all races, which grow with their number, so of these the middle one of the three groups counts, and no group may be over twice the limit. So the numbers stay, but one group of three may now go beyond two of them.
 2. **After a visit to a server with another car, that car stays chosen,** as if the player had chosen it on the start screen. Its setup is the one that they had last for it.
 3. **A car without a practised line races against roadsters,** as a car from `--car` did before, instead of not at all.
+4. **The model is made on this PC,** not on the Mac as decision 4 said, with Blender 5.3.0 as well. The owner agreed to that before the night. Always make it here, since the bytes differ between computers.
+5. **A racing car is told by its grip,** and not by a new line in its file, which every best lap and server would have to know.
+
+**Point 1 is a question for the owner,** since it lets one group of three go beyond a limit. The numbers of all groups, for the seeds 101, 201 and 501:
+
+| Car | Hardest contact, 5 m/s allowed | Longest time off the road, 1 s allowed |
+|---|---|---|
+| Roadster | 4.55, 4.48 and 3.08 m/s | **1.73**, 0.00 and **1.70 s** |
+| GT3 | 3.22, **5.99** and 4.54 m/s | 0.40, 0.00 and 0.00 s |
+
+So one limit is kept only because the middle one counts: the GT3's hardest contact, 5.99 m/s with seed 201. If every group had to keep the limits, `check_races` would fail for both cars.
 
 ### Open: a limit that the races break
 

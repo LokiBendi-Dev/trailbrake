@@ -24,11 +24,11 @@ def build(car, add, panels, ground, lamp_frame):
     fuel_cap(add, ground)
 
 
-def wells(car, add, panels):
+def wells(car, add, panels, inners=(0.455, 0.53)):
     """Dark tunnels behind the arches, which stay below the skin."""
     mesh = panels.pieces["body"]
     lines = {name: line for name, line in panels.borders("body") if "arch" in name}
-    for name, axle, inner in (("front arch", car.front, 0.455), ("rear arch", car.rear, 0.53)):
+    for name, axle, inner in (("front arch", car.front, inners[0]), ("rear arch", car.rear, inners[1])):
         line = lines[name]
         edge = mesh.points[line] + surface.across(mesh.points, mesh.normals, line) * 0.006
         edge[:, 1] -= 0.026
