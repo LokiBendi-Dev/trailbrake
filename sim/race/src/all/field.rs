@@ -1,7 +1,7 @@
 //! What changes in a race.
 
 use sim::{Observer, Presence, State, Together};
-use stewards::Stewards;
+use stewards::{Flag, Stewards};
 use tb_types::{ControlInput, Snapshot, TrackPoint};
 
 use super::digest::Digest;
@@ -195,6 +195,11 @@ impl Field {
     /// The judge with its flags and rulings, if the rules are on.
     pub fn stewards(&self) -> Option<&Stewards> {
         self.judged.as_ref().map(|judged| judged.stewards())
+    }
+
+    /// Whether the car is shown the blue flag, since somebody comes to lap it. Never without the rules.
+    pub fn is_shown_blue(&self, place: usize) -> bool {
+        self.stewards().is_some_and(|stewards| stewards.flag(place) == Flag::Blue)
     }
 
     /// Whether others drive through this car, by the rules.

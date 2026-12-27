@@ -185,6 +185,10 @@ impl Contest {
                     self.futures[seat] = Future::guess(tick, &self.circuit, &self.caps, sight);
                 }
             }
+            if self.field.is_see_through(seat) {
+                // With the rules on, all drive through such a car. What it is up to is still kept, for when it is solid.
+                self.seen[seat] = None;
+            }
         }
     }
 
@@ -219,6 +223,8 @@ impl Contest {
                 air: self.field.together().airs()[seat],
                 sights: &self.seen,
                 futures: &self.futures,
+                is_shown_blue: self.field.is_shown_blue(seat),
+                lapping: if self.race.has_rules() { Some(self.field.runners()) } else { None },
             },
             &mut self.desk,
         );

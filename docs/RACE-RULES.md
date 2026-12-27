@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 and 2 are built. No race of the game or of a server switches the rules on yet: see "What step 1 found" and "What step 2 found" in section 4. **Section 8 has what was decided overnight, for the owner to confirm.**
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 3 are built. No race of the game or of a server switches the rules on yet: see "What step 1 found" and the two after it in section 4. **Section 8 has what was decided overnight, for the owner to confirm.**
 
 ## Overview
 
@@ -207,7 +207,8 @@ Judged in the tick of the blow. **All of these must hold,** or it is a racing in
 ### The computer's drivers
 
 - **They are judged like people.** In 48 races none of the 23 hard hits with one of them behind was judged against them.
-- **Blue flag:** they don't defend, don't pass back, and keep their lane. They lift only when the other car is beside them, since lifting before would bring the one in their tow into their tail.
+- **Blue flag:** they don't defend, keep their lane, and lift from the flag on until they are at 0.7 of the other car's speed. If somebody follows within 20 m, they lift only once the other car is beside them, since lifting before would bring that one into their tail. They pass back only somebody who is clearly slower.
+- **See-through cars** don't exist for them. They drive through.
 - **Yellow flag:** nothing new. They get round such cars already.
 - **A message or seconds** change nothing about how they drive.
 
@@ -348,6 +349,26 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 - **Recordings stay as they are.** They have no mark for a race with rules, and a stall isn't written down. A race with rules can be recorded, but doesn't play back. Nothing does that today, and step 4 adds the mark for the rules. A stall needs none, since only races alone are recorded.
 - **Planted mistakes:** 11 of 12 in the race were noticed by its tests. The twelfth was that a car at a wall isn't reported to the judge, which only counts for who drove into whom.
 
+### What step 3 found
+
+**With the rules on, the computer's drivers let a leader past, but it still costs the leader more than the goal allows.** `races lapping` has a leader with all the grip against six of the slowest, 54 times somebody a lap down for each car, with seeds that weren't used to set anything:
+
+| | Goal | Roadster, rules off | Rules on | GT3 car, rules off | Rules on |
+|---|---|---|---|---|---|
+| Past after, by half | | 670 m | 197 m | 735 m | 228 m |
+| Past after, at most | 1,000 m | 1,544 m | **435 m** | 1,846 m | **638 m** |
+| Took more than 1,000 m | 0 | 16 of 54 | **0** | 16 of 54 | **0** |
+| The leader lost, on average | | 1.86 s | 1.20 s | 1.76 s | 1.15 s |
+| Lost more than 1 s | 0 | 46 of 54 | **39, missed** | 47 of 54 | **34, missed** |
+
+- **The plan was wrong about lifting.** It said to keep the lane and to lift only for a car beside. That cost the leader more than no rule at all, 2.4 s instead of 1.8 in the first 24 passes: the slow car keeps to the line, which the leader wants too. Lifting from the flag on was the best of about 20 ways that were tried.
+- **Whoever lifts has to say so.** The computer's drivers know what the others are up to. As long as the slow one said that it goes on at full speed, the leader stayed behind it, and once both slowed down to 8 m/s.
+- **What is left** comes mostly from bends, where the slow car is in the way until the next straight. Driving off the line for the leader didn't help in short trials.
+- **If two are lapped together,** each counts for half of what both cost.
+- **Not shown:** a person as the leader. The leader here is a driver of the computer, who knows what the slow one is up to.
+- **With the rules off** nothing changes: the same 405 lines from `races hashes`, and the same `RULES`.
+- **Planted mistakes:** all 8 were noticed by the tests of `sim/racecraft`.
+
 **To try in the first test version:** turn round and drive back. Stop on the road. Drive into somebody at the end of the straight, twice. Brake for nothing in front of somebody. Get lapped by going slowly. Cut every bend that you think is worth it. Was any message wrong, and was one missing?
 
 ## 5. Tests
@@ -356,6 +377,7 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 |---|---|---|
 | Unit tests of `sim/stewards` with made-up cars: each condition just met and just missed | A condition that was turned round or forgotten | Under a second, besides the proof |
 | Tests of `sim/race`: what the race does with reasons, flags, rulings and special cases | What the judge isn't told, or the race doesn't do. See "What step 2 found" for the rows without one. | About a second |
+| `races lapping`, by hand and in `tools/check_races --rules`: 54 passes of slow opponents. **It fails, by the goal of 1 s.** | Opponents who hold up whoever laps them | About a minute on a quiet PC |
 | `races hashes judged` from both compilers, in `ci.sh same-rules` | A race with rules that isn't the same everywhere | 28 s on a busy PC, together with the check that was there. It took 6 to 12 s alone. |
 | `races judge --few` in `ci.sh`: 8 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps |
 | `races judge`, by hand: all 220 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
@@ -429,5 +451,13 @@ While step 2 was built, these came up:
 | 15 | **The hash of a race has the judge only with the rules on.** So old recordings and `RULES` stay. | |
 | 16 | **Races don't tell the judge how hard a car brakes,** since only who drove into whom goes by it | |
 | 17 | **Faked stalls are left for step 5,** and written down in "What step 2 found" | A limit now, before any server uses the rules |
+
+While step 3 was built, these came up:
+
+| | Decided | Instead |
+|---|---|---|
+| 18 | **The computer's drivers lift as soon as the blue flag is out,** and not only for a car beside them | As planned, which holds the leader up more than today |
+| 19 | **The goal of 1 s stays, and is missed** | A lower goal. Or they leave the line in bends too, which costs them more and may be dangerous. |
+| 20 | **`tools/check_races --rules` isn't in `ci.sh`,** since it takes many minutes and fails by that goal | |
 
 **Still open, and only yours:** whether seconds come at all. It can wait until you have driven with the messages.

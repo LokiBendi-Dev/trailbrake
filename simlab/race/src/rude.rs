@@ -6,10 +6,10 @@ use racecraft::{Contest, Seat, Start, Tyres};
 use tb_types::{Aids, DT};
 
 use crate::limits::{follow, side_by_side, Contact};
-use crate::whole::{course_of, Ring};
+use crate::whole::{Choice, course_of, Ring};
 
 /// `races chase RACES`: a car whose own lap is 3% quicker starts right behind another one, and has three laps to get past.
-pub fn chase(car: &str, words: &[String]) -> Result<(), String> {
+pub fn chase(car: &Choice, words: &[String]) -> Result<(), String> {
     let count = words.first().and_then(|word| word.parse::<u64>().ok()).ok_or("see src/main.rs")?;
     let ring = Ring::real(car)?;
     let length = ring.car_length();
@@ -18,7 +18,7 @@ pub fn chase(car: &str, words: &[String]) -> Result<(), String> {
         // Behind an empty person, who leaves at once.
         let seats = vec![Seat::Person(ring.car()), Seat::Driver(slow), Seat::Driver(slow + 0.1)];
         let start = Start { seats, grid: vec![1, 2, 0], laps: 3, tyres: Tyres::Warm, seed: i };
-        let contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+        let contest = ring.contest(&start)?;
         let (mut past, mut is_ahead) = (None, false);
         let metres = |contest: &Contest, car: usize| contest.field().runners()[car].progress().metres();
         let found = follow(
@@ -119,7 +119,7 @@ fn trial(ring: &Ring, kind: Kind, turn: u64) -> Result<(f64, bool, f64), String>
         tyres: Tyres::Warm,
         seed: turn,
     };
-    let contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+    let contest = ring.contest(&start)?;
     let line = |at: f64| ring.circuit.offset(at);
     let side = if turn % 2 == 0 { 1.0 } else { -1.0 };
     let place = 800.0 + 330.0 * turn as f64;
@@ -192,7 +192,7 @@ fn trial(ring: &Ring, kind: Kind, turn: u64) -> Result<(f64, bool, f64), String>
 }
 
 /// `races rude`: nobody may be hit, only the one that weaves at up to 2 m/s.
-pub fn rude(car: &str) -> Result<(), String> {
+pub fn rude(car: &Choice) -> Result<(), String> {
     let ring = Ring::real(car)?;
     let kinds = [Kind::Brakes, Kind::Stands, Kind::WrongWay, Kind::Weaves];
     let results = side_by_side(32, |i| trial(&ring, kinds[i as usize / 8], i % 8));
