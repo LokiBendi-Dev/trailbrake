@@ -42,6 +42,8 @@ RULES = [
     ("sim/driver", (*CAR, *PLAIN)),
     # Recordings of races, which share with those of single drives how inputs are written.
     ("sim/race/tape", ("sim/race", "sim/racecraft", "sim/replay", "sim/codec", "sim/car_file", "sim/track", *CAR, *PLAIN)),
+    # The judge of a race. It sees cars as plain numbers, so it knows neither the physics nor the track.
+    ("sim/stewards", PLAIN),
     # The rules of a race. A server of people uses them too, so they know neither the opponents nor their line.
     ("sim/race", ("sim/track", "sim/car_file", *CAR, *PLAIN)),
     ("sim/racecraft", ("sim/race", "sim/driver", "sim/track", "sim/car_file", *CAR, *PLAIN)),

@@ -17,13 +17,18 @@
 //!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one
 //!     races rude                          one that brakes hard, stands on the line, comes the wrong way, and weaves
+//!     races judge [--few]                 the judge of `sim/stewards` against drivers who are to blame, and against traps in
+//!                                         which nobody is, by the limits of docs/RACE-RULES.md
+//!     races judged FILE...                what the judge says of recorded races
 //!     races ticks                         how long a tick with twelve cars takes, if the computer has nothing else to do
 
 mod attacker;
+mod judge;
 mod limits;
 mod rude;
 mod rules;
 mod starts;
+mod watch;
 mod whole;
 
 fn main() -> std::process::ExitCode {
@@ -41,6 +46,8 @@ fn main() -> std::process::ExitCode {
         Some("chase") => rude::chase(&car, &words[1..]),
         Some("starts") => starts::starts(&car, &words[1..]),
         Some("rude") => rude::rude(&car),
+        Some("judge") => judge::judge(&car, &words[1..]),
+        Some("judged") => judge::judged(&car, &words[1..]),
         Some("ticks") => limits::ticks(&car),
         Some("limits") => limits::limits(&car, &words[1..]),
         Some("check") => whole::check(&car),

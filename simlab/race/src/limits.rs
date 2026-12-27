@@ -58,7 +58,8 @@ pub const STRANGER: usize = 0;
 
 /// Drives a calculated line, which isn't the opponents' one, brakes earlier than they do and for those ahead of it, and
 /// tells nobody what it is up to.
-struct Stranger {
+#[derive(Clone)]
+pub struct Stranger {
     course: Course,
     limits: Limits,
     plan: Plan,
@@ -73,7 +74,7 @@ const GRIP: f64 = 0.84;
 const JOINS: f64 = 200.0;
 
 impl Stranger {
-    fn new(ring: &Ring) -> Stranger {
+    pub fn new(ring: &Ring) -> Stranger {
         let car = ring.car();
         let limits = Limits::of(&car);
         let course = course_of(ring.circuit.track());
@@ -94,7 +95,7 @@ impl Stranger {
         Plan::along(&self.course, &self.limits, &offsets, GRIP)
     }
 
-    fn order(&mut self, contest: &Contest) -> Order {
+    pub fn order(&mut self, contest: &Contest) -> Order {
         let runner = &contest.field().runners()[STRANGER];
         let (true, Some(place), false) = (runner.is_on_road(), runner.place(), runner.fate() == Fate::Held) else {
             return Order::NONE;

@@ -1,0 +1,17 @@
+load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+
+# The judge of a race, who sees cars as plain numbers. So it can be tested with made-up ones.
+rattle_library(
+    name = "stewards",
+    deps = [
+        "//sim/math",
+        "//types:tb_types",
+        "@rattle//library/std",
+    ],
+)
+
+rattle_test(
+    name = "test",
+    crate = ":stewards",
+    proved = False,
+)
