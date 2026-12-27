@@ -22,7 +22,7 @@ pub(super) fn reflection<R: Road>(
     let lens = camera::mirror_lens((place[2], place[3]));
     let standing = others::standing(&viewer.others, share, &eye, &lens, None);
     let mut draws = Vec::new();
-    others::draws(&mut draws, &viewer.other_shapes, &standing, eye.position);
+    others::draws(&mut draws, &viewer.other_shapes, &standing, viewer.quality, eye.position);
     scenery::draws(&mut draws, &viewer.scenery, &eye, &lens, None);
     woods::draws(&mut draws, &viewer.woods, viewer.quality, &eye, &lens, None);
     viewer.far_draws(&mut draws, eye.position);

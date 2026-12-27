@@ -96,6 +96,27 @@ fn others_throw_shadows_into_the_maps_that_they_reach() {
     assert!(count(&picture, OTHER_GLASS) == 0 && count(&picture, LAMPS) + count(&picture, DARK_LAMPS) == 0);
 }
 
+/// The low quality is for slow graphics cards, which take long to draw a field of cars into the shadow maps.
+#[test]
+fn at_the_low_quality_only_the_body_of_others_throws_a_shadow() {
+    let (mut viewer, own) = stage();
+    let maps = Draw::MAPS[0] | Draw::MAPS[1] | Draw::MAPS[2];
+    let mut drawn = |quality: Quality, x: f64| {
+        viewer.set_quality(quality);
+        viewer.set_others([]);
+        let alone = look(&mut viewer, &own, 0.0).draws;
+        viewer.set_others([at(&own, x, 0.0)]);
+        let all = look(&mut viewer, &own, 0.0).draws;
+        let throwing = |draws: &[Draw]| draws.iter().filter(|draw| draw.flags & maps != 0).count();
+        (all.len() - alone.len(), throwing(&all) - throwing(&alone))
+    };
+    // Its body is two parts, one of them the paint. All is seen ahead, and behind there are only shadows.
+    let (usual, low) = (drawn(Quality::Medium, 20.0), drawn(Quality::Low, 20.0));
+    assert!(usual.0 == low.0 && usual.1 > 5 && low.1 == 2, "{usual:?} {low:?}");
+    let (usual, low) = (drawn(Quality::Medium, -15.0), drawn(Quality::Low, -15.0));
+    assert!(usual.0 > 5 && usual.0 == usual.1 && low == (2, 2), "{usual:?} {low:?}");
+}
+
 /// All that one sees through comes last, and the nearer the later.
 #[test]
 fn glass_goes_from_the_furthest_car_to_the_nearest() {

@@ -428,11 +428,11 @@ impl Viewer {
         let flags = shadows.of_player();
         let driver = if self.is_inside() { flags | Draw::UNSEEN } else { flags };
         let livery = self.livery.unwrap_or(self.shapes.livery);
-        let look = Look { flags, driver, tint: WHITE, livery, is_far: false, rim: self.rim };
+        let look = Look { flags, small: flags, driver, tint: WHITE, livery, is_far: false, rim: self.rim };
         if !self.is_absent {
             car::draws(&mut draws, &self.shapes, &[Drawn { pose, latest, look }], eye.position);
         }
-        others::draws(&mut draws, &self.other_shapes, others, eye.position);
+        others::draws(&mut draws, &self.other_shapes, others, self.quality, eye.position);
         if self.scenery.is_empty() {
             for landmark in &self.landmarks {
                 let foot = vec3(landmark.x, landmark.y, 0.0);
@@ -475,7 +475,7 @@ impl Viewer {
                 let place = pose_between(car, car, 1.0);
                 let tint = [1.0, 1.0, 1.0, clamp(*solid, 0.0, 1.0) as f32];
                 let livery = self.shapes.livery;
-                let look = Look { flags: Draw::GHOST, driver: Draw::GHOST, tint, livery, is_far: false, rim: None };
+                let look = Look { flags: Draw::GHOST, small: Draw::GHOST, driver: Draw::GHOST, tint, livery, is_far: false, rim: None };
                 car::draws(&mut ghost, &self.shapes, &[Drawn { pose: &place, latest: car, look }], eye);
                 is_nearer = (place.body.position - eye).length() < own;
             }
