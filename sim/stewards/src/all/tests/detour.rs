@@ -100,12 +100,12 @@ fn being_put_back() {
         });
         gains(&world).len()
     };
-    assert_eq!((put_back(1_900), put_back(2_200)), (0, 1));
+    assert_eq!((put_back(1_900), put_back(2_800)), (0, 1));
 }
 
 #[test]
 fn over_the_line_off_the_road() {
-    let world = leave(65.0, |tick, world| {
+    let world = leave(70.0, |tick, world| {
         world.cars[0].is_off = tick < 2_500;
         world.cars[0].is_racing = tick < 1_800;
     });

@@ -25,7 +25,7 @@ pub struct Judged {
 
 impl Judged {
     /// `brakes` tells the hardest that a car can brake in m/s^2. Only who drove into whom goes by it.
-    /// `reference` is what the first lap is compared with, for each place, if there is one.
+    /// `reference` is what time gained off the road is compared with besides clean laps, if there is one.
     pub fn new(race: &Race, reference: Option<&Reference>, brakes: impl Fn(&Car) -> f64) -> Judged {
         let build = |car: &Car| Build { length: car.body.nose - car.body.tail, width: car.body.width, brakes: brakes(car) };
         let builds: Vec<Build> = race.cars.iter().map(build).collect();

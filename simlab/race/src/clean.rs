@@ -170,7 +170,7 @@ pub fn clean(choice: &Choice, words: &[String]) -> Result<(), String> {
     let quick = quickest(&garage, time);
     println!("  a lap at the limit takes {:.2} s, and {:.2} s with the quickest setup", time(garage.car()), time(&quick));
     let lively = garage.presets().last().map_or(garage.car().clone(), |setup| garage.car_with(setup));
-    // The first one in the race has the setup that counts for its kind, if the opponents drive another one.
+    // Each one's setup counts for the reference of its kind.
     let own = [garage.car().clone(), lively, quick];
     let careful = Stranger::new(&ring);
     let mut found = Vec::new();
