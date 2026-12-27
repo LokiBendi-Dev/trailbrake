@@ -1,13 +1,13 @@
 # Three extras for the GT3 car: display, headlamps, liveries
 
-Status: a plan of 2026-12-27, tried out with throwaway code and not built. Claude Fable 5.2, GPT-6.2 Sol, GPT-6.2 Astra and Gemini 4 Neon reviewed it, and their findings are worked in. The decisions in section 9 are the owner's.
+Status: a plan of 2026-12-27, tried out with throwaway code. The owner has decided, and it is being built on the branch `gt3-extras`. Claude Fable 5.2, GPT-6.2 Sol, GPT-6.2 Astra and Gemini 4 Neon reviewed it, and their findings are worked in. Section 9 has the decisions.
 
 ## Overview
 
 The owner wants a display in the cabin that works, headlamps that light the road, and several liveries, also for the opponents.
 
 1. **The display** gets real values: gear, speed, engine speed with shift lights, lap time and difference, tyres and aids. It is drawn as small glowing shapes in the car, with no change to the engine. In the trial it was easy to read, and its cost was too small to measure.
-2. **Headlamps can't light the road today, since the game has one time of day, a sunny afternoon.** With the brightness of real lamps, a trial changed one pixel of the picture by the smallest possible step. What one can see by day is that the lamps shine, and that costs next to nothing. Light on the road needs another time of day. The hour after sunset is the cheapest: it draws faster than the afternoon, even with the lamps' light.
+2. **Headlamps can't light the road today, since the game has one time of day, a sunny afternoon.** With the brightness of real lamps, a trial changed one pixel of the picture by the smallest possible step. What one can see by day is that the lamps shine, and that costs next to nothing. Light on the road needs another time of day, which isn't built for now ([IDEAS.md](IDEAS.md)).
 3. **Liveries** come from cutting the car's paint into eight zones once, and giving each zone one of three colours. So one model gives any number of liveries. In the trial, twelve different cars took as long as twelve alike, as long as the models had no more triangles than before.
 4. **All three need something new in the cars' models,** so these are changed once and not three times.
 5. **The touring car gets everything with the GT3 car.** The roadster gets liveries and lamps, but not the display, since it has round instruments.
@@ -16,7 +16,7 @@ Physics, recordings, kept laps and what the opponents have learnt stay as they a
 
 ## 1. Where things stand
 
-Read in the code at 6c9d0c0, and measured on the RTX 3080. That was the state of `night-next` on this day. It isn't in `main` yet, and has 57 commits more. It split the game's code and rebuilt the models of the GT3 and the touring car. **So it is merged first, and this work begins from that `main`.**
+Read in the code at 6c9d0c0, and measured on the RTX 3080. That was the state of `night-next` on this day. It isn't in `main` yet, and has 57 commits more. It split the game's code and rebuilt the models of the GT3 and the touring car. **So the branch `gt3-extras` begins from `night-next` at 14b0fc8,** and doesn't wait for `main`.
 
 | | Now |
 |---|---|
@@ -31,7 +31,7 @@ Read in the code at 6c9d0c0, and measured on the RTX 3080. That was the state of
 
 **What it lacks:** fuel, temperatures of water, oil and brakes, and tyre pressure. The display doesn't show them, not even as an empty field. Fuel comes with longer races ([IDEAS.md](IDEAS.md)), and can get a field then.
 
-**The graphics card is at its limit already.** The slowest view, "beside the forest" with twelve cars, takes 2.25 to 2.30 ms of the 2.3 ms that [M2-LOOKS.md](M2-LOOKS.md) sets. That is with roadsters. With twelve GT3 or touring cars it takes 2.43 to 2.45 ms today, before any of this. [Decision 4]
+**The graphics card is at its limit already.** The slowest view, "beside the forest" with twelve cars, takes 2.25 to 2.30 ms of the 2.3 ms that [M2-LOOKS.md](M2-LOOKS.md) sets. That is with roadsters. With twelve GT3 or touring cars it takes 2.43 to 2.45 ms today, before any of this.
 
 ## 2. The trials
 
@@ -65,7 +65,6 @@ All in a copy outside the repository, with the game's own `--looks` and `--measu
 |---|---|
 | Paint in zones 0 to 7, as materials 8 to 15. Zone 0 is today's paint, material 8. | Liveries |
 | The display's centre, its two axes and its half width and height, or none | Display |
-| Where the left headlamp is and where it points. The right one mirrors it. | Light on the road, later |
 
 **The shining lamps need no change of the format.** `tools/model/convert.py` turns the material `lamp` into a white `Glow`, which the format has already.
 
@@ -99,7 +98,7 @@ Blender takes 3 to 4 minutes for one car on the busy PC. No window opens.
 - **What isn't known yet is a dash,** as on the screen: the last lap before the first one is done, the gap of the leader, or a difference where there is no lap to compare with. A lap that doesn't count is as pale as on the screen. Without a car in the picture the display is dark.
 - **It stays on in a pause,** and when the display on the screen is hidden.
 - **It needs no key.** It has the units and values of the display on the screen, since the same code works them out.
-- **A switch "Gauges in the cockpit"** at the end of Settings, Display: "On the screen too" or "Only in the car". The second one hides the two panels at the bottom, tyres and gauges. Map, laps, flags and radar stay. [Decision 1] The panels are hidden only while the display is really drawn, and not in a roadster, in a car with a made-up body or with another camera.
+- **A switch "Gauges in the cockpit"** at the end of Settings, Display: "On the screen too" or "Only in the car". The second one hides the two panels at the bottom, tyres and gauges. Map, laps, flags and radar stay. The panels are hidden only while the display is really drawn, and not in a roadster, in a car with a made-up body or with another camera.
 - **No blinking.** All lamps blue is clear enough, and nothing flickers in the corner of the eye.
 
 ### How it is built
@@ -115,31 +114,11 @@ Nothing in `types`, `backend` or the shaders changes.
 
 ## 5. The headlamps
 
-### By day
-
 - **The lamps shine, always and in every car,** as racing cars do by day. One sees it on the cars behind in the mirror, on the start page and from cameras beside the track.
 - There is no key and no setting, since it would change nothing else.
 - It is a part of step 1, with no extra shape to draw.
 
-### Light on the road
-
-It makes sense only with another time of day, so the two belong together. [Decision 2] This is what the hour after sunset needs:
-
-| | |
-|---|---|
-| Choice | "Time of day" on the start page below "Track": afternoon, or after sunset. The lamps' light goes with it by itself, without a key. |
-| Sky and light | A second set of numbers in `light.rs`. The hills and forests at the horizon in `sky.rs` have the afternoon's colours in their mesh, so they need a second one. |
-| No sun, no shadow maps | A branch in the shader leaves out the sun, and the shadow maps aren't drawn. Section 2 says what each brings. |
-| Lamps | `Light` in `types` gets the places, the direction and the strength of two lamps, and `light.glsl` their light. The places come from the model, and move with the body as it steers, pitches and rolls. |
-| Whose light | Only that of the car in the picture, also in the mirror. If there is none, no light. The lamps of the others shine, but light nothing, since four cars cost 0.6 ms. |
-| Tail lamps | Glow weakly while the car doesn't brake, or one doesn't see the car ahead |
-| Others | Buildings, boards and masts stay dark at first |
-
-- **Without shadows from the lamps, their light goes through cars and fences.** From the cockpit one hardly sees that, since the eye is close to the lamps. From beside the track one may.
-- **Everybody can choose their own hour, also online.** Nothing in the physics and nothing for the opponents depends on it.
-- **A deep night is much more work:** lamps along the track, lit pits and stands, light of all cars, glare, and a picture that adapts to the dark. I would not start with it.
-
-This part changes `types`, so everything is proved again once.
+**They don't light the road, and there is no other time of day for now,** as the owner decided on 2026-12-27. By day one wouldn't see that light, as section 2 shows. [IDEAS.md](IDEAS.md) has what the hour after sunset would need, and section 2 what the trials found.
 
 ## 6. The liveries
 
@@ -209,18 +188,16 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 | 4. Liveries for player and opponents | `game/telling`, `game/menu`, `game/settings`, `game/src` | Twelve cars differ, and the choice outlasts the game | Medium |
 | **Test version for the owner** | `tools/install-test` | They have driven with it: is the display easy to read, which liveries stay? | |
 | 5. Liveries online | `net/wire`, `net/host`, `net/guest`, `server/crowd`, `game/session`, `game/telling` | Two games and a viewer on one server see the same, also after somebody left and came back | Small to medium |
-| 6. The hour after sunset [Decision 2] | `types`, `backend`, `game/view`, `game/settings`, `game/src` | It can be chosen, looks right on both tracks, and stays below the time of the afternoon | Medium |
-| 7. Light of the lamps on the road [Decision 2] | `types`, `backend`, `game/view` | In a fixed picture from the cockpit the road is bright with the lamps and dark without them. The light moves with the car, and is gone when the car is. | Medium |
 
 **What step 1 fixes for the others,** so that they needn't change the same lines:
 
 | Package | |
 |---|---|
-| `game/model` | The zones by number, the display's place or none, the headlamp's place |
+| `game/model` | The zones by number, and the display's place or none |
 | `game/view` | `Part::Livery(zone)`; a colour for each zone in `Look`, for the own car, the others, the ghost and a kept lap; `Sign` and an empty `Viewer::set_dash`; `Viewer::has_display`, true only while one looks out of a car that has one |
 | `painter.rs`, `game.rs` | One place each for the signs and for the table of liveries, filled with what is there today |
 
-- **Side by side:** steps 1 and 2 can start at once. After both, steps 3 and 4 can run beside each other. Each adds a line to the table of settings, and whoever merges second puts the two together. Step 5 needs step 4. Steps 6 and 7 need only step 1.
+- **Side by side:** steps 1 and 2 can start at once. After both, steps 3 and 4 can run beside each other. Each adds a line to the table of settings, and whoever merges second puts the two together. Step 5 needs step 4.
 - **Step 1 begins with the GT3 car alone.** Once its zones, its display and its lamps are right in the game, the other two follow, and all three are committed once.
 - **Steps 1 to 4 come together on a branch `gt3-extras`,** each tested and merged there by itself. It goes to `main` once, after the owner's test. So the display is never dark in `main`, and `tools/looks --accept` runs once, for about 3 MB of pictures. Step 5 follows by itself.
 - **While step 1 is under way, nobody else may change the cars' models.** Their files can't be merged.
@@ -231,7 +208,7 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 
 | | Limit |
 |---|---|
-| Graphics card, slowest view, steps 1 to 4 together | No car takes more than 0.02 ms longer than before, and roadsters stay below 2.3 ms. For the two others see decision 4. |
+| Graphics card, slowest view, steps 1 to 4 together | No car takes more than 0.02 ms longer than before. At most 2.3 ms with roadsters, and 2.5 with GT3 or touring cars, as [M2-LOOKS.md](M2-LOOKS.md) says now. |
 | The same on Office One's RTX 2070, before the merge into `main` | 4.5 ms, as today. It was never measured with GT3 cars. |
 | Triangles of a car's body | As many as before, see section 3 |
 | A model's file | About 2.6 MB, now 2.3 to 2.5. The game refuses only more than 20. |
@@ -272,19 +249,18 @@ By hand before the merge: `--measure` with all three cars, on a quiet card, agai
 - **Fewer triangles can show in the shading.** The touring car had patches of light behind its rear arches once, from thinning. In the trial they didn't come back.
 - **If the cuts look bad on a car,** it gets fewer zones, or keeps today's two, paint and stripes. The format stays the same.
 - **Ghosts have eight more shapes,** which one sees through. The pictures `ghost` and `ghost_near` would show seams, but only with the roadster. The GT3 car's is looked at by hand once.
-- **After sunset, faint rings showed in the light of the lamps** in one trial, where the picture is darkest.
 
 ### Measured, and not measured
 
 **Measured or tried:** all of section 2, on one RTX 3080. Load was high, and another program used the graphics card at times. I compared only versions that ran in turn, and repeated the most important ones on a quiet card.
 
-**Not measured:** the RTX 2070 and the M1 Pro; the memory of the proofs after the changes; letters from `face.rs` as shapes, since the trial had simple ones of its own; the hour after sunset without shadow maps, with GT3 cars and on the Rabenkamm; lamps at the places from the model, since the trial had fixed ones; and how it feels to drive with any of it.
+**Not measured:** the RTX 2070 and the M1 Pro; the memory of the proofs after the changes; letters from `face.rs` as shapes, since the trial had simple ones of its own; the hour after sunset without shadow maps, with GT3 cars and on the Rabenkamm; and how it feels to drive with any of it.
 
-## 9. Decisions for the owner
+## 9. Decisions
 
-| | Recommendation | Instead |
-|---|---|---|
-| 1. The gauges on the screen, while one sits in a car with a working display | **They stay, and a switch hides them.** Nothing changes unless one wants it. | Hide them from the start, which looks cleaner but hides pedals and load of the tyres |
-| 2. Light of the lamps on the road | **Lamps that shine now, and steps 6 and 7 right after the test version.** Only after sunset would one ever see the light. | Leave it at shining lamps, or go for a real night, which is far more work |
-| 3. Liveries online | **Yes, as step 5.** Otherwise others see you in the colour of your number. | Only on your own screen |
-| 4. The limit for the graphics card, which a field of GT3 or touring cars breaks already today, with 2.45 ms instead of 2.3 | **2.5 ms for these two, and 2.3 for roadsters as before.** These extras add nothing that counts. | Keep 2.3 for all. Then both cars need a simpler shape from afar first, which is a job of its own. |
+The owner's, of 2026-12-27.
+
+1. **The gauges on the screen stay, and a switch hides them** while one sits in a car with a working display.
+2. **No hour after sunset and no light on the road for now.** The lamps shine by day. Until then they were steps 6 and 7 of this plan.
+3. **Liveries online: yes,** as step 5.
+4. **A field of GT3 or touring cars may take 2.5 ms** at the slowest view on the RTX 3080, and one of roadsters 2.3, as before.
