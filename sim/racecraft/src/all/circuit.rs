@@ -118,6 +118,13 @@ impl Circuit {
         self.targets.iter().map(caps).collect()
     }
 
+    /// How much quicker the opponents' car gets at full throttle on the level, in m/s^2.
+    pub(super) fn pull(&self, speed: f64) -> f64 {
+        let row = self.limits.at(speed);
+        let push = self.limits.forces(self.limits.gear_at(speed), speed).0 / self.limits.mass;
+        (push.min(row.push) - row.resistance).max(0.0)
+    }
+
     /// The practised line's offset from the centreline at a distance along the track, both in m.
     pub fn offset(&self, distance: f64) -> f64 {
         let past = distance.rem_euclid(self.course.length) / self.spacing();

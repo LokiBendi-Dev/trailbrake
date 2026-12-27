@@ -401,19 +401,22 @@ fn guesses() {
     let straight = quickest as f64 * circuit.spacing();
     let still = guess(&standing(straight, 2.0));
     assert!(still.is_guess && still.tick == 7 && still.way == [0.0; STEPS + 1] && still.offset == [2.0; STEPS + 1]);
-    // It goes on as quickly as now, but no quicker than the bends allow, and comes back to the line.
+    // It gets quicker as its engine can, but no quicker than the bends allow, and comes back to the line.
     let moving = Sight { speed: 25.0, ..standing(straight, line(straight) + 1.0) };
     let future = guess(&moving);
-    assert!((future.way[5] - 25.0).abs() < 1e-9);
+    let gain = |step: usize| (future.way[step + 1] - 2.0 * future.way[step] + future.way[step - 1]) / (STEP * STEP);
+    assert!(circuit.pull(25.0) > 2.0 && (1..5).all(|step| gain(step) > 1.0 && gain(step) <= circuit.pull(25.0) + 1e-6));
     let away = |step: usize| (future.offset[step] - line(straight + future.way[step])).abs();
     assert!(away(1) > 0.8 && away(STEPS) < 0.4);
     let quick = guess(&Sight { speed: 90.0, ..moving });
     assert!((1..STEPS).all(|step| {
         quick.way[step + 1] - quick.way[step] <= caps[circuit.station(straight + quick.way[step])] * STEP + 1e-9
     }));
-    // Brakes go on for a second.
+    // Brakes go on for a second, and only then may it be on the throttle. Whoever stops stays there.
     let braking = guess(&Sight { slows: 10.0, ..moving });
-    assert!((braking.at(3.0).2 - 15.0).abs() < 1e-6 && braking.way.windows(2).all(|two| two[1] >= two[0]));
+    let speed = |step: usize| (braking.way[step + 1] - braking.way[step]) / STEP;
+    assert!((0..5).all(|step| (speed(step) - 23.0 + 2.0 * step as f64).abs() < 1e-6) && speed(5) > 15.0);
+    assert!(speed(15) > 18.0 && braking.way.windows(2).all(|two| two[1] >= two[0]));
     let stops = guess(&Sight { slows: 10.0, speed: 6.0, ..moving });
     assert!(stops.at(5.0).2 == 0.0);
     // So does a move across the track, but not off it.

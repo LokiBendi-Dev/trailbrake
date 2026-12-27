@@ -20,6 +20,8 @@ const STEEP: f64 = 0.3;
 const CROSSES: f64 = 3.0;
 /// Whoever slows down by at least so much, in m/s^2, before a bend goes on with that until they are as slow as the bend asks.
 const FOR_A_BEND: f64 = 3.0;
+/// Whoever slows down by no more than this, in m/s^2, isn't on the brakes and may be on the throttle at once.
+const COASTS: f64 = 1.0;
 /// A car that slides across the road gets at least so much slower, in m/s^2.
 const SLIDES: f64 = 5.0;
 /// The time in which it comes back to the line, in s, and a speed in m/s below which it doesn't.
@@ -50,7 +52,8 @@ impl Future {
     }
 
     /// Of a car whose driver nobody knows. It takes the bends as the line does, bit by bit comes nearer to it, and gets
-    /// no quicker than the road allows. If it brakes or moves across the track, it goes on with that for a moment.
+    /// quicker as far as its engine and the road allow. If it brakes or moves across the track, it goes on with that for a
+    /// moment first. Without the throttle, everybody at the exit of a bend would seem to stay slow.
     /// `caps` are the greatest speeds of the best driver on the line. Without them, every braking zone would come as a
     /// surprise.
     pub(super) fn guess(tick: u64, circuit: &Circuit, caps: &[f64], sight: &Sight) -> Future {
@@ -72,8 +75,12 @@ impl Future {
         let is_steep = sight.speed.abs() <= CRAWLS || sight.aside.abs() > STEEP * sight.speed.abs();
         let crosses = is_steep && !sight.slides && sight.aside * beside < 0.0;
         for step in 1..STEPS + 1 {
-            if ((step - 1) as f64 * STEP < brakes || speed > bend) && speed > 0.0 {
+            let is_braking = (step - 1) as f64 * STEP < brakes || speed > bend;
+            if is_braking && speed > 0.0 {
                 speed = (speed - slows * STEP).max(0.0);
+            }
+            if is_moving && speed > 0.0 && (!is_braking || slows <= COASTS && speed <= bend) {
+                speed += circuit.pull(speed) * STEP;
             }
             speed = speed.min(caps[circuit.station(sight.distance + way)].max(0.0));
             way += speed * STEP;
