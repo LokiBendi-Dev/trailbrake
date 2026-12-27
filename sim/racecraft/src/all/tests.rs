@@ -874,6 +874,7 @@ fn through_a_see_through_car() {
         // The person drives 200 m and stops on the line.
         let mut nearest = f64::MAX;
         while contest.field().runners()[1].progress().laps() < 2 {
+            assert!(contest.field().time() < 200_000, "it never gets past");
             let mut own = contest.order_of(0);
             let is_far = contest.field().runners()[0].progress().metres() > 100.0;
             if is_far {
