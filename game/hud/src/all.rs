@@ -71,6 +71,8 @@ pub struct Hud {
     race_view: Option<RaceView>,
     radar: Option<Radar>,
     has_mirror: bool,
+    /// The two panels at the bottom.
+    has_gauges: bool,
     map: Option<Map>,
     lamps: Lamps,
     is_automatic: bool,
@@ -125,6 +127,7 @@ impl Hud {
             race_view: None,
             radar: None,
             has_mirror: false,
+            has_gauges: true,
             map: None,
             lamps: Lamps::new(),
             is_automatic: false,
@@ -178,6 +181,12 @@ impl Hud {
     /// Whether a rear-view mirror is wanted, until the next call. It isn't in a new display.
     pub fn set_mirror(&mut self, has_mirror: bool) {
         self.has_mirror = has_mirror;
+    }
+
+    /// Whether the two panels at the bottom are on the screen, until the next call. They are in a new display. Whoever has
+    /// what `dash` gives in the picture may not want them.
+    pub fn set_gauges(&mut self, has_gauges: bool) {
+        self.has_gauges = has_gauges;
     }
 
     /// Where the mirror's image has to be in a window of this size: x, y, width and height, in pixels from the top left.
@@ -284,7 +293,9 @@ impl Hud {
         if let Some(radar) = &self.radar {
             radar::draw(&mut canvas, radar, self.car.length, below_mirror, scale);
         }
-        gauges::draw(&mut canvas, self, snapshot, scale);
+        if self.has_gauges {
+            gauges::draw(&mut canvas, self, snapshot, scale);
+        }
         if let Some(table) = &self.table {
             table::draw(&mut canvas, table, scale);
         }

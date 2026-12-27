@@ -4,6 +4,7 @@ use math::{clamp, vec3, Quat, Vec3, FORWARD, UP};
 use tb_types::{CarInfo, Draw, Finish, Material, Mesh, Shape, Snapshot, Vertex};
 
 use super::place::{self, Place};
+use super::dash::Display;
 use super::pose::Pose;
 use super::{body, cabin, coupe, wheel};
 
@@ -72,6 +73,8 @@ pub struct Places {
     pub steering_wheel: Vec3,
     /// The steering wheel turns about this. It has length 1 and points away from the driver.
     pub steering_axis: Vec3,
+    /// Not every car has one.
+    pub display: Option<Display>,
 }
 
 /// A car as shapes to upload, or as the meshes that became of them.
@@ -153,6 +156,7 @@ pub fn generated(car: &CarInfo) -> CarShapes<Shape> {
             bonnet_camera: from_ground(vec3(car.front.position - 0.42, 0.0, 1.0)),
             steering_wheel: cabin::wheel_place(car) + vec3(ahead, 0.0, 0.0),
             steering_axis: cabin::wheel_lean().rotate(FORWARD),
+            display: None,
         },
     };
     for (part, shape) in &mut shapes.pieces {

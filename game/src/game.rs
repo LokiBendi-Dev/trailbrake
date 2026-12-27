@@ -946,6 +946,7 @@ impl<'a> Game<'a> {
         self.painter.style.has_frame_rate = now.is_on(Setting::FrameRate);
         self.painter.has_radar = now.is_on(Setting::Radar);
         self.painter.has_mirror = now.is_on(Setting::Mirror);
+        self.painter.has_gauges = now.choice(Setting::Gauges) == 0;
         self.rumble.set_strength(now.share(Setting::Rumble));
         devices.set_mouse_speed(now.share(Setting::MouseSpeed));
         devices.set_controls(*now.controls());
@@ -1534,6 +1535,7 @@ impl<'a> Game<'a> {
                 names: &[],
                 table: None,
                 aids: *aids,
+                followed: None,
                 is_automatic: *is_automatic,
                 force: None,
                 rim: None,
@@ -1551,6 +1553,7 @@ impl<'a> Game<'a> {
                 names: &self.players,
                 table: self.online.as_ref().and_then(|now| online::table(now, &reading.race)),
                 aids: self.aids(),
+                followed,
                 is_automatic: self.is_automatic() && followed.is_none(),
                 force: self.force(),
                 rim: self.driven_wheel().map(|wheel| wheel.hands.angle),

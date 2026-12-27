@@ -1,7 +1,7 @@
 //! All that turns a reading into a frame, and what the GPU has for it.
 
 use caption::{Captions, Choice, Graphic, Story};
-use hud::{Corner, Force, Hud, Race, RaceView, Style, Table};
+use hud::{Corner, DASH_HEIGHT, DASH_WIDTH, Force, Hud, Race, RaceView, Style, Table};
 use math::{UP, Vec3, ZERO};
 use session::{OtherCar, Reading};
 use tb_backend::{Backend, Error};
@@ -9,7 +9,7 @@ use tb_types::{Aids, CarInfo, Finish, Images, LapTimes, Material, Mesh, Phase, Q
 use crate::files::{NewLooks, NewTrack};
 use scenery::{post_for, ImageFile, Piece, Post, Tree, TreeShape};
 use track::Track;
-use view::{Angle, Ghost, Kind, Other, Picture, Placed, Shot, Viewer, Woods, World};
+use view::{Angle, Ghost, Kind, Other, Picture, Placed, Shot, Sign, Viewer, Woods, World};
 
 use crate::angles::ANGLES;
 use crate::bodywork::{Body, CarShapes};
@@ -29,10 +29,11 @@ pub struct Look {
 }
 
 /// What every picture needs, whatever the car and the track.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 pub struct Common {
     letters: Texture,
     world: World<Mesh>,
+    signs: Vec<Mesh>,
 }
 
 /// What the graphics card has of the world for any track.
@@ -59,6 +60,8 @@ pub struct Painter {
     rivals: Option<Look>,
     letters: Texture,
     world: World<Mesh>,
+    /// `canvas::shapes`, for the display in a car.
+    signs: Vec<Mesh>,
     /// How many meshes the graphics card has for cars.
     car_meshes: usize,
     /// What the scenery shows, for the camera and the shadows.
@@ -74,6 +77,8 @@ pub struct Painter {
     pub has_radar: bool,
     /// The same for the mirror, which is there as long as there are other cars.
     pub has_mirror: bool,
+    /// The gauges are on the screen also while the car's own display is in the picture.
+    pub has_gauges: bool,
     /// That the graphics card draws with.
     pub quality: Quality,
     /// For viewers of a race.
@@ -91,12 +96,16 @@ impl Painter {
         let letters = canvas::letters();
         let letters = backend.create_texture(letters.width, letters.height, &letters.rgba).map_err(graphics)?;
         let world = view::world().try_map(|shape| upload(backend, &shape))?;
-        Painter::with(backend, Common { letters, world }, car, shapes)
+        let mut signs = Vec::new();
+        for shape in canvas::shapes() {
+            signs.push(upload(backend, &shape)?);
+        }
+        Painter::with(backend, Common { letters, world, signs }, car, shapes)
     }
 
     /// With what the one before gave back.
     pub fn with(backend: &mut Backend, common: Common, car: &CarInfo, shapes: CarShapes) -> Result<Painter, String> {
-        let Common { letters, world } = common;
+        let Common { letters, world, signs } = common;
         let mut car_meshes = 0;
         let CarShapes { shapes, body } = shapes;
         let meshes = upload_car(backend, &mut car_meshes, shapes, None).map_err(graphics)?;
@@ -107,6 +116,7 @@ impl Painter {
             rivals: None,
             letters,
             world,
+            signs,
             car_meshes,
             track: None,
             scenery: Vec::new(),
@@ -116,6 +126,7 @@ impl Painter {
             style: Style { is_mph: false, has_frame_rate: true, throttle: String::new() },
             has_radar: true,
             has_mirror: true,
+            has_gauges: true,
             quality: Quality::Medium,
             captions: Captions::new(letters),
         };
@@ -125,7 +136,7 @@ impl Painter {
 
     /// Takes the cars and the track from the graphics card. What any track needs stays there.
     pub fn give_back(self, backend: &mut Backend) -> Result<Common, String> {
-        let Painter { own, guest, rivals, letters, world, mut car_meshes, scenery, .. } = self;
+        let Painter { own, guest, rivals, letters, world, signs, mut car_meshes, scenery, .. } = self;
         for look in [Some(own), guest, rivals].into_iter().flatten() {
             destroy(backend, &mut car_meshes, &look.meshes).map_err(graphics)?;
         }
@@ -133,7 +144,7 @@ impl Painter {
             complain(&format!("{car_meshes} meshes of cars are left over"));
         }
         discard_track(backend, &scenery)?;
-        Ok(Common { letters, world })
+        Ok(Common { letters, world, signs })
     }
 
     /// The texture of `canvas::letters()`.
@@ -301,6 +312,7 @@ impl Painter {
         look.hud.set_race(seen.race);
         look.hud.set_race_view(seen.race_view.clone());
         look.hud.set_radar(if self.has_radar { Some(nearby::radar(latest, seen.others, look.hud.car_length())) } else { None });
+        look.hud.set_aids_of(seen.followed);
         look.hud.set_aids(seen.aids, latest);
         look.hud.set_automatic(seen.is_automatic);
         look.hud.set_force(seen.force);
@@ -312,6 +324,14 @@ impl Painter {
         let has_mirror = self.has_mirror && is_there;
         look.hud.set_mirror(has_mirror);
         look.viewer.set_mirror(look.hud.mirror(size));
+        let has_dash = look.viewer.has_display();
+        look.hud.set_gauges(self.has_gauges || !has_dash);
+        let dash = if has_dash { look.hud.dash(latest) } else { Vec::new() };
+        let sign = |sign: &hud::Sign| {
+            let hud::Sign { shape, x, y, width, height, colour } = *sign;
+            Some(Sign { mesh: *self.signs.get(shape)?, x, y, width, height, colour })
+        };
+        look.viewer.set_dash(dash.iter().filter_map(sign).collect(), [DASH_WIDTH, DASH_HEIGHT]);
         let picture = match &self.track {
             Some(track) => look.viewer.look_on(track, previous, latest, *share, camera_time, size),
             None => look.viewer.look(previous, latest, *share, camera_time, size),
@@ -348,7 +368,10 @@ pub struct Seen<'a> {
     pub names: &'a [(usize, String)],
     /// Who is on the server.
     pub table: Option<Table>,
+    /// The driver's own.
     pub aids: Aids,
+    /// The number of the car in the picture, if somebody else drives it.
+    pub followed: Option<usize>,
     pub is_automatic: bool,
     /// Of the driver's steering wheel: its force, and its angle in rad. `None` if they drive with something else.
     pub force: Option<Force>,

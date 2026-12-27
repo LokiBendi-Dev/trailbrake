@@ -8,7 +8,7 @@ use model::{mirrored, Model};
 use std::io::ErrorKind;
 use std::sync::Arc;
 use tb_types::{CarInfo, Shape};
-use view::{Part, Places, FRONT, REAR};
+use view::{Display, Part, Places, FRONT, REAR};
 
 /// For cars that have none of their own.
 const COMMON: &str = "roadster.model";
@@ -178,11 +178,13 @@ fn shapes_of(model: &Model) -> view::CarShapes<Shape> {
         pieces.push((Part::Calipers(left), wheel.caliper.clone()));
         pieces.push((Part::Calipers(right), mirrored(&wheel.caliper)));
     }
+    let display = model.places.display.map(|glass| Display { middle: glass.middle, right: glass.right, up: glass.up, half: glass.half });
     let places = Places {
         eye: model.places.eye,
         bonnet_camera: model.places.bonnet_camera,
         steering_wheel: model.places.steering_wheel,
         steering_axis: model.places.steering_axis,
+        display,
     };
     view::CarShapes { pieces, places }
 }

@@ -9,6 +9,7 @@ mod cabin;
 mod camera;
 mod car;
 mod coupe;
+mod dash;
 mod feel;
 mod follow;
 mod ground;
@@ -43,6 +44,7 @@ use others::Standing;
 use shadows::Shadows;
 use site::{Footing, Site};
 pub use car::{generated, lit, plain, usual, CarShapes, Livery, Part, Places, FRONT, REAR, ZONES};
+pub use dash::{Display, Sign};
 pub use others::Other;
 pub use shot::{in_window, Shot};
 pub use woods::{Kind, Tree, Woods, DISTANCES};
@@ -145,6 +147,9 @@ pub struct Viewer {
     is_absent: bool,
     rim: Option<f64>,
     livery: Livery,
+    /// On the display in the car, and the size of the glass that they are made for, in mm.
+    signs: Vec<Sign>,
+    glass: [f64; 2],
     car: CarInfo,
     shapes: CarShapes<Mesh>,
     world: World<Mesh>,
@@ -179,6 +184,8 @@ impl Viewer {
             is_absent: false,
             rim: None,
             livery: usual(),
+            signs: Vec::new(),
+            glass: [1.0; 2],
             car: car.clone(),
             other_shapes: shapes.clone(),
             shapes,
@@ -282,6 +289,18 @@ impl Viewer {
     /// Of the car itself, and of its ghost.
     pub fn set_livery(&mut self, livery: Livery) {
         self.livery = livery;
+    }
+
+    /// Whether the display in the car shines, which it does for the driver's eyes if the car has one. It goes by the camera
+    /// that is set now.
+    pub fn has_display(&self) -> bool {
+        self.shot.is_none() && self.angle == Angle::Cockpit && !self.is_absent && self.shapes.places.display.is_some()
+    }
+
+    /// What the display in the car shows until this is called again, for a glass of this width and height in mm. On another
+    /// one it is as large as fits. Without `has_display`, none are drawn.
+    pub fn set_dash(&mut self, signs: Vec<Sign>, glass: [f64; 2]) {
+        (self.signs, self.glass) = (signs, glass);
     }
 
     pub fn angle(&self) -> Angle {
@@ -430,6 +449,9 @@ impl Viewer {
         let look = Look { flags, small: flags, driver, tint: WHITE, livery: self.livery, is_far: false, rim: self.rim };
         if !self.is_absent {
             car::draws(&mut draws, &self.shapes, &[Drawn { pose, latest, look }], eye.position);
+        }
+        if let (true, Some(display)) = (self.has_display(), &self.shapes.places.display) {
+            dash::draws(&mut draws, display, &self.signs, self.glass, pose, eye.position);
         }
         others::draws(&mut draws, &self.other_shapes, others, self.quality, eye.position);
         if self.scenery.is_empty() {

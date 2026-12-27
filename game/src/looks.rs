@@ -8,12 +8,13 @@ use crate::options::Options;
 use crate::painter::{graphics, turn_to};
 use crate::picture;
 use crate::stage::Stage;
+use hud::{Race, Rival};
 use math::{vec3, Quat, Vec3, LEFT};
 use session::OtherCar;
 use settings::Values;
 use sim::Observer;
 use scenery::post_for;
-use tb_types::{ControlInput, Graphics, Plane, Quality, Road, Snapshot, TrackPoint};
+use tb_types::{ControlInput, Graphics, Lap, LapTime, LapTimes, Plane, Quality, Road, Snapshot, TrackPoint};
 use view::{Angle, Ghost, Shot, Tripod};
 
 const SIZE: (u32, u32) = (640, 360);
@@ -21,6 +22,12 @@ const SIZE: (u32, u32) = (640, 360);
 const SETTLING: usize = 400;
 /// How solid the ghost is.
 const GHOST: f64 = 0.45;
+/// For the display in the car, with many different digits.
+const TIMES: LapTimes = LapTimes {
+    lap: Lap::Timed { ticks: 83_456, sector: 1, is_valid: true },
+    last: Some(LapTime { ticks: 107_098, is_valid: true }),
+    best: Some(107_098),
+};
 
 /// One picture.
 #[derive(Clone, Copy)]
@@ -57,6 +64,8 @@ pub struct Place {
 pub enum Eye {
     Game(Angle),
     Beside(Tripod),
+    /// Close before the display in the car, straight from the driver's side.
+    Display,
     /// For whoever watches a race.
     Show(Show),
 }
@@ -222,7 +231,10 @@ fn views() -> Vec<View> {
 /// inside, alone and with others in the mirror.
 fn views_of_a_car() -> Vec<View> {
     let own = ["front", "side", "back", "above", "shade", "sky", "cockpit", "mirror"];
-    views().into_iter().filter(|view| own.contains(&view.name)).collect()
+    let mut all: Vec<View> = views().into_iter().filter(|view| own.contains(&view.name)).collect();
+    // Its letters are too small in the others for a comparison to notice a wrong one.
+    all.push(View { camera: Eye::Display, speed: 40.0, ..still("display") });
+    all
 }
 
 /// More of the Rabenkamm: its hills, from where they are the hardest to draw or the most to see.
@@ -319,7 +331,9 @@ pub fn draw_all(
             has_track = true;
         }
         let latest = set_up(&mut stage, view)?;
-        stage.draw(&latest, None, view.has_display, 0.0)?;
+        let is_close = matches!(view.camera, Eye::Display);
+        stage.race = if is_close { Race { rival: Some(Rival::Best), gap: Some(-345.0), sector: None } } else { Race::NONE };
+        stage.draw(&latest, is_close.then_some(TIMES), view.has_display, 0.0)?;
         picture::write(&format!("{folder}/{prefix}{}.ppm", view.name), stage.size.0, stage.size.1, &stage.rgba)?;
     }
     let errors = stage.close()?;
@@ -332,10 +346,17 @@ pub fn set_up(stage: &mut Stage, view: &View) -> Result<Snapshot, String> {
     stage.backend.set_graphics(settings).map_err(graphics)?;
     stage.dress(view.is_made_up)?;
     // A camera of its own, whose springs know of no view before.
+    let display = stage.body.model.as_ref().and_then(|model| model.places.display);
     let viewer = stage.painter.renew_viewer(&stage.info);
     match view.camera {
         Eye::Beside(tripod) => viewer.set_tripod(Some(tripod)),
         Eye::Game(angle) => turn_to(viewer, angle),
+        Eye::Display => {
+            let Some(display) = display else { return Err(String::from("the car has no display")) };
+            let eye = display.middle + display.right.cross(display.up) * 0.22;
+            turn_to(viewer, Angle::Cockpit);
+            viewer.set_tripod(Some(Tripod { eye, target: display.middle, field: 27.0 }));
+        }
         Eye::Show(_) => {}
     }
     stage.shot = match (view.camera, view.place) {

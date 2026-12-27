@@ -24,6 +24,7 @@ pub enum Setting {
     WheelForce,
     Radar,
     Mirror,
+    Gauges,
     Volume,
     EngineVolume,
     TyreVolume,
@@ -36,7 +37,7 @@ pub enum Setting {
     Rules,
 }
 
-pub(super) const COUNT: usize = 26;
+pub(super) const COUNT: usize = 27;
 
 impl Setting {
     /// In the order of the pages and the file.
@@ -57,6 +58,7 @@ impl Setting {
         Setting::WheelForce,
         Setting::Radar,
         Setting::Mirror,
+        Setting::Gauges,
         Setting::Volume,
         Setting::EngineVolume,
         Setting::TyreVolume,
@@ -223,6 +225,14 @@ impl Setting {
                 help: "What is behind you, while there are other cars. Without it, the game is a little faster.",
                 range: Range::Switch,
                 default: 1.0,
+            },
+            Setting::Gauges => Row {
+                tab: Tab::Display,
+                name: "cockpit_gauges",
+                label: "Gauges in the cockpit",
+                help: "For cars with a display of their own. Without them on the screen, map, laps and flags stay.",
+                range: Range::Choice { names: &["screen", "car"], labels: &["On the screen too", "Only in the car"] },
+                default: 0.0,
             },
             Setting::Volume => Row {
                 tab: Tab::Sound,

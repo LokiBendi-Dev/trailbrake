@@ -1843,6 +1843,15 @@ fn the_dash_says_what_the_screen_says() {
     hud.set_race_view(Some(view));
     let signs = hud.dash(&snapshot);
     assert!(left(&signs, -46.0) == "-" && left(&signs, -22.0) == "FINISHED");
+    // The gauges on the screen can go, and then only they do.
+    let above = |hud: &Hud| {
+        let quads = hud.quads(&snapshot, Phase::Paused, 60.0, FULL_HD);
+        let count = quads.iter().filter(|quad| quad.y < 860.0).count();
+        (count, quads.len() - count)
+    };
+    let before = above(&hud);
+    hud.set_gauges(false);
+    assert!(before.1 > 50 && above(&hud) == (before.0, 0) && hud.dash(&snapshot) == signs);
 }
 
 /// What isn't known yet is a dash, and a lap that doesn't count is as pale as on the screen.
