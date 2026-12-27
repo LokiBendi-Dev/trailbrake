@@ -308,7 +308,7 @@ As of 2026-12-27, with `tools/check_car content/cars/touring.car` passing.
 | 11. 0.85 of the stick at 30 km/h | 76% of the best turn in place of 82. It gives 78. | The best turn needs the whole lock |
 | 12. The gamepad's motors at full throttle in a tight bend | Only the light one | The front wheels slide, and the tail doesn't |
 
-**Setups of this car** may miss five limits by a little, as those of the GT3 car may: 1.889 m aside in the change of lane, where 1.9 are needed (1% is allowed), 1% more grip on a circle with twice the front bar, where the rear one is at its stiffest and the rear tyres give way first (1% is allowed), 20% more time until locked wheels roll again, 15% more time for the stop after driving backwards (up to 2.51 s with the longest final ratios, 2.2 are allowed), and the outer wheels may leave the kerb at full throttle.
+**Setups of this car** may miss five limits by a little, as those of the GT3 car may: 1.889 m aside in the change of lane, where 1.9 are needed (1% is allowed), 1% more grip on a circle with twice the front bar, where the rear one is at its stiffest and the rear tyres give way first (1% is allowed), 20% more time until locked wheels roll again, 16% more time for the stop after driving backwards (2.2 s are allowed, and it takes 2.543 with the longest final ratio and the most brake in front together; the owner agreed on 2026-12-27), and the outer wheels may leave the kerb at full throttle.
 
 Rows 6 to 8 rest on the compound's curve, which is an estimate. The front treads reach 111 °C where full grip ends at 110, so "within their full grip" is missed by 0.3% of grip.
 

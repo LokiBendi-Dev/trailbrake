@@ -71,7 +71,8 @@ MISSES_OF = {"gt3": [
     ("skidpad", r"the same, against the car as it is", MOST, 1.01, "with the stiffest rear bar the rear tyres give way first, and a stiffer front bar helps them"),
     ("abs", r"change of lane", LEAST, 0.99, "the softest rear and the stiffest front bar make it turn in a little less"),
     ("abs", r"switched on with locked wheels", MOST, 1.2, "with more brake in front, its wheels take longer to roll again"),
-    ("traction", r"and its stop", MOST, 1.15, "backwards the rear wheels do most of the braking, and with a long final ratio the car gets faster first"),
+    # 2.543 s with the longest final ratio and the most brake in front together. Agreed by the owner on 2026-12-27.
+    ("traction", r"and its stop", MOST, 1.16, "backwards the rear wheels do most of the braking, and with a long final ratio the car gets faster first"),
 ]}
 # Its engine turns it round so quickly in second gear that only a driver who steers well within 0.15 s catches it in
 # every setup. Standard is caught after 0.2 s, or 0.25 s with one press. Traction control, which `traction` checks,
