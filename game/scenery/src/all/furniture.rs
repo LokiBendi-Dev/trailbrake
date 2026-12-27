@@ -5,6 +5,8 @@ use super::Piece;
 use track::parts::Parts;
 use super::build::Builder;
 use super::ground::{START_LINE, on_ground};
+use super::names;
+use super::scene::Scene;
 use super::sheet;
 use super::speed::Pace;
 use math::{UP, Vec3, vec3};
@@ -52,7 +54,7 @@ pub(super) fn gate_feet(track: &Parts) -> [Vec3; 2] {
 }
 
 /// The gantry over the start line, and the boxes where a race would start.
-pub(super) fn start(track: &Parts, pieces: &mut Vec<Piece>) {
+pub(super) fn start(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
     let line = &track.lay.line;
     let (mut builder, mut pictures) = (Builder::new(), Builder::new());
     let at = line.frame_at(0.5 * START_LINE);
@@ -107,7 +109,7 @@ pub(super) fn start(track: &Parts, pieces: &mut Vec<Piece>) {
         }
         let low = face - right * (0.5 * sign);
         let corners = [low, low + right * sign, low + right * sign + UP * HIGH, low + UP * HIGH];
-        sheet::show(sheet::board(6), corners, 1.0, 1.0, &mut pictures);
+        names::show(sheet::NAME, &scene.name, corners, 1.0, 1.0, &mut pictures);
     }
     // The start's lights hang below, for the cars before the line. They are off: the display shows the start.
     let lights = middle - ahead * HALF - UP * 0.62;

@@ -1,0 +1,28 @@
+# Fixed cameras of the Rabenkamm, for whoever watches a race. falkenbruch.cameras explains the columns, and what the game
+# asks of each camera.
+[fixed]
+columns = from, to, distance, offset, height, target, target_offset, target_height, field
+# The start and the finish, from above the road.
+4650, 5, 75, 0, 6, 4755, 0, 0.5, 20
+# Kapelle
+230, 330, 340, -10.5, 2.5, 320, 0, 0.5, 17
+# Rebstock, below the vines.
+660, 760, 770, -10.5, 2.5, 750, 0, 0.5, 18
+# Kamm, up to the ridge.
+960, 1060, 1080, 10.5, 2.5, 960, 0, 0.5, 16
+# Absturz, against the cars that brake down the hill.
+1200, 1290, 1300, -24, 3, 1280, 0, 0.5, 17
+# From the valley up the long way down.
+1900, 2100, 2150, 30, 3, 2055, 0, 0.5, 18
+# Talsohle, with the stand behind the cars.
+2200, 2320, 2180, 10.5, 2.5, 2210, 0, 0.5, 18
+# Schmiede
+2570, 2670, 2662, -30, 3, 2655, 0, 0.5, 29
+# Viadukt
+3130, 3230, 3110, 10.5, 2.5, 3140, 0, 0.5, 17
+# Wasserfall
+3570, 3660, 3670, 24, 3, 3650, 0, 0.5, 18
+# Hohlweg, between the banks.
+3790, 3890, 3910, 8.5, 2.5, 3870, 0, 0.5, 18
+# Kessel, on the banking.
+4060, 4160, 4170, -18, 3, 4150, 0, 0.5, 17
