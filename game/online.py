@@ -272,8 +272,8 @@ def main():
     code = late.end(30)
     check("late", code == 0 and "Server: Race at tick" in late.text(), "one who comes late sees the race")
     # They look on, so their own livery is told apart from that of the car in the picture.
-    own = [line for line in late.text().splitlines() if "livery: " in line]
-    check("late", own and "White" not in own[-1], f"and has the livery that the server gave, not the one that Anna has: {own}")
+    liveries = [line for line in late.text().splitlines() if "livery: " in line]
+    check("late", liveries and "White" not in liveries[-1], f"and has the livery that the server gave, not the one that Anna has: {liveries}")
     code = others.end(30)
     check("race", code == 0, f"the scripted players are content: {code}")
 
