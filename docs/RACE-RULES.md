@@ -805,7 +805,7 @@ Both are built while there are only messages, so that the owner tries what later
 | Later laps | 1,733 | 0.41 s, over 100 m | 3 | 1 | **0** |
 
 - **They left the road 23 times in a way that could be compared, and were slower each time.** So no limit here would have made a difference to them.
-- **0.09 s are left.** That isn't much, since others may be quicker. Before it costs seconds, races of several evenings should be looked at like this.
+- **0.09 s are left.** That isn't much, since others may be quicker. Before it costs seconds, races of several evenings should be looked at like this. Races on a server don't help with that yet: they have no judge, and the game doesn't record them.
 
 **Setups: the quickest of its kind in the race.**
 
@@ -826,6 +826,20 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 - **A slow setup wins nothing** beside the opponents' car. If no opponent drives this kind and all have slow setups, the reference is as slow as they are.
 - **The format of recordings stays,** since the race knows each car as it is driven. But `JUDGE` changes, so races with the rules on from before can't be played.
 - **What this doesn't show:** these people are programs. The owner's races, above, are the only ones of a person.
+
+**Both together, as built, on new seeds: none of 1,732,243 clean stretches in 112 races would be ruled.** In 64 of these races everybody drives as in the 176 above, and in 48 three people of twelve drive the quickest setups, in the same way as above. The trials ran with 0.4 s in later laps, and the table is worked out for 0.5 s from their times:
+
+| | Clean stretches | Wrong | Closest to a ruling | Of 1 s it finds, over 200 m | Of 2 s, over 200 m | Of 2 s, over 800 m |
+|---|---|---|---|---|---|---|
+| No clean lap yet, ordinary races | 430,303 | 0 | 0.29 s short | 38 to 45% | 76 to 83% | 11 to 26% |
+| Later laps, ordinary races | 589,457 | 0 | 0.38 s short | 49 to 59% | 88 to 94% | 27 to 41% |
+| No clean lap yet, people with the quickest setups | 78,843 | 0 | 0.37 s short | 86 to 93% | 97 to 99% | 61 to 90% |
+| **Later laps, people with the quickest setups** | **108,255** | **0** | **0.48 s short** | **93 to 99%** | **99 to 100%** | **91 to 100%** |
+| No clean lap yet, their opponents | 239,494 | 0 | 0.13 s short | 36 to 43% | 74 to 81% | 10 to 21% |
+| Later laps, their opponents | 285,891 | 0 | 0.36 s short | 53 to 63% | 89 to 94% | 32 to 42% |
+
+- **A quick setup isn't blamed in later laps either.** These people hardly gained on both measures, 0.02 s at most.
+- **0.4 s in later laps would have been right here, too.** Only the owner's races speak for 0.5 s.
 
 ### Decided
 
