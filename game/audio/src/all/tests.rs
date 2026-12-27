@@ -712,7 +712,7 @@ fn a_tone_sounds_once_and_ends() {
     assert!(band(&first, 880.0) > 10.0 * band(&first, 2500.0) && power(&first) > 1e-4);
     // It begins and ends without a click.
     let all: Vec<f32> = first.iter().chain(&rest).copied().collect();
-    assert!(all[0].abs() < 1e-3 && all.windows(2).all(|pair| (pair[1] - pair[0]).abs() < 0.04));
+    assert!(all[..24].iter().all(|x| x.abs() < 0.02) && all.windows(2).all(|pair| (pair[1] - pair[0]).abs() < 0.04));
     tone.ring();
     assert!(!is_silent(&toned(&mut tone, 480, 0.0)));
 }
