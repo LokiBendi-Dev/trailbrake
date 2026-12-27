@@ -7,8 +7,8 @@ from .surface import Mesh, divided, joined
 
 # In the order of their numbers in the game, 0 to 7.
 ZONES = ("paint", "stripe", "paint middle", "paint low", "paint nose", "paint tail", "paint flash", "paint roof")
-# The edges on the flanks lean back by so much for each metre up, and the lowest band rises towards the nose.
-LEAN, RISE = 0.9, 0.03
+# The edges on the flanks lean back by so much for each metre up.
+LEAN = 0.9
 # Where they are at half height, from the axles: nose from the front one, and tail and flash from the rear one.
 NOSE, TAIL, FLASH = -0.45, 0.15, 0.50
 
@@ -16,11 +16,11 @@ NOSE, TAIL, FLASH = -0.45, 0.15, 0.50
 class Zones:
     """The cuts of one car. Lengths are in m, x from the centre of mass and z from the ground."""
 
-    def __init__(self, car, stripes, lowest, low, half):
+    def __init__(self, car, stripes, lowest, low, half, rise=0.03):
         """`stripes` are the edges of each stripe on the left half, from the car's middle. They lie on the upper side, down
-        to the two heights `lowest`, behind and in front. `low` is the lowest band's edge at x = 0, and `half` the height
-        at which the flanks' edges are measured."""
-        self.stripes, self.lowest, self.low, self.half = stripes, lowest, low, half
+        to the two heights `lowest`, behind and in front. `low` is the lowest band's edge at x = 0, which goes up by
+        `rise` for each metre ahead, and `half` the height at which the flanks' edges are measured."""
+        self.stripes, self.lowest, self.low, self.half, self.rise = stripes, lowest, low, half, rise
         self.edges = (("paint nose", car.front.x + NOSE, 1), ("paint tail", car.rear.x + TAIL, -1), ("paint flash", car.rear.x + FLASH, -1))
 
     def split(self, mesh, is_roof=False):
@@ -49,7 +49,7 @@ class Zones:
             return found
         parts = []
         for part in (below, top):
-            part, low = cut(part, part.points[:, 2] - self.low - RISE * part.points[:, 0])
+            part, low = cut(part, part.points[:, 2] - self.low - self.rise * part.points[:, 0])
             own = {"paint low": low}
             for zone, place, side in self.edges:
                 own[zone], part = cut(part, side * (part.points[:, 0] - place - LEAN * (part.points[:, 2] - self.half)))

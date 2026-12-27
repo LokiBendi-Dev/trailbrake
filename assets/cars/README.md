@@ -116,7 +116,7 @@ Wheels and calipers are those of the **left** side. The game mirrors them for th
 | `steel`, `instrument`, `marking`, `mark` | Pedals, bolts and buckles; dials and their plate; the marks on them; the mark at the top of the steering wheel |
 | `suit`, `helmet`, `visor` | Driver |
 
-The game gives each zone of the paint a colour of its own, so every car needs all eight. Edges between zones are cuts through the triangles, along planes that `paint.py` sets from the axles. Each car thins out its panels by what the cuts add, so that it has as many triangles as without them.
+The game gives each zone of the paint a colour of its own, so every car needs all eight. Edges between zones are cuts through the triangles, along planes that `paint.py` sets from the axles. Each car thins out its panels by what the cuts add, so that it has about as many triangles as without them.
 
 **Shade:** `COLOR_0` is how much of the sky a vertex sees past the rest of the car, 0 to 1, the same in red, green and blue. The game multiplies the light of the sky and reflections by it, but not the sun. `shade.py` sends 220 rays from each vertex, always in the same directions. Dark corners get back a little of the light from their walls. The road isn't in it. A wheel is shaded only by itself, since it spins, and the steering wheel gets the mean of eight positions. The driver shades the cabin, also when the cockpit camera hides them.
 

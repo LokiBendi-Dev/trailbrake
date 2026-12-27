@@ -209,7 +209,11 @@ PANELS = ("body", "bonnet", "boot", "door")
 THICK = 0.014
 
 
-def build(car, add, level=4, share=1.0):
+# The panels get so many of the triangles that they had before the paint had zones, whose cuts add the rest again.
+SHARE = 0.79
+
+
+def build(car, add, level=4, share=SHARE):
     """Adds the skin, the roof and the glass. `add(part, material, mesh, is_mirrored)` takes the left half of what is on both
     sides."""
     whole = skin(car, level)

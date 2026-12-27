@@ -305,7 +305,11 @@ def deeper(mesh, depth):
     return Mesh(mesh.points - mesh.normals * depth, mesh.triangles, mesh.normals)
 
 
-def build(car, add, level=4, share=1.0):
+# The panels get so many of the triangles that they had before the paint had zones, whose cuts add the rest again.
+SHARE = 0.865
+
+
+def build(car, add, level=4, share=SHARE):
     """Adds all of the outside. `add(part, material, mesh, is_mirrored)` takes the left half of what is on both sides.
     `share` scales the numbers of triangles."""
     whole = skin(ROADSTER, lambda points, normals: swell(car, points, normals), level)
@@ -325,7 +329,8 @@ def build(car, add, level=4, share=1.0):
     walls = {"mouth": 0.09, "slot": 0.05, "rear slot": 0.05, "sill": 0.012, "tail panel": 0.014, "diffuser": 0.05, "intake": 0.045, "lamp": 0.045, "cockpit": 0.05,
              "handle": 0.017, "gill": 0.045, "bonnet vent": 0.036}
 
-    zones = Zones(car, STRIPES, STRIPES_END, 0.335, 0.50)
+    # The low band falls towards the nose, where it meets the stripes' ends. Else they would stick into it.
+    zones = Zones(car, STRIPES, STRIPES_END, 0.342, 0.50, -0.02)
     paint = lambda mesh: zones.add(add, mesh)
     for name in ("body", "bonnet", "boot", "door"):
         paint(panels.pieces[name])

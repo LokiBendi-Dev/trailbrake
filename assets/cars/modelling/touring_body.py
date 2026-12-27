@@ -164,7 +164,11 @@ def heed(mesh):
     return np.clip(np.clip(0.015 * surface.turning(mesh), 0, 1) ** 0.7 * np.where(is_rear_arch, 1.3, 1.0), 0, 1)
 
 
-def build(car, add, level=4, share=1.0):
+# The panels get so many of the triangles that they had before the paint had zones, whose cuts add the rest again.
+SHARE = 0.893
+
+
+def build(car, add, level=4, share=SHARE):
     """Adds the skin, the roof and the glass, as `gt3_body.build`."""
     whole = skin(car, level)
     ground = surface.Ground(whole)
