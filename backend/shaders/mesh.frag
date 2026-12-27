@@ -31,6 +31,12 @@ void main() {
         normal = -normal;
     }
 
+    if (KIND == 2 && material == TB_MATERIAL_NET) {
+        float cover = net(on_sheet, pixel_on, abs(dot(normal, direction)));
+        vec3 light = mix(hazy(direction), lit_leaf(place, normal, colour.rgb, clamp(colour.a, 0.0, 1.0)), exp(-far * frame.sun.w));
+        out_colour = vec4(display(light) * cover, cover);
+        return;
+    }
     if (KIND == 2) {
         vec4 seen = glass(normal, -direction, colour.rgb, clamp(colour.a, 0.0, 1.0), sunny(place, normal, dot(normal, frame.sun.xyz), int(frame.detail.x)),
                           dot(across, across) + dot(down, down));
