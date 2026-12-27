@@ -369,16 +369,26 @@ As of 2026-12-27, on the Falkenbruchring.
 - **`races rules check` has a race with front-wheel drive,** so a change to these drivers can't pass unnoticed and leave old recordings that come out differently.
 - **The margin at strength 0 is thin.** 0.2 s of it are the time that this driver waits on purpose, and the rest is what the steering still costs.
 
-### Open: two limits that the 150 races break
+### The 150 races
 
-The 150 races of `tools/check_races` with this car, on 2026-12-27, from the seeds 101, 201 and 501. Seven limits hold, and two don't. Limits, seeds and drivers stay as they are until the owner has decided.
+**All nine limits hold,** with the drivers of step 2 of [RACECRAFT.md](RACECRAFT.md), whose changes to the drivers end at `fad25fb`. These are the races of `tools/check_races` from the seeds 101, 201 and 501, with limits and seeds as for the other cars. With the drivers before that, those of the release `6b46037`, two limits were broken:
 
-| | Seed 101 | 201 | 501 | Allowed |
-|---|---|---|---|---|
-| Longest time off the road | **3.00 s** | **2.37 s** | **2.03 s** | 1 s |
-| Hardest contact after the first bend | 3.35 m/s | **9.67 m/s** | **5.04 m/s** | 5 m/s |
+| | Allowed | Drivers before | Drivers now |
+|---|---|---|---|
+| Hardest contact after the first bend, by seed | 5 m/s | 3.35, **9.67** and **5.04 m/s** | 3.82, 4.40 and 2.74 m/s |
+| Longest time off the road, by seed | 1 s | **3.00**, **2.37** and **2.03 s** | 0.00 s with each |
+| Contacts a race after the first bend | 1 | 0.15 | 0.11 |
+| Stranger hit from behind | 0 | 0 | 0 |
+| Changes of mind, a minute and car | 4 | 1.26 | 1.16 |
+| Pairs side by side that hit each other | 0.04 | 0.01 | 0.01 |
+| Hits by the stranger above 2 m/s | no limit | 85 | 52 |
+| Those above 10 m/s | no limit | 9 | 1 |
 
-**The stranger causes every case above 1 s off the road.** It drives a line of its own and brakes only for cars in its own lane. At the first bend it comes in on the outer lane at 45 m/s, and turns in on a car that has been ahead on the inner lane for a while and brakes to about 30 m/s. The last race is one of the four of `ci.sh`, whose step `touring` therefore fails:
+**The cause is rarer now, but not gone.** One hit above 10 m/s is left, 11.7 m/s in race 220, at the same place at the first bend as those below. That car stayed on the road. No case in 150 races still allows for up to about 2 in 100. If one comes back after a change to the drivers, what follows says where it comes from.
+
+### What broke the limits with the drivers before
+
+**The stranger causes every case above 1 s off the road.** It drives a line of its own and brakes only for cars in its own lane. At the first bend it comes in on the outer lane at 45 m/s, and turns in on a car that has been ahead on the inner lane for a while and brakes to about 30 m/s. The last race is one of the four of `ci.sh`, whose step `touring` failed because of it:
 
 | Race | Lap | Speed of the hit | Off the road |
 |---|---|---|---|
@@ -399,9 +409,9 @@ The 150 races of `tools/check_races` with this car, on 2026-12-27, from the seed
 | Hits by the stranger above 2 m/s, per 100 races | 57 | 51 | 27 |
 | The hardest of them | 18.4 m/s | 9.9 m/s | 8.9 m/s |
 
-**Two ways out, for the owner to choose between.** Neither is built.
+**Two ways out were looked at.** Neither is built, since the new drivers keep the limits without a gentler check. Today's stranger and the drivers before are meant here.
 
-1. **Count time off the road separately after a hit by the stranger:** if it hit that car from behind at more than 2 m/s, without having been beside it in the 2 s before, and the car left the road within 10 s. All five cases would move into the second number, which needs a limit of its own. The hardest contact would still fail, with 5.04 m/s.
+1. **Count time off the road separately after a hit by the stranger:** if it hit that car from behind at more than 2 m/s, without having been beside it in the 2 s before, and the car left the road within 10 s. All five cases would have moved into the second number, which would need a limit of its own. The hardest contact would still have failed, with 5.04 m/s.
 2. **Let the stranger also brake for cars on the lane that its own line reaches within 2 s.** This was tried outside the branch, in the same 150 races with this car. "Old mistakes" are opponents who expect of people what they did before `aca3e86`:
 
 | | Today's stranger | The other one | Old mistakes, today's | Old mistakes, the other one |
