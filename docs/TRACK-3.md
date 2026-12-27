@@ -1,6 +1,6 @@
 # A third track: a street circuit
 
-Status: a plan of 2026-12-27. The owner agreed to its main points on the same day. Nothing of it is built, and step 1 waits for the owner's word. The layout is a draft that the computer's driver has lapped with all three cars, in a copy outside the repository. No person has driven it, and nobody has reviewed the plan yet. Section 8 has what is decided and what is still open.
+Status: a plan of 2026-12-27, reviewed the same evening, and being built since. The owner agreed to its main points, and then gave the word to build all of it without waiting for their input. The layout is a draft that the computer's driver has lapped with all three cars, in a copy outside the repository. No person has driven it yet. Section 8 has what the owner decided, and what was taken for now until they confirm it.
 
 ## Overview
 
@@ -10,10 +10,10 @@ The third track goes through a town. The proposal is the **Möwenkai**: along a 
 
 1. **It can be driven already.** All three cars lap the draft cleanly: the roadster in 1:45.8, the touring car in 1:33.5 and the GT3 car in 1:25.0.
 2. **It has two fast corners,** as the owner asked. Burgberg is taken at 155 to 193 km/h, uphill, and ends in the braking for the next corner. Promenade is taken at 147 to 188 km/h, onto the quay.
-3. **Walls need a rule.** Nothing in the game breaks, so a wall can replace the brakes. In the first draft, whoever drove into the wall at Rosentor without braking was **1.6 s quicker** than a clean lap, and the lap counted. Section 4 has the cure.
+3. **Walls need a rule.** Nothing in the game breaks, so a wall can replace the brakes. In the first draft, whoever drove into the wall at Rosentor without braking was **1.6 s quicker** over that stretch than a clean drive, and the lap would have counted. Section 4 has the cure.
 4. **Races mostly work.** Eight races stayed within the limits. But opponents still run into a person who brakes for no reason, more often than on the first track.
 5. **Most of the work is the town.** The game can draw woods, stands and vines, but no houses, no water and no paved ground beside the road.
-6. **The owner can drive it after the first step,** bare, with walls and without houses.
+6. **The order:** the bare track, then the rule for walls and the town side by side, then the opponents' lines and races, and at the end servers, replays and pictures. Players see nothing of it until all is done and a release has its own go-ahead.
 
 ## 1. The track
 
@@ -39,7 +39,7 @@ The third track goes through a town. The proposal is the **Möwenkai**: along a 
 | Slope along the road | up to 8%, 7 as drawn | up to 10% | up to 2.5% |
 | Slowest corner | 40 to 60 km/h, 39 to 50 as drawn | 60 km/h in the roadster | 55 to 65 km/h |
 | Width | 11 to 13 m | 13 to 15 m | 12 to 15 m |
-| From the kerb to the wall | 0.6 m, and more where a car goes straight on | wide run-off | wide run-off |
+| From the kerb to the wall | 0.6 m, paved, and more where a car goes straight on | wide run-off | wide run-off |
 
 ### Layout
 
@@ -63,9 +63,9 @@ Easing curves come on top of each corner's radius. The speeds are the slowest in
 | 13 | Leuchtturm | right 132° | 24 m | 16, 24 m | 13 m | 235 m | 58, 69, 70 km/h |
 | **14** | **Promenade** | **right 48°** | **92 m** | **30, 36 m** | **13 m** | **428 m to the line** | **147, 166, 188 km/h** |
 
-Banking is 1 to 2° everywhere. The heights above the water go through: 1.5 m on the quay and up to 30 m before Zollhaus, 2.5 m at 10 m after it, 15.5 m at 30 m before Burgberg, 19.5 m at the end of Rosentor, 20.5 m at 60 m after Domplatz, 19.5 m at 60 m before Kornmarkt, 16.5 m at 10 m after it, 6 m at 20 m before Apotheke, 2.8 m at 20 m after Werfttor, 2 m from 200 m after it to Speicher, and 1.5 m at Leuchtturm.
+Banking is 1 to 2° everywhere. The heights above the water go through: 1.5 m on the quay and up to 30 m before Zollhaus, 2.5 m at 10 m after it, 15.5 m at 30 m before Burgberg, 19.5 m at the end of Rosentor, 20.5 m at 60 m after Domplatz, 19.5 m at 60 m before Kornmarkt, 16.5 m at 10 m after it, 6 m at 20 m before Apotheke, 2.8 m at 20 m after Werfttor, 2 m from 200 m after it to Speicher, and 1.5 m at Leuchtturm. In the draft the curve through them dips to 1.34 m on the quay, about 85 m after the line, so the quay gets one more height there.
 
-**The two fast corners are different on purpose.** At Burgberg all three cars lift within its first 12 m, and right at its end they brake for Rosentor. Promenade is flat out except for a lift of about 0.2 s, so it is about courage and about the exit of Leuchtturm. If it turns out too easy for a person, a radius of 80 m makes it a real corner.
+**The two fast corners are different on purpose.** At Burgberg all three cars lift within its first 12 m, and right at its end they brake for Rosentor. Promenade is flat out except for a lift of about 0.2 s, so it is about courage and about the exit of Leuchtturm. **It is easier than that:** in step 1 all three cars went through without lifting at all, and with no wheel beside the asphalt. A radius of 80 m changes nothing, since the road is wide enough to straighten a bend of only 48°. A radius of 50 m on a road of 11 m does: whoever never lifts then runs wide, and the GT3 car into the wall, twice, while a driver is off the throttle for 1.0 to 1.6 s and still takes it at 139 to 180 km/h. The layout stays as drawn until the owner says otherwise.
 
 ### Where one gets past
 
@@ -75,7 +75,10 @@ The hardest braking by the tool's estimate: Zollhaus from 200 to 78 km/h in the 
 
 ### Room for pits
 
-As on the Rabenkamm, the layout keeps the room free and nobody builds them now: 45 m deep on the right of the quay, inside the lap, from 415 m before the line to 110 m after it. The land there is level. Whether an entry in Promenade and an exit inside Zollhaus work was not tried.
+As on the Rabenkamm, the layout keeps the room free and nobody builds them now: 45 m deep on the right of the quay, inside the lap, from 415 m before the line to 110 m after it. The land there is level.
+
+- **The tool watches over it,** through `Pits` in the layout's targets, as on the Rabenkamm. The draft has a grandstand in that room, which moves to the other side of the road.
+- **Entry and exit:** an entry after Promenade, and an exit in the 60 m that are left before Zollhaus. "What step 1 found" in section 2 says that the exit is too short.
 
 ### Going straight on
 
@@ -98,7 +101,9 @@ The tool lets a car leave the road from every place at racing speed, without bra
 | Allowed on every track today | 60 km/h | 167 km/h |
 | **Worst places of the draft** | **88 at Promenade, 81 at Burgberg, 79 at Zollhaus**, 60 at Speicher | 157 at Zollhaus, 129 at Promenade, 127 at Burgberg, 119 at Speicher |
 
-The GT3 car keeps its limit. **The roadster can't keep 60** on a street circuit with fast corners between walls. No car gets damaged in this game, so a hit costs time and nothing else. The touring car has no limit of its own in the tool yet, and was not calculated.
+The GT3 car keeps its limit. **The roadster can't keep 60** on a street circuit with fast corners between walls. No car gets damaged in this game, so a hit costs time and nothing else. The touring car has no limit of its own in the tool yet. It gets one the way the GT3 car got its: what it does at the worst place of the Falkenbruchring.
+
+These numbers are from the draft, where most of the strip before the wall is grass. Paved, by the tool in step 1: the roadster stays below its 90 everywhere, the GT3 car hits hardest at Zollhaus with 153, and the touring car stays below its 125.6.
 
 ## 2. Where things stand
 
@@ -108,13 +113,12 @@ Read in the code at ea6caba, and tried in a copy of it outside the repository, w
 
 | | |
 |---|---|
-| Track file | Narrow roads, right angles, walls right behind the kerb, asphalt from wall to wall |
+| Track file | Narrow roads, right angles, walls right behind the kerb |
 | Physics | Hits walls and slides along them. Hairpins in first gear. |
-| The computer's driver | Practised the draft with each car and never touched a wall |
+| The computer's driver | Practised the draft with each car and never touched a wall. It never touched a kerb either, so this says nothing about a person who uses them all. |
 | Opponents | Know nothing of walls, but they stay on the asphalt, so 0.6 m behind the kerb is enough for them |
-| Choosing it | One line in `game/settings/src/all/tracks.rs`. `--all-tracks` shows it until players may have it. |
-| Trying it | `--track FILE`, also in a test version |
-| Judging hits | The race rules know already when a car is at a wall |
+| Trying it | `--track FILE`, also in a test version. `--all-tracks` shows a track that players can't choose yet. |
+| Judging hits in races | The race rules know when a car is at a wall |
 
 ### What was measured
 
@@ -125,8 +129,25 @@ Read in the code at ea6caba, and tried in a copy of it outside the repository, w
 | Wheels off the road, hits | none | none | none |
 | `lap check`, not met | 1 of 25 | 0 of 25 | 2 of 25 |
 
-- **Roadster and GT3 car:** with both aids a lap takes 0.32 s longer, and 0.3 are allowed.
-- **GT3 car on cold tyres:** neither of two laps was clean, and the first lost 12.9 s, where 6 are allowed. This isn't a limit to raise. Step 1 finds out where the car leaves the road, since a player's first lap would end there too.
+- **Roadster and GT3 car:** with both aids a lap takes 0.32 s longer, and 0.3 are allowed. Step 1 finds out where the aids lose it.
+- **GT3 car on cold tyres:** neither of two laps was clean, and the first lost 12.9 s, where 6 are allowed. New tyres are warm unless a player chooses cold ones, so this meets only those. Step 1 finds out where the car leaves the road.
+- **Neither limit is raised to fit.** Below is what step 1 found, with a proposal.
+- **Touring car:** it has a wheel in the air for 7.5% of all trials together. Step 1 looks at where that is, and whether it does harm.
+
+**What step 1 found,** on the paved track with 3 m between its points. All three cars lap it cleanly, also on a line over the kerbs. `lap check` still says no in four places, and with the line over the kerbs in two more. In none of them is the tool or the layout mistaken:
+
+| Limit | Now | Why | Proposal, for the Möwenkai only |
+|---|---|---|---|
+| Both aids cost at most 0.3 s | Roadster 0.38, GT3 car 0.34 s, touring car 0.01 s | Traction control costs time on the way out of the slowest corners, here Kornmarkt, Apotheke and Leuchtturm. The Falkenbruchring has one such corner, and costs 0.23 and 0.21 s. | 0.45 s for the roadster and the GT3 car. The touring car keeps 0.3 s. |
+| GT3 car from cold tyres: one of two laps clean, the first 2 to 6 s slower | None, 12.6 s | The trial's driver doesn't know that the tyres are cold, and runs wide at Zollhaus, Rosentor, Kornmarkt and Speicher. Elsewhere there is run-off, and here a wall. The game starts on warm tyres. | It has to get round twice by itself and without a fault. No clean lap, the first at most 15 s slower, and the second quicker than the first. |
+| Touring car from cold tyres: 1 to 6 s | 0.68 s | It loses less, as on the Rabenkamm | From 0.5 s |
+| Over the kerbs: at least 5 s of a lap on ribs | Roadster 3.6 s, the others from 2.7 s | The limit was made for the Falkenbruchring, which has longer kerbs | From 2.5 s |
+| Over the kerbs, roadster from cold tyres: 0.3 to 1.2 s | 0.23 s | It drives slower there, with room to the wall | From 0.2 s |
+
+- **Braking boards** stand before five of the seven right angles. The game puts them where a car loses 16 m/s or more, and before Slip and Leuchtturm it loses less, since they follow right after other corners. No fence and no bank is where it would hide a board.
+- **The pits' way out is too short.** From the end of the room at 110 m it is 60 m to Zollhaus, where cars brake from 150 m before the corner. Whoever leaves the pits would be in their way. **If pits are ever built, the way out has to go on inside Zollhaus and join after it, or the room ends at the line.** The way in is no problem: the room begins right after Promenade and is 525 m long, and from 188 to 60 km/h a car needs about 140 m.
+
+Until the owner has agreed, `ci.sh` doesn't run `lap check` on this track.
 
 **Races** on the draft, with twelve of each car. The touring car wasn't tried.
 
@@ -142,18 +163,23 @@ Read in the code at ea6caba, and tried in a copy of it outside the repository, w
 
 - **Most of the hits are at Speicher,** and some at Zollhaus and Kornmarkt: where one brakes hardest, and the road leaves no way round. The branches `racecraft-2` and `drivers-rabenkamm` are working on how opponents follow people, so this has to be repeated with what they bring.
 - **How many places one loses at the start** wasn't measured, since that trial stops when getting away fails.
-- **Four races with each car are few.** `check_races` drives 150.
+- **Four races with each car are few.** `check_races` drives 150, and its limit for going side by side needs at least 50. The roadster's stranger was also hit once at 4.4 m/s by one that came from behind.
+- **All of this is from ea6caba,** and from before Rosentor got its room. It is measured again on the track that step 1 makes.
 
 ### What assumes a wide circuit
 
 | Where | What |
 |---|---|
-| `tools/track/check.py` | `IMPACT` allows the roadster 60 km/h across a wall. `JERK` refuses 19 places where the road bends too quickly for its rule, though all cars drive them cleanly. `FIT` allows 10 mm between the file and the design, and tight corners have 19 mm at points 5 m apart. |
+| `tools/track/check.py` | `IMPACT` allows the roadster 60 km/h across a wall. `JERK` refuses 19 places where the road bends too quickly for its 25 m/s³, up to 58 at the entry of Zollhaus, though all cars drive them cleanly. `FIT` allows 10 mm between the file and the design, and tight corners have 19 mm at points 5 m apart. Between the paved ground and a wall it wants half a metre of grass. |
 | `tools/track/circuit.py` | Walls that stand back do so in steps of 3 m. Beside a street such a step stands on the road, and the game refuses the file. With 0.4 m it works, with 420 rows of at most 2,000. |
-| `tools/track`, the hairpin | Expects second gear. Kornmarkt takes first. |
-| `simlab/lap/src/check.rs`, `simlab/race/src/whole.rs` | Need this track's own numbers, as the Rabenkamm has |
+| `tools/track/lap.py` | The estimate never takes first gear, and Kornmarkt needs it |
+| The strip beside the road | The draft has paved only the places where the wall stands back. Everywhere else, 1.6 to 2.1 m of **grass** lie between asphalt and wall where there is no kerb. |
+| `game/scenery/src/all/furniture.rs` | Braking boards are 1.9 m wide and stand between road and wall. Here they and the gantry's legs would stand over the road. |
+| `game/scenery/src/all/posts.rs` | The replay's cameras need 3 m between road and wall, and take every wall as endlessly high. So nearly all of them would hang above the road. |
+| `game/settings/src/all/tracks.rs`, `game/check/parts/tracks.sh` | Three lists for exactly two tracks, and a check that names both |
+| `simlab/lap/src/check.rs`, `simlab/race/src/whole.rs` | Where a race trial begins is a row for each track |
 | `sim/driver/src/all/control.rs` | A driver counts as lost 9 m from its line. This street is 5.5 to 6.5 m wide on each side, so here only the angle tells. |
-| `game/scenery` | Beyond the asphalt there is grass, and the land goes on for 6 km at the height of the road. So there is no water, no quay wall and no pavement. |
+| `game/scenery`, `game/view/src/all/sky.rs` | Beyond the asphalt there is grass, the land goes on for 6 km at the height of the road, and two rings of forest stand around it. So there is no water, no quay wall, no pavement and no horizon over the sea. |
 
 ## 3. In and out
 
@@ -184,26 +210,58 @@ For each corner, a program drove with too much speed, 66 ways of doing so, and s
 | Werfttor, Trockendock | 1.6 and 2.1 s slower | 1.9 and 2.8 s slower | mostly no |
 | Burgberg, Lange Gasse, Promenade | No try hit a wall, so this says nothing yet | | |
 
-For this trial the strip before the wall was asphalt, as it will be. A person may find better ways than the program did. The touring car wasn't tried, and the roadster's run ended before Promenade.
+**What this trial can't see.** It left out every try without a hit above 2 km/h. So a car that reaches the wall at a shallow angle and then leans on it with full throttle never showed. That way may pay too, most of all at the exit of Leuchtturm, before 800 m flat out. And some of the quickest ways above begin with a hit of only 11 to 16 km/h across the wall. The touring car wasn't tried, and the roadster's run ended before Promenade.
 
 So the plan has two parts:
 
 - **Room at Rosentor,** 6 m. It is in the draft. The laps and races above are from just before, without it.
-- **A rule: a hard hit makes the lap invalid.** It belongs into `sim/timing`, which the game and the server both use, beside "all wheels off the road". The snapshot already says how fast a car went into a wall. A light touch stays free, since one brushes a wall in a town. The limit starts at **15 km/h across the wall**, and step 2 tries which one catches every way that pays.
+- **A rule: a hard hit makes the lap invalid,** on every track. A light touch stays free, since one brushes a wall in a town. The limit starts at **15 km/h across the wall**.
 
-The rule would hold on every track. Laps that are saved already keep what they have. In races it changes nothing at first: whoever hits a wall loses time or not, as today. If the trials show that it pays in races too, that is for the race rules.
+**How the rule works:**
+
+| | |
+|---|---|
+| **What it goes by** | `last_blow` won't do. It mixes walls with other cars, and hides a weaker hit for 0.1 s after a harder one. So each step says how fast the body closed on a **wall** in that tick, for a car alone and for cars that touch each other. This goes through `sim::Feedback` into the snapshot. It isn't part of the state, so no hash, recording or packet changes. |
+| **Where it is judged** | In `sim/timing`, which game and server both use, together with "all wheels off the road". The proved clock behind it stays as it is. |
+| **In the tick at the line** | A hit spoils the lap that ends and the one that begins, as leaving the road does |
+| **Pushed by another car** | Counts too. The clock doesn't know whose fault it was. In races, the race rules judge that, and nothing changes in them. |
+| **On the screen** | One's own game says that it was the wall. Laps from a server say "invalid" as today, so `net/wire` doesn't change. The game's log names each hit with its place and speed, so that a person's own touches can help to set the limit. |
+| **Leaning on a wall** | Only if the trials find that it pays. Then a lap also ends as invalid after a certain time on a wall, and brushing it once stays free. |
+
+**Saved laps keep what they have.** `simlab/physics` ends all best times when laps are timed differently, on every track, and then old recordings can't be played either. That is right when a car drives differently, but here only some laps stop counting. So `PHYSICS` stays, and the tool gets a word of its own for this, `physics rules`. It refuses if anything but the validity of laps has changed. Its reference drives wouldn't notice the rule today, because their lap into the wall is already invalid from the grass. They get one that hits a wall with a wheel on the road. If this can't be done without ending the best times, the owner decides first.
+
+**The trials of step 2,** with each of the three cars, on the track from step 1 and with the real clock:
+
+1. Too fast on the practised line, as above, and now with the tries that hit nothing hard
+2. A gentle approach, and then leaning on the outer wall with full throttle, at the exit of every corner
+3. Several light touches in one corner
+4. Burgberg, Lange Gasse and Promenade, aimed at the wall on purpose
+
+Each is compared with a clean drive up to the end of the next straight, and whatever is quicker there over a whole lap. The limit is right when none of these ways is more than 0.05 s quicker and still valid. That is no proof that no other way exists, and a person may find one.
 
 ### The tool for tracks
 
-- **A layout says that it is a street.** Then other limits hold: its own `IMPACT` for each car, a `JERK` that fits right angles, wall steps of 0.4 m, and walls computed from road, kerb and gutter. The other two files stay the same to the byte.
-- **Points closer together in tight corners,** or 19 mm allowed. The first is better if the file format takes it, since the cubic curve that the game uses is within 7 mm already.
-- **A check that a wall never stands on the road or kerb,** in words that name the corner. Today only the game notices.
-- **The touring car gets a limit** for going straight on, too.
+A layout says what it wants in its `Targets`, each number with its reason. What it doesn't say is as today, so the other two files stay the same to the byte.
+
+| New in `Targets` | For the Möwenkai |
+|---|---|
+| The most speed across a wall, for each car | Roadster 90, GT3 car 167.5, the touring car as on the Falkenbruchring |
+| How quickly the road may bend | 60 m/s³, just above what the entry of Zollhaus needs. It still finds a corner whose easing is too short by half. |
+| Steps of a wall that stands back | 0.4 m |
+| Distance between the file's points | 3 m, which gives about 1,160 of at most 5,000 and brings the 19 mm below 10 |
+| Ground up to the wall | Paved, without the strip of grass |
+| Slowest gear | First |
+
+- **Paved from wall to wall:** straights, gutters and tapers too. It counts as run-off, so a car with all wheels there is still off the road. The walls stay where the draft has them.
+- **A check that no wall stands on the road or a kerb,** made with the rows that go into the file, in words that name the corner. Today only the game notices.
+- **Braking boards and gantry legs** stand behind or above the wall where there is no room before it.
+- **A first `moewenkai.scene`** from things that exist: tyres where one goes straight on, fences, and high banks behind the inside walls. The walls are 1 m high, so without these one would look across every right angle, and the bare track would drive easier than the town. Houses take the banks' place later.
+- **`track.py --check`** goes through the layouts side by side and draws no pictures, so a third track makes it no slower than today.
 
 ### Opponents and people
 
-- **Lines** for each car, `moewenkai.CAR.line`, made only once the owner accepts the layout.
-- **Being put back** needs a free place 8 m long. In a street with a pile-up there may be none for a while. Step 3 tries it with several cars that stand across the road.
+- **Lines** for each car, `moewenkai.CAR.line`, once step 1 has fixed the layout.
+- **Being put back** looks for a free place in the last 300 m, 8 m from any other car, and takes one that others come to after 5 s. In a street with a pile-up it may put a car behind a blind corner. Step 3 tries it with several cars across the road at Zollhaus, Kornmarkt and Speicher.
 - **Yellow flags and see-through cars** exist and help here more than elsewhere. No new rules.
 
 ### The town
@@ -212,60 +270,64 @@ It goes into `content/tracks/moewenkai.scene`, so laps, lines and recordings sta
 
 | Part | What | New |
 |---|---|---|
-| 1. Ground | Paving from the wall to the houses, the quay's edge, water beside it | Land that ends at the quay, and a surface for water. The hardest part, since today the land goes on at the height of the road. |
-| 2. Houses | Rows of town houses with gables along the old town, warehouses at the harbour. A few shapes, with images of fronts and different colours. | Houses, and images of fronts, from the same sources as in [TRACK-LOOKS.md](TRACK-LOOKS.md) |
+| 1. Ground | Paving from the wall to the houses, the quay's edge, water beside it, and a horizon over the sea | Land that ends at the quay, a surface for water, and no forest on that side. The hardest part, so it is tried first, with one picture from the quay. |
+| 2. Houses | Rows of town houses with gables along the old town, warehouses at the harbour. A few shapes, with images of fronts and different colours. | Houses, and images of fronts |
 | 3. Landmarks | One for each part of the lap, so that one knows where one is: the cathedral at Domplatz, the gate at Rosentor, cranes at the shipyard, the lighthouse | Four models |
 | 4. Street | Lamps, high fences on the walls, boards, tyres where one goes straight on, a footbridge, stands on the quay | Only the lamps. The rest exists. |
 
+- **If the water takes too much,** the quay gets a solid wall, with masts and cranes behind it, and water only in the gaps.
 - **Houses stand 4 m or more behind the wall,** so that there is a pavement, light on the road, and room for the replay cameras.
-- **Houses hide things.** `scenery::sees` has to know them, or the cameras beside the track look at a wall. The same goes for the shade on the ground.
-- **A town may draw faster than a forest,** since houses hide what is behind them and need few triangles. That is a hope and not measured. The limits stay those of [TRACK-LOOKS.md](TRACK-LOOKS.md): the slowest view takes at most 2.3 ms on the RTX 3080 and 5.5 ms on the RTX 2070, and the track's picture 1.5 s to make.
+- **Houses hide things.** `scenery::sees` has to know them, and how high a wall is, or the cameras beside the track look at a wall. The same goes for the shade on the ground, which today paints a forest's floor.
+- **Everything new in the file has limits,** as the rest has. A scene with a mistake in it still opens the track, bare, and the log says why.
+- **Speed is measured after the first full row of houses,** not at the end. A town may draw faster than a forest, since houses hide what is behind them, but that is a hope. The limits stay those of [TRACK-LOOKS.md](TRACK-LOOKS.md): the slowest view takes at most 2.3 ms on the RTX 3080 and 5.5 ms on the RTX 2070, and the track's picture 1.5 s to make.
+- **Images** come from Poly Haven and ambientCG, which are free of rights (CC0). The licence is read on each one's page, and a README names each image. From anywhere else there is only a list, and the owner decides.
 
 ## 5. Steps
 
-One branch for each step. Each leaves the game whole, so it can land by itself.
+Each leaves the game whole, so it can land by itself. A fresh agent reviews each step before it is handed over. Where pictures have to be judged, a fresh agent looks at them too, and they are kept for the owner.
 
 | Step | Needs | Work | Done when |
 |---|---|---|---|
-| 1. The track | nothing | `tools/track` for streets. The layout with walls, kerbs and room straight on. This track's numbers for `lap check` and the race trials. Why the GT3 car leaves the road on cold tyres. | The other two files are the same to the byte. All three cars lap it cleanly, and `lap check` passes for each. |
-| **First test version** | 1 | Started with `--track`, bare | The owner has driven all three cars, and the layout is settled |
-| 2. Hitting walls | 1 | The rule in `sim/timing`, words on the screen, the program that slides along walls | No way with a hit is quicker and valid, in any corner, with any car. A clean lap and a light touch stay valid. |
-| 3. Races | The owner's yes to the layout, `racecraft-2`, the drivers' repair, and step 4 of [TRACK-2.md](TRACK-2.md) | Three lines. Following people in a narrow street, the start, being put back. | `check_races` keeps its limits with all three cars, `starts` and `rude` included. **Second test version.** |
-| 4. The town | 1, and the owner's yes to the layout | Ground and water first, then houses, landmarks and the street | The owner accepts pictures after each part, and a drive at the end. The limits for speed hold on both cards. **Third test version.** |
-| 5. Finish | all, and step 5 of TRACK-2 | A race on a server, cameras for replays, `tools/looks`, places for `--measure`, `TRACK.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
+| 1. The track | nothing | `tools/track` as in section 4. The layout, paved, with its walls, room straight on and room for pits. The first scene. The game's lists, hidden from players. Where the aids lose time, and where the GT3 car leaves the road on cold tyres. | The other two files are the same to the byte. All three cars lap it cleanly, also over the kerbs, and `lap check` passes for each, or the owner has numbers and a proposal. The boards before each right angle that has some can be seen in time. |
+| 2. Hitting walls | 1 | The rule, words on the screen, `physics rules`, and the trials | None of the ways in section 4 pays with any car. A clean lap and a light touch stay valid, and so do the players' saved laps. |
+| 4. The town | 1 | Ground and water first, then houses, landmarks and the street | Pictures after each part have been looked at. The limits for speed hold on both cards. |
+| The lines | 1 | One for each car | `ci.sh` accepts them |
+| 3. Races | The lines, and `racecraft-2` when it is final, which brings `drivers-rabenkamm` with it | Following people in a narrow street, the start, being put back. How long a step takes with twelve cars and 420 rows of walls. | `check_races` keeps its limits with all three cars, `starts` and `rude` included |
+| 5. Finish | all | A race on a server on this PC, cameras for replays, `tools/looks`, places for `--measure`, `TRACK.md`, `NEWS.md` | All checks pass. A release, and a deploy to the owner's server, each need their own go-ahead. |
 
-**Side by side:** 2 with 4, and then 3 with 4.
+**Side by side:** 2 with 4, and later 3 with 4. The numbers of the steps are older than their order.
 
-**To try in the first test version:** Are the walls exciting or only annoying? Is Burgberg fast enough, and is Promenade too easy? Can one see into the right angles in time? Is Kornmarkt too tight? Is there room to get past?
+**Test versions** have as much of it as is ready, bare at first. **To try there:** Are the walls exciting or only annoying? Is Burgberg fast enough, and is Promenade too easy? Can one see into the right angles in time? Is Kornmarkt too tight? Is there room to get past?
 
 ### Where others work too
 
 | Work | The same files | So |
 |---|---|---|
 | Opponents (`racecraft-2`, `drivers-rabenkamm`) | `sim/racecraft`, `simlab/race` | Step 3 waits for both |
-| Races and servers on the Rabenkamm | `simlab/race/src/whole.rs`, `net/wire` | Step 1 adds one entry. Step 5 waits. |
-| Race rules on servers (`rules-on-server`) | `sim/race`, the server | Step 2 keeps to `sim/timing`, and lands before or after it, not beside it |
+| Races and servers on the Rabenkamm | `simlab/race/src/whole.rs`, `net/wire` | Step 1 adds one entry. Step 5 comes after them. |
+| Race rules on servers (`rules-on-server`) | `sim/race`, the server | Step 2 changes `sim/sim`, `types`, `sim/timing` and the screen, but neither `sim/race` nor `net/wire` |
 
 ## 6. Checks and what they cost
 
 | Check | Finds | Time |
 |---|---|---|
-| `track.py --check` for the third track | A wall on the road, a hit that is too hard, a file that isn't what its layout gives | 21 s with its drawings on a busy PC, beside the other tracks |
-| `lap check` with each car, in `ci.sh laps` | A layout or physics that the cars can't drive | To be measured in step 1 |
+| `track.py --check` for the third track | A wall on the road, a hit that is too hard, a file that isn't what its layout gives | 21 s for one track with its drawings on a busy PC. Side by side and without drawings, the aim is no more than today for all three. |
+| `lap check` with each car, in `ci.sh laps`, and one over the kerbs | A layout or physics that the cars can't drive | To be measured in step 1 |
+| Unit tests in `sim/sim` and `sim/timing` | Just below and above the limit, a wall hit right after one with a car, both in one tick, the tick at the line, ticks that were left out, being put back | Under a second |
 | Sliding along the wall | A hit that pays, after a change to the walls, the tyres or the rule | About 2 minutes for each car over all corners, on one thread of a busy PC. So all corners by hand, and only Rosentor, Slip and Fischmarkt in `ci.sh`. Aim: 10 s. |
 | `check_races` on the third track | Opponents that race badly there | Minutes, so only after changes to them, as now |
 | Places in `tools/looks` | Broken scenery | Aim: under 5 s |
 
-If `ci.sh` or `game/check.sh` gets more than 10 s longer, the owner decides what goes.
+If `ci.sh` or `game/check.sh` gets more than 10 s longer, the owner decides what goes. Until then, what is over stays a check by hand.
 
-**Planted mistakes:** take away the room at Rosentor, set the limit for hits to 200 km/h, put a wall onto a kerb, and place a house before a replay camera.
+**Planted mistakes:** take away the room at Rosentor, set the limit for hits to 200 km/h, let a hit with a car count as one with a wall, put a wall onto a kerb, halve the easing of Zollhaus, and place a house before a replay camera.
 
 ## 7. Risks
 
-- **It drives well for the computer and badly for a person.** The driver knows every wall. A person has 0.6 m behind the kerb for a mistake, and no damage doesn't mean no frustration. That is why the first test version comes before all else.
+- **It drives well for the computer and badly for a person.** The driver knows every wall. A person has 0.6 m behind the kerb for a mistake, and no damage doesn't mean no frustration. The rest is built before the owner has driven it, as they wished. If the first drive then changes the layout, lines, limits and some houses have to be made again.
 - **A race may end in a pile-up** in the first right angle. Eight races had none, but the computer's drivers are more careful than people on a server.
-- **Water and the edge of the land** are new to the game's picture. If they turn out too much, the quay gets a wall that hides the water, and masts and cranes behind it.
-- **It takes hands from the second track,** which isn't finished. So only step 1 and the first test version come before steps 4 and 5 of TRACK-2.
+- **Water and the edge of the land** are new to the game's picture. Section 4 has the simpler way.
+- **The rule for walls touches every track.** A mistake in it takes valid laps from players on the other two as well. So their own walls are part of its tests, and a clean lap there stays valid.
 
 ## 8. Decisions
 
@@ -273,16 +335,19 @@ If `ci.sh` or `game/check.sh` gets more than 10 s longer, the owner decides what
 
 | | Decided | Instead |
 |---|---|---|
-| 1. The layout | As drawn, clockwise, with Burgberg and Promenade as the fast corners. The first drive shows whether Promenade has to be tighter. | Promenade tighter from the start, so that one has to lift |
+| 1. The layout | As drawn, clockwise, with Burgberg and Promenade as the fast corners. A drive shows whether Promenade has to be tighter. | Promenade tighter from the start, so that one has to lift |
 | 2. Hitting walls | A hard hit makes the lap invalid, on every track. The limit starts at 15 km/h across the wall, and step 2 tries it. | Only on this track. Or no rule and only more room, which leaves small gains at Slip and Fischmarkt. Or damage, which is a project of its own. |
 | 3. Going straight on in the roadster | Up to 90 km/h across the wall, on street circuits only | Keep 60, with much more room at Promenade, Burgberg and Zollhaus. Then it is less of a street. |
-| 4. The order | Step 1 and the first test version come first, the rest after steps 4 and 5 of TRACK-2. Step 1 begins only when the owner says so. | All of it after the second track |
+| 4. The order | All of it is built now, without waiting for the owner's drive. Only step 3 waits, for the opponents' new racecraft. | Step 1 first, and the rest after the second track, as it was planned at first |
 
-**Still open,** and none of it is needed for step 1:
+**Proposal taken for now, the owner confirms:**
 
-| | Proposal | Instead |
+| | Taken | Instead |
 |---|---|---|
 | 5. The town | An old harbour town by day, in the four parts of section 4 | A modern town with glass and concrete. Simpler shapes, but less to recognize. |
 | 6. The name | Möwenkai. The other tracks have birds in their names too. A short search on the web found no race track of this name. | Another name. None was searched for yet. |
 | 7. Room for pits | Kept free, as on the Rabenkamm | Houses on both sides of the quay, which looks better and rules pits out |
 | 8. When players get it | Once all steps are done, as with the Rabenkamm | After step 3, bare |
+| 9. Promenade | 92 m as drawn, though it turned out to be flat out for all three cars | 50 m, on a road of 11 m instead of 13. One then has to lift. Lines and the houses there would be made again. |
+| 10. Pushed into a wall | The lap is invalid too, no matter whose fault it was | Only one's own mistakes count. The clock would have to judge who caused it. |
+| 11. Best times from before the rule | They stay, also if a wall helped | All best times on every track begin again |

@@ -18,7 +18,7 @@ stock         7 2000
 windows       3 2000
 files         1  300
 track-tests   1  300
-track         1  300
+track         3  300
 model-tests   1  300
 platform      2  500
 platform-asan 2  500

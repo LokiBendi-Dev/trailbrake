@@ -16,7 +16,7 @@ from geometry import FREE, LEFT, RIGHT, Centreline, Corner, Heights, LayoutError
 from lap import GRIP_USED, Car, Lap, racing_line, read_car
 
 CAR = Car(read_car(track.car_file("roadster")))
-layout, hills = track.load("falkenbruch"), track.load("rabenkamm")
+layout, hills, street = track.load("falkenbruch"), track.load("rabenkamm"), track.load("moewenkai")
 
 
 # m from the line, m to the left, and the height there by `sim/track`.
@@ -103,7 +103,7 @@ class Mistakes(unittest.TestCase):
     """Each changes one thing in the real layout, and looks for the error that this has to give."""
 
     def setUp(self):
-        self.saved = [(of, name, getattr(of, name)) for of in (layout, hills) for name in ("ELEMENTS", "walls", "heights", "trees", "stands")]
+        self.saved = [(of, name, getattr(of, name)) for of in (layout, hills, street) for name in ("ELEMENTS", "walls", "heights", "trees", "stands", "ground", "TARGETS")]
         self.walls = layout.walls
         layout.ELEMENTS = copy.deepcopy(layout.ELEMENTS)
 
@@ -185,6 +185,27 @@ class Mistakes(unittest.TestCase):
         # Beside Hohlweg, which comes near the paddock.
         hills.trees = lambda at: [*trees(at), (3928.0, 3948.0, LEFT, 85.0, 12.0, 0.02)]
         self.assertRegex(self.errors(hills), "a forest at 39.. m is in the room for pits")
+
+    def test_the_street(self):
+        self.assertEqual(self.errors(street), "")
+
+    def test_a_wall_on_the_kerb(self):
+        # Steps as wide as beside a circuit stand on the road where a wall begins to stand back.
+        street.TARGETS = copy.copy(street.TARGETS)
+        street.TARGETS.wall_step = 3.0
+        self.assertRegex(self.errors(street), "a row of the wall at .* near Kornmarkt, stands on the road or its kerb")
+
+    def test_grass_in_the_town(self):
+        ground = street.ground
+        street.ground = lambda at: ground(at)[1:]
+        self.assertRegex(self.errors(street), "the asphalt at .* ends .* before the wall")
+
+    def test_a_corner_that_comes_too_suddenly(self):
+        street.ELEMENTS = copy.deepcopy(street.ELEMENTS)
+        next(e for e in street.ELEMENTS if isinstance(e, Corner) and e.number == 1).eases[0] /= 2
+        circuit = Circuit(street)
+        lap = track.estimate(circuit, CAR, track.lines(circuit))
+        self.assertRegex("\n".join(check.driving_errors(circuit, lap, 600)), "the curvature at 1.. m changes too fast")
 
     def test_no_run_off(self):
         self.left_walls(lambda offset: 14.0)
