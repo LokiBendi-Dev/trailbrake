@@ -1,15 +1,18 @@
-# The rules of a race: the wrong way, a blue flag, a ruling, and a recording that has them
+# The rules of a race: the wrong way, a blue flag, off the track, a ruling, and a recording that has them
 
 # The script goes backwards at the start, waits until the others come round, and cuts across to the other straight.
 cp simlab/race/narrow.track "$out/narrow.track"
 bazel-bin/simlab/race/races line "$out/narrow.track"
 start rules 60 --script rules --fast --mute --race 3 --track "$out/narrow.track" --recordings "$out/recordings" --frames 5900
 finish rules 70000
+told() { # KINDS
+    sed -n "s/^\($1\) at tick [0-9]*: //p" "$out/rules" | sed 's/[0-9.]\{1,\}/N/' | tr '\n' ';'
+}
 # Each of the others brings the blue flag along, unless two are close together. On its way across, the car may go the wrong
 # way for a moment.
-told=$(sed -n 's/^\(Flag\|Ruling\) at tick [0-9]*: //p' "$out/rules" | sed 's/[0-9.]\{1,\}/N/' | tr '\n' ';' |
-    sed -E 's/(Blue: let them past;none;)+/\1/; s/;Wrong way;none;You/;You/')
-expected="Wrong way;none;Blue: let them past;none;You gained N s off the road;"
-[ "$told" = "$expected" ] || fail "the driver was told: $told"
+flags=$(told Flag | sed -E 's/(Blue: let them past;none;)+/\1/; s/none;Wrong way;none;$/none;/')
+[ "$flags" = "Wrong way;none;Blue: let them past;none;" ] || fail "the driver was shown the flags: $flags"
+cut=$(told 'Off the road\|Ruling')
+[ "$cut" = "Off the track;none;You gained N s off the road;" ] || fail "the driver was told of the cut: $cut"
 bazel-bin/simlab/race/races play "$(recording_of rules)" "$out/narrow.track" > "$out/played" || fail "the race comes out differently"
 grep -qx "with the rules on, and 1 rulings" "$out/played" || fail "the recording hasn't the ruling: $(cat "$out/played")"

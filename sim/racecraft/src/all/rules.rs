@@ -3,4 +3,4 @@
 /// Changes with how the opponents drive, and with the rules of a race.
 pub const RULES: u64 = 0x8e414c5cc7fd7fd7;
 /// Changes with what the judge does, and with how the opponents drive while there is one. Races without it don't need it.
-pub const JUDGE: u64 = 0x3f909b8f644254ce;
+pub const JUDGE: u64 = 0xdd1232c61bc94c6f;

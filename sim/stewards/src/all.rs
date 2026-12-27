@@ -20,6 +20,7 @@ mod sum;
 mod tests;
 
 pub use contact::{Contact, Excuse};
+pub use detour::Outing;
 pub use flags::Flag;
 pub use shield::Reasons;
 
@@ -302,6 +303,11 @@ impl Stewards {
 
     pub fn reasons(&self, car: usize) -> Reasons {
         self.shields.get(car).map_or(Reasons::default(), |shield| shield.reasons(self.time))
+    }
+
+    /// How it is off the road, or how that ended.
+    pub fn outing(&self, car: usize) -> Outing {
+        self.detours.get(car).map_or(Outing::None, |detour| detour.outing())
     }
 
     /// What a car gained in s when it was last off the road, or lost if it is below 0. `None` if there was nothing to
