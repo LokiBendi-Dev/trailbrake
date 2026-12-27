@@ -566,8 +566,11 @@ fn whoever_brakes_for_a_bend_goes_on() {
         let sight = Sight { speed: 35.0, slows, ..standing(0.5, 0.0) };
         Future::guess(0, &circuit, &caps, &sight).at(time).2
     };
-    // Somebody who only lifts goes on with that for a second. Nobody gets slower than the bend asks.
-    let (braking, slowest, lifting) = (after(5.0, 1.9), after(5.0, 4.5), after(2.0, 1.9));
+    // Somebody who only lifts goes on with that for a second, and may be on the throttle again only then. Nobody gets
+    // slower than the bend asks.
+    let (braking, slowest, lifting) = (after(5.0, 1.9), after(5.0, 4.5), after(2.0, 0.9));
+    let again = after(2.0, 1.1);
+    assert!(again > lifting && again < lifting + 0.2 * circuit.pull(lifting) + 0.1, "{again}");
     assert!((braking - 25.0).abs() < 0.1 && (lifting - 33.0).abs() < 0.1, "{braking} {lifting}");
     assert!((slowest - 20.0).abs() < 0.1, "{slowest}");
 }
