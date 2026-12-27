@@ -104,7 +104,7 @@ fn on_a_wide_circle_they_stand_outside() {
 #[test]
 fn boards_stand_where_they_are_drawn() {
     let track = oval();
-    let pieces = pieces(&track);
+    let pieces = pieces(&track, &Scene::default());
     let feet = board_feet(&track);
     assert!(!feet.is_empty());
     for foot in feet {

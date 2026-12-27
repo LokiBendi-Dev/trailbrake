@@ -114,7 +114,7 @@ fn driven(
             };
             is_fullscreen = last_fullscreen;
             statistics.loaded(scenery.len(), vertices, longest_frame);
-            let NewTrack { track, number, file: track_file } = track;
+            let NewTrack { track, number, file: track_file, .. } = track;
             road = Some(Road { name: track_name.clone(), number, length: track.info().length });
             label.track = track_file;
             painter.show_track(track.clone(), scenery, woods, outline);

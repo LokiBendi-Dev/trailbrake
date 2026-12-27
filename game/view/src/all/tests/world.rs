@@ -47,7 +47,7 @@ fn standing_on(slope: &Slope, heading: f64) -> Snapshot {
 
 pub(super) fn on_scenery() -> Viewer {
     let mut viewer = viewer_of(&car());
-    viewer.set_scenery(vec![Placed { mesh: Mesh(50), origin: vec3(10.0, 0.0, 7.0), radius: 30.0, casts: false }]);
+    viewer.set_scenery(vec![Placed { mesh: Mesh(50), origin: vec3(10.0, 0.0, 7.0), radius: 30.0, casts: false, flags: 0 }]);
     viewer
 }
 
@@ -93,7 +93,7 @@ fn draws_only_pieces_that_can_be_seen() {
     let mut pieces = Vec::new();
     let mut add = |x: f64, y: f64, radius: f64| {
         let mesh = Mesh(100 + pieces.len() as i32);
-        pieces.push(Placed { mesh, origin: vec3(x, y, 0.0), radius, casts: false });
+        pieces.push(Placed { mesh, origin: vec3(x, y, 0.0), radius, casts: false, flags: 0 });
     };
     add(100.0, 0.0, 10.0);
     add(-30.0, 0.0, 10.0);

@@ -24,6 +24,8 @@ import sheets  # noqa: E402
 VERSION = 1
 # Of a picture for the distance, in pixels, and how many times as many it is drawn with along each side.
 WIDTH, HEIGHT, FINER = 512, 1024, 2
+# Trunks and limbs are drawn thicker there by so many m to each side.
+BARK_WIDER = 0.10
 
 
 def drawn(shape, sheet, half, tall):
@@ -91,7 +93,10 @@ def made(number, sheet):
         return [near, middle], None
     half = np.abs(near[0][:, :2]).max() * 1.01
     tall = near[0][:, 2].max() * 1.005
-    picture = drawn(near, sheet, half, tall)
+    # From far away a thin trunk would be less than a pixel, and its crown would float.
+    corners = near[0].copy()
+    corners[:, :2] += BARK_WIDER * corners[:, 12:13] * corners[:, 3:5]
+    picture = drawn((corners, near[1]), sheet, half, tall)
     colour = picture[..., :3].sum((0, 1)) / picture[..., 3].sum()
     return [near, middle, far(kind, number, half, tall, colour)], sheets.evened(picture)
 
