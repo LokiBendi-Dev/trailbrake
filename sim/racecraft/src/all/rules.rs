@@ -1,6 +1,6 @@
 //! Written by `races rules write` in `simlab`.
 
 /// Changes with how the opponents drive, and with the rules of a race.
-pub const RULES: u64 = 0x7f60b0ce4b8109fd;
+pub const RULES: u64 = 0x8e414c5cc7fd7fd7;
 /// Changes with what the judge does, and with how the opponents drive while there is one. Races without it don't need it.
-pub const JUDGE: u64 = 0x8db5b21ece88b664;
+pub const JUDGE: u64 = 0x3f909b8f644254ce;
