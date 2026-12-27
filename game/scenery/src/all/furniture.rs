@@ -28,8 +28,17 @@ pub(super) fn axes(at: &Frame) -> (Vec3, Vec3) {
     (vec3(at.ahead_x, at.ahead_y, 0.0), at.left())
 }
 
-/// How far from the centreline there is room for a post: outside the asphalt and its kerb, and inside the wall.
-fn post_offset(track: &Parts, at: &Frame, side: usize, wanted: f64) -> f64 {
+/// Half of what a leg of the gantry takes across the road, and of what a board does.
+const LEG: f64 = 0.1;
+const BOARD: f64 = 0.95;
+/// How far behind the face of a wall it is over, also with tyres before it.
+const BEHIND: f64 = 1.1;
+/// What stands before a wall leaves so much free beside the road or its kerb.
+const CLEAR: f64 = 1.0;
+
+/// How far from the centreline there is room for what is twice `half` wide: outside the asphalt and its kerb, and inside the
+/// wall. In a street there is none, and it stands behind the wall. Then the wall's height comes with it.
+fn post_offset(track: &Parts, at: &Frame, side: usize, wanted: f64, half: f64) -> (f64, Option<f64>) {
     let line = &track.lay.line;
     let distance = at.segment as f64 * line.step + at.past;
     let kerb = match track.lay.kerb(at.segment, distance, side) {
@@ -37,11 +46,15 @@ fn post_offset(track: &Parts, at: &Frame, side: usize, wanted: f64) -> f64 {
         None => 0.0,
     };
     let edge = line.pieces[at.segment].width[side].value(at.past) + kerb;
-    let wall = match track.walls.at(at.segment, distance, side, line.length) {
-        Some(wall) => wall.offset_at(wall.range.past(distance, line.length)).0,
-        None => f64::INFINITY,
+    let Some(wall) = track.walls.at(at.segment, distance, side, line.length) else {
+        return (edge + wanted, None);
     };
-    (edge + wanted).min(wall - 0.9).max(edge + 0.3)
+    let past = wall.range.past(distance, line.length);
+    let face = wall.offset_at(past).0;
+    if face - 0.9 < edge + CLEAR + half {
+        return (face + BEHIND + half, Some(wall.height_at(past)));
+    }
+    ((edge + wanted).min(face - 0.9), None)
 }
 
 /// A lamp of the start that is off.
@@ -50,7 +63,7 @@ const LAMP: Finish = Finish::new(Material::Plastic, [0.10, 0.008, 0.008]);
 /// Where the gantry over the start line stands, on the left and on the right.
 pub(super) fn gate_feet(track: &Parts) -> [Vec3; 2] {
     let at = track.lay.line.frame_at(0.5 * START_LINE);
-    [0, 1].map(|side| on_ground(track, &at, SIGNS[side] * post_offset(track, &at, side, 1.8)).0)
+    [0, 1].map(|side| on_ground(track, &at, SIGNS[side] * post_offset(track, &at, side, 1.8, LEG).0).0)
 }
 
 /// The gantry over the start line, and the boxes where a race would start.
@@ -149,11 +162,13 @@ pub(super) fn start(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
 /// How far before a corner its boards are in m, with the digits on them.
 const BOARDS: [(f64, &[usize]); 3] = [(150.0, &[1, 5, 0]), (100.0, &[1, 0, 0]), (50.0, &[5, 0])];
 
-/// The place of a board and the ground below it. `side` is 0 on the left.
-fn board_at(track: &Parts, turn: f64, before: f64, side: usize) -> (Frame, Vec3) {
+/// The place of a board, the ground below it, and how high above that it begins. `side` is 0 on the left.
+fn board_at(track: &Parts, turn: f64, before: f64, side: usize) -> (Frame, Vec3, f64) {
     let at = track.lay.line.frame_at(turn - before);
-    let foot = on_ground(track, &at, SIGNS[side] * post_offset(track, &at, side, 3.0)).0;
-    (at, foot)
+    let (offset, wall) = post_offset(track, &at, side, 3.0, BOARD);
+    let foot = on_ground(track, &at, SIGNS[side] * offset).0;
+    // One sees it over the wall.
+    (at, foot, wall.map_or(0.9, |height| height + 0.15))
 }
 
 /// The ground below each board, for the cameras that have to look past them.
@@ -173,15 +188,15 @@ pub(super) fn boards(track: &Parts, pace: &Pace, pieces: &mut Vec<Piece>) {
         let mut builder = Builder::new();
         let side = 1 - inside;
         for (before, digits) in BOARDS {
-            let (at, foot) = board_at(track, turn, before, side);
+            let (at, foot, up) = board_at(track, turn, before, side);
             let (ahead, left) = axes(&at);
             for aside in [-0.55, 0.55] {
-                builder.block(foot + left * aside - UP * FOOT, ahead * 0.04, left * 0.05, 1.0 + FOOT, STEEL);
+                builder.block(foot + left * aside - UP * FOOT, ahead * 0.04, left * 0.05, up + 0.1 + FOOT, STEEL);
             }
-            let bottom = foot + UP * 0.9;
-            builder.block(bottom, ahead * 0.05, left * 0.95, 1.3, WHITE);
+            let bottom = foot + UP * up;
+            builder.block(bottom, ahead * 0.05, left * BOARD, 1.3, WHITE);
             builder.face(&[(1.0, 0.0), (-1.0, 0.0), (-1.0, 1.0), (1.0, 1.0)].map(|(aside, up)| {
-                bottom + left * (aside * 0.95) - ahead * 0.06 + UP * (up * 0.12)
+                bottom + left * (aside * BOARD) - ahead * 0.06 + UP * (up * 0.12)
             }), ORANGE);
             // Digits of 0.42 by 0.8 m, whose first is on the left.
             let first = 0.29 * (digits.len() - 1) as f64;
