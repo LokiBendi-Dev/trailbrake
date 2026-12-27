@@ -116,7 +116,7 @@ A see-through car can't touch anybody, gives no tow and gets none.
 
 - **Being put back** ends "wrong way" and "in the way", since the car then stands in a free place. A time for driving into others goes on.
 - **Off the road, away or out:** nobody sees the car anyway. Times and counts go on.
-- **When a server's race is over,** practice goes by its own rule. A car that is see-through then gets solid as soon as nobody is inside it.
+- **When a server's race is over,** practice goes by its own rule. A car that is see-through then gets solid as soon as no other car's middle is within 8 m of its own.
 - **One can see it:** the car is drawn half clear at any distance, and clearer when near. That is new for races alone, for broadcasters, and beyond 8 m.
 - **The computer's drivers don't see it,** and drive through it like everybody.
 
@@ -252,7 +252,7 @@ As built in step 5. What changed since the plan is in "What step 5 found".
 | Board | Whether there are rules. In each player's own row the last ruling about them: its tick, and the time gained. It begins afresh with each race. |
 | Who joins or comes back | Gets no notices of rulings that are older |
 | `server.txt` | `rules = warnings` or `off`, written out in the file that we ship. A missing line means "warnings". **An older server refuses a file with this line,** so `SERVER.md` says to take it out before going back a version. |
-| The server's log | A line for each stretch off the road that is long enough for "Off the track", or has a ruling: race time, player, lap, from where to where, how long it took, what it was compared with, and the ruling. It has no address. Another line for each stall. |
+| The server's log | A line for each stretch off the road that is long enough for "Off the track", or has a ruling: race time, player, lap, from where to where, how long it took, what it was compared with, and the ruling. It has no address. A computer driver gets one only with a ruling. Another line for a player's first five stalls in a race, and then for every fifth, with its number. There are only so many lines of each kind in a minute, and rulings have the most room. |
 
 ### Broadcasters
 
@@ -406,7 +406,7 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 **A server has the rules now, as messages only,** and they are on unless `server.txt` says `rules = off`. The server judges, and the players' games show what it ruled. So nobody's own picture of the race counts, which is up to 235 ms old.
 
 - **A player gets the same as alone:** flags, "Wrong way", "Off the track", the message about time gained, the tone, and "Others can't touch you".
-- **The reference lap is the server's.** It takes the setups that the players have joined with, and works for races of people alone too. It needs the practised line, so the server reads that now also without the computer's drivers. On a track of one's own there is none. Then the server says so when it starts, and judges a player only where they have driven cleanly before.
+- **The reference lap is the server's.** It takes the setups that the players have when the race begins, and works for races of people alone too. It needs the practised line, so the server reads that now also without the computer's drivers. On a track of one's own there is none. Then the server says so when it starts, and judges a player only where they have driven cleanly before.
 - **A see-through car looks half clear from any distance in a race.** Before, on a server, it looked solid until it was within 8 m. In practice that stays.
 - **Nothing had to be left out.** The rules take at most 12 bytes of the news, and the longest still fits into a packet.
 - **The log is enough to look at an evening,** since nothing on a server is recorded. It also has the stretches that were compared and had no ruling, and those that couldn't be compared.

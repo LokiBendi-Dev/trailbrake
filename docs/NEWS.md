@@ -4,11 +4,11 @@ Each release has a section here, the newest first, written for the people who te
 
 ## Flags and warnings on servers
 
-- **Races on a server have rules now, as when you race the computer:** flags, the wrong way, "Off the track", and how much time you gained off the road. The server decides, so everybody gets the same. There are still no penalties.
+- **The messages come on servers now, too.** Races there have the same rules as when you race the computer: flags, the wrong way, "Off the track", and how much time you gained off the road. The server decides, so everybody gets the same. There are still no penalties.
 - **Nobody can hit you while you drive the wrong way, stand in the way, or your connection stalls.** Others see your car half transparent then.
 - **For whoever runs a server:** the rules are on, also without a word about them in `server.txt`. `rules = off` leaves them out.
 - **After your first lap, a warning about time gained comes only from 0.5 s on.** Before, it could be wrong for somebody much quicker than the others.
-- Everybody needs the new version to play together, servers too. Races against the computer with "Warnings" that were recorded with an older version can't be played any more.
+- Everybody needs the new version to play together, servers too. Races against the computer with "Warnings" that you recorded with an older version, also with the last one, can't be played any more.
 
 I'd like to know: was any warning on the server wrong, and was one missing?
 

@@ -21,8 +21,8 @@ const MOST_LINES: u32 = 200;
 const MOST_REFUSALS: u32 = 10;
 /// Of what players can cause as often as they like, so that there is always room for the races and their results.
 const MOST_COMINGS: u32 = 60;
-/// Each of them has room of its own, so that a player with a bad connection hides nobody else.
-const MOST_STALLS: u32 = 10;
+/// They have room of their own, so that bad connections don't hide a ruling. All players share it, see [`is_worth_a_line`].
+const MOST_STALLS: u32 = 30;
 const MOST_UNRULED: u32 = 30;
 
 #[derive(Default)]
@@ -42,6 +42,9 @@ impl Log {
     }
 
     pub fn note(&mut self, note: &Note) {
+        if !is_worth_a_line(note) {
+            return;
+        }
         let mut others = 0;
         let (count, most) = match note {
             Note::Refused { .. } => (&mut self.refusals, MOST_REFUSALS),
@@ -72,6 +75,11 @@ impl Log {
         }
         *self = Log::default();
     }
+}
+
+/// Each stall says which one it is, so of many every fifth is enough, and one player takes little of the others' room.
+fn is_worth_a_line(note: &Note) -> bool {
+    !matches!(note, Note::Stall { count, .. } if *count > 5 && count % 5 != 0)
 }
 
 fn words_of(note: &Note) -> String {
@@ -122,7 +130,7 @@ fn words_of(note: &Note) -> String {
     }
 }
 
-/// All that one needs to check afterwards what the judge said. Its places are in m from the line, on the lap where it began.
+/// All that one needs to check afterwards what the judge said. Without a comparison, only a jump has a ruling. Its places are in m from the line, on the lap where it began.
 fn off_road(name: &str, account: &Account, lap: f64) -> String {
     let Account { at, from, to, took, measure, is_excused, .. } = account;
     // On the grid it is before the line.
@@ -138,7 +146,10 @@ fn off_road(name: &str, account: &Account, lap: f64) -> String {
         None if *is_excused => String::from("excused by a hit or a yellow flag"),
         None => String::from("nothing to compare it with"),
     };
-    let ruling = account.ruled.map_or(String::from("no ruling"), |gained| format!("RULING: gained {gained:.2} s"));
+    let ruling = match account.ruled {
+        Some(gained) => format!("RULING: gained {gained:.2} s{}", if measure.is_none() { " by a jump" } else { "" }),
+        None => String::from("no ruling"),
+    };
     format!(
         "{name} was off the road, {} into the race, lap {:.0} from {:.0} m to {:.0} m, in {took:.2} s: {compared}. {ruling}",
         lap_time(*at),
@@ -211,8 +222,9 @@ mod tests {
         let measure = Measure { against: Against::CleanTimes, time: 6.0, free: 0.5 };
         let lost = words(Account { from: -20.0, measure: Some(measure), ruled: None, ..account });
         assert!(lost.contains("lap 1 from -20 m") && lost.ends_with("6.00 s by the quickest clean times of the race, so -0.10 s gained, with 0.50 s free. no ruling"), "{lost}");
-        assert!(words(Account { measure: None, ..account }).contains("nothing to compare it with"));
-        assert!(words(Account { measure: None, is_excused: true, ..account }).contains("excused by a hit"));
+        assert!(words(Account { measure: None, ruled: None, ..account }).ends_with("nothing to compare it with. no ruling"));
+        let jump = words(Account { measure: None, is_excused: true, ..account });
+        assert!(jump.ends_with("excused by a hit or a yellow flag. RULING: gained 0.90 s by a jump"), "{jump}");
     }
 
     #[test]
@@ -237,10 +249,23 @@ mod tests {
         }
         assert_eq!((log.lines, log.left_out), (200, 990 + 2440 + 870));
         log.begin_minute();
+        // One player's stalls leave room for the others', and all of them for rulings.
+        for count in 1..=20 {
+            log.note(&Note::Stall { name: String::from("Eve"), count });
+        }
+        assert_eq!((log.lines, log.left_out), (8, 0));
         for _ in 0..1000 {
             log.note(&Note::Stall { name: String::from("Eve"), count: 1 });
         }
-        assert_eq!((log.lines, log.left_out), (10, 990));
+        assert_eq!((log.lines, log.left_out), (30, 978));
+        let account =
+            Account { at: 1, from: 0.0, to: 9.0, took: 1.0, measure: None, is_excused: false, is_long: true, ruled: None };
+        for ruled in [None, Some(0.9)] {
+            for _ in 0..40 {
+                log.note(&Note::OffRoad { name: String::from("Eve"), account: Account { ruled, ..account }, lap: 4_000.0 });
+            }
+        }
+        assert_eq!((log.lines, log.left_out), (100, 978 + 10));
         log.begin_minute();
         assert_eq!((log.lines, log.left_out), (0, 0));
     }
