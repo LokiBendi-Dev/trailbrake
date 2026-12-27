@@ -259,7 +259,8 @@ grip = 0 : 1, 0.5 : 0.98, 1 : 0.92
 # ABS and traction control, by the slip ratio that they allow, as in the roadster. Tuned with `simlab abs` and
 # `simlab traction`.
 [abs]
-slip = 0.08
+# With 0.08 it stops 1 m sooner from 250 km/h, but a driver who brakes into a bend with a full pedal runs wide.
+slip = 0.07
 slip_turning = 0.045
 
 [traction_control]
