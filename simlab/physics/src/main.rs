@@ -47,16 +47,18 @@ fn write(path: &str, text: &str) -> Result<(), String> {
 }
 
 fn run(word: &str) -> Result<bool, String> {
-    let car = car_file::parse_car(&read(CAR)?).map_err(|error| format!("{CAR}: {error}"))?;
+    let text = read(CAR)?;
+    let car = car_file::parse_car(&text).map_err(|error| format!("{CAR}: {error}"))?;
+    let front = drives::front_driven(&text).map_err(|error| format!("{CAR} with driven front wheels: {error}"))?;
     let track = track::parse_track(&read(TRACK)?).map_err(|error| format!("{TRACK}: {error}"))?;
-    let result = drives::all(&car, &track);
+    let result = drives::all(&car, &front, &track);
     let mut now = format!("digest {:016x}\n", result.digest);
     for figure in &result.figures {
         now.push_str(figure);
         now.push('\n');
     }
     let is_same = word != "check" || check(&now)?;
-    if !has_seen_all(&result.seen) {
+    if !has_seen_all(&result.seen) | !has_seen_front(&result.seen_in_front) {
         println!("Change simlab/physics/drives until they have it all, since they would miss what they don't touch.");
         return Ok(false);
     }
@@ -101,8 +103,7 @@ fn with_number(source: &str, number: u64) -> Result<String, String> {
 
 /// The drives would notice nothing about what they never come across.
 fn has_seen_all(seen: &Seen) -> bool {
-    let mut has_all = true;
-    for (name, count, least) in [
+    let has_all = has_seen("the drives", &[
         ("ticks of a wheel on a kerb", seen.kerb, 2000),
         ("ticks with a kerb and no asphalt, on a valid lap", seen.only_kerb, 200),
         ("ticks of a wheel on grass", seen.grass, 2000),
@@ -116,15 +117,36 @@ fn has_seen_all(seen: &Seen) -> bool {
         ("shifts down", seen.shifts_down, 10),
         ("valid laps", seen.valid, 2),
         ("invalid laps", seen.invalid, 1),
-    ] {
+    ]);
+    has_all & has_no_fault(seen)
+}
+
+/// What depends on the driven axle.
+fn has_seen_front(seen: &Seen) -> bool {
+    let has_all = has_seen("those with driven front wheels", &[
+        ("ticks going backward", seen.backward, 2000),
+        ("ticks with ABS at work", seen.abs, 2000),
+        ("ticks with traction control at work", seen.traction, 2000),
+        ("shifts up", seen.shifts_up, 10),
+        ("shifts down", seen.shifts_down, 10),
+    ]);
+    has_all & has_no_fault(seen)
+}
+
+fn has_seen(drives: &str, wanted: &[(&str, u32, u32)]) -> bool {
+    let mut has_all = true;
+    for (name, count, least) in wanted {
         if count < least {
-            println!("FAILED physics: the drives have only {count} {name}, and need {least}");
+            println!("FAILED physics: {drives} have only {count} {name}, and need {least}");
             has_all = false;
         }
     }
+    has_all
+}
+
+fn has_no_fault(seen: &Seen) -> bool {
     if seen.faults > 0 {
         println!("FAILED physics: {} of the drives ended with a fault", seen.faults);
-        has_all = false;
     }
-    has_all
+    seen.faults == 0
 }

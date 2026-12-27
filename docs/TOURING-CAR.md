@@ -191,7 +191,7 @@ As for the GT3 car, whose steps 4 and 5 make them ready for any car: `falkenbruc
 
 ### Best times
 
-`PHYSICS` is one number for all cars, and its reference car is driven at the rear. So a later change to front-wheel drive wouldn't end this car's best times, although they would no longer be comparable. Before the first release with this car, the reference drives get one with front-wheel drive, by `physics rounding`, which ends nobody's times. From then on, a change to front-wheel drive ends those of all cars. Until then, this car's laps are test laps.
+`PHYSICS` is one number for all cars, and its reference drives had driven rear wheels only. A change to front-wheel drive alone would have passed unnoticed, and this car's times would have stayed although they were no longer comparable. Since 2026-12-27 `simlab/physics` also drives its car with driven front wheels, and smaller ones behind, down a slippery slope without aids and with them. They were written by `physics rounding`, so nobody's times ended. From now on, a change to front-wheel drive ends those of all cars. The release of that day still has the old drives, but its cars drive the same.
 
 ## 6. Steps
 
