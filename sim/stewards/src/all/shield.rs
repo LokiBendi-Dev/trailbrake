@@ -167,6 +167,15 @@ impl Shield {
 }
 
 impl Stewards {
+    /// Before the start all other reasons don't count yet. Nobody moves, so whoever is steered is solid at once, and needs no
+    /// room, which the grid may not leave.
+    pub(super) fn shield_the_unsteered(&mut self, count: usize) {
+        for (shield, known) in self.shields.iter_mut().zip(&self.known).take(count) {
+            shield.is_driven = known.last.is_driven || !known.last.is_there;
+            shield.state = if shield.is_driven { State::Solid } else { State::SeeThrough };
+        }
+    }
+
     pub(super) fn shield(&mut self, count: usize) {
         let time = self.time;
         for car in 0..count.min(MOST_CARS) {

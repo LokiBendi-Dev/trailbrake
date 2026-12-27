@@ -187,7 +187,8 @@ fn two_at_one_place_turn_solid_one_after_the_other() {
 #[test]
 fn nobody_steers_at_the_lights() {
     let mut world = World::new(2);
-    world.put_back(1, 1_000.0);
+    // On the grid the next one may stand a little nearer than a car needs to turn solid.
+    world.put_back(1, 7.9);
     let mut look = |is_driven: bool, along: f64| {
         (world.cars[0].is_driven, world.cars[0].along) = (is_driven, along);
         (0..9_000).for_each(|_| world.stewards.see(0, &world.cars, &[]));
