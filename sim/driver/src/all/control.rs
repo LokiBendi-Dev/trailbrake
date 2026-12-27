@@ -331,7 +331,7 @@ impl Driver {
 
     /// How far the throttle may open before the driven wheels slide.
     fn traction(&self, snapshot: &Snapshot) -> f64 {
-        clamp((1.25 - axle_used(snapshot, 2)) / 0.3, 0.1, 1.0)
+        clamp((1.25 - axle_used(snapshot, self.info.driven_wheels()[0])) / 0.3, 0.1, 1.0)
     }
 
     /// The share of the brake that locks no wheel. A wheel with little load may lock, since it hardly counts.
@@ -357,8 +357,9 @@ impl Driver {
             input.shift_up = input.shift_up.wrapping_add(1);
         } else if index >= 1 && index < self.limits.gears.len() {
             // Not so early that the next bend's exit begins with a shift up.
-            let rear = 0.5 * (snapshot.wheels[2].spin + snapshot.wheels[3].spin) * self.info.rear.wheel_radius;
-            let road = (snapshot.body.velocity.length()).max(rear);
+            let [left, right] = self.info.driven_wheels();
+            let turned = 0.5 * (snapshot.wheels[left].spin + snapshot.wheels[right].spin) * self.info.driven_axle().wheel_radius;
+            let road = (snapshot.body.velocity.length()).max(turned);
             if self.limits.next_gear(index, road) < index {
                 input.shift_down = input.shift_down.wrapping_add(1);
             }

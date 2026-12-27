@@ -34,6 +34,8 @@ fn car() -> PowertrainParams {
         differential_preload: 60.0,
         differential_ramp: 0.35,
         differential_coast_ramp: 0.2,
+        is_front_driven: false,
+        free_ratio: 1.0,
         brake_torque: 4200.0,
         brake_bias: 0.68,
         wheel_inertia: 0.9,
@@ -941,4 +943,52 @@ fn long_wild_drives_do_no_harm() {
         assert!(stored < given + 1.0, "drive {drive}: {stored} J of {given} J");
         assert!(gears[2] && gears[3] && (drive % 4 > 1 || gears[4]));
     }
+}
+
+/// The same car with the engine at the other axle: whatever happens to the rear wheels of one happens to the front wheels
+/// of the other, to the last bit. A place that still means the rear ones would show at once.
+#[test]
+fn an_engine_in_front_does_the_same_to_the_other_wheels() {
+    // A quarter is exact, so that no rounding differs.
+    let rear = PowertrainParams { brake_bias: 0.25, ..car() };
+    let front = PowertrainParams { brake_bias: 0.75, is_front_driven: true, ..car() };
+    let swapped = |x: [f64; 4]| [x[2], x[3], x[0], x[1]];
+    let mut states = [initial(&rear), initial(&front)];
+    let mut roads = [
+        Road { grip: [2000.0, 2100.0, 900.0, 3000.0], ..dry(0.0) },
+        Road { grip: [900.0, 3000.0, 2000.0, 2100.0], ..dry(0.0) },
+    ];
+    let mut input = pedals(1.0, 0.0);
+    let mut most = 0.0_f64;
+    for tick in 0..6000 {
+        // A launch that spins the wheels, shifts up, both pedals, shifts down, and a stop on locked wheels.
+        (input.shift_up, input.shift_down) = (tick / 1000, (tick / 4500) + (tick / 5000));
+        input.throttle = if tick < 3500 { 1.0 } else { 0.0 };
+        let brake = if tick < 3000 { 0.0 } else { 0.8 };
+        input.brake = [brake, brake, 0.5 * brake, 0.7 * brake];
+        // The sum of four forces depends on their order, so both cars go by one speed.
+        roads[1].speed = roads[0].speed;
+        let own = roll(&rear, &mut states[0], &mut roads[0], &input);
+        input.brake = swapped(input.brake);
+        let other = roll(&front, &mut states[1], &mut roads[1], &input);
+        assert!(own.drive_torque == swapped(other.drive_torque) && own.brake_torque == swapped(other.brake_torque));
+        assert!(own.clutch_torque == other.clutch_torque);
+        assert!(states[0] == PowertrainState { wheel_spin: swapped(states[1].wheel_spin), ..states[1] });
+        most = most.max(roads[0].speed);
+    }
+    assert!(most > 10.0 && roads[0].speed < 0.5 * most);
+}
+
+/// The driven wheels stand, and the smaller free ones say how fast the car is.
+#[test]
+fn free_wheels_of_another_size_count_by_what_they_roll() {
+    let limit = car().speed_limit / (2.05 * 4.1);
+    for (free_ratio, goes_in) in [(1.0, false), (0.8, true)] {
+        let params = PowertrainParams { is_front_driven: true, free_ratio, ..car() };
+        assert!(params.is_valid());
+        let mut state = PowertrainState { wheel_spin: [0.0, 0.0, 1.1 * limit, 1.1 * limit], ..in_gear(&params, 3, 0.0) };
+        step(&params, &mut state, &PowertrainInput { shift_down: 1, ..pedals(0.0, 0.0) });
+        assert!((state.next_gear == 2) == goes_in);
+    }
+    assert!(!PowertrainParams { free_ratio: f64::NAN, ..car() }.is_valid());
 }

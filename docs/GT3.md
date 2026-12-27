@@ -1,6 +1,6 @@
 # A GT3 car
 
-Status: the owner made the decisions in section 8 on 2026-12-26. Steps 1 to 5 are built.
+Status: the owner made the decisions in section 8 on 2026-12-26. Steps 1 to 5 are built, and one limit of the races is open, in section 8.
 
 ## Overview
 
@@ -215,5 +215,27 @@ On 2026-12-27, while the owner slept, by their wish to go on with what is recomm
 3. **A car without a practised line races against roadsters,** as a car from `--car` did before, instead of not at all.
 4. **The model is made on this PC,** not on the Mac as decision 4 said, with Blender 5.3.0 as well. The owner agreed to that before the night. Always make it here, since the bytes differ between computers.
 5. **A racing car is told by its grip,** and not by a new line in its file, which every best lap and server would have to know.
+
+### Open: a limit that the races break
+
+With the roadster, an opponent is off the road for longer than the 1 s that is allowed, so **`tools/check_races` fails**. That is right, and the limit and the seeds stay as they are. With the GT3, all nine limits hold.
+
+Three sets of drivers, each over the same 150 races with the roadster. The three numbers are for the seeds 101, 201 and 501, and the middle one counts:
+
+| Drivers | Longest time off the road, 1 s allowed | Hardest contact, 5 m/s allowed | Stranger hit from behind, never allowed |
+|---|---|---|---|
+| Before step 4 (`94b427e`) | **1.73, 0.00 and 1.70 s** | 4.55, 4.48 and 3.08 m/s | 0 times |
+| Of step 4 | **1.73, 0.00 and 1.70 s** | 4.55, 4.48 and 3.08 m/s | 0 times |
+| With a cost for ways that come too late | 0, 0 and 0 s | **4.82, 5.76 and 6.14 m/s** | **2 times** |
+
+- **The fault is older than step 4.** The drivers from before it break the same limit in the same races, 114 and 541, and all their numbers are the same.
+- **The third row was tried and is out** (`b269836`, taken back in `2a6c5bb`). A way whose next bend came too soon for the brakes cost more. That kept everybody on the road in these races, but broke two other limits.
+- **The cause is in the ABS,** in `sim/aids/src/all/reference.rs`, and not in the drivers. It was measured in race 523 of the third row, before the bend at 2100 m:
+  1. In 1.8 s of hard braking, the control unit's idea of the car's speed falls 1.2 m/s too low.
+  2. The driver lets go of the brake for a moment. The control unit takes the gap for a slope, and learns one of -2.35 m/s², some 14°, where it had 0.08.
+  3. The driver brakes again. With that slope, the speed seems up to 3.5 m/s higher than it is, so wheels that roll seem to lock, and ABS opens the brakes. With the pedal all the way down, the car's braking falls from 11 to 1.4 m/s² within 1.4 s.
+- **Races 114 and 507 lose their brakes at the same place** in the same way, but the control unit's speed wasn't measured there.
+- **A person gets it too.** In the simulation, the roadster brakes from 230 km/h with the pedal all the way down for 1.8 s, lets go for 0.1 s and brakes again. From there, at 147 km/h, it needs 86.6 m down to 10 km/h, and 72.2 m without the fault. From 150 km/h it is 24.1 m instead of 18.7 m. The GT3 loses less: 6 m from 101 km/h if the pedal was down by 70% and let go for 0.1 s, and nothing if it was all the way down.
+- **To decide:** mending the ABS changes how both cars brake, and with that their practised lines and recordings. So it isn't part of this step.
 
 None are open besides these.
