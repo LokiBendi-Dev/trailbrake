@@ -153,8 +153,11 @@ impl Notebook {
         }
     }
 
-    /// The drive is over, so the last tick counts too.
+    /// The drive is over, so the last tick counts too, and a hit just before it.
     pub(super) fn finish(&mut self) {
+        if let Some((_, hit)) = self.hit.take() {
+            self.fresh.push(Note::Hit(hit));
+        }
         let fresh = &mut self.fresh;
         self.sampler.finish(&mut |sample, is_break| fresh.push(Note::Sample { sample: *sample, is_break }));
     }

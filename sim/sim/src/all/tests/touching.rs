@@ -619,6 +619,19 @@ fn a_car_that_starts_in_a_wall_is_moved_out() {
     assert!(depth(&car, &yard, &state) < 0.003 && state.last_blow.is_none());
 }
 
+/// The first snapshot after a reset comes from a step that nobody drove, so what it hits doesn't count.
+#[test]
+fn a_drive_begins_without_a_hit() {
+    let car = car();
+    let walls = beside(0.5);
+    let yard = Yard { walls: &walls };
+    let mut state = at_rest();
+    state.chassis.velocity = vec3(0.0, 5.0, 0.0);
+    let mut next = state;
+    assert!(step(&car, &yard, &mut next, &REST).unwrap().wall_speed > 1.0);
+    assert!(Observer::new(&car).begin(&car, &yard, &state).wall_speed == 0.0);
+}
+
 #[test]
 fn a_snapshot_tells_of_a_blow() {
     let car = car();

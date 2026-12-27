@@ -265,6 +265,7 @@ fn street(car: &Car, track: &Track, digest: &mut Digest, result: &mut Result) {
     timer.after(&before);
     let mut input = ControlInput::NONE;
     let mut shifted_at = 0;
+    let mut counted = false;
     for tick in 0..12_000 {
         let place = before.place.map_or(0.0, |place| if place.distance > 500.0 { 0.0 } else { place.distance });
         let body = &before.body;
@@ -288,11 +289,13 @@ fn street(car: &Car, track: &Track, digest: &mut Digest, result: &mut Result) {
         if let (Some(blow), Lap::Timed { is_valid, .. }) = (now.last_blow, times.lap) {
             if now.last_blow != before.last_blow {
                 let is_on = now.wheels.iter().any(|wheel| wheel.surface == SurfaceKind::Asphalt);
-                result.seen.street_blows += is_on as u32;
+                // One on a lap that is spoilt already says nothing about the rule.
+                result.seen.street_blows += (is_on && counted) as u32;
                 let word = if is_valid { "valid" } else { "invalid" };
                 result.figures.push(format!("street: hits the wall at {:.2} m/s, and the lap is {word}", blow.speed));
             }
         }
+        counted = matches!(times.lap, Lap::Timed { is_valid: true, .. });
         before = now;
     }
     result.figures.push(end_of("street", &before));

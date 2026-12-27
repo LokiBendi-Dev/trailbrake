@@ -1376,12 +1376,28 @@ fn a_hit_is_noted_with_its_place() {
             140 => 1.0,
             500..=700 => 0.01,
             850 => 0.8,
+            960 => 3.0,
             _ => 0.0,
         };
         seen.place = Some(TrackPoint { distance: time as f64, offset: 0.0 });
         notebook.tick(&super::notes::Moment { time, snapshot: &seen, laps: None, details: timing::Details::NONE, raw: &raw });
     }
+    // The drive ends less than 0.1 s after the last one.
+    notebook.finish();
     let hits: Vec<Note> = notebook.fresh.into_iter().filter(|note| matches!(note, Note::Hit(_))).collect();
     let hit = |speed: f64, distance: f64| Note::Hit(crate::Hit { speed, distance: Some(distance) });
-    assert!(hits == [hit(5.0, 130.0), hit(0.8, 850.0)]);
+    assert!(hits == [hit(5.0, 130.0), hit(0.8, 850.0), hit(3.0, 960.0)]);
+}
+
+/// Nobody fetches the notes, and the car hits wall after wall. Its laps still have room.
+#[test]
+fn hits_leave_room_for_laps() {
+    let mut mailbox = super::notes::Mailbox::new();
+    let lap = Note::Lap(Lapped { end: 1, ticks: 1, splits: timing::Details::NONE.last, is_valid: true, aids: Aids::NONE, is_automatic: false });
+    let mut fresh = vec![Note::Hit(crate::Hit { speed: 5.0, distance: None }); 1000];
+    mailbox.put(&mut fresh);
+    let hits = mailbox.notes().len();
+    fresh.push(lap);
+    mailbox.put(&mut fresh);
+    assert!(hits > 10 && mailbox.notes().len() == hits + 1);
 }
