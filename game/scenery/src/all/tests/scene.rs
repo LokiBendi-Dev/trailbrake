@@ -1,5 +1,6 @@
 use super::*;
 use crate::all::scene::Barrier;
+use tb_types::Material;
 
 const LENGTH: f64 = 900.0;
 
@@ -51,6 +52,29 @@ columns = from, to, side, offset, depth, density
 [chapels]
 columns = at, side, offset, turn, size
 560, -1, 90, 90, 1.5
+[ground]
+paved = 40
+[houses]
+columns = from, to, side, offset, depth, floors, style
+100, 240, -1, 6, 11, 3, 1
+640, 720, -1, 6, 16, 4, 2
+640, 700, 1, 6, 20, 1, 3
+[landmarks]
+columns = x, y, turn, size, kind
+140, -90, 10, 1, 1
+100, -90, 20, 1, 2
+60, -130, 30, 1, 3
+100, -140, 40, 1, 4
+20, -92, 50, 1, 5
+0, -92, 60, 1, 6
+20, -130, 70, 1, 7
+[lamps]
+columns = from, to, side, step
+0, 300, -1, 40
+[shores]
+columns = x, y, out
+0, -110, -90
+400, 0, 20
 ";
 
 #[test]
@@ -89,6 +113,7 @@ fn the_boards_of_each_shipped_track_have_its_name() {
     for (track, scene) in [
         (include_str!("falkenbruch.track"), include_str!("falkenbruch.scene")),
         (include_str!("rabenkamm.track"), include_str!("rabenkamm.scene")),
+        (include_str!("moewenkai.track"), include_str!("moewenkai.scene")),
     ] {
         let length = parse_track(track).unwrap().info().length;
         let name = read_scene(scene, length).unwrap().name;
@@ -110,6 +135,10 @@ fn land_that_cannot_be_is_told_with_its_line() {
         ("banks", "from, to, side, height, wide", "0, 100, 1, 8, 30", &["-1", "901", "0", "31", "1"]),
         ("trees", "from, to, side, offset, depth, density", "0, 100, 1, 20, 40, 0.1", &["-1", "901", "0", "1", "501", "1.1"]),
         ("chapels", "at, side, offset, turn, size", "10, 1, 90, 90, 1.5", &["901", "2", "9", "361", "3.1"]),
+        ("houses", "from, to, side, offset, depth, floors, style", "0, 100, 1, 5, 11, 3, 1", &["-1", "901", "0", "2", "41", "1.5", "4"]),
+        ("landmarks", "x, y, turn, size, kind", "10, 20, 90, 1, 7", &["5001", "-5001", "361", "0.2", "8"]),
+        ("lamps", "from, to, side, step", "0, 100, 1, 30", &["-1", "901", "0", "7"]),
+        ("shores", "x, y, out", "0, -40, -90", &["5001", "-5001", "361"]),
     ] {
         let read = |rows: &str| read_scene(&format!("[{section}]\ncolumns = {columns}\n{good}\n{rows}\n"), LENGTH);
         assert!(read("").is_ok());
@@ -121,6 +150,10 @@ fn land_that_cannot_be_is_told_with_its_line() {
             }
         }
     }
+    let lines = |text: &str, row: &str, count: usize| read_scene(&format!("{text}\n{}", row.repeat(count)), LENGTH);
+    let houses = "[houses]\ncolumns = from, to, side, offset, depth, floors, style";
+    assert!(lines(houses, "0, 900, 1, 5, 11, 3, 1\n", 6).is_ok() && lines(houses, "0, 900, 1, 5, 11, 3, 1\n", 7).unwrap_err().line == 9);
+    assert!(lines("[shores]\ncolumns = x, y, out", "0, 0, 0\n", 5).unwrap_err().line == 7);
     // Too many would take forever.
     let vines = "[vines]\ncolumns = from, to, side, offset, depth, turn\n";
     assert!(read_scene(&format!("{vines}0, 501, 1, 20, 40, 10\n"), LENGTH).unwrap_err().line == 3);
@@ -130,6 +163,52 @@ fn land_that_cannot_be_is_told_with_its_line() {
     assert!(read_scene(&format!("{banks}{}", "0, 900, 1, 8, 30\n".repeat(3)), LENGTH).unwrap_err().line == 5);
     assert!(read_scene(&format!("{banks}{}", "0, 50, 1, 8, 30\n".repeat(3)), LENGTH).is_ok());
     assert!(read_scene(&format!("{banks}{}", "0, 50, 1, 8, 30\n".repeat(4)), LENGTH).is_err());
+}
+
+/// No ground is left beyond a shore, and none is missing before it. The water is under both.
+#[test]
+fn the_land_ends_at_the_shores() {
+    let track = oval();
+    let scene = read_scene(FULL, track.info().length).unwrap();
+    let kinds = [Material::Grass, Material::Paving, Material::Gravel];
+    let (mut most, mut least) = (f64::NEG_INFINITY, f64::INFINITY);
+    for piece in super::pieces(&track, &scene) {
+        if piece.radius > 15_000.0 {
+            continue;
+        }
+        for vertex in &piece.shape.vertices {
+            if kinds.iter().any(|&kind| kind as u32 == vertex.surface & 255) {
+                let place = piece.origin + vec3(vertex.position[0] as f64, vertex.position[1] as f64, 0.0);
+                let inland = sea::inland(&scene.shores, place.x, place.y);
+                least = least.min(inland);
+                most = most.max(if inland < 0.1 { 1.0 } else { 0.0 });
+            }
+        }
+    }
+    assert!(least > -0.01 && most == 1.0);
+}
+
+/// Houses stand behind the walls of whichever road is near, on land, and with some room.
+#[test]
+fn houses_stand_clear_of_roads_and_the_sea() {
+    let track = parse_track(include_str!("moewenkai.track")).unwrap();
+    let scene = read_scene(include_str!("moewenkai.scene"), track.info().length).unwrap();
+    let mut pieces = Vec::new();
+    town::houses(&track.parts(), &scene, &mut pieces);
+    harbour::lamps(&track.parts(), &scene, &mut pieces);
+    let mut count = 0;
+    for piece in &pieces {
+        for vertex in &piece.shape.vertices {
+            let place = piece.origin + vec3(vertex.position[0] as f64, vertex.position[1] as f64, vertex.position[2] as f64);
+            let at = track.place(place, &mut Segment::UNKNOWN.clone()).unwrap();
+            let [left, right] = track.walls(at.distance);
+            // An awning reaches out over the pavement, and a warehouse's beam.
+            assert!(at.offset > left.unwrap() + 1.0 || -at.offset > right.unwrap() + 1.0, "{place:?} at {} m", at.distance);
+            assert!(sea::inland(&scene.shores, place.x, place.y) > 1.0);
+            count += 1;
+        }
+    }
+    assert!(count > 200_000);
 }
 
 #[test]

@@ -121,6 +121,10 @@ pub enum Material {
     Dirt = 16,
     /// A fence of wire, for `Draw::GLASS`. `place` is where on the fence a point is in m: along it, and up.
     Net = 17,
+    /// Of the sea or a harbour, with waves that don't move. Its normals and `place` say nothing.
+    Water = 18,
+    /// Slabs of stone, along the world's axes.
+    Paving = 19,
 }
 
 /// The images that surfaces are made of, in `Backend::set_images`. `tb_backend.h` says what is in them. The numbers are

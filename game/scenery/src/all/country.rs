@@ -35,6 +35,12 @@ fn heights(track: &Parts, scene: &Scene, x: f64, y: f64) -> (f64, f64) {
     (track.lay.lie(&found.at, found.across).height, rise_at(track, scene, spot, x, y))
 }
 
+/// The ground without banks.
+pub(super) fn ground(track: &Parts, x: f64, y: f64) -> Vec3 {
+    let found = track.lay.line.search(x, y);
+    vec3(x, y, track.lay.lie(&found.at, found.across).height)
+}
+
 /// The ground, with the banks on it.
 fn land(track: &Parts, scene: &Scene, x: f64, y: f64) -> Vec3 {
     let (ground, rise) = heights(track, scene, x, y);
@@ -230,7 +236,7 @@ fn reach(bank: &Bank) -> f64 {
 }
 
 /// A wall's face there, from the centreline.
-fn wall(track: &Parts, distance: f64, side: usize) -> Option<f64> {
+pub(super) fn wall(track: &Parts, distance: f64, side: usize) -> Option<f64> {
     let line = &track.lay.line;
     let distance = line.wrapped(distance);
     let wall = track.walls.at(line.split(distance).0, distance, side, line.length)?;

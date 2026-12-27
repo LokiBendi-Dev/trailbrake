@@ -166,6 +166,15 @@ fn land_height(track: &Parts, scene: &Scene, x: f64, y: f64) -> f64 {
 
 /// Not on a road, its run-off, a wall or a stand, of whichever stretch is there. `wall_gap` is from a wall's face, in m.
 pub(super) fn has_room(track: &Parts, x: f64, y: f64, wall_gap: f64) -> bool {
+    has_room_for(track, x, y, wall_gap, true)
+}
+
+/// The same for a house, which may stand right behind a wall: what is paved up to there and below it doesn't count.
+pub(super) fn has_room_for_house(track: &Parts, x: f64, y: f64, wall_gap: f64) -> bool {
+    has_room_for(track, x, y, wall_gap, false)
+}
+
+fn has_room_for(track: &Parts, x: f64, y: f64, wall_gap: f64, minds_strips: bool) -> bool {
     let line = &track.lay.line;
     let found = line.search(x, y);
     let at = &found.at;
@@ -173,10 +182,11 @@ pub(super) fn has_room(track: &Parts, x: f64, y: f64, wall_gap: f64) -> bool {
     let offset = found.across.abs() / at.level;
     let distance = at.segment as f64 * line.step + at.past;
     let edge = line.pieces[at.segment].width[side].value(at.past);
-    if offset < edge + track.lay.strips_end(at.segment, distance, side) + 4.0 {
+    let wall = track.walls.at(at.segment, distance, side, line.length);
+    if (minds_strips || wall.is_none()) && offset < edge + track.lay.strips_end(at.segment, distance, side) + 4.0 {
         return false;
     }
-    if let Some(wall) = track.walls.at(at.segment, distance, side, line.length) {
+    if let Some(wall) = wall {
         let face = wall.offset_at(wall.range.past(distance, line.length)).0;
         if offset < face + wall_gap {
             return false;

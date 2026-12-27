@@ -46,18 +46,136 @@ columns = from, to, side, up
 1900, 2150, 1, 0
 2760, 2920, 1, 0
 
-[banks]
-# Until houses stand there, ground that hides what is behind the inside of a corner, as they will.
-# Braking boards stand behind the walls too, so none is where a bank would bury them.
-columns = from, to, side, height, wide
-150, 245, -1, 5, 4  # Zollhaus
-650, 690, 1, 5, 4  # Burgberg, up to the boards for Rosentor
-865, 1090, -1, 5, 4  # Rosentor and Domplatz
-1165, 1270, 1, 5, 4  # Lange Gasse
-1690, 1870, 1, 5, 4  # Apotheke and Werfttor
-2195, 2285, -1, 5, 4  # Speicher
-2325, 2395, 1, 5, 4  # Trockendock
-2405, 2470, -1, 5, 4  # Fischmarkt
-2515, 2590, 1, 5, 4  # Slip
-2635, 2735, -1, 5, 4  # Leuchtturm
-2940, 3070, -1, 5, 4  # Promenade
+[houses]
+# Rows of houses along the road. `offset` is from the wall's face to their fronts: 4 m or more, so that there is a pavement,
+# and room for the braking boards. `floors` is what most of them have. `style` is 1 for old town houses, 2 for warehouses
+# of brick and 3 for halls. None stands where another road, a stand or the sea is.
+columns = from, to, side, offset, depth, floors, style
+# The town's front along the harbour, behind the room for pits
+3110, 90, -1, 47, 12, 3, 1
+3110, 60, -1, 72, 12, 3, 1
+3140, 40, -1, 104, 12, 3, 1
+3170, 20, -1, 146, 12, 3, 1
+# Zollhaus and the climb
+150, 224, 1, 5, 14, 3, 1
+112, 660, -1, 4.5, 11, 3, 1
+222, 700, 1, 4.5, 11, 3, 1
+240, 640, -1, 28, 11, 3, 1
+240, 640, -1, 56, 11, 3, 1
+240, 680, 1, 28, 11, 3, 1
+260, 640, -1, 90, 11, 3, 1
+300, 640, -1, 126, 11, 3, 1
+260, 680, 1, 58, 11, 3, 1
+# The old town, round Burgberg, Rosentor and Domplatz
+660, 880, -1, 4.5, 11, 3, 1
+700, 868, 1, 4.5, 11, 3, 1
+700, 850, 1, 28, 11, 3, 1
+915, 965, -1, 4.5, 11, 3, 1
+872, 1460, 1, 5, 12, 3, 1
+940, 1450, 1, 30, 12, 3, 1
+1135, 1440, -1, 4.5, 11, 3, 1
+1160, 1380, -1, 27, 11, 2, 1
+1452, 1512, 1, 5, 12, 3, 1
+# Down from Kornmarkt
+1500, 1700, 1, 4.5, 11, 3, 1
+1512, 1860, -1, 4.5, 11, 3, 1
+1690, 1790, -1, 26, 11, 3, 1
+1755, 1850, 1, 4.5, 11, 3, 1
+# Warehouses along the harbour
+1900, 2200, -1, 100, 13, 3, 1
+1950, 2200, -1, 136, 13, 3, 1
+1870, 2215, 1, 5, 18, 4, 2
+1865, 2225, -1, 5, 16, 3, 2
+1880, 2200, -1, 36, 13, 3, 1
+1880, 2200, -1, 64, 13, 3, 1
+1880, 2200, 1, 38, 18, 4, 2
+2206, 2268, 1, 6, 18, 4, 2
+# The shipyard
+2262, 2340, -1, 6, 20, 3, 2
+2262, 2400, 1, 7, 26, 1, 3
+2405, 2500, -1, 6, 20, 1, 3
+2400, 2530, 1, 6, 24, 1, 3
+2300, 2460, -1, 34, 20, 4, 2
+2470, 2560, -1, 34, 14, 3, 1
+2540, 2650, -1, 7, 20, 3, 2
+2570, 2640, 1, 7, 22, 1, 3
+# Along the water, and round Promenade
+2735, 2960, -1, 6, 16, 3, 2
+2960, 3070, -1, 7, 12, 3, 1
+
+[landmarks]
+# At places of the map in m, on land or at sea. `turn` is where it looks, in degrees from x to y, and a `size` of 1 is as
+# large as usual. `kind` is 1 for a lighthouse, 2 for a crane, 3 for a sailing ship, 4 for a freighter, 5 for a tower,
+# 6 for containers and 7 for a small boat.
+columns = x, y, turn, size, kind
+738, 262, 200, 1.15, 1
+# Along the quay: a freighter with its cranes, and sailing ships before Zollhaus
+150, -49, 180, 1, 4
+178, -30, -90, 1, 2
+126, -30, -100, 1, 2
+64, -29, 0, 1, 6
+46, -29, 0, 1, 6
+-12, -44, 180, 1, 3
+-56, -44, 180, 1.1, 3
+-98, -44, 0, 0.95, 3
+-140, -43, 180, 1.05, 3
+-172, -42, 90, 1, 7
+-184, -42, 95, 1, 7
+-196, -42, 85, 1, 7
+# At sea
+-420, -260, 30, 1.2, 3
+-900, -700, 160, 1.4, 4
+330, -420, 200, 1.2, 3
+900, -120, 120, 1.2, 3
+1300, 300, 80, 1.5, 4
+# The shipyard and the water beside it
+700, 330, 0, 1.2, 2
+640, 330, -20, 1.2, 2
+745, 340, 90, 1, 6
+788, 380, 90, 1, 4
+600, 90, 138, 1, 7
+# Rosentor
+-345, 690, 0, 1, 5
+
+[lamps]
+# From one to the next in m
+columns = from, to, side, step
+240, 650, -1, 28
+254, 650, 1, 28
+930, 1440, 1, 28
+1100, 1440, -1, 28
+1520, 1690, 1, 26
+1520, 1690, -1, 26
+1770, 2190, 1, 34
+1787, 2190, -1, 34
+2740, 2950, -1, 34
+2740, 3080, 1, 34
+3300, 110, 1, 40
+
+[trees]
+# In the gardens behind the houses, and beyond the town
+columns = from, to, side, offset, depth, density
+240, 640, -1, 50, 160, 0.002
+240, 680, 1, 50, 120, 0.003
+700, 1450, 1, 60, 130, 0.004
+1880, 2200, -1, 60, 170, 0.002
+3110, 90, -1, 72, 130, 0.002
+1100, 1400, -1, 24, 40, 0.004
+1880, 2200, 1, 70, 90, 0.003
+
+[chapels]
+# The cathedral on its square
+columns = at, side, offset, turn, size
+1092, -1, 50, 100, 2.7
+
+[ground]
+# How far from the centreline the ground is paved instead of grown over.
+paved = 45
+
+[shores]
+# The land ends here. Each row is a straight shore through a point of the map, and `out` is where the sea lies, in degrees
+# from x to y. Beside the quay it leaves room for the stands, and round Leuchtturm for the run-off.
+columns = x, y, out
+0, -38, -90
+619, 91, -42
+760, 300, 0

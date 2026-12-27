@@ -9,6 +9,7 @@ use super::build::{Builder, Coat, noise};
 use super::canopy::{self, Canopy};
 use super::trees;
 use super::scene::Scene;
+use super::sea::Shore;
 use super::CHUNK;
 use super::speed::Pace;
 use math::{UP, Vec3, blend, clamp, smooth_step, vec3};
@@ -23,6 +24,10 @@ pub(super) const WHITE: Finish = Finish::new(Material::Kerb, [0.78, 0.78, 0.76])
 /// The shader has this colour too, for the stones that lie on something else.
 const GRAVEL: Finish = Finish::new(Material::Gravel, [0.46, 0.37, 0.24]);
 const GRASS: Finish = Finish::new(Material::Grass, [0.090, 0.168, 0.034]);
+/// Beside a street, instead of grass.
+const PAVING: Finish = Finish::new(Material::Paving, [0.300, 0.285, 0.262]);
+/// Over so many m on both sides of its end, it wears into the grass.
+const WORN: f64 = 5.0;
 const MEADOW: Finish = Finish::new(Material::Grass, [0.135, 0.205, 0.045]);
 
 /// A cell of the land below trees or on a hillside has so many parts along each side.
@@ -60,6 +65,9 @@ pub(super) struct Stations {
     groove: Vec<f64>,
     pub pace: Pace,
     pub canopy: Canopy,
+    pub shores: Vec<Shore>,
+    /// `Scene::paved`.
+    paved: f64,
 }
 
 /// One part of a cross-section between two stations: up to here, from the asphalt's edge, and of what kind.
@@ -131,7 +139,7 @@ impl Stations {
         let pace = Pace::new(line);
         let groove = distances.iter().map(|&distance| pace.groove(line, distance)).collect();
         let canopy = Canopy::new(track, &trees::grown(track, scene));
-        let mut stations = Stations { distances, frames, ends: Vec::new(), bare: Vec::new(), groove, pace, canopy };
+        let mut stations = Stations { distances, frames, ends: Vec::new(), bare: Vec::new(), groove, pace, canopy, shores: scene.shores.clone(), paved: scene.paved };
         stations.find_ends(track);
         stations
     }
@@ -249,6 +257,11 @@ impl Stations {
         }
     }
 
+    /// How much paving is left on the grass where it ends, so far from the centreline.
+    fn paving_at(&self, offset: f64) -> f64 {
+        1.0 - smooth_step(self.paved - WORN, self.paved + WORN, offset)
+    }
+
     /// 1 in the middle of the line where most cars drive, and 0 far from it.
     fn rubber(&self, station: usize, offset: f64) -> f64 {
         1.0 - smooth_step(0.4, 3.0, (offset - self.groove[station]).abs())
@@ -332,6 +345,7 @@ impl Stations {
                 let (start, end) = (stops[j - 1], stops[j]);
                 let half_way = 0.5 * (start + end);
                 let kind = kind_at(&bands, half_way);
+                let is_paved = kind == SurfaceKind::Grass && half_way + self.edge(track, i, side) < self.paved - WORN;
                 let edge = edges.iter().find(|edge| edge.holds(half_way));
                 let coat_at = |station: usize, from_edge: f64| {
                     let along = self.distances[station];
@@ -345,6 +359,9 @@ impl Stations {
                         None => (Material::Plain, 0.0),
                     };
                     let wear = self.wear(station, SIGNS[side] * from_edge);
+                    if is_paved {
+                        return Coat::plain(PAVING.times(1.0 + 0.10 * wear));
+                    }
                     match kind {
                         SurfaceKind::Asphalt | SurfaceKind::RunOff => {
                             Coat { finish: RUN_OFF.times(1.0 + 0.12 * wear), place: [along, offset], over }
@@ -356,7 +373,13 @@ impl Stations {
                             let bare = self.bare[station][side] - self.edge(track, station, side);
                             let wild = smooth_step(0.55 * bare, bare, from_edge);
                             let finish = GRASS.times(1.04).mixed(meadow(track, point), wild);
-                            let over = if edge.is_some() { over } else { (Material::Dirt, FLOOR * self.canopy.floor_at(point.x, point.y)) };
+                            let over = if edge.is_some() {
+                                over
+                            } else if self.paved > 0.0 {
+                                (Material::Paving, self.paving_at(offset.abs()))
+                            } else {
+                                (Material::Dirt, FLOOR * self.canopy.floor_at(point.x, point.y))
+                            };
                             Coat { finish, place: [along, 1.0 - wild], over }
                         }
                     }
@@ -549,7 +572,11 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
         let lie = land.at(x, y);
         let point = vec3(x, y, height.unwrap_or(lie.height));
         let finish = meadow(track, point).seeing(stations.canopy.open_at(x, y));
-        let over = (Material::Dirt, FLOOR * stations.canopy.floor_at(x, y));
+        let over = if stations.paved > 0.0 {
+            (Material::Paving, stations.paving_at(line.search(x, y).across.abs()))
+        } else {
+            (Material::Dirt, FLOOR * stations.canopy.floor_at(x, y))
+        };
         builder.coated(point, vec3(-lie.x, -lie.y, 1.0).normalized_or(UP), Coat { finish, place: [0.0; 2], over })
     };
     let vertex = |x: f64, y: f64, builder: &mut Builder| vertex_at(x, y, None, builder);
@@ -620,6 +647,7 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
                     }
                 }
             }
+            builder.cut(&stations.shores);
             builder.finish_flat(pieces);
         }
     }
@@ -637,10 +665,12 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
         let corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(|(x, y)| vertex(x, y, &mut builder));
         builder.quad(corners[0], corners[1], corners[2], corners[3]);
     }
+    builder.cut(&stations.shores);
     builder.finish_flat(pieces);
 }
 
-const HORIZON: f64 = 6000.0;
+/// The land goes on for so many m beyond the grid.
+pub(super) const HORIZON: f64 = 6000.0;
 
 /// A cell of the grid may be so far from the land in m, or else it is split into `FINER` by `FINER`.
 const MOST_BEND: f64 = 0.06;
@@ -659,7 +689,7 @@ fn bend(land: &Land, (x, y): (f64, f64)) -> f64 {
 }
 
 /// Grass under everything, so that a gap of a hair between two parts of the ground doesn't show the sky.
-pub(super) fn undercoat(track: &Parts, pieces: &mut Vec<Piece>) {
+pub(super) fn undercoat(track: &Parts, shores: &[Shore], pieces: &mut Vec<Piece>) {
     let land = &track.lay.land;
     let mut lowest = f64::INFINITY;
     for piece in &track.lay.line.pieces {
@@ -672,5 +702,6 @@ pub(super) fn undercoat(track: &Parts, pieces: &mut Vec<Piece>) {
         &[vec3(land.x, land.y, z), vec3(end_x, land.y, z), vec3(end_x, end_y, z), vec3(land.x, end_y, z)],
         GRASS.times(0.8),
     );
+    builder.cut(shores);
     builder.finish_flat(pieces);
 }
