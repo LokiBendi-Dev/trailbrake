@@ -38,7 +38,7 @@ opponents = no
 # How strong these are, from 0 to 100.
 strength = 70
 
-# What everybody drives, the computer's drivers too: roadster or gt3. The game changes to it by itself.
+# What everybody drives, the computer's drivers too: roadster, gt3 or touring. The game changes to it by itself.
 car = roadster
 
 # A file in content/tracks. Players need the same one.
