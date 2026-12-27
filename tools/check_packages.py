@@ -89,6 +89,8 @@ RULES = [
     ("game/menu", ("game/canvas", "types", *LOWEST)),
     # What a setup may change is in the car's file. It has a page, and files of the player's.
     ("game/setups", ("game/menu", "game/store", "sim/car_file", "text")),
+    # What the game reads from files: cars and tracks as the physics, the opponents and the picture want them.
+    ("game/content", ("game/laps", "game/model", "game/scenery", "game/session", "game/settings", "game/setups", "game/store", "game/view", "sim", "types", *LOWEST)),
     # It has a page, a file and the player's keys, and so it uses the packages for these.
     ("game/settings", ("game/menu", "game/store", "game/input", "types", "text", *LOWEST)),
     # The screen, the sound and the devices, which know neither the physics nor the backend.
@@ -109,6 +111,11 @@ RULES = [
 ]
 # The only targets that may assume anything are the game and the spike before it, which call the backend.
 MAY_ASSUME = {"game", "spikes/s1"}
+
+# In a crate with this root, any function may read a clock, a file or the net. With `lib.rt` each has to say so.
+MAY_HAVE_RS_ROOT = {"game/content", "game/pages", "game/spectator", "game/telling", "spikes/s3/spring_user"}
+# Where stock Rust gets the crates of game/ from. The last one runs their tests, and nobody would notice if it left some out.
+STOCK_LISTS = ("tools/windows/build", "tools/release/stock-linux-inside", "tools/macos/common.sh", "tools/macos/check")
 
 
 def is_in(package, folder):
@@ -131,10 +138,24 @@ def problems(package, text, folder):
     for rule, body in rules:
         if rule == "rattle_library" and re.search(r"\bproved *= *False", body):
             yield "a library has to be proved"
+        if re.search(r"\bproves_on_build *= *False", body):
+            yield "each build has to prove it, with its tests"
+    if "rattle_library" in names and (folder / "src/lib.rs").exists() and package not in MAY_HAVE_RS_ROOT:
+        yield "its root has to be lib.rt"
     # Rattle doesn't find tests by itself, so they would pass without being run.
     sources = [f for f in (folder / "src").rglob("*") if f.suffix in (".rs", ".rt")] if (folder / "src").is_dir() else []
     if "rattle_test" not in names and any("#[test]" in f.read_text() for f in sources):
         yield "has tests, but no rattle_test"
+
+
+def left_out(top, libraries):
+    """The crates of game/ that a list for stock Rust lacks. `sim/stock.sh` builds some of them before."""
+    before = (top / "sim/stock.sh").read_text()
+    for name in STOCK_LISTS:
+        listed = (top / name).read_text() + ("" if name.endswith("/check") else before)
+        for package, crate in libraries:
+            if not re.search(rf"\b{crate}:{package}(?![\w/])", listed):
+                yield f"{name}: lacks {crate}:{package}"
 
 
 def main():
@@ -143,7 +164,7 @@ def main():
         ["git", "ls-files", "--cached", "--others", "--exclude-standard", "--", "BUILD.bazel", "*/BUILD.bazel"],
         cwd=top, check=True, capture_output=True, text=True,
     ).stdout.split()
-    failed = False
+    failed, libraries = False, []
     for name in sorted(set(listed)):
         file = top / name
         if not file.exists():
@@ -153,6 +174,11 @@ def main():
         for problem in problems(package, text, file.parent):
             print(f"{name}: {problem}", file=sys.stderr)
             failed = True
+        if package.startswith("game/"):
+            libraries += [(package, crate) for crate in re.findall(r'^rattle_library\(\s*name = "(\w+)"', text, re.M)]
+    for problem in left_out(top, libraries):
+        print(problem, file=sys.stderr)
+        failed = True
     return failed
 
 

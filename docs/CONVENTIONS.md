@@ -21,6 +21,7 @@ What every package keeps to. [PLAN.md](PLAN.md) has the reasons for the architec
 
 ```
 game                                             the program: window, threads, files
+content                                          what the program reads from files
 laps                                             which laps count, the ghost and the gap
 session                                          runs input and sim on a thread
 tb_backend | view  settings  audio  store  model | simlab
@@ -41,6 +42,7 @@ Each group knows only what is below it.
 - **A race** is `sim/race`: phases, laps, places and putting back, for whoever gives the orders. It doesn't know the opponents, so that a server can use it for people alone. `sim/racecraft` has the opponents, and its `Contest` joins the two, also on a server that fills the grid with them. `sim/race/tape` records what the people did.
 - **The judge of a race** is `sim/stewards`. It gets where each car is and which cars hit each other, once a tick, and says who drove into whom, who gained time off the road, which flag a car sees and which car should be see-through. It knows no cars, no track shape and no race, so its tests use made-up ones. A race asks it only after `Race::with_rules`, which the game does for races alone if the setting `rules` says so, and no server does yet. Without it, a race is the same to the last bit as before there was a judge. `races judge` watches races from outside and says how good it is, and `races judged FILE...` lists what it sees in recorded ones. **Set its numbers with `races judge --tune` only,** which has seeds of its own, and look at the others once at the end.
 - **Watching a race:** `game/moment` is all that a frame shows of a race, and whose car is watched. `game/src/watching.rs` has the cameras and keys, and `view::Shot` what a camera needs. None of them knows whether the race is on this computer or on a server. Whoever broadcasts from a server has no car: the session gives them all cars as others, and `game/src/game.rs` puts one of them in the picture. The lap and sector times of a server are its own, from the board. `game/caption` has the graphics for viewers and draws a `Story`, which `game/src/captions.rs` makes of the race. A new graphic goes into `Graphic`, and so gets a switch, but needs a key and a line of help in `game/src/screens/graphics.rs`.
+- **What the game reads from files,** cars and tracks with their pictures, the setups that are worn and what a race needs, is `game/content`, on threads of its own. It never draws.
 - **A session** (`game/session`) holds a drive or a race and never changes from one to the other: the game stops the old session and starts a new one. A race gives no notes of laps, so nothing that a tow made quicker is ever kept. `Hands` is the one place where a `RawInput` becomes a `ControlInput`. The other cars come from `read_all`, as plain data that doesn't say who drives them.
 - **A drive on a server** has its rules in `net/host` and the player's side in `net/guest`. Both get bytes and the time, and know neither a socket nor a clock, so a test can play a whole evening between them on a made-up net. `net/wire` has the packets, `net/link` the sockets, and `server` the program. Whatever arrives is checked in `wire` before anything is calculated with it. A player's result is what the server says, and nothing of it is kept as a lap of their own. `game/online.py` and `server/check.sh` run all of it together.
 - **`types` and `math` are below everything,** so each change to a signature there proves every crate again. Only the orchestrator changes `types`.
@@ -90,10 +92,11 @@ A tyre that warms and wears changes the car during a test. So `simlab`, its prog
 ## Adding a package
 
 1. Copy the shape of `sim/tyre`: `BUILD.bazel`; `src/lib.rt`, which only names the target and exports `all`; the code in `src/all.rs` and `src/all/*.rs`. The crate has the target's name, which can't be `core`, `alloc`, `std`, `os`, `access`, `heap` or `global`.
-2. Put it into `sim/` if the simulation or `simlab` uses it, and else into `game/`. Each also needs `src/stock.rs`, for stock Rust, and a place in the list of `sim/stock.sh`, or of `tools/windows/build` and `tools/macos/common.sh` if it is in `game/`.
+2. Put it into `sim/` if the simulation or `simlab` uses it, and else into `game/`. Each also needs `src/stock.rs`, for stock Rust, and a place in the list of `sim/stock.sh`. If it is in `game/`, it needs one in each of four lists instead: `tools/windows/build`, `tools/release/stock-linux-inside`, `tools/macos/common.sh` and `tools/macos/check`. `tools/check_packages.py` finds a missing one.
 3. Add a `rattle_test`, with `proved = False` as everywhere. Rattle doesn't find tests by itself. A program that links the backend needs `cc_deps = []` and `foreign_stack = 4 << 20`.
 4. Keep a crate near 1,000 lines without its tests.
-5. Run `tools/rbuild test //PACKAGE:test` often, and `./ci.sh` before you report.
+5. **An `.rs` root** is only for what was once part of the program `game` and reads clocks, files or the net, such as `game/content`. With `src/lib.rs` in place of `src/lib.rt`, no function has to say `#[unconfined]`, so nothing says any more which of them do that. The proof of memory safety is the same. `MAY_HAVE_RS_ROOT` in `tools/check_packages.py` lists these packages.
+6. Run `tools/rbuild test //PACKAGE:test` often, and `./ci.sh` before you report.
 
 ## Running the checks
 
