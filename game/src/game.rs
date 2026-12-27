@@ -1330,7 +1330,10 @@ impl<'a> Game<'a> {
     fn notice_jumps(&mut self, backend: &mut Backend, reading: &Reading) -> Result<(), String> {
         if reading.reloads != self.reloads {
             self.reloads = reading.reloads;
-            if let Reload::Waiting { info, look, which } = std::mem::replace(&mut self.reload, Reload::Idle) {
+            // The last car's own setup may come while the next car is still being read, which has to go on.
+            let is_there = matches!(self.reload, Reload::Waiting { .. });
+            let arrived = if is_there { std::mem::replace(&mut self.reload, Reload::Idle) } else { Reload::Idle };
+            if let Reload::Waiting { info, look, which } = arrived {
                 self.car = which.number;
                 if which.is_chosen {
                     self.base = which.number;
