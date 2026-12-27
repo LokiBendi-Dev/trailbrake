@@ -4,6 +4,7 @@ use super::Piece;
 use super::build::{Builder, chance};
 use super::furniture::{BAND, DARK, FOOT, ORANGE, STEEL, WHITE, axes};
 use super::ground::on_ground;
+use super::names;
 use super::scene::{Along, Scene, Spot};
 use super::sheet;
 use math::{UP, Vec3};
@@ -64,9 +65,17 @@ impl Post {
 
     /// A picture that looks to the track, from its lower corner that one reaches first.
     fn show(&self, part: sheet::Part, along: f64, outward: f64, up: f64, size: (f64, f64), builder: &mut Builder) {
+        sheet::show(part, self.corners(along, outward, up, size), 1.0, 1.0, builder);
+    }
+
+    /// The same for one of the boards.
+    fn board(&self, brand: usize, name: &str, along: f64, outward: f64, up: f64, size: (f64, f64), builder: &mut Builder) {
+        names::show(brand, name, self.corners(along, outward, up, size), 1.0, 1.0, builder);
+    }
+
+    fn corners(&self, along: f64, outward: f64, up: f64, size: (f64, f64)) -> [Vec3; 4] {
         let (from, to) = if self.side == 0 { (along, along + size.0) } else { (along + size.0, along) };
-        let corners = [(from, up), (to, up), (to, up + size.1), (from, up + size.1)].map(|(along, up)| self.point(along, outward, up));
-        sheet::show(part, corners, 1.0, 1.0, builder);
+        [(from, up), (to, up), (to, up + size.1), (from, up + size.1)].map(|(along, up)| self.point(along, outward, up))
     }
 }
 
@@ -95,12 +104,12 @@ pub(super) fn boards(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
                 let brand = (chance((i / 3) as i64, number as i64, 70) * sheet::BOARDS as f64) as usize;
                 if along.value == 0.0 {
                     if post.bulge < BENT {
-                        post.show(sheet::board(brand), -half, -BEFORE - post.bulge, 0.0, (BOARD.0, post.top), &mut pictures);
+                        post.board(brand, &scene.name, -half, -BEFORE - post.bulge, 0.0, (BOARD.0, post.top), &mut pictures);
                     }
                     continue;
                 }
                 let behind = BEHIND + post.hollow;
-                post.show(sheet::board(brand), -half, behind - 0.05, along.value, BOARD, &mut pictures);
+                post.board(brand, &scene.name, -half, behind - 0.05, along.value, BOARD, &mut pictures);
                 builder.block(post.point(0.0, behind, along.value - 0.02), post.ahead * (half + 0.02), post.outward * 0.03, BOARD.1 + 0.04, STEEL);
                 for aside in [-1.4, 1.4] {
                     builder.bar(post.point(aside, behind + 0.08, -FOOT), post.point(aside, behind + 0.08, along.value + BOARD.1), 0.04, STEEL);
@@ -254,7 +263,7 @@ pub(super) fn bridges(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
             for shift in [-0.5, 0.5] {
                 let place = middle + across * (shift * (long + 0.4)) + ahead * (way * (DEEP + 0.04));
                 let corners = [place - right, place + right, place + right + UP * HIGH, place - right + UP * HIGH];
-                sheet::show(sheet::board(brand + if shift > 0.0 { 1 } else { 0 }), corners, 1.0, 1.0, &mut pictures);
+                names::show(brand + if shift > 0.0 { 1 } else { 0 }, &scene.name, corners, 1.0, 1.0, &mut pictures);
             }
         }
         builder.finish(pieces);

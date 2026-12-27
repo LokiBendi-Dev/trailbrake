@@ -11,6 +11,7 @@ mod country;
 mod furniture;
 mod ground;
 mod images;
+mod names;
 mod posts;
 mod ribbed;
 mod scene;
@@ -82,7 +83,7 @@ pub fn pieces(track: &Track, scene: &Scene) -> Vec<Piece> {
     for chunk in stations.chunks() {
         barriers::walls(track, scene, &stations, chunk, &mut free, &mut pieces);
     }
-    furniture::start(track, &mut pieces);
+    furniture::start(track, scene, &mut pieces);
     furniture::boards(track, &stations.pace, &mut pieces);
     stands::stands(track, scene, &mut pieces);
     signs::boards(track, scene, &mut pieces);
