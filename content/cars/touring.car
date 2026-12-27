@@ -243,7 +243,8 @@ front_axle.spring = 85000, 125000, 5000
 rear_axle.spring = 120000, 160000, 5000
 powertrain.differential_ramp = 0.20, 0.60, 0.05
 powertrain.differential_coast_ramp = 0.05, 0.50, 0.05
-powertrain.brake_bias = 0.78, 0.88, 0.01
+# With more in front, ABS turns the car less in a change of lane, and the kerb on one side makes its stops too long.
+powertrain.brake_bias = 0.78, 0.85, 0.01
 powertrain.final_ratio = 3.4, 4.2, 0.05
 # This car has 0.396: its front axle takes less of the load that a bend moves than the other two cars', whose limits are
 # above 0.46. No setup spins it: with all values at their loosest together, it braked into a bend at up to 180 km/h, and

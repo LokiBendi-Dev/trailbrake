@@ -308,9 +308,11 @@ As of 2026-12-27, with `tools/check_car content/cars/touring.car` passing.
 | 11. 0.85 of the stick at 30 km/h | 76% of the best turn in place of 82. It gives 78. | The best turn needs the whole lock |
 | 12. The gamepad's motors at full throttle in a tight bend | Only the light one | The front wheels slide, and the tail doesn't |
 
-**Setups of this car** may miss three limits by a little, as those of the GT3 car may: 20% more time until locked wheels roll again, 5% more way for the stop with both pedals, and the outer wheels may leave the kerb at full throttle.
+**Setups of this car** may miss three limits by a little, as those of the GT3 car may: 20% more time until locked wheels roll again, 20% more time for the stop after driving backwards (up to 2.51 s with the longest final ratios, 2.2 are allowed), and the outer wheels may leave the kerb at full throttle.
 
 Rows 6 to 8 rest on the compound's curve, which is an estimate. The front treads reach 111 °C where full grip ends at 110, so "within their full grip" is missed by 0.3% of grip.
+
+The brake balance goes from 0.78 to 0.85, which is 0.03 more than the car's own, about as much as in the other two cars. Up to 0.88, one setup got only 1.893 m aside in the change of lane, where 1.9 are needed, and stopped in 8.0 m with its left wheels on a kerb, where 7.1 m are possible on a smooth road.
 
 **C. Faults that were mended:** ABS hardly braked the light rear wheels on ribbed kerbs, a rim swung by itself, and the control unit took a rear wheel in the air for one on the road when the car rolled backwards. The lab's driver with keys let any car drift by half a metre before they pressed one, and now by a third.
 
