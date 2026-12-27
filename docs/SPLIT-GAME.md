@@ -1,6 +1,6 @@
 # Splitting the program `game` into smaller crates
 
-Status: a plan of 2026-12-27, reviewed by four models but not decided yet. Nothing of it is built. The open decisions are in section 8.
+Status: a plan of 2026-12-27, reviewed by four models and agreed to by the owner the same day. It is being built on the branch `split-game`. The decisions are in section 8.
 
 ## Overview
 
@@ -223,7 +223,7 @@ If a step brings less than half of what the table says, stop and find out why be
 **Keep `game` small from then on.** In the last day, what stays in `game` grew by 1,500 lines without tests, and what moves out by as many. At that pace its proof is at 3.5 GB about two days after step 5. So:
 
 - New code goes into a package below, unless it needs the backend or `Game`. CONVENTIONS.md says so.
-- `tools/check_packages.py` refuses more than 10,000 lines in `game/src` **[Decision 3]**. About 8,000 are left after step 5, and at 10,000 the proof takes 3.2 to 3.5 GB.
+- `tools/check_packages.py` refuses more than 10,000 lines in `game/src` (section 8). About 8,000 are left after step 5, and at 10,000 the proof takes 3.2 to 3.5 GB.
 
 **Go on with step 6 when** the proof of `game` alone takes more than 3.5 GB, or more than 20 s on a quiet PC. There are two ways, and the first needs no decision:
 
@@ -271,10 +271,10 @@ So:
 | macOS no longer builds | Nobody can build it on this PC. The check of the four lists finds a forgotten entry, and the next build on a Mac finds the rest. |
 | `use content::files` hides a module from the reader | A comment above those lines in `main.rs` says where the files are now. Once the branches of today are merged, one commit writes `content::files` everywhere. |
 
-## 8. To be decided
+## 8. Decided by the owner on 2026-12-27
 
-1. **Whether to do steps 1 to 5, and from when.** Recommended: step 1 today, steps 2 to 4 on one day right after it, without waiting for the open branches.
-2. **Whether these four packages may have an `.rs` root.** Recommended, since the claim is the one of the program today. The other way is to turn the files that read a clock, a file or the net into `.rt` and to mark each function, which makes the moves larger and merges harder.
-3. **Whether `game/src` gets a limit of 10,000 lines.** Recommended, since otherwise the gain is gone in a few days. It stops every agent who reaches it, until something has moved out.
+1. **Steps 1 to 5 are done now,** without waiting for a branch.
+2. **`content`, `spectator`, `telling` and `pages` may have an `.rs` root,** since the claim is the one of the program today. The other way was to turn the files that read a clock, a file or the net into `.rt` and to mark each function, which makes the moves larger and merges harder.
+3. **`game/src` gets a limit of 10,000 lines,** since otherwise the gain is gone in a few days. It stops every agent who reaches it, until something has moved out.
 
-The rule about foreign code needs no decision now.
+The rule about foreign code stays as it is.
