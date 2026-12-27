@@ -180,6 +180,12 @@ class Mistakes(unittest.TestCase):
         self.assertRegex(errors, "the pits at .* above or below the road")
         self.assertRegex(errors, "a stand at .* is in the room for pits")
 
+    def test_a_forest_of_another_stretch_in_the_pits(self):
+        trees = hills.trees
+        # Beside Hohlweg, which comes near the paddock.
+        hills.trees = lambda at: [*trees(at), (3928.0, 3948.0, LEFT, 85.0, 12.0, 0.02)]
+        self.assertRegex(self.errors(hills), "a forest at 39.. m is in the room for pits")
+
     def test_no_run_off(self):
         self.left_walls(lambda offset: 14.0)
         circuit = Circuit(layout)

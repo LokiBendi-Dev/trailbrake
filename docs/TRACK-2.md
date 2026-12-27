@@ -54,7 +54,7 @@ As built. The numbers live in `tools/track/layouts/rabenkamm.py`. Easing curves 
 | 2 | Weinberg | right 52° | 120 m | 45, 45 m | 2° | 20 m | 19 m |
 | 3 | Rebstock | left 69° | 105 m | 45, 55 m | 3° | 122 m | 32 m |
 | 4 | Kamm | right 36° | 210 m | 60, 60 m | 1.5° | 105 m | 45 m |
-| 5 | Absturz | left 125° | 46 m | 35, 50 m | 4° | 339 m | 34.5 m |
+| 5 | Absturz | left 125° | 46 m | 35, 50 m | 4° | 339 m | 35 m |
 | 6 | Lichtung | left 13° | 600 m | 50, 50 m | 1.5° | 265 m | 0 m |
 | 7 | Talsohle | right 52° | 190 m | 70, 70 m | 3° | 230 m | −18 m |
 | 8 | Schmiede | left 149° | 24 m | 24, 30 m | 2.5° | 250 m | −3.5 m |
@@ -63,7 +63,7 @@ As built. The numbers live in `tools/track/layouts/rabenkamm.py`. Easing curves 
 | 11 | Buckel | left 89° | 70 m | 40, 45 m | 2.5° | 112 m, closes the lap | 18 m |
 | 12 | Wasserfall | right 142° | 52 m | 35, 45 m | 2.5° | 179 m, closes the lap | 8 m |
 | 13 | Hohlweg | right 19° | 170 m | 35, 35 m | 2° | 71 m | −11 m |
-| 14 | Kessel | left 177° | 64 m | 50, 90 m | 7° | 478 m, up to the line | −9.5 m |
+| 14 | Kessel | left 177° | 64 m | 50, 90 m | 7° | 478 m, up to the line | −10 m |
 
 Between these, the heights go through: 1 m at 100 m before Kapelle, 44 m at 40 m before the middle of Kamm, 42 m at 20 m before Absturz, 7 m at the start of Lichtung, −19 m at 60 m before Talsohle, −9 m at 40 m before Schmiede, −8 m at 40 m before Hohlweg, −11.5 m at 45 m before the middle of Kessel, −2.6 m at its end, and −0.5 m at 110 m after it.
 
@@ -97,8 +97,8 @@ The tool lets a car leave the road from every place of the lap at racing speed, 
 |---|---|---|
 | The plan had promised | 60 km/h at most | 60 km/h at most |
 | What holds now, for every track | 60 | 167, the worst place of the Falkenbruchring |
-| Worst places of the Falkenbruchring | 59 before Weiher, 57 before Dachsbau | 167 into Köhlerkehre, 128 before Weiher |
-| **Worst places of the Rabenkamm** | 59 in Talsohle, 59 at Kapelle | 158 into Schmiede, 136 at Kapelle, 130 in Talsohle, 124 at Kamm |
+| Worst places of the Falkenbruchring | 59 before Weiher, 57 before Dachsbau | 167 into Köhlerkehre, 129 before Weiher |
+| **Worst places of the Rabenkamm** | 59 at Kapelle, 55 in Talsohle | 158 into Schmiede, 136 at Kapelle, 130 in Talsohle, 124 at Kamm |
 
 **60 can't be kept in the GT3 car.** It reaches 261 km/h, and from there it slides for 400 m. The owner has driven it on the Falkenbruchring and accepted that track, so its worst place there is the most that any other may have. The run-off here is as wide as the land allows without getting too steep.
 

@@ -190,7 +190,9 @@ fn hillsides_are_drawn_as_they_are() {
     let map = Map::new(&only_ground(&track), low, high);
     let off = |point: Vec3| {
         let ground = track.ground(point, &mut Segment::UNKNOWN.clone()).point.z;
-        map.heights(point.x, point.y).iter().map(|height| (height - ground).abs()).fold(0.0, f64::max)
+        let heights = map.heights(point.x, point.y);
+        assert!(!heights.is_empty());
+        heights.iter().map(|height| (height - ground).abs()).fold(0.0, f64::max)
     };
     let mut dice = Dice(13);
     let line = &track.parts().lay.line;

@@ -5,7 +5,8 @@
     track.py [NAME] --check         changes nothing, and fails if a file isn't what its layout gives
 
 The layouts are in layouts/, and without a name it takes all of them. If a rule is broken, it says which and where,
-writes only the pictures, and exits with 1. The pictures go to target/track/NAME unless you name a folder. They are SVG, and PNG too if rsvg-convert is installed.
+writes only the pictures, and exits with 1. The pictures go to target/track/NAME unless you name a folder, which has one
+folder for each track if you name none. They are SVG, and PNG too if rsvg-convert is installed.
 """
 import argparse
 import importlib
@@ -206,7 +207,8 @@ def main():
     names = [options.name] if options.name else NAMES
     if not options.check and not options.name:
         parser.error("which track is to be written?")
-    good = [make(name, options.check, options.out or TOP / "target/track" / name) for name in names]
+    folders = [options.out if options.out and options.name else (options.out or TOP / "target/track") / name for name in names]
+    good = [make(name, options.check, folder) for name, folder in zip(names, folders)]
     sys.exit(0 if all(good) else 1)
 
 

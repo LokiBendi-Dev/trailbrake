@@ -18,8 +18,8 @@ JERK = 25.0
 INSIDE = 0.85
 # The most speed across a wall in km/h with which each car hits it that goes straight on. A tyre barrier takes 60. No
 # run-off of a sensible size keeps the GT3 car to that, so it gets what it does at the worst place of the Falkenbruchring,
-# which has been driven and accepted: into Köhlerkehre from 250 km/h. Don't raise it for another track.
-IMPACT = {"roadster": 60.0, "gt3": 167.4}
+# which has been driven and accepted: 167.41, into Köhlerkehre from 250 km/h. Don't raise it for another track.
+IMPACT = {"roadster": 60.0, "gt3": 167.5}
 # What a car loses that slides, by the kind of ground, in g: asphalt, kerb, grass, gravel.
 SLIDING = {0: 0.70, 1: 0.60, 2: 0.35, 3: 0.60}
 # How far a smooth curve through the file's points may be from the design in m.
@@ -196,9 +196,33 @@ def _check_pits(circuit, expect):
             expect(far <= INSIDE * rooms[i][pits.side], f"the pits at {s:.0f} m reach {far} m out, and another stretch is near from {rooms[i][pits.side]:.0f} m on")
             uneven = max(abs(circuit.lie.height(s, pits.side * offset) - circuit.height(s)) for offset in (near, 0.5 * (near + far), far))
             expect(uneven <= most, f"the pits at {s:.0f} m are {uneven:.1f} m above or below the road")
-            for rows, what in ((circuit.stands, "stand"), (circuit.trees, "forest")):
-                for a, b, side, offset, *_ in rows:
-                    expect(side != pits.side or not circuit.is_within(s, a, b) or offset >= far, f"a {what} at {s:.0f} m is in the room for pits")
+        _check_empty(circuit, expect, start % circuit.length, end % circuit.length, near, far)
+
+
+def _check_empty(circuit, expect, start, end, near, far):
+    """Whether no stand and no forest reaches into a strip of the pits, whatever stretch it belongs to."""
+    step, side = 4.0, circuit.targets.pits.side
+    frames = []
+    for i in range(int((end - start) % circuit.length / step) + 1):
+        x, y, angle, _ = circuit.line.at((start + i * step) % circuit.length)
+        frames.append((x, y, math.cos(angle), math.sin(angle)))
+    low = [min(frame[k] for frame in frames) - far for k in (0, 1)]
+    high = [max(frame[k] for frame in frames) + far for k in (0, 1)]
+    for rows, what in ((circuit.stands, "stand"), (circuit.trees, "forest")):
+        for a, b, of, offset, depth, _ in rows:
+            reach = (b - a) % circuit.length or circuit.length
+            along, deep = math.ceil(reach / step), math.ceil(depth / step)
+            for i in range(along + 1):
+                for k in range(deep + 1):
+                    s = (a + reach * i / along) % circuit.length
+                    x, y = circuit.line.beside(s, of * (offset + depth * k / deep))
+                    if not (low[0] < x < high[0] and low[1] < y < high[1]):
+                        continue
+                    for px, py, ahead_x, ahead_y in frames:
+                        dx, dy = x - px, y - py
+                        if abs(dx * ahead_x + dy * ahead_y) <= 0.6 * step and near < side * (dy * ahead_x - dx * ahead_y) < far:
+                            expect(False, f"a {what} at {s:.0f} m is in the room for pits")
+                            break
 
 
 def run_off(circuit, lap):
@@ -213,15 +237,15 @@ def run_off(circuit, lap):
         ahead = ((nx - x) / size, (ny - y) / size)
         speed, s, travelled, result = lap.speed[i], lap.stations[i], 0.0, None
         while travelled < 400:
-            before, offset = s, _across(circuit, s, x, y)
-            slowing = SLIDING[circuit.surface_at(s, offset)]
+            offset = _across(circuit, s, x, y)
+            height, slowing = lie.height(s, offset), SLIDING[circuit.surface_at(s, offset)]
             x, y, travelled = x + ahead[0], y + ahead[1], travelled + 1
             for _ in range(3):
                 px, py, angle, curvature = circuit.line.at(s)
                 along = (x - px) * math.cos(angle) + (y - py) * math.sin(angle)
                 offset = _across(circuit, s, x, y)
                 s += along / max(0.1, 1 - curvature * offset)
-            height, offset = lie.height(before, offset), _across(circuit, s, x, y)
+            offset = _across(circuit, s, x, y)
             # Uphill, the car's weight slows it as well, and downhill it drives it on.
             speed = math.sqrt(max(0.0, speed * speed - 2 * GRAVITY * (slowing + lie.height(s, offset) - height)))
             if speed < 1:
