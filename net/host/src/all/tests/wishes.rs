@@ -30,6 +30,7 @@ fn is_heard_again_after(time: u64, is_mute: bool) {
     assert!(net.stage(1) == Some(Stage::Away), "{time}");
     (net.seats[1].is_mute, net.seats[1].is_frozen) = (false, false);
     net.run_until(1500, |net| net.stage(1) == Some(Stage::Present) && net.drives(1));
+    net.look_away();
     net.run(70 * SECOND);
     assert!(net.stage(1) == Some(Stage::Present) && net.drives(1) && net.went(1) > 0.01, "{time}");
     assert!(!net.has_note(|note| matches!(note, Note::Left { .. })));
@@ -58,6 +59,7 @@ fn who_was_mute_is_present_again() {
 /// Whether the connection ends or the player leaves: whoever has finished has finished.
 fn the_winner_goes_before_the_results(says_so: bool) {
     let mut net = racing(Settings { practice_minutes: 1, race_laps: 1, ..settings() }, &["Anna", "Berta"]);
+    net.look_away();
     net.seats[1].hands.speed = 8.0;
     let has_finished = |net: &Net| net.player(0).is_some_and(|player| matches!(player.fate, Fate::Finished { .. }));
     net.run_until(200 * SECOND, has_finished);

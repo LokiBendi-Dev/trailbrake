@@ -32,7 +32,7 @@ conditions    5  300 build
 opponents     4  500 build
 judge         2  500 build
 races         2  500 build
-tests         2 4000 build
+tests         8 4000 build
 input         1  300 build
 wheel         2  300 build stock
 kerbs         3  300 build stock

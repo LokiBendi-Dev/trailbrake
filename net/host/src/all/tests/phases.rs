@@ -146,6 +146,7 @@ fn a_setup_waits_for_practice() {
     net.run(100);
     net.seats[0].guest.change_setup(steady);
     let car = |net: &Net| net.player(0).unwrap().setup;
+    net.look_away();
     net.run_until(100 * SECOND, |net| net.host.phase() == Phase::Results);
     assert!(car(&net) == [None; 8]);
     net.run_until(31 * SECOND, |net| net.host.phase() == Phase::Practice);
@@ -168,6 +169,7 @@ fn late_ones_race_or_watch() {
     assert!(net.stage(3) == Some(Stage::Watching) && fate(&net, 3) == Some(Fate::None));
     assert!(net.is_online(3) && !net.guest(3).has_car() && net.guest(3).others().count() == 3);
     assert!(net.guest(3).standings().len() == 3 && net.guest(0).others().count() == 2);
+    net.look_away();
     // Somebody comes for the results.
     net.run_until(80 * SECOND, |net| net.host.phase() == Phase::Results);
     net.join("Emma", CALM);
@@ -182,6 +184,7 @@ fn late_ones_race_or_watch() {
 #[test]
 fn the_grid_goes_by_the_best_laps() {
     let mut net = joined(Settings { practice_minutes: 3, ..racing() }, &["Anna", "Berta", "Clara"]);
+    net.look_away();
     net.seats[0].hands.speed = 1.0;
     (net.seats[1].hands.speed, net.seats[2].hands.speed) = (17.0, 24.0);
     // The two don't touch each other on their way round.
@@ -301,6 +304,7 @@ fn a_race_ends_at_last() {
 #[test]
 fn the_slow_ones_get_a_minute() {
     let mut net = started(racing(), &["Anna", "Berta"]);
+    net.look_away();
     net.seats[1].hands.speed = 1.0;
     net.run_until(80 * SECOND, |net| matches!(fate(net, 0), Some(Fate::Finished { .. })));
     let time = net.run_until(70 * SECOND, |net| net.host.phase() == Phase::Results);

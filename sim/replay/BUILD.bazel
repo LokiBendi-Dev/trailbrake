@@ -21,5 +21,6 @@ rattle_library(
 rattle_test(
     name = "test",
     crate = ":replay",
+    o3 = True,
     proved = False,
 )
