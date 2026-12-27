@@ -11,6 +11,7 @@ mod light;
 mod mirror;
 mod others;
 mod shots;
+mod woods;
 mod world;
 
 const PI: f64 = std::f64::consts::PI;

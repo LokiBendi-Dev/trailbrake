@@ -2,7 +2,23 @@
 
 use super::Piece;
 use math::{UP, Vec3, ZERO, vec3};
-use tb_types::{Finish, Shape, Vertex};
+use tb_types::{Finish, Material, Shape, Vertex};
+
+/// A finish with what lies on it, for the ground.
+#[derive(Clone, Copy)]
+pub(super) struct Coat {
+    pub finish: Finish,
+    /// `Vertex::place`.
+    pub place: [f64; 2],
+    /// `Vertex::under`. The material has to be the same at all corners of a face.
+    pub over: (Material, f64),
+}
+
+impl Coat {
+    pub fn plain(finish: Finish) -> Coat {
+        Coat { finish, place: [0.0; 2], over: (Material::Plain, 0.0) }
+    }
+}
 
 pub(super) struct Builder {
     points: Vec<Vec3>,
@@ -17,9 +33,13 @@ impl Builder {
     }
 
     pub fn vertex(&mut self, point: Vec3, normal: Vec3, finish: Finish) -> u32 {
+        self.coated(point, normal, Coat::plain(finish))
+    }
+
+    pub fn coated(&mut self, point: Vec3, normal: Vec3, coat: Coat) -> u32 {
         let index = self.points.len() as u32;
         self.points.push(point);
-        self.vertices.push(finish.vertex(ZERO, normal));
+        self.vertices.push(coat.finish.vertex(ZERO, normal).placed(coat.place).under(coat.over.0, coat.over.1));
         index
     }
 
@@ -53,6 +73,15 @@ impl Builder {
         }
         for i in 2..corners.len() as u32 {
             self.triangle(first, first + i - 1, first + i);
+        }
+    }
+
+    /// The same, with each corner's place on its material.
+    pub fn face_at(&mut self, corners: &[Vec3], places: &[[f64; 2]], finish: Finish) {
+        let first = self.vertices.len();
+        self.face(corners, finish);
+        for (vertex, &place) in self.vertices[first..].iter_mut().zip(places) {
+            *vertex = vertex.placed(place);
         }
     }
 

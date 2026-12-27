@@ -186,7 +186,7 @@ fn nothing_is_missing_between_two_stretches() {
 fn pieces_are_sound() {
     let track = oval();
     let pieces = super::pieces(&track);
-    let (mut triangles, mut vertices) = (0, 0);
+    let (mut triangles, mut vertices, mut mixed) = (0, 0, 0);
     for piece in &pieces {
         let shape = &piece.shape;
         assert!(shape.indices.len() % 3 == 0 && shape.indices.len() / 3 <= 4000 && !shape.indices.is_empty());
@@ -204,6 +204,14 @@ fn pieces_are_sound() {
         // Each triangle turns the way that its normals point. Only the grass in the middle of a bend, where all
         // cross-sections meet, folds over by up to 0.3 m.
         for corners in shape.indices.chunks(3) {
+            // The card takes both materials from one corner, and only these three have a colour of their own.
+            let [one, two, three] = [0, 1, 2].map(|i| shape.vertices[corners[i] as usize].surface);
+            assert!(one & 0xff00ff == two & 0xff00ff && one & 0xff00ff == three & 0xff00ff);
+            if (one | two | three) >> 24 > 0 {
+                let over = one >> 16 & 255;
+                assert!([Material::Rubber, Material::Gravel, Material::Dirt].iter().any(|&known| known as u32 == over));
+                mixed += 1;
+            }
             let at = |i: usize| {
                 let [x, y, z] = shape.vertices[corners[i] as usize].position;
                 vec3(x as f64, y as f64, z as f64)
@@ -214,6 +222,7 @@ fn pieces_are_sound() {
             assert!(!is_turned || across.length() < 1e-4 || (normal.z > 0.99 && across.length() < 1.5));
         }
     }
+    assert!(mixed > 1000);
     assert!(pieces.len() < 400 && triangles < 150_000 && vertices < 400_000);
 }
 

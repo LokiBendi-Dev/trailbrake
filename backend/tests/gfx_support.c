@@ -153,6 +153,10 @@ int32_t plate_create(const float colour[3], uint32_t material) {
     return square_with(colour, 255u << 8 | material);
 }
 
+int32_t covered_create(const float colour[3], uint32_t material, uint32_t over, uint32_t share) {
+    return square_with(colour, share << 24 | over << 16 | 255u << 8 | material);
+}
+
 int32_t cube_create(void) {
     TbVertex vertices[24];
     uint32_t indices[36];

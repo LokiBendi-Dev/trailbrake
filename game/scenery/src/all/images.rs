@@ -86,7 +86,7 @@ fn layer_bytes(side: u32) -> usize {
 }
 
 /// Any change of one byte changes it. The blocks are whole pairs of 8 bytes.
-fn digest(blocks: &[u8]) -> u64 {
+pub(super) fn digest(blocks: &[u8]) -> u64 {
     let mut sum: u64 = 0xcbf2_9ce4_8422_2325;
     for word in blocks.chunks_exact(8) {
         let word = u64::from_le_bytes([word[0], word[1], word[2], word[3], word[4], word[5], word[6], word[7]]);

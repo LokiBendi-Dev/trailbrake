@@ -8,7 +8,8 @@ use sim::Car;
 use std::fmt::Display;
 use std::thread::{self, JoinHandle};
 use tb_types::CarInfo;
-use scenery::{ImageFile, Piece};
+use scenery::{ImageFile, Piece, Tree, TreeShape};
+use tb_types::Images;
 use track::Track;
 
 /// A valid car with all that the main thread needs of it.
@@ -106,6 +107,13 @@ pub struct Built {
     pub track: NewTrack,
     pub pieces: Vec<Piece>,
     pub images: Vec<ImageFile>,
+    /// `None` if there is nothing to make them of. Plain ones are among the pieces then.
+    pub woods: Option<NewWoods>,
+}
+
+pub struct NewWoods {
+    pub shapes: Vec<TreeShape>,
+    pub trees: Vec<Tree>,
 }
 
 /// Makes the picture of a track. `images` is the folder of the images that its surfaces are made of.
@@ -113,8 +121,16 @@ pub fn start_building(track: NewTrack, images: &str) -> Making<Built> {
     let folder = String::from(images);
     Making {
         thread: thread::spawn(move || {
-            let pieces = scenery::pieces(&track.track);
-            Built { track, pieces, images: read_images(&folder) }
+            let mut pieces = scenery::pieces(&track.track);
+            let images = read_images(&folder);
+            // Without the holes of their sheets, leaves would be solid squares.
+            let has_sheets = images.iter().any(|file| file.kind == Images::Sheet);
+            let shapes = if has_sheets { read_trees(&folder) } else { None };
+            let woods = shapes.map(|shapes| NewWoods { shapes, trees: scenery::trees(&track.track) });
+            if woods.is_none() {
+                pieces.append(&mut scenery::plain_trees(&track.track));
+            }
+            Built { track, pieces, images, woods }
         }),
     }
 }
@@ -138,4 +154,20 @@ fn read_images(folder: &str) -> Vec<ImageFile> {
         }
     }
     images
+}
+
+fn read_trees(folder: &str) -> Option<Vec<TreeShape>> {
+    let path = format!("{folder}/trees.shapes");
+    let read = std::fs::read(&path).map_err(|error| error.to_string());
+    match read.and_then(|bytes| scenery::read_trees(&bytes).map_err(String::from)) {
+        Ok(shapes) if shapes.len() == scenery::KINDS => Some(shapes),
+        Ok(_) => {
+            complain(&format!("{path} is of another version, so trees are plain"));
+            None
+        }
+        Err(error) => {
+            complain(&format!("no trees from {path}, so they are plain: {error}"));
+            None
+        }
+    }
 }
