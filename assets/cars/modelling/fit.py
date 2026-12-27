@@ -183,7 +183,7 @@ def backs(parts, report):
 
 # In m. Flaps and ducts end up to 3 mm before the wall that holds them, where nobody sees it. A wiper that floated 11 mm
 # above the glass was seen at once.
-TOUCHING = 0.005
+TOUCHING = 0.003
 
 
 def loose(parts, report):

@@ -186,8 +186,8 @@ grip_left = 1.45
 load_sensitivity = 0.08
 nominal_load = 3200
 stiffness_forward = 34
-# See the front. With 24, as first guessed, the car goes 1.9 m aside when it stops with one side on grass, and with 28 it goes
-# 1.45 m. More than that makes it dull: lifting in a bend should pull the nose in.
+# See the front. With 24, as first guessed, the car goes 1.96 m aside when it stops with one side on grass, and with 28 it goes
+# 1.48 m. More than that makes it dull: lifting in a bend should pull the nose in.
 stiffness_left = 28
 shape_forward = 1.6
 shape_left = 1.35
@@ -228,8 +228,8 @@ grip = 0 : 1, 0.5 : 0.98, 1 : 0.92
 slip = 0.08
 slip_turning = 0.045
 # Where the front brakes begin to part with one side on grass. The front does 82% of the braking, so unequal front brakes turn
-# this car more than the others, which have 0.15. The stop there takes 44.1 m in place of 42.7, and the car goes 1.45 m
-# aside in place of 1.62. It also changes lanes better on the brakes.
+# this car more than the others, which have 0.15. The stop there takes 44.0 m in place of 42.4, and the car goes 1.48 m
+# aside in place of 1.66. It also changes lanes better on the brakes.
 first_apart = 0.03
 
 [traction_control]
