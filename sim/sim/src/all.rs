@@ -106,11 +106,14 @@ pub struct Feedback {
     pub acceleration: Vec3,
     /// On the crankshaft without the clutch, in N m.
     pub engine_torque: f64,
+    /// How fast the body closed on a wall in m/s, or 0. It is also above 0 where the car leans on one.
+    pub wall_speed: f64,
 }
 
 impl Feedback {
     /// In free fall.
-    pub const NONE: Feedback = Feedback { rack_force: 0.0, loads: [0.0; 4], acceleration: ZERO, engine_torque: 0.0 };
+    pub const NONE: Feedback =
+        Feedback { rack_force: 0.0, loads: [0.0; 4], acceleration: ZERO, engine_torque: 0.0, wall_speed: 0.0 };
 }
 
 /// At rest above the origin, at the design position and facing x, in first gear and on new tyres.

@@ -17,7 +17,7 @@
 //! | Anything else | Out | - | The clock goes on |
 //!
 //! Off spoils a lap in every row but the first two: it is invalid from then on. A new lap is valid, unless the car is
-//! off in the tick in which it begins.
+//! off in the tick in which it begins. A hard hit against a wall spoils a lap in the same way.
 //!
 //! **A time.** A lap that ends is `last`, valid or not, if the car went through every sector in order and never back
 //! over the line. Otherwise the lap ends without a trace, and `last` stays. `best` is the least time of a valid lap. A
@@ -45,6 +45,9 @@
 //!   the track, as in real racing. Wheels in the air count by what is below them, so that lifting one in a corner makes
 //!   no difference, and a car that flies isn't judged before it lands. Run-off areas of asphalt are off, since they are
 //!   a surface of their own, `SurfaceKind::RunOff`.
+//! - **A hard hit** is one in which the body closes on a wall by `HARD_HIT` or more. Nothing on the car breaks, so without
+//!   this a wall would be a brake that costs nothing. Brushing one is free, and so is being hit by a car. A car that
+//!   another one pushes into a wall loses its lap too, since the clock doesn't know whose fault it was.
 //! - **No place for a while,** as on a road without a centreline, stops nothing. When it comes back, the car has either
 //!   moved by up to 5 m since, which counts as driven, or has jumped.
 //! - **At the start,** the car usually stands before the line and drives its way there as `Lap::Out`. If it stands less
@@ -53,11 +56,11 @@
 //! - **Short tracks:** 5 m is at most a quarter of the track, and 0.5 m at most an eighth. A track that is shorter than
 //!   8 micrometres, longer than 1,000 km or not a number has no laps, and the state stays `Lap::None`.
 //! - **Any number of hours:** ticks are whole and nothing is summed up, so nothing drifts. The same tick twice does
-//!   nothing, and ticks that were left out count as time.
+//!   nothing, and ticks that were left out count as time. Whoever leaves some out also misses the hits in them.
 //!
 //! Distances are rounded to micrometres. The states are in `clock`, which calculates in whole numbers and is proved to
 //! keep to the table: see its `specs/Lib.antt`. What this crate adds isn't proved correct: which place a distance is,
-//! what is off, the sector times and `Pace`.
+//! what is off, what a hard hit is, the sector times and `Pace`.
 
 mod details;
 mod pace;
@@ -80,6 +83,9 @@ const SLACK: u64 = 500_000;
 /// The most that the car's place can move in a tick, in units. At 100 m/s the car goes 0.1 m. On the inside of a corner
 /// its place goes faster than it does, but 50 times only next to the corner's centre.
 const REACH: u64 = 5_000_000;
+
+/// How fast the body may close on a wall in m/s without spoiling the lap: 15 km/h.
+pub const HARD_HIT: f64 = 15.0 / 3.6;
 
 /// Goes by the ticks and places of snapshots alone, so a replay gives the same times.
 #[derive(Clone, Debug)]
@@ -111,15 +117,16 @@ impl Timer {
     /// Call it for each tick, in order.
     pub fn after(&mut self, snapshot: &Snapshot) -> LapTimes {
         if let Some(laps) = &mut self.laps {
+            let (is_off, is_hit) = (is_off(snapshot), snapshot.wall_speed >= HARD_HIT);
             let sight = Sight {
                 tick: snapshot.tick,
                 epoch: snapshot.epoch,
                 place: snapshot.place.and_then(|place| place_of(place.distance, laps.length, laps.clock.course())),
-                is_off: is_off(snapshot),
+                is_off: is_off || is_hit,
                 is_faulted: snapshot.fault.is_some(),
             };
             let news = laps.clock.after(&sight);
-            laps.record.after(&laps.clock, news);
+            laps.record.after(&laps.clock, news, is_hit && !is_off);
         }
         self.times()
     }
@@ -141,7 +148,7 @@ impl Timer {
         LapTimes { lap, last, best: clock.best() }
     }
 
-    /// Sector times, and whether the lap will have a time at all.
+    /// Sector times, whether the lap will have a time at all, and what spoiled it.
     pub fn details(&self) -> Details {
         match &self.laps {
             Some(laps) => laps.record.details(),

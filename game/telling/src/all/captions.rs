@@ -346,6 +346,7 @@ mod tests {
             rack_force: 0.0,
             place: None,
             last_blow: None,
+            wall_speed: 0.0,
         }
     }
 
@@ -514,7 +515,7 @@ mod tests {
     }
 
     fn details(laps: u64, last: &[u64], current: &[u64]) -> Details {
-        Details { is_whole: true, current: Splits::of(current), last: Splits::of(last), laps }
+        Details { is_whole: true, current: Splits::of(current), last: Splits::of(last), laps, ..Details::NONE }
     }
 
     #[test]

@@ -239,6 +239,19 @@ So the plan has two parts:
 
 Each is compared with a clean drive up to the end of the next straight, and whatever is quicker there over a whole lap. The limit is right when none of these ways is more than 0.05 s quicker and still valid. That is no proof that no other way exists, and a person may find one.
 
+**What step 2 found.** 165 tries at each of the 14 corners with each of the three cars: 60 too fast on the practised line, 90 gently onto the outer wall at five angles and then leaning on it with full throttle, from 40 m before the corner to its end, and 15 of both together. Each ran to the end of the next corner, so that arriving there too fast costs what it costs. The best drive that touches a wall, and that counts, against the best one of the same tries that touches none:
+
+| Limit across the wall | Quicker with the wall | Which |
+|---|---|---|
+| None | Roadster 0.22 s, touring car 0.38 s, GT3 car never | Slip, with hits of 81 and 76 km/h |
+| 20 km/h | Never | As at 15 km/h |
+| **15 km/h** | Never | The nearest is 0.04 s slower: the GT3 car at Domplatz, with a touch at 3.5 km/h |
+| 6 km/h | Never | |
+
+- **15 km/h stays.** Leaning on a wall never pays, so it needs no rule of its own.
+- **Burgberg, Lange Gasse and Promenade:** whoever aims at the wall there hits it too hard for a lap that counts, and still loses 0.6 s or more. At Lange Gasse the car is off the road before it reaches the wall.
+- **It is no proof.** The tries follow the computer's line, and a person may find another way. The game's log says of each hit where and how hard it was.
+
 ### The tool for tracks
 
 A layout says what it wants in its `Targets`, each number with its reason. What it doesn't say is as today, so the other two files stay the same to the byte.

@@ -48,6 +48,7 @@ fn snapshot(epoch: u64, tick: u64, distance: Option<f64>) -> Snapshot {
         rack_force: 0.0,
         place: distance.map(|distance| TrackPoint { distance, offset: 0.0 }),
         last_blow: None,
+        wall_speed: 0.0,
     }
 }
 

@@ -627,12 +627,17 @@ fn a_snapshot_tells_of_a_blow() {
     let mut observer = Observer::new(&car);
     let mut state = moving(0.0, 0.0, 10.0, 0.0);
     let mut last = observer.begin(&car, &yard, &state);
-    assert!(last.last_blow.is_none());
+    assert!(last.last_blow.is_none() && last.wall_speed == 0.0);
+    let mut fastest = 0.0_f64;
     for _ in 0..200 {
         let feedback = step(&car, &yard, &mut state, &REST).unwrap();
         last = observer.after(&car, &yard, &state, &REST, &feedback);
         assert!(last.last_blow == state.last_blow);
+        // The blow's own tick has its speed, and what comes after it is a tenth of that.
+        assert!(last.last_blow.map_or(0.0, |blow| if blow.tick == last.tick { blow.speed } else { 0.0 }) <= last.wall_speed);
+        fastest = fastest.max(last.wall_speed);
     }
+    assert!(last.last_blow.is_some_and(|blow| blow.speed == fastest));
     // The nose has 0.9 m to go: 90 ms.
     let blow = last.last_blow.unwrap();
     assert!(blow.tick > 85 && blow.tick < 95 && near(blow.speed, 10.0, 0.2) && last.tick == 200);

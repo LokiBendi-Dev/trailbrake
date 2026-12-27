@@ -23,7 +23,23 @@ pub enum Note {
     Sample { sample: Sample, is_break: bool },
     /// It ended with the sample before this note.
     Lap(Lapped),
+    /// The car hit a wall, however lightly.
+    Hit(Hit),
 }
+
+/// What came within a tenth of a second is one hit.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Hit {
+    /// The fastest that the body closed on the wall in m/s.
+    pub speed: f64,
+    /// Along the track in m, where the car was then.
+    pub distance: Option<f64>,
+}
+
+/// In m/s. Below it the car leans on a wall.
+const LEAST_HIT: f64 = 0.5;
+/// In ticks.
+const HIT_LASTS: u64 = 100;
 
 /// A lap that got a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -70,6 +86,8 @@ pub(super) struct Notebook {
     is_automatic: bool,
     /// How many laps had a time by the last tick.
     laps: u64,
+    /// One that isn't over yet, and when it began.
+    hit: Option<(u64, Hit)>,
 }
 
 impl Notebook {
@@ -80,6 +98,7 @@ impl Notebook {
             aids: Aids::NONE,
             is_automatic: false,
             laps: 0,
+            hit: None,
         }
     }
 
@@ -100,6 +119,7 @@ impl Notebook {
         self.aids.has_abs |= aids.has_abs;
         self.aids.has_traction_control |= aids.has_traction_control;
         self.is_automatic |= now.raw.is_automatic;
+        self.feel_walls(now);
         let Some(laps) = now.laps else { return };
         if now.details.laps != self.laps {
             self.laps = now.details.laps;
@@ -116,6 +136,20 @@ impl Notebook {
         }
         if matches!(laps.lap, Lap::Timed { ticks: 0, .. }) {
             self.forget_the_lap();
+        }
+    }
+
+    fn feel_walls(&mut self, now: &Moment<'_>) {
+        if let Some((since, hit)) = self.hit {
+            if now.time >= since + HIT_LASTS {
+                self.fresh.push(Note::Hit(hit));
+                self.hit = None;
+            }
+        }
+        let speed = now.snapshot.wall_speed;
+        if speed > self.hit.map_or(LEAST_HIT, |(_, hit)| hit.speed) {
+            let since = self.hit.map_or(now.time, |(since, _)| since);
+            self.hit = Some((since, Hit { speed, distance: now.snapshot.place.map(|place| place.distance) }));
         }
     }
 
@@ -157,6 +191,8 @@ impl Mailbox {
                     self.notes.push(Note::Sample { sample, is_break: is_break || self.has_gap });
                     self.has_gap = false;
                 }
+                // Many of them mustn't leave a lap without room.
+                Note::Hit(_) if self.notes.len() - self.samples >= ROOM / 2 => {}
                 other => {
                     if self.notes.len() - self.samples < ROOM {
                         self.notes.push(other);

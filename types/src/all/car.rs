@@ -37,6 +37,9 @@ pub struct Snapshot {
     pub place: Option<TrackPoint>,
     /// The last time the car hit something in this epoch.
     pub last_blow: Option<Blow>,
+    /// How fast the body closed on a wall in this very tick in m/s, or 0. Unlike `last_blow` it leaves out other cars. It
+    /// is a little above 0 while the car leans on the wall. Paths don't keep it.
+    pub wall_speed: f64,
 }
 
 /// What ABS and traction control do. An aid that is off, or has nothing to do, lets the pedals go all the way.
