@@ -311,7 +311,7 @@ fn lift(car: &Car, report: &mut Report) {
                 before = now.turning;
             }
         }
-        report.line(&format!("{kmh:6.0}  {before:50.2}  {most:10.2}  {tail:4.1}"));
+        report.line(&format!("{kmh:6.0}  {before:50.3}  {most:10.3}  {tail:4.1}"));
         report.check(!bench.has_fault && most > 1.03 * before, &format!("{kmh:.0} km/h: the nose turns in when the driver lifts"));
         report.check(tail < 10.0, &format!("{kmh:.0} km/h: lifting doesn't bring the tail round"));
     }

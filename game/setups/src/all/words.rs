@@ -13,6 +13,17 @@ pub(super) struct Look {
     pub help: &'static str,
 }
 
+/// What a slider says below its value. With driven front wheels two of them do something else.
+pub(super) fn help_for(value: Value, is_front_driven: bool) -> &'static str {
+    match value {
+        Value::RearBar if is_front_driven => "Stiffer: the car turns in more when you lift. Softer: it stays calmer.",
+        Value::PowerRamp if is_front_driven => {
+            "More: both front wheels push alike, and the car runs wide under power. Less: it turns better on the throttle."
+        }
+        _ => look(value).help,
+    }
+}
+
 pub(super) fn look(value: Value) -> Look {
     let spring = |label, help| Look { label, alone: label, unit: "N/mm", factor: 0.001, help };
     let share = |label, alone, help| Look { label, alone, unit: "%", factor: 100.0, help };
@@ -85,7 +96,20 @@ pub(super) struct Complaint {
     pub remedies: [Remedy; 2],
 }
 
-pub(super) fn complaints() -> [Complaint; 5] {
+pub(super) fn complaints(is_front_driven: bool) -> [Complaint; 5] {
+    let (on_throttle, by_the_tail) = if is_front_driven {
+        let lifting = [
+            remedy(&[(Value::CoastRamp, true)], "more locking off the throttle"),
+            remedy(&[(Value::RearBar, false)], "a softer rear bar"),
+        ];
+        (remedy(&[(Value::RearBar, true)], "a stiffer rear bar"), Complaint { text: "The tail comes round when I lift", remedies: lifting })
+    } else {
+        let pushing = [
+            remedy(&[(Value::RearBar, false)], "a softer rear bar"),
+            remedy(&[(Value::FrontBar, true)], "a stiffer front bar"),
+        ];
+        (remedy(&[(Value::FrontBar, false)], "a softer front bar"), Complaint { text: "The tail comes round on the throttle", remedies: pushing })
+    };
     [
         Complaint {
             text: "It runs wide in the middle of a corner",
@@ -98,7 +122,7 @@ pub(super) fn complaints() -> [Complaint; 5] {
             text: "It runs wide when I get on the throttle",
             remedies: [
                 remedy(&[(Value::PowerRamp, false)], "less locking on the throttle"),
-                remedy(&[(Value::FrontBar, false)], "a softer front bar"),
+                on_throttle,
             ],
         },
         Complaint {
@@ -108,13 +132,7 @@ pub(super) fn complaints() -> [Complaint; 5] {
                 remedy(&[(Value::CoastRamp, true)], "more locking off the throttle"),
             ],
         },
-        Complaint {
-            text: "The tail comes round on the throttle",
-            remedies: [
-                remedy(&[(Value::RearBar, false)], "a softer rear bar"),
-                remedy(&[(Value::FrontBar, true)], "a stiffer front bar"),
-            ],
-        },
+        by_the_tail,
         Complaint {
             text: "It leans and feels lazy",
             remedies: [
@@ -145,8 +163,9 @@ pub(super) fn ways_out(stop: Stop) -> &'static [(Value, bool, &'static str)] {
     }
 }
 
-pub(super) fn stopped(stop: Stop) -> &'static str {
+pub(super) fn stopped(stop: Stop, is_front_driven: bool) -> &'static str {
     match stop {
+        Stop::Throttle if is_front_driven => "Any further, and the tail comes round when you lift.",
         Stop::Range => "This is as far as it goes.",
         Stop::Throttle => "Any further, and the tail comes round when you get on the throttle.",
         Stop::Brakes => "Any further, and the tail comes round when you brake into a corner.",
