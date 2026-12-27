@@ -5,6 +5,7 @@ use super::Piece;
 use super::build::{Builder, chance};
 use super::country;
 use super::furniture::axes;
+use super::plots::Plot;
 use super::scene::{Landmark, Scene};
 use super::sea;
 use super::trees;
@@ -123,16 +124,52 @@ impl Site {
     }
 }
 
+impl Landmark {
+    /// A ship is at sea, and everything else on land.
+    fn has_place(&self, track: &Parts, scene: &Scene) -> bool {
+        let is_at_sea = sea::inland(&scene.shores, self.x, self.y) < 0.0;
+        match self.sort {
+            Sort::Sailer | Sort::Freighter | Sort::Boat => is_at_sea,
+            _ => !is_at_sea && trees::has_room_for_house(track, self.x, self.y, 1.5),
+        }
+    }
+
+    /// Ahead and to the left.
+    fn axes(&self) -> (Vec3, Vec3) {
+        let (sine, cosine) = elementary::sin_cos(self.turn * std::f64::consts::PI / 180.0);
+        (vec3(cosine, sine, 0.0), vec3(-sine, cosine, 0.0))
+    }
+}
+
+/// Where those on land stand.
+pub(super) fn plots(track: &Parts, scene: &Scene) -> Vec<Plot> {
+    let mut plots = Vec::new();
+    for landmark in &scene.landmarks {
+        // Half of the length and of the width, at the ground.
+        let (long, wide) = match landmark.sort {
+            Sort::Lighthouse => (5.2, 5.2),
+            Sort::Crane => (4.0, 3.7),
+            Sort::Tower => (3.8, 3.8),
+            Sort::Containers => (6.1, 3.8),
+            Sort::Sailer | Sort::Freighter | Sort::Boat => continue,
+        };
+        if landmark.has_place(track, scene) {
+            let (ahead, left) = landmark.axes();
+            plots.push(Plot { middle: vec3(landmark.x, landmark.y, 0.0), sides: [ahead * (long * landmark.size), left * (wide * landmark.size)] });
+        }
+    }
+    plots
+}
+
 pub(super) fn landmarks(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
     for (number, landmark) in scene.landmarks.iter().enumerate() {
-        let &Landmark { x, y, turn, size, sort } = landmark;
-        let is_at_sea = sea::inland(&scene.shores, x, y) < 0.0;
-        if !is_at_sea && !trees::has_room_for_house(track, x, y, 1.5) {
+        let &Landmark { x, y, size, sort, .. } = landmark;
+        if !landmark.has_place(track, scene) {
             continue;
         }
-        let foot = if is_at_sea { vec3(x, y, 0.0) } else { country::ground(track, x, y) };
-        let (sine, cosine) = elementary::sin_cos(turn * std::f64::consts::PI / 180.0);
-        let site = Site { foot, ahead: vec3(cosine, sine, 0.0), left: vec3(-sine, cosine, 0.0), size };
+        let foot = if matches!(sort, Sort::Sailer | Sort::Freighter | Sort::Boat) { vec3(x, y, 0.0) } else { country::ground(track, x, y) };
+        let (ahead, left) = landmark.axes();
+        let site = Site { foot, ahead, left, size };
         let mut builder = Builder::new();
         let dice = |use_of: u64| chance(number as i64, use_of as i64, 700);
         match sort {

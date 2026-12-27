@@ -31,6 +31,9 @@ GAME = TOP / "bazel-bin/game/game"
 # on average, of 255. A limit for the whole picture would let a small lamp go dark.
 SIDE = 16
 MOST = 2.0
+# The game draws the third track from 14 places, to look at. These five have all that it is made of, and each picture that is
+# kept takes room in the repository.
+STREETS = {f"moewenkai_{name}" for name in ("domplatz", "harbour", "leuchtturm", "speicher", "zollhaus")}
 
 
 class Picture:
@@ -118,15 +121,17 @@ def difference(before, now):
 
 def draw(game=GAME, shaders=TOP / "bazel-bin/backend/shaders", checks=("--validation",)):
     with tempfile.TemporaryDirectory() as folder:
-        # Every car that has a model, and then the second track. The game puts the name of all but the roadster and the
+        # Every car that has a model, and then the other tracks. The game puts the name of all but the roadster and the
         # first track before those of their pictures.
         cars = [("--car", model.with_suffix(".car")) for model in sorted((TOP / "content/cars").glob("*.model"))]
-        for what in [*cars, ("--track", TOP / "content/tracks/rabenkamm.track")]:
+        tracks = [("--track", TOP / f"content/tracks/{name}.track") for name in ("rabenkamm", "moewenkai")]
+        for what in [*cars, *tracks]:
             command = [game, "--looks", folder, *what, *checks, "--content", TOP / "content", "--shaders", shaders]
             done = subprocess.run(command, capture_output=True, text=True, timeout=120)
             if done.returncode != 0 or "validation errors: 0\n" not in done.stdout or "vulkan error" in done.stderr:
                 sys.exit(f"FAILED looks: the game ended with {done.returncode}\n{done.stdout}{done.stderr}")
-        return {file.stem: Picture.of_ppm(file.read_bytes()) for file in sorted(Path(folder).glob("*.ppm"))}
+        files = [file for file in sorted(Path(folder).glob("*.ppm")) if not file.stem.startswith("moewenkai_") or file.stem in STREETS]
+        return {file.stem: Picture.of_ppm(file.read_bytes()) for file in files}
 
 
 def accept(pictures):

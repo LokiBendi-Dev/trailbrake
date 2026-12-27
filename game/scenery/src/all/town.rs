@@ -3,6 +3,7 @@
 use super::Piece;
 use super::build::{Builder, chance};
 use super::country;
+use super::plots::{self, Plot};
 use super::scene::{Houses, Scene};
 use super::sea;
 use super::trees;
@@ -96,23 +97,61 @@ const TOGETHER: usize = 5;
 const WALL_GAP: f64 = 3.0;
 const SEA_GAP: f64 = 4.0;
 
+/// Neighbours in a bend may go so far into each other, in m, where nobody sees it.
+const TOUCH: f64 = 0.4;
+
+/// A house with its place, before it is built.
+pub(super) struct Lot {
+    /// Of its row, from 0.
+    pub row: usize,
+    /// In its row, for its dice.
+    index: i64,
+    house: House,
+    floors: usize,
+    is_gabled: bool,
+    pub plot: Plot,
+}
+
+fn dice(index: i64, row: usize, use_of: u64) -> f64 {
+    chance(index, row as i64, 500 + use_of)
+}
+
 pub(super) fn houses(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
+    let lots = lots(track, scene);
     for (number, row) in scene.houses.iter().enumerate() {
-        street(track, scene, row, number as i64, pieces);
+        let mine: Vec<&Lot> = lots.iter().filter(|lot| lot.row == number).collect();
+        for some in mine.chunks(TOGETHER) {
+            // The walls throw shadows. What lies on them doesn't have to.
+            let (mut walls, mut details) = (Builder::new(), Builder::new());
+            for lot in some {
+                build(&lot.house, row.style, lot.floors, lot.is_gabled, &|use_of: u64| dice(lot.index, number, use_of), &mut walls, &mut details);
+            }
+            walls.finish(pieces);
+            details.finish_flat(pieces);
+        }
     }
 }
 
-fn street(track: &Parts, scene: &Scene, row: &Houses, number: i64, pieces: &mut Vec<Piece>) {
+/// All houses that have room. Of two that would cut into each other, the one that comes first in the file stays, and the
+/// other one gets less deep or is left out.
+pub(super) fn lots(track: &Parts, scene: &Scene) -> Vec<Lot> {
+    let before = plots::landmarks(track, scene);
+    let mut lots = Vec::new();
+    for (number, row) in scene.houses.iter().enumerate() {
+        street(track, scene, row, number, &before, &mut lots);
+    }
+    lots
+}
+
+fn street(track: &Parts, scene: &Scene, row: &Houses, number: usize, before: &[Plot], lots: &mut Vec<Lot>) {
     let line = &track.lay.line;
     let sign = SIGNS[row.side];
     let (narrow, wide) = row.style.widths();
-    // The walls throw shadows. What lies on them doesn't have to.
-    let (mut walls, mut details) = (Builder::new(), Builder::new());
-    let (mut past, mut count) = (0.0, 0);
+    let mut past = 0.0;
     let mut index = 0;
     while past < row.range.reach {
         index += 1;
-        let dice = |use_of: u64| chance(index, number, 500 + use_of);
+        let dice = |use_of: u64| dice(index, number, use_of);
         let width = blend(narrow, wide, dice(0));
         let start = line.wrapped(row.range.from + past);
         // In a bend, the houses' side is shorter or longer than the road.
@@ -145,7 +184,10 @@ fn street(track: &Parts, scene: &Scene, row: &Houses, number: i64, pieces: &mut 
         let out = across.cross(UP);
         let half = 0.5 * way.length();
         let foot = (a + b) * 0.5;
-        let depth = row.depth * (0.9 + 0.2 * dice(1));
+        let plot = |depth: f64| Plot { middle: foot - out * (0.5 * depth), sides: [across * half, out * (0.5 * depth)] };
+        let is_free = |plot: &Plot| before.iter().chain(lots.iter().map(|lot: &Lot| &lot.plot)).all(|other| plot.overlap(other) < TOUCH);
+        let whole = row.depth * (0.9 + 0.2 * dice(1));
+        let Some(depth) = [1.0, 0.75, 0.55].into_iter().map(|share| share * whole).find(|&depth| is_free(&plot(depth))) else { continue };
         let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
         let mut has_room = half > 2.5;
         for back in [0.0, 0.5, 1.0] {
@@ -180,15 +222,8 @@ fn street(track: &Parts, scene: &Scene, row: &Houses, number: i64, pieces: &mut 
             roof: steep * if is_gabled { half } else { (0.5 * depth).min(4.5) },
             down: high - low + 0.5,
         };
-        build(&house, row.style, floors as usize, is_gabled, &dice, &mut walls, &mut details);
-        count += 1;
-        if count % TOGETHER == 0 {
-            std::mem::replace(&mut walls, Builder::new()).finish(pieces);
-            std::mem::replace(&mut details, Builder::new()).finish_flat(pieces);
-        }
+        lots.push(Lot { row: number, index, house, floors: floors as usize, is_gabled, plot: plot(depth) });
     }
-    walls.finish(pieces);
-    details.finish_flat(pieces);
 }
 
 fn pick(colours: &[[f64; 3]], dice: f64) -> [f64; 3] {
@@ -269,7 +304,7 @@ fn build(house: &House, style: Style, floors: usize, is_gabled: bool, dice: &imp
         let up = if is_gabled { ridge - house.roof * across.abs() / half } else { ridge - house.roof * (2.0 * back / depth - 1.0).abs() };
         walls.block(at(across, up - 0.5, back), house.right * 0.35, house.out * 0.3, 2.0, Finish::new(Material::Concrete, BRICKS[1]));
     }
-    front(house, style, floors, is_gabled, dice, details);
+    front(house, style, floors, [is_gabled, is_stepped], dice, details);
     // Where a row ends or has a gap, one sees the sides.
     for floor in 0..if style == Style::Hall { 0 } else { floors } {
         let up = 1.4 + floor as f64 * style.storey();
@@ -291,6 +326,9 @@ fn build(house: &House, style: Style, floors: usize, is_gabled: bool, dice: &imp
     }
 }
 
+/// A stepped gable stands so far before the wall below it, in m, and what lies on it too.
+const STEPPED: f64 = 0.05;
+
 /// A gable that goes up in steps in front of the roof.
 fn steps(house: &House, coat: Finish, walls: &mut Builder) {
     const THICK: f64 = 0.42;
@@ -301,8 +339,7 @@ fn steps(house: &House, coat: Finish, walls: &mut Builder) {
         let half = house.half * (1.0 - share);
         let at = |across: f64, up: f64, back: f64| house.at(across, up, back);
         let foot = if i == 0 { low - 0.02 } else { low + 0.55 };
-        // It stands a little before the wall below it.
-        let (near, far) = (-0.05, THICK);
+        let (near, far) = (-STEPPED, THICK);
         walls.face(&[at(-half, foot, near), at(half, foot, near), at(half, high, near), at(-half, high, near)], coat);
         walls.face(&[at(half, foot, far), at(-half, foot, far), at(-half, high, far), at(half, high, far)], coat);
         for side in [-1.0, 1.0] {
@@ -344,7 +381,7 @@ fn window(place: &impl Fn(f64, f64, f64) -> Vec3, half: f64, high: f64, details:
 }
 
 /// What lies on the side to the street.
-fn front(house: &House, style: Style, floors: usize, is_gabled: bool, dice: &impl Fn(u64) -> f64, details: &mut Builder) {
+fn front(house: &House, style: Style, floors: usize, [is_gabled, is_stepped]: [bool; 2], dice: &impl Fn(u64) -> f64, details: &mut Builder) {
     let half = house.half;
     let on = |across: f64, up: f64, out: f64| house.at(across, up, -out);
     let mut sheet = |left: f64, low: f64, right: f64, top: f64, out: f64, finish: Finish| {
@@ -394,6 +431,8 @@ fn front(house: &House, style: Style, floors: usize, is_gabled: bool, dice: &imp
     // In a gable there is room for one floor more, and a small window under its top.
     let attic = if is_gabled { (house.roof / storey) as usize } else { 0 };
     for floor in 0..floors + attic {
+        let before = if is_stepped && floor >= floors { STEPPED } else { 0.0 };
+        let on = |across: f64, up: f64, out: f64| on(across, up, out + before);
         let sill = 0.5 + floor as f64 * storey + 0.85;
         let room = if floor < floors { half } else { half * (1.0 - (sill + 1.4 - house.high) / house.roof) - 0.15 };
         for i in 0..count {

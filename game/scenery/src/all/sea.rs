@@ -83,7 +83,7 @@ pub(super) fn sea(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
     water.finish_flat(pieces);
     // A little below the scenery's own land, whose corners are further away than this.
     let mut far_land = Builder::new();
-    let level = land.at(land.x, land.y).height - 3.0;
+    let level = (land.at(land.x, land.y).height - 3.0).max(0.3);
     disc(&mut far_land, middle + UP * level, &[0.8 * HORIZON, 9000.0, FAR], FAR_LAND);
     far_land.cut(shores);
     for (radius, height, finish) in WOODS {

@@ -304,11 +304,12 @@ It goes into `content/tracks/moewenkai.scene`, so laps, lines and recordings sta
 
 **What step 4 built,** in all four parts:
 
+- **Nothing cuts into anything else.** Landmarks have their places first, then the houses in the order of the file. A house without room gets less deep or is left out, and trees keep 3 m away.
 - **No images were needed.** Houses, ships and the lighthouse are shapes with colours, windows included. Only the materials that the game already has give them their surface.
 - **Two new materials,** `Water` and `Paving`. The water is a disc to the horizon with waves that the card works out. Everything beyond a shore is cut off the land.
 - **The cathedral stands on the outside of Domplatz,** straight ahead of who comes from Rosentor. On the square inside the bend one only saw it by looking sideways.
 - **Speed on the RTX 3080:** the slowest view, with two cars close by, takes 1.8 ms, as on the Falkenbruchring, and 2.3 are allowed. Over a lap it is 0.7 to 0.8 ms. It hasn't been measured on an RTX 2070. Loading the whole track took 0.54 s.
-- **Not yet:** the cameras for replays know neither houses nor how high a wall is. That belongs to step 5, with the places in `tools/looks`.
+- **Not yet:** the cameras for replays know neither houses nor how high a wall is. That belongs to step 5. `tools/looks` already draws five places of the town.
 
 ## 5. Steps
 

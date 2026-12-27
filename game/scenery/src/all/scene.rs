@@ -206,7 +206,7 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
         paved,
         houses: town(&few(houses)?, length)?,
         landmarks: sights(&few(landmarks)?)?,
-        lamps: stretches(&few(lamps)?, length, "from one lamp to the next in m", 8.0, 200.0)?,
+        lamps: lights(&few(lamps)?, length)?,
     })
 }
 
@@ -222,6 +222,7 @@ const MOST_VINES: f64 = 300_000.0;
 const MOST_SHORES: usize = 4;
 const MOST_PAVED: f64 = 100.0;
 const MOST_HOUSES: f64 = 6.0;
+const MOST_LAMPS: f64 = 1000.0;
 
 fn few<const N: usize>(rows: Vec<Row<N>>) -> Result<Vec<Row<N>>, TextError> {
     match rows.get(MOST_ROWS) {
@@ -381,6 +382,18 @@ fn stretches(rows: &[Row<4>], length: f64, what: &str, low: f64, high: f64) -> R
         let range = range(row.line, from, to, side, length)?;
         within(row.line, what, value, low, high)?;
         all.push(Along { range, side: side_of(side), value });
+    }
+    Ok(all)
+}
+
+fn lights(rows: &[Row<4>], length: f64) -> Result<Vec<Along>, TextError> {
+    let all = stretches(rows, length, "from one lamp to the next in m", 8.0, 200.0)?;
+    let mut count = 0.0;
+    for (row, along) in rows.iter().zip(&all) {
+        count += along.range.reach / along.value + 1.0;
+        if count > MOST_LAMPS {
+            return wrong(row.line, format!("a track has {MOST_LAMPS} lamps at most"));
+        }
     }
     Ok(all)
 }

@@ -4,6 +4,7 @@
 use super::Piece;
 use super::build::{Builder, Coat, chance, noise};
 use super::furniture::axes;
+use super::plots::Plot;
 use super::scene::{Bank, Scene, Vines};
 use super::trees::{self, OAK, Tree};
 use math::{UP, Vec3, smooth_step, vec3};
@@ -396,6 +397,12 @@ fn sites(track: &Parts, scene: &Scene) -> Vec<Site> {
         }
     }
     sites
+}
+
+/// Where they stand, tower and nave together.
+pub(super) fn chapel_plots(track: &Parts, scene: &Scene) -> Vec<Plot> {
+    let plot = |site: &Site| Plot { middle: site.at(-3.85, 0.0, 0.0), sides: [site.front * (7.7 * site.size), site.left * (3.8 * site.size)] };
+    sites(track, scene).iter().map(plot).collect()
 }
 
 /// Old oaks beside it.

@@ -13,6 +13,7 @@ mod ground;
 mod harbour;
 mod images;
 mod names;
+mod plots;
 mod posts;
 mod ribbed;
 mod scene;

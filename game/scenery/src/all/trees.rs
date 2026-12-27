@@ -1,6 +1,7 @@
 //! Where trees stand, and simple shapes for them, each of at most 26 triangles.
 
 use track::parts::{SIGNS, side_of};
+use super::plots::{self, Plot};
 use super::{Piece, country, scene::Scene};
 use track::parts::Parts;
 use super::build::{Builder, chance, noise};
@@ -17,6 +18,8 @@ const SQUARE: f64 = 75.0;
 pub(super) const WALL_GAP: f64 = 4.0;
 /// And to a bush or a fern, of which the largest is 2.8 m wide to each side.
 const LOW_GAP: f64 = 3.0;
+/// The same between a tree and a house, so that hardly any of its crown is in the house.
+const HOUSE_GAP: f64 = 3.0;
 
 const BARK: Finish = Finish::new(Material::Plain, [0.085, 0.050, 0.028]);
 const NEEDLES: Finish = Finish::new(Material::Leaves, [0.018, 0.068, 0.028]);
@@ -49,7 +52,7 @@ pub struct Tree {
 
 /// Where a tree may stand: its foot, the row of the forest, from 0 at the track, and dice of its own, which give a number
 /// from 0 to 1 for each use.
-fn places(track: &Parts, scene: &Scene, mut each: impl FnMut(Vec3, i64, &dyn Fn(u64) -> f64)) {
+fn places(track: &Parts, scene: &Scene, plots: &[Plot], mut each: impl FnMut(Vec3, i64, &dyn Fn(u64) -> f64)) {
     let line = &track.lay.line;
     let mut wanted = 0.0;
     for forest in track.forests.iter().chain(&scene.forests) {
@@ -72,7 +75,7 @@ fn places(track: &Parts, scene: &Scene, mut each: impl FnMut(Vec3, i64, &dyn Fn(
                 let out = (j as f64 + chance(i, j, use_of + 1)) / across * forest.depth;
                 let at = line.frame_at(forest.range.from + past);
                 let (x, y) = at.point(SIGNS[forest.side] * (forest.offset + out) * at.level);
-                if has_room(track, x, y, WALL_GAP) {
+                if has_room(track, x, y, WALL_GAP) && plots::is_free(plots, x, y, HOUSE_GAP) {
                     let dice = |use_of: u64| chance(i, j, 200 + 64 * number as u64 + use_of);
                     each(vec3(x, y, land_height(track, scene, x, y)), j, &dice);
                 }
@@ -83,7 +86,8 @@ fn places(track: &Parts, scene: &Scene, mut each: impl FnMut(Vec3, i64, &dyn Fn(
 
 pub(super) fn grown(track: &Parts, scene: &Scene) -> Vec<Tree> {
     let mut trees = Vec::new();
-    places(track, scene, |foot, row, dice| {
+    let plots = plots::all(track, scene);
+    places(track, scene, &plots, |foot, row, dice| {
         // Each stretch of the forest has more of one sort.
         let grove = noise(foot.x, foot.y, 70.0, 31) + 0.35 * (dice(2) - 0.5);
         let sort = if grove < 0.42 {
@@ -113,7 +117,7 @@ pub(super) fn grown(track: &Parts, scene: &Scene) -> Vec<Tree> {
             let (sine, cosine) = elementary::sin_cos(dice(use_of + 1) * TAU);
             let far = 1.2 + 3.0 * dice(use_of + 2);
             let (x, y) = (foot.x + far * cosine, foot.y + far * sine);
-            if !has_room(track, x, y, LOW_GAP) {
+            if !has_room(track, x, y, LOW_GAP) || !plots::is_free(&plots, x, y, LOW_GAP) {
                 continue;
             }
             let kind = if dice(use_of + 3) < 0.45 { FERN } else { BUSHES + if dice(use_of + 4) < 0.5 { 0 } else { 1 } };
@@ -141,7 +145,7 @@ pub(super) fn plain(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
     for _ in 0..columns * rows {
         squares.push(Builder::new());
     }
-    places(track, scene, |foot, _, dice| {
+    places(track, scene, &plots::all(track, scene), |foot, _, dice| {
         let column = (foot.x - land.x) / SQUARE;
         let row = (foot.y - land.y) / SQUARE;
         if column >= 0.0 && row >= 0.0 && column < columns as f64 && row < rows as f64 {

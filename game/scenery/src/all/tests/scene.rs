@@ -1,6 +1,7 @@
 use super::*;
 use crate::all::scene::Barrier;
-use tb_types::Material;
+use math::ZERO;
+use tb_types::{Finish, Material};
 
 const LENGTH: f64 = 900.0;
 
@@ -154,6 +155,8 @@ fn land_that_cannot_be_is_told_with_its_line() {
     let houses = "[houses]\ncolumns = from, to, side, offset, depth, floors, style";
     assert!(lines(houses, "0, 900, 1, 5, 11, 3, 1\n", 6).is_ok() && lines(houses, "0, 900, 1, 5, 11, 3, 1\n", 7).unwrap_err().line == 9);
     assert!(lines("[shores]\ncolumns = x, y, out", "0, 0, 0\n", 5).unwrap_err().line == 7);
+    let lamps = "[lamps]\ncolumns = from, to, side, step";
+    assert!(lines(lamps, "0, 900, 1, 8\n", 8).is_ok() && lines(lamps, "0, 900, 1, 8\n", 9).unwrap_err().line == 11);
     // Too many would take forever.
     let vines = "[vines]\ncolumns = from, to, side, offset, depth, turn\n";
     assert!(read_scene(&format!("{vines}0, 501, 1, 20, 40, 10\n"), LENGTH).unwrap_err().line == 3);
@@ -165,7 +168,7 @@ fn land_that_cannot_be_is_told_with_its_line() {
     assert!(read_scene(&format!("{banks}{}", "0, 50, 1, 8, 30\n".repeat(4)), LENGTH).is_err());
 }
 
-/// No ground is left beyond a shore, and none is missing before it. The water is under both.
+/// No ground is left beyond a shore, and it goes up to there.
 #[test]
 fn the_land_ends_at_the_shores() {
     let track = oval();
@@ -184,6 +187,33 @@ fn the_land_ends_at_the_shores() {
         }
     }
     assert!(least > -0.01 && most == 1.0);
+}
+
+/// What a shore leaves of a square, by its area: a triangle that it crosses gives one corner or two.
+#[test]
+fn a_shore_cuts_through_triangles() {
+    let shore = |x: f64, y: f64, turn: f64| {
+        let scene = read_scene(&format!("[shores]\ncolumns = x, y, out\n{x}, {y}, {turn}\n"), LENGTH).unwrap();
+        scene.shores
+    };
+    for (x, y, turn, area) in [(3.0, 0.0, 0.0, 30.0), (3.0, 0.0, 180.0, 70.0), (0.0, 8.0, 90.0, 80.0), (5.0, 5.0, 45.0, 50.0), (-1.0, 0.0, 0.0, 0.0)] {
+        let mut builder = Builder::new();
+        builder.face(&[ZERO, vec3(10.0, 0.0, 0.0), vec3(10.0, 10.0, 0.0), vec3(0.0, 10.0, 0.0)], Finish::new(Material::Grass, [0.5; 3]));
+        builder.cut(&shore(x, y, turn));
+        let mut pieces = Vec::new();
+        builder.finish(&mut pieces);
+        let mut left = 0.0;
+        for piece in &pieces {
+            for corners in piece.shape.indices.chunks(3) {
+                let at = |i: usize| {
+                    let [x, y, z] = piece.shape.vertices[corners[i] as usize].position;
+                    vec3(x as f64, y as f64, z as f64)
+                };
+                left += 0.5 * (at(1) - at(0)).cross(at(2) - at(0)).z;
+            }
+        }
+        assert!((left - area).abs() < 1e-3);
+    }
 }
 
 /// Houses stand behind the walls of whichever road is near, on land, and with some room.
@@ -206,7 +236,10 @@ fn houses_stand_clear_of_roads_and_the_sea() {
             count += 1;
         }
     }
-    assert!(count > 200_000);
+    // Each row has some, and no more are left out than when the town was drawn and looked at.
+    let lots = town::lots(&track.parts(), &scene);
+    assert!((0..scene.houses.len()).all(|row| lots.iter().any(|lot| lot.row == row)));
+    assert!(lots.len() > 1140 && count > 600_000);
     // Without room for it, a landmark or the cathedral would be left out, and nobody told.
     for landmark in std::mem::take(&mut scene.landmarks) {
         scene.landmarks = vec![landmark];
