@@ -6,6 +6,7 @@ Each release has a section here, the newest first, written for the people who te
 
 - **A GT3 car.** Choose it at the top of the start screen. It has slicks, a V8 and a wing that presses it down harder the faster it goes. Laps, the ghost and setups are kept for each car. The computer's drivers race you in the same car, whichever you choose. A server can have it too: with `car = gt3` in `server.txt`, everybody drives it, and your game changes to it by itself when you join. It has a body, a cockpit and a sound of its own.
 - **Your best times begin again,** since the car drives a little differently: ABS and traction control now follow it better when it brakes hard. Your old laps stay in the list, and the best of them is your ghost until there is a new one.
+- **ABS no longer lets go of the brakes** when you come off the pedal for a moment and press it again. For a second or more, the car then hardly braked, and from high speed it needed up to 15 m more. The computer's drivers had the same trouble.
 - Drives and races recorded with an older version can't be played any more. Everybody needs the new version, servers too.
 
 ## A mirror, a radar, and the computer fills the grid on a server

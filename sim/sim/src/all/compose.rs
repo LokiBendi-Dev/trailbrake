@@ -91,6 +91,7 @@ pub(super) fn build_of(car: &super::Car) -> Build {
         steering_lock: car.chassis.steering_lock,
         wheel_inertia: drive.wheel_inertia,
         mass,
+        dive: dive(car, mass),
         drag: car.chassis.drag,
         is_front_driven: drive.is_front_driven,
         turning_grip: super::info::turning_grip(car),
@@ -99,6 +100,21 @@ pub(super) fn build_of(car: &super::Car) -> Build {
             0.5 * drive.brake_torque * (1.0 - drive.brake_bias),
         ],
     }
+}
+
+/// How far the nose goes down when the car brakes, in rad for each m/s^2. The weight that moves forward presses on springs
+/// and tyres, and the links take a part of it off the springs.
+fn dive(car: &super::Car, mass: f64) -> f64 {
+    let (front, rear) = (&car.chassis.front, &car.chassis.rear);
+    let wheelbase = front.position - rear.position;
+    let moved = math::divide_or(mass * car.chassis.mass_height, wheelbase, 0.0);
+    // Of one axle in m. `share` is of the brakes.
+    let gives = |axle: &AxleParams, share: f64| {
+        let on_springs = moved - mass * share * axle.brake_slope;
+        math::divide_or(0.5 * on_springs, axle.spring, 0.0) + math::divide_or(0.5 * moved, axle.tyre_stiffness, 0.0)
+    };
+    let bias = car.powertrain.brake_bias;
+    math::divide_or(gives(front, bias) + gives(rear, 1.0 - bias), wheelbase, 0.0)
 }
 
 pub(super) fn sensors(state: &State, input: &ControlInput) -> Sensors {

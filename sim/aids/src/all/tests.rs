@@ -16,6 +16,8 @@ const BUILD: Build = Build {
     is_front_driven: false,
     brake_torque: [1600.0, 700.0],
     mass: 1000.0,
+    // The accelerometer shows 2% too much.
+    dive: 0.02 / tb_types::GRAVITY,
     drag: 0.4,
     turning_grip: (9.4, 0.0002),
 };
@@ -325,6 +327,45 @@ fn it_learns_the_slope_from_rolling_wheels() {
     let state = climb(1.0, 4000);
     assert!(near(state.slope, 0.98, 0.01) && near(state.forward, 20.0, 0.01));
     assert!(near(climb(12.0, 4000).slope, 2.5, 1e-9) && near(climb(-12.0, 4000).slope, -2.5, 1e-9));
+}
+
+/// While a car brakes, the control unit's speed gets some way off. A foot that comes off the pedal for a moment shows by how
+/// much, and that is no slope: with one of 14 degrees that isn't there, ABS let go of the brakes for a second and more.
+#[test]
+fn a_short_lift_is_no_slope() {
+    let mut state = initial();
+    run(&mut state, Aids::NONE, &rolling(60.0), 1000);
+    let mut speed = 60.0;
+    for i in 0..1950 {
+        let is_lifted = i >= 1800;
+        let slowing = if is_lifted { 0.5 } else { 10.0 };
+        speed -= slowing * DT;
+        // It shows 2% too much, as this car dives.
+        state.push_forward = -1.02 * slowing;
+        // The wheels of a braked car slip, which pulls the speed down.
+        let sensors = if is_lifted { rolling(speed) } else { Sensors { brake: 0.7, ..rolling(0.96 * speed) } };
+        if i == 1800 {
+            assert!(state.forward < speed - 0.9);
+        }
+        run(&mut state, Aids::NONE, &sensors, 1);
+    }
+    assert!(near(state.forward, speed, 0.2) && state.slope.abs() < 0.05, "{} {}", state.forward - speed, state.slope);
+}
+
+/// Each car dives by its own springs. A stiff one shows less of gravity.
+#[test]
+fn it_knows_how_far_the_car_dives() {
+    for dive in [0.0, 0.001, 0.004] {
+        let build = Build { dive, ..BUILD };
+        let mut state = initial();
+        step(&PARAMS, &build, &mut state, Aids::NONE, &rolling(60.0), DT);
+        // It slows down with 20 m/s^2, and all wheels are locked, so that they say nothing.
+        state.push_forward = -20.0 * (1.0 + dive * tb_types::GRAVITY);
+        for _ in 0..1000 {
+            step(&PARAMS, &build, &mut state, Aids::NONE, &Sensors { wheel_spin: [0.0; 4], brake: 1.0, ..rolling(0.0) }, DT);
+        }
+        assert!(near(state.forward, 40.0, 0.2), "{dive} {}", state.forward);
+    }
 }
 
 /// Once ABS has let go of a wheel, that shows how far the speed has gone wrong, and the slope that did it.

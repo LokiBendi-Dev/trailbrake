@@ -21,6 +21,7 @@ pub fn abs(car: &Car, report: &mut Report) {
     turning(car, report);
     changes(car, report);
     slopes(car, report);
+    lifts(car, report);
 }
 
 fn full(_: &Trip<Patch>) -> ControlInput {
@@ -286,6 +287,30 @@ fn slowing_after(trip: &mut Trip<Patch>, pause: f64) -> f64 {
     let speed = trip.speed();
     trip.go_on(trip.seconds + 0.3, full);
     (speed - trip.speed()) / 0.3
+}
+
+/// A driver who lets go of the brake for a moment and presses it again, as many do. The control unit has gone by its
+/// accelerometer for a while by then, and mustn't take what it is off by for a slope.
+fn lifts(car: &Car, report: &mut Report) {
+    report.title("abs: letting go for a moment after 1.8 s on the brake");
+    let (mut longer, mut lost) = (0.0_f64, 0.0_f64);
+    for (kmh, gear) in [(150.0, 4), (230.0, 6)] {
+        for pedal in [0.7, 1.0] {
+            for pause in [0.02, 0.1, 0.3] {
+                let mut trip = Trip::new(car, Patch::of(DRY), rolling(car, kmh * KMH, gear), ABS);
+                trip.go_on(1.8, |_| pedals(0.0, 0.0, pedal));
+                trip.go_on(1.8 + pause, |_| pedals(0.0, 0.0, 0.0));
+                let mut fresh = Trip::new(car, Patch::of(DRY), rolling(car, trip.speed(), gear), ABS);
+                trip.look_anew();
+                trip.brake_to(NEARLY, full);
+                fresh.brake_to(NEARLY, full);
+                longer = longer.max(trip.distance - fresh.distance);
+                lost = lost.max(trip.lost);
+            }
+        }
+    }
+    report.at_most("the stop after it, longer than a fresh one", longer, 1.0, "m");
+    report.at_most("  greatest error of the control unit's speed", lost, 0.8, "m/s");
 }
 
 fn slopes(car: &Car, report: &mut Report) {

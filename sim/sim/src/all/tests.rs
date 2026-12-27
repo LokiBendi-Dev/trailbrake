@@ -580,6 +580,29 @@ fn a_cap_works_in_the_tick_that_sets_it() {
     panic!("ABS never did anything");
 }
 
+/// What the control unit believes of the dive is what the car does. One is soft with links that hold it up, and one is stiff.
+#[test]
+fn a_car_dives_as_its_control_unit_believes() {
+    for (springs, slopes) in [((25_000.0, 30_000.0), (0.05, 0.15)), ((110_000.0, 130_000.0), (0.1, 0.0))] {
+        let mut car = car();
+        (car.chassis.front.spring, car.chassis.rear.spring) = springs;
+        (car.chassis.front.brake_slope, car.chassis.rear.brake_slope) = slopes;
+        let nose_down = |state: &State| -state.chassis.orientation.rotate(FORWARD).z;
+        let mut state = rolling_at(40.0);
+        (state.powertrain.gear, state.powertrain.next_gear) = (0, 0);
+        drive(&car, &FLAT, &mut state, &REST, 1500);
+        let (level, speed) = (nose_down(&state), state.chassis.velocity.x);
+        drive(&car, &FLAT, &mut state, &ControlInput { brake: 0.3, ..REST }, 1500);
+        let dives = nose_down(&state) - level;
+        let braked = state.chassis.velocity.x;
+        drive(&car, &FLAT, &mut state, &ControlInput { brake: 0.3, ..REST }, 100);
+        let slowing = (braked - state.chassis.velocity.x) / 0.1;
+        assert!(slowing > 2.0 && braked < speed - 3.0, "{slowing}");
+        let believed = super::compose::build_of(&car).dive * slowing;
+        assert!(near(believed, dives, 0.1 * dives), "{believed} instead of {dives}");
+    }
+}
+
 /// Of a car whose axles have nothing in common, since many a car has the same wheels at both.
 #[test]
 fn the_control_unit_knows_its_car() {

@@ -56,6 +56,8 @@ pub struct Build {
     pub brake_torque: [f64; 2],
     /// Of the whole car.
     pub mass: f64,
+    /// How far the nose goes down when the car brakes, in rad for each m/s^2.
+    pub dive: f64,
     /// The air's force in N by the square of the speed.
     pub drag: f64,
     /// The most lateral acceleration in m/s^2 of a steady turn on dry asphalt: at rest, and what the square of the speed
