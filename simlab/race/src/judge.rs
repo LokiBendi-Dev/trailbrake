@@ -380,7 +380,7 @@ fn wide(ring: &Ring, seed: u64) -> Result<Findings, String> {
         contest.step(&[order]);
         watcher.see(&contest);
         // The nearest of its stretches to a gain.
-        let last = watcher.stewards.last_detour(0);
+        let last = watcher.stewards().last_detour(0);
         compared = if compared.is_none() || last > compared { last } else { compared };
     }
     let mut found = Findings::default();
@@ -561,11 +561,11 @@ pub fn judged(car: &str, files: &[String]) -> Result<(), String> {
         };
         let mut watcher = Watcher::new(player.contest());
         let mut notes = Vec::new();
-        let mut was = vec![(stewards::Flag::None, false); watcher.count()];
+        let mut was = vec![(stewards::Flag::None, false); player.contest().race().count()];
         while player.advance() {
             watcher.see(player.contest());
             for &person in player.contest().people() {
-                let judge = &watcher.stewards;
+                let judge = watcher.stewards();
                 let is = (judge.flag(person), judge.is_see_through(person));
                 if std::mem::discriminant(&is.0) != std::mem::discriminant(&was[person].0) || is.1 != was[person].1 {
                     let time = player.contest().field().time() as f64 * DT;

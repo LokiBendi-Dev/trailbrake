@@ -9,7 +9,7 @@ use tb_types::{Aids, SurfaceKind, DT};
 
 use crate::whole::{course_of, Ring};
 
-const CARS: usize = 12;
+pub const CARS: usize = 12;
 /// The end of the first bend in m from the line.
 const FIRST_BEND: f64 = 550.0;
 /// Two blows of the same cars within so many ticks are one contact.
@@ -56,8 +56,8 @@ pub struct Findings {
 /// The stranger's place among the cars. It is a person as far as the others know.
 pub const STRANGER: usize = 0;
 
-/// Drives a calculated line, which isn't the opponents' one, brakes earlier than they do and for those ahead of it, and
-/// tells nobody what it is up to.
+/// Drives a calculated line, which isn't the opponents' one, brakes earlier than they do and for those ahead of it unless
+/// it is see-through, and tells nobody what it is up to.
 #[derive(Clone)]
 pub struct Stranger {
     course: Course,
@@ -110,7 +110,8 @@ impl Stranger {
         };
         let mut input = self.driver.drive(plan, runner.snapshot());
         let speed = runner.snapshot().body.velocity.length();
-        for other in contest.field().runners().iter().filter(|other| other.is_on_road()) {
+        let is_solid = !contest.field().is_see_through(STRANGER);
+        for other in contest.field().runners().iter().filter(|other| is_solid && other.is_on_road()) {
             let Some(its) = other.place() else { continue };
             let gap = (its.distance - place.distance).rem_euclid(self.course.length);
             if gap < 0.5 * self.limits.length || gap > 90.0 || (its.offset - place.offset).abs() > self.limits.width + 0.36 {
@@ -486,44 +487,53 @@ fn judged(all: &Findings, count: u64) -> Vec<Limit> {
     limits
 }
 
-/// `races ticks`: how long the ticks of one race take, with nothing beside it. The race runs three times. It is the same
-/// each time, so what is slow in only one of them is the computer's other work, and the second line leaves that out.
+/// `races ticks`: how long the ticks of one race take, with nothing beside it, first with the rules off and then with them
+/// on. Each race runs three times. It is the same each time, so what is slow in only one of them is the computer's other
+/// work, and the second line leaves that out.
 pub fn ticks(car: &str) -> Result<(), String> {
     let ring = Ring::real(car)?;
-    let (mut all, mut fastest) = (Vec::new(), Vec::new());
+    let mut found = [(Vec::new(), Vec::new()), (Vec::new(), Vec::new())];
+    // By turns, so that a computer that gets slower doesn't count for one of them only.
     for _ in 0..3 {
-        let times = race_times(&ring)?;
-        if fastest.is_empty() {
-            fastest = times.clone();
+        for (has_rules, (all, fastest)) in [false, true].into_iter().zip(&mut found) {
+            let times = race_times(&ring, has_rules)?;
+            if fastest.is_empty() {
+                *fastest = times.clone();
+            }
+            if fastest.len() != times.len() {
+                return Err(String::from("the race wasn't the same each time"));
+            }
+            for (least, time) in fastest.iter_mut().zip(&times) {
+                *least = time.min(*least);
+            }
+            all.extend(times);
         }
-        if fastest.len() != times.len() {
-            return Err(String::from("the race wasn't the same each time"));
-        }
-        for (least, time) in fastest.iter_mut().zip(&times) {
-            *least = time.min(*least);
-        }
-        all.extend(times);
     }
-    for (name, mut times) in [("as measured", all), ("the fastest of three", fastest)] {
-        let mean = times.iter().sum::<f64>() / times.len() as f64;
-        times.sort_by(f64::total_cmp);
-        let at = |share: f64| times[((times.len() - 1) as f64 * share) as usize];
-        println!(
-            "a tick of {CARS} cars, {name}: {mean:.0} us on average, {:.0} in 99%, {:.0} in 99.9% and {:.0} at most",
-            at(0.99),
-            at(0.999),
-            at(1.0)
-        );
+    for ((all, fastest), rules) in found.into_iter().zip(["", " with the rules"]) {
+        for (name, mut times) in [("as measured", all), ("the fastest of three", fastest)] {
+            let mean = times.iter().sum::<f64>() / times.len() as f64;
+            times.sort_by(f64::total_cmp);
+            let at = |share: f64| times[((times.len() - 1) as f64 * share) as usize];
+            println!(
+                "a tick of {CARS} cars{rules}, {name}: {mean:.1} us on average, {:.0} in 99%, {:.0} in 99.9% and {:.0} at most",
+                at(0.99),
+                at(0.999),
+                at(1.0)
+            );
+        }
     }
     Ok(())
 }
 
 /// How long each tick of a race of two laps takes, in us.
-fn race_times(ring: &Ring) -> Result<Vec<f64>, String> {
+fn race_times(ring: &Ring, has_rules: bool) -> Result<Vec<f64>, String> {
     let mut seats = vec![Seat::Person(ring.car())];
     seats.extend(field_of(60.0, CARS - 1, 1).iter().map(|share| Seat::Driver(*share)));
     let start = Start { grid: (0..seats.len()).collect(), seats, laps: 2, tyres: Tyres::Warm, seed: 1 };
     let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+    if has_rules {
+        contest = contest.with_rules();
+    }
     let mut stranger = Stranger::new(ring);
     let mut times = Vec::with_capacity(300_000);
     while !matches!(contest.field().phase(), Phase::Over | Phase::Ended) {

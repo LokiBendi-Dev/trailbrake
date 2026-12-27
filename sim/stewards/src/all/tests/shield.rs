@@ -182,3 +182,16 @@ fn two_at_one_place_turn_solid_one_after_the_other() {
     world.run(10);
     assert!(!world.stewards.is_see_through(0) && world.stewards.is_see_through(1));
 }
+
+/// Also before the lights go out, while no other reason counts.
+#[test]
+fn nobody_steers_at_the_lights() {
+    let mut world = World::new(2);
+    world.put_back(1, 1_000.0);
+    let mut look = |is_driven: bool, along: f64| {
+        (world.cars[0].is_driven, world.cars[0].along) = (is_driven, along);
+        (0..9_000).for_each(|_| world.stewards.see(0, &world.cars, &[]));
+        (is_see_through(&world), world.stewards.reasons(0).any())
+    };
+    assert!(look(false, 0.0) == (true, true) && look(true, -9.0) == (false, false));
+}

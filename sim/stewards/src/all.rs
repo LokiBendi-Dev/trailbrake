@@ -15,6 +15,7 @@ mod flags;
 mod pace;
 mod past;
 mod shield;
+mod sum;
 #[cfg(test)]
 mod tests;
 
@@ -200,6 +201,8 @@ impl Stewards {
             for car in 0..count {
                 self.known[car].last = cars[car];
             }
+            // Before the start, only who isn't steered is see-through: all other reasons count from the lights on.
+            self.shield(count);
             return;
         }
         self.time = time;

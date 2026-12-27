@@ -1,5 +1,6 @@
 //! Who drove into whose back.
 
+use super::sum::Sum;
 use super::past::LATE;
 use super::{since, Blow, Build, Kind, Known, Seen, Stewards, MOST_CARS};
 
@@ -81,6 +82,17 @@ pub(super) struct Contacts {
 }
 
 impl Contacts {
+    pub(super) fn add_to(&self, sum: &mut Sum) {
+        let Contacts { open, hits, beside } = self;
+        for Contact { behind, ahead, speed, time, excuse, is_judged, last } in open {
+            let excuse = excuse.map_or(0, |excuse| 1 + excuse as u64);
+            let words = [*behind as u64, *ahead as u64, speed.to_bits(), *time, excuse, *is_judged as u64, *last];
+            words.iter().for_each(|word| sum.add(*word));
+        }
+        sum.add(open.len() as u64);
+        hits.iter().chain(beside).flatten().for_each(|then| sum.add(*then));
+    }
+
     pub(super) fn new() -> Contacts {
         let never = [[0; MOST_CARS]; MOST_CARS];
         Contacts { open: Vec::with_capacity(MOST_OPEN), hits: never, beside: never }

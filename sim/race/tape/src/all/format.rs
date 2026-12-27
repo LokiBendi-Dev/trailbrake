@@ -218,7 +218,8 @@ pub(super) fn write_same(bytes: &mut Vec<u8>, count: u32) {
 
 pub(super) fn write_wish(bytes: &mut Vec<u8>, person: usize, wish: Wish) {
     let code = match wish {
-        Wish::None => return,
+        // Without the rules, which no recorded race has, nothing goes by who isn't steered.
+        Wish::None | Wish::Unsteered => return,
         Wish::PutBack => 1,
         Wish::Leave => 2,
         Wish::Away => 3,

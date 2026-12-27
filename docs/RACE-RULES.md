@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Step 1 is built, and no race uses it yet: see "What step 1 found" in section 4. **Section 8 has what was decided overnight, for the owner to confirm.**
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 and 2 are built. No race of the game or of a server switches the rules on yet: see "What step 1 found" and "What step 2 found" in section 4. **Section 8 has what was decided overnight, for the owner to confirm.**
 
 ## Overview
 
@@ -120,7 +120,7 @@ A see-through car can't touch anybody, gives no tow and gets none.
 - **One can see it:** the car is drawn half clear at any distance, and clearer when near. That is new for races alone, for broadcasters, and beyond 8 m.
 - **The computer's drivers don't see it,** and drive through it like everybody.
 
-**Could somebody use it?** Standing for 5 s costs more than driving through a queue gains. Two judged hits cost time too. But 30 s without contact in a tight bend may win places, so step 2 counts the places won by see-through cars.
+**Could somebody use it?** Standing for 5 s costs more than driving through a queue gains. Two judged hits cost time too. But 30 s without contact in a tight bend may win places. **A stalled connection can be used,** as step 2 measured, and step 5 has to do something about it.
 
 ### Flags
 
@@ -197,12 +197,12 @@ Judged in the tick of the blow. **All of these must hold,** or it is a racing in
 | Contact is off on a server | No blows, and see-through changes nothing. Flags and "wrong way" work. |
 | Cars hit each other in a pile | Each pair is judged alone, and condition 7 drops most of them |
 | A blow in the tick of the finish | Counts, since both were racing before it |
-| The connection stalls | After 250 ms nobody steers the car, and the server says so in `race::Order`. It becomes see-through at once, and its blows aren't judged against anybody. After 5 s it is off the road, as today. |
+| The connection stalls | After 250 ms nobody steers the car, and the server says so with `race::Wish::Unsteered`. It becomes see-through at once, and its blows aren't judged against anybody. After 5 s it is off the road, as today. |
 | A car faults | As for being put back |
 | The computer drives a person's car after the finish | Isn't judged |
 | Two rulings in one tick | By the number of the car that they are about, contact first |
 
-**In a tick:** orders, who is see-through, the cars' step, faults, progress and finishes, the judge, putting back, phase, order. The judge remembers who was racing before the step.
+**In a tick:** orders, who is see-through, the cars' step, faults, progress and finishes, the judge, putting back, phase, order. The judge remembers who was racing before the step. So a car becomes see-through in the tick after the judge says so, except one that nobody steers: that is at once.
 
 ### The computer's drivers
 
@@ -278,7 +278,7 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 | 2. The race with rules | `sim/race`: flags, see-through, rulings, the mark for a car that nobody steers. No seconds, and the order stays. | **Now, after step 1.** GT3 step 4 doesn't touch `sim/race`. The second track's change to the grid there should land first. | Each row of the tables of see-through, flags and special cases has a test, also two at once. With the rules off, `races hashes` gives what it gives today. With them on, both compilers give the same. A tick with 12 cars takes at most 3 µs more. |
 | 3. The computer's drivers | `sim/racecraft`: blue flag, and see-through cars | **After GT3 step 4,** which changes the same numbers | `check_races` keeps its limits with the rules on. In 50 trials somebody a lap ahead gets past within 1 km and loses at most 1 s. |
 | 4. Alone in the game, and **first test version** | Race page, flags, notices, tone, drawing, recording version 2, `RULES` | **After GT3 step 4 and steps 2 and 3,** for `game/src/racing.rs`, the race page and `simlab/race` | A script brings up a flag and a ruling, looked at in pictures. A race with rulings plays back to the same hashes. The owner has driven three races and says whether each message was right. |
-| 5. Server, and **second test version** | `rules`, packets, table, log | **After GT3 step 4 and step 4,** for the packets and `server.txt` | On the made-up net, a player who turns round is see-through for all, and both players get the same ruling, also with lost packets. An evening with friends. |
+| 5. Server, and **second test version** | `rules`, packets, table, log, and something against faked stalls (see "What step 2 found") | **After GT3 step 4 and step 4,** for the packets and `server.txt` | On the made-up net, a player who turns round is see-through for all, and both players get the same ruling, also with lost packets. An evening with friends. |
 | 6. Seconds | Section 3, with all who show results | **Only after the owner's word,** once both test versions were right | Each case of the results has a test: overtaken by the clock, lapped, tied, left after the finish, forced end. Then the judge's list of the evening is right in every case. |
 | 7. Broadcasters | A line and the tower | After step 6, only with the owner's word | Pictures, looked at |
 
@@ -323,6 +323,31 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 - **What could help later:** what the drivers did with their pedals, which the race knows, instead of how their cars moved. Then a lift and a slower line aren't the same any more. Nobody has tried it.
 - **The owner's five recorded races** have one clear case: they hit a car from behind at 3.4 m/s.
 
+### What step 2 found
+
+**The race has its judge, behind `Race::with_rules` and `Contest::with_rules`, and nothing switches it on yet.**
+
+| Goal | Found |
+|---|---|
+| With the rules off, all as before | `races hashes` gives the same 405 lines as before step 2, and `RULES` is the same |
+| With them on, both compilers give the same | `races hashes judged`: one race in which cars are see-through, flags are shown and a car stalls. Nothing is ruled in it. `ci.sh same-rules` compares it. |
+| At most 3 µs more for a tick with 12 cars | **1.4 µs more on average,** by `races ticks` on a quiet PC: 66.1 µs instead of 64.7. The slowest ticks take as long as before: 237 µs with the rules and 239 without. |
+| A test for each row of the tables, also two at once | The judge's own tests have the rows, and those of `sim/race` show that the race does it. **Without a test in the race:** "drove into others" and a pile of cars, since races don't rule on contact, and who really drives a car after its finish. |
+| Places won by see-through cars | See below |
+
+**Whoever fakes a stalled connection wins places.** `races stalls` drives 12 races of two laps against 11 of the computer's drivers, with seeds from 700 on. The stranger of `races limits` drives in them, and only uses the rules differently:
+
+| | See-through for | Places won while see-through | Finished on average |
+|---|---|---|---|
+| Drives as usual, with the rules or without them | 0 s | 0 | 6.1 |
+| Stops on the road for 5.2 s once | 1.8 s | 0, and 0.6 lost | 10.9 |
+| Lets the connection stall for 0.3 s behind others, 4.2 times in a race, and drives through them | 12.8 s | 3.5 | **3.4** |
+
+Each stall of 0.3 s is worth about 3 s without contact, since the car only gets solid again once there is room. Nothing alone in the game can stall, so it matters from step 5 on. A stall of an honest player must stay harmless for others, so the way out isn't to leave the car solid. **Proposed for step 5:** from the third stall of a race on, the car is off the road at once and then put back, as today after 5 s. That costs more than it wins. Nobody has tried it yet.
+
+- **Recordings stay as they are.** They have no mark for a race with rules, and a stall isn't written down. A race with rules can be recorded, but doesn't play back. Nothing does that today, and step 4 adds the mark for the rules. A stall needs none, since only races alone are recorded.
+- **Planted mistakes:** 11 of 12 in the race were noticed by its tests. The twelfth was that a car at a wall isn't reported to the judge, which only counts for who drove into whom.
+
 **To try in the first test version:** turn round and drive back. Stop on the road. Drive into somebody at the end of the straight, twice. Brake for nothing in front of somebody. Get lapped by going slowly. Cut every bend that you think is worth it. Was any message wrong, and was one missing?
 
 ## 5. Tests
@@ -330,7 +355,8 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 | Check | Finds | Takes |
 |---|---|---|
 | Unit tests of `sim/stewards` with made-up cars: each condition just met and just missed | A condition that was turned round or forgotten | Under a second, besides the proof |
-| Tests of `sim/race`: the tables of section 3 | A wrong change of state | Under a second |
+| Tests of `sim/race`: what the race does with reasons, flags, rulings and special cases | What the judge isn't told, or the race doesn't do. See "What step 2 found" for the rows without one. | About a second |
+| `races hashes judged` from both compilers, in `ci.sh same-rules` | A race with rules that isn't the same everywhere | 28 s on a busy PC, together with the check that was there. It took 6 to 12 s alone. |
 | `races judge --few` in `ci.sh`: 8 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps |
 | `races judge`, by hand: all 220 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | A test in `net/host` with real guests on the made-up net | A ruling or a flag that doesn't arrive | Under a second. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
@@ -394,5 +420,14 @@ While step 1 was built, these came up:
 | 11 | **Flags and see-through are in the crate already,** with tests, but no race uses them. Its hash comes with step 2, which needs it first. | |
 | 12 | **The slow connection is made up in `races judge`,** by a follower who sees others 235 ms late, and not with `simlab/net` | The made-up net, in step 5 |
 | 13 | **A race of two has no judge for contact,** since nothing tells a trick from a habit there | The lap before, which lets the same trick through in each lap |
+
+While step 2 was built, these came up:
+
+| | Decided | Instead |
+|---|---|---|
+| 14 | **"Nobody steers it" is a wish, `Wish::Unsteered`,** beside being put back and leaving. So only the recording's format had to name it, which leaves it out. | A field of its own in `Order`. Then a car could be stalled and be put back in one tick, which no server needs. |
+| 15 | **The hash of a race has the judge only with the rules on.** So old recordings and `RULES` stay. | |
+| 16 | **Races don't tell the judge how hard a car brakes,** since only who drove into whom goes by it | |
+| 17 | **Faked stalls are left for step 5,** and written down in "What step 2 found" | A limit now, before any server uses the rules |
 
 **Still open, and only yours:** whether seconds come at all. It can wait until you have driven with the messages.

@@ -45,7 +45,7 @@ RULES = [
     # The judge of a race. It sees cars as plain numbers, so it knows neither the physics nor the track.
     ("sim/stewards", PLAIN),
     # The rules of a race. A server of people uses them too, so they know neither the opponents nor their line.
-    ("sim/race", ("sim/track", "sim/car_file", *CAR, *PLAIN)),
+    ("sim/race", ("sim/stewards", "sim/track", "sim/car_file", *CAR, *PLAIN)),
     ("sim/racecraft", ("sim/race", "sim/driver", "sim/track", "sim/car_file", *CAR, *PLAIN)),
     # They see the car as its control unit does, through sensors, so they can't reach what else the physics knows.
     ("sim/aids", PLAIN),

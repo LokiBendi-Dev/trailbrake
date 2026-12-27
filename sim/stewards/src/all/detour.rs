@@ -2,6 +2,7 @@
 
 use tb_types::DT;
 
+use super::sum::Sum;
 use super::pace::Pace;
 use super::Seen;
 
@@ -33,6 +34,14 @@ pub(super) struct Detour {
 }
 
 impl Detour {
+    pub(super) fn add_to(&self, sum: &mut Sum) {
+        let Detour { stretch, compared } = self;
+        sum.add(compared.map_or(0, |gained| gained.to_bits()));
+        let Some(Stretch { began, from, back, is_excused }) = stretch else { return sum.add(0) };
+        let words = [1 + *began, from.to_bits(), back.map_or(0, |at| at.to_bits()), back.is_some() as u64, *is_excused as u64];
+        words.iter().for_each(|word| sum.add(*word));
+    }
+
     pub(super) const NONE: Detour = Detour { stretch: None, compared: None };
 
     /// One tick on. It tells what was gained in s, once the stretch is over. A car that leaves the road again before that

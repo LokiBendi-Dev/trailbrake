@@ -1,5 +1,6 @@
 //! Which flag each car is shown. A flag only informs.
 
+use super::sum::Sum;
 use super::{Stewards, MOST_CARS};
 
 /// Whoever laps a car is at least so many laps further, and so many s behind it on the road for the flag to come out. It
@@ -29,6 +30,21 @@ pub(super) struct Flags {
 }
 
 impl Flags {
+    pub(super) fn add_to(&self, sum: &mut Sum) {
+        let Flags { shown, laps } = self;
+        for flag in shown {
+            match flag {
+                Flag::None => sum.add(0),
+                Flag::Blue => sum.add(1),
+                Flag::Yellow { ahead } => {
+                    sum.add(2);
+                    sum.float(*ahead);
+                }
+            }
+        }
+        laps.iter().for_each(|leader| sum.add(leader.map_or(0, |leader| 1 + leader as u64)));
+    }
+
     pub(super) fn new() -> Flags {
         Flags { shown: [Flag::None; MOST_CARS], laps: [None; MOST_CARS] }
     }
