@@ -551,6 +551,8 @@ While step 4 was built, these came up:
 
 - **Until 4c, "No penalty" needs a clean lap first,** as a ruling on time does: in the first lap, and for a place in the first 1,000 m of the race also in the second, the line only goes away.
 - **The 0.3 s count without a break.** Two times of 0.2 s off are nothing, also within the same 100 m. Once the line has shown, it comes back at once if the car leaves the road again before it is judged.
+- **It doesn't wait behind a flag or a ruling.** "No penalty" is gone if one of them shows for all of its 2 s, since it is old news then.
+- **With all wheels in the air** a car counts as on the road, and the 0.3 s begin again. The review drove all three cars off both tracks on purpose, and in 114 times off that lasted 0.3 s or more, that never happened.
 - **Other notices wait below it,** and still have their time afterwards. Only what the driver has just switched, such as ABS, is gone by then.
 - **Whoever stays beside the road is told so for as long,** as the table says, also while they stand there.
 - **On the roof nothing is said of the road,** so that the hint how to get up can be read.

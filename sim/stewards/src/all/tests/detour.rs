@@ -224,3 +224,24 @@ fn what_is_not_judged_ends_in_silence() {
     }
     assert!(world.stewards.outing(0) == Outing::None);
 }
+
+/// Two judges who differ only in what they would tell: a tick back on the road makes no other difference.
+#[test]
+fn the_hash_has_what_is_told() {
+    let hashes = |off: u64, is_short: bool| {
+        let mut world = World::after(2, 7_000.0);
+        let mut hashes = Vec::new();
+        for tick in 0..4_000 {
+            world.cars[0].is_off = tick < off && !(is_short && tick == 100);
+            world.step(&[]);
+            hashes.push(world.stewards.hash());
+        }
+        hashes
+    };
+    // Off for long enough or not, and then cleared or not.
+    let (long, short) = (hashes(350, false), hashes(350, true));
+    assert!(long[99] == short[99] && long[360] != short[360] && long[3_999] != short[3_999]);
+    // Both for long enough, but not since the same tick.
+    let (long, short) = (hashes(1_000, false), hashes(1_000, true));
+    assert!(long[900] != short[900] && long[1_010] == short[1_010] && long[3_999] == short[3_999]);
+}
