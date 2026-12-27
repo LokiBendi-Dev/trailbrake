@@ -26,7 +26,7 @@ use input::Devices;
 use menu::{Answer, Device, Menu, Page};
 use pages::player::Player;
 use pages::side;
-use pages::stack::Stack;
+use pages::stack::{Stack, Stacked};
 pub use pages::Shown;
 use session::{Connection, RaceNow, Reading};
 use ::settings::Sheet;
@@ -96,7 +96,7 @@ impl From<pages::Step> for Step {
     }
 }
 
-impl pages::stack::Sheet for Screen {
+impl Stacked for Screen {
     fn is_results(&self) -> bool {
         matches!(self, Screen::Results)
     }

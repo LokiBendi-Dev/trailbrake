@@ -34,7 +34,6 @@ _DEPS = [
     "//sim/replay",
     "//sim/sim",
     "//sim/timing",
-    "//sim/trace",
     "//sim/track",
     "//types:tb_types",
     "@rattle//library/std",
@@ -48,8 +47,8 @@ rattle_binary(
     const_eval = True,
     foreign_stack = 4 << 20,
     o3 = True,
-    # The verdict takes 3,900 of the 5,300 MB that a tree has beside Bazel's server, so no other proof may run beside
-    # it. Bazel would hand out more than there is.
+    # The verdict takes 3,900 of the 5,300 MB that a tree has beside Bazel's server. With this, one other crate's
+    # contracts may run beside it, but not two.
     proof_megabytes = 4500,
     deps = _DEPS,
 )

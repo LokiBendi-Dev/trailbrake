@@ -121,6 +121,8 @@ MAY_ASSUME = {"game", "spikes/s1"}
 
 # In a crate with this root, any function may read a clock, a file or the net. With `lib.rt` each has to say so.
 MAY_HAVE_RS_ROOT = {"game/content", "game/pages", "game/spectator", "game/telling", "spikes/s3/spring_user"}
+# `#[test]`, `#[cfg(test)]` and all other ways to write something for tests alone.
+TEST_CODE = re.compile(r"#!?\[\s*(?:cfg\w*\b[^\]]*\btest\b|test\s*\])|\bcfg!\([^;{]*\btest\b")
 # Of the program in game/src. docs/SPLIT-GAME.md says why.
 MOST_LINES = 10000
 # Where stock Rust gets the crates of game/ from. The last one runs their tests, and nobody would notice if it left some out.
@@ -141,7 +143,8 @@ def problems(package, text, folder):
         if label not in (package, "visibility") and not any(is_in(label, prefix) for prefix in allowed):
             yield f"can't depend on //{label}"
 
-    rules = re.findall(r"^(rattle_\w+)\((.*?)^\)", text, re.M | re.S)
+    # On one line, or up to a bracket at the beginning of a line.
+    rules = re.findall(r"^(rattle_\w+)\(([^\n]*\)$|.*?^\))", text, re.M | re.S)
     names = [rule for rule, _ in rules]
     for word in ("axioms", "unproved", "unproved_tests"):
         if package not in MAY_ASSUME and re.search(rf"^\s*{word} *=", text, re.M):
@@ -163,12 +166,12 @@ def problems(package, text, folder):
 
 
 def problems_of_program(rules, folder):
-    texts = {f.relative_to(folder): f.read_text() for f in sorted((folder / "src").rglob("*.rs"))}
+    texts = {f.relative_to(folder): f.read_text() for f in sorted((folder / "src").rglob("*")) if f.suffix in (".rs", ".rt")}
     below = "put what it tests into a package below, as game/pages, game/telling, game/spectator or game/content"
-    if "rattle_test" in rules:
+    if {"rattle_test", "rattle_sharded_test"} & set(rules):
         yield f"can't have a rattle_test: {below}"
     for name, text in texts.items():
-        if re.search(r"\bcfg\w*!?\([^)]*\btest\b|#\[test\]", text):
+        if TEST_CODE.search(re.sub(r"//.*", "", text)):
             yield f"{name} has code for tests, so each build would prove the whole program twice: {below}"
     lines = sum(text.count("\n") for text in texts.values())
     if lines > MOST_LINES:
@@ -182,7 +185,7 @@ def left_out(top, libraries):
     """The crates of game/ that a list for stock Rust lacks. `sim/stock.sh` builds some of them before."""
     before = (top / "sim/stock.sh").read_text()
     for name in STOCK_LISTS:
-        listed = (top / name).read_text() + ("" if name.endswith("/check") else before)
+        listed = re.sub(r"#.*", "", (top / name).read_text() + ("" if name.endswith("/check") else before))
         for package, crate in libraries:
             if not re.search(rf"\b{crate}:{package}(?![\w/])", listed):
                 yield f"{name}: lacks {crate}:{package}"
@@ -205,7 +208,7 @@ def main():
             print(f"{name}: {problem}", file=sys.stderr)
             failed = True
         if package.startswith("game/"):
-            libraries += [(package, crate) for crate in re.findall(r'^rattle_library\(\s*name = "(\w+)"', text, re.M)]
+            libraries += [(package, crate) for crate in re.findall(r'^rattle_library\([^)]*?\bname = "(\w+)"', text, re.M)]
     for problem in left_out(top, libraries):
         print(problem, file=sys.stderr)
         failed = True

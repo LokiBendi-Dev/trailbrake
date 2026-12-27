@@ -269,7 +269,6 @@ for entry in elementary:sim/elementary math:sim/math tb_types:types tb_text:text
     start "test-$crate" test_crate "$crate" "$root"
     [ ${#running[@]} -lt 6 ] || collect
 done
-start test-game test_crate game game/src/main.rs
 start test-server test_crate server server/src/main.rs
 collect
 running=("${suites[@]}") names=("${suite_names[@]}")

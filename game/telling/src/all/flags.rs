@@ -63,6 +63,12 @@ mod tests {
     }
 
     #[test]
+    fn what_the_judge_decides_has_tenths() {
+        let kind = Kind::Gain { seconds: 1.26 };
+        assert!(ruling_text(&Ruling { number: 1, time: 0, car: 0, kind }) == "You gained 1.3 s off the road");
+    }
+
+    #[test]
     fn being_off_the_road_is_told_for_a_while() {
         let (off, clear) = (Some("Off the track"), Some("No penalty"));
         let back = |time: u64| outing_text(Outing::Back { since: 5_000 }, time, false);

@@ -206,7 +206,7 @@ The stack has these states, which today are spread over `stack`, `is_waiting` an
 
 **Then the second proof can go:** remove `rattle_test` from `game/BUILD.bazel`, since a test target without tests doesn't build. `tools/check_packages.py` then refuses `cfg(test)`, `#[test]` and a `rattle_test` for `game`, and says in which packages the test belongs. Without that, it would say "has tests, but no rattle_test", and the next agent would add one. A single test there brings back 3 GB and 10 to 25 s in each build. The check takes milliseconds.
 
-**And the reservation goes down to 4,500.** It has to stay, since the verdict takes 3.9 GB and Rattle's usual figure would let another crate's proof run beside it.
+**And the reservation goes down to 4,500.** It lets one other crate's contracts run beside the verdict, which takes 3.9 GB, but not two. No proof runs beside it anyway since `TREE_STEPS_MB` is 7,000.
 
 ## 5. How to measure it, and when to stop
 

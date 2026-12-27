@@ -7,7 +7,7 @@
 //! - The results of a race are open, and the race goes on behind them, so that the others can finish.
 //! - The results are open, and the race waits, since the player paused it or can't see it. It goes on once they are back.
 //!
-//! Opening any page forgets the last one, and so does another track.
+//! Opening any page ends the waiting. Another track does too, and lets the results open again.
 
 use menu::{Id, Menu};
 use race::Phase;
@@ -15,7 +15,7 @@ use session::RaceNow;
 use tb_types::Event;
 
 /// A page, as far as the stack has to know it.
-pub trait Sheet {
+pub trait Stacked {
     /// Whether it is the results of a race.
     fn is_results(&self) -> bool;
 }
@@ -35,7 +35,7 @@ pub struct Stack<S> {
     is_waiting: bool,
 }
 
-impl<S: Sheet> Stack<S> {
+impl<S: Stacked> Stack<S> {
     pub fn new(menu: Menu) -> Stack<S> {
         Stack { menu, open: Vec::new(), has_seen_results: false, is_waiting: false }
     }
@@ -146,13 +146,14 @@ impl<S: Sheet> Stack<S> {
 mod tests {
     use super::*;
     use menu::Device;
+    use tb_types::PadId;
 
     enum Page {
         Start,
         Results,
     }
 
-    impl Sheet for Page {
+    impl Stacked for Page {
         fn is_results(&self) -> bool {
             matches!(self, Page::Results)
         }
@@ -206,6 +207,43 @@ mod tests {
         pages.wait();
         pages.open(Page::Results);
         assert!(!pages.holds_the_car());
+    }
+
+    #[test]
+    fn the_focus_is_where_it_was_when_a_page_closes() {
+        let mut pages = pages();
+        pages.open(Page::Start);
+        for close in [Stack::close, Stack::close_to_first] {
+            pages.menu.open(Some(7));
+            pages.open(Page::Results);
+            assert!(pages.menu.focus() != Some(7) && matches!(pages.first(), Some(Page::Start)));
+            close(&mut pages);
+            assert!(matches!(pages.top(), Some(Page::Start)) && pages.menu.focus() == Some(7));
+        }
+        pages.close();
+        assert!(!pages.is_open());
+    }
+
+    /// Some seconds after the player's finish, while others still race.
+    #[test]
+    fn whatever_the_player_presses_wakes_the_race() {
+        let mut pages = pages();
+        let mut now = race(Phase::Racing);
+        now.are_results_open = true;
+        pages.notice_results(Some(&now), Page::Results);
+        assert!(pages.has_results());
+        let back = [
+            Event::Key { scancode: 19, down: true },
+            Event::MouseButton { button: 1, down: true, at: [0, 0] },
+            Event::PadButton { pad: PadId(1), button: 0, down: true },
+            Event::Minimised(false),
+            Event::Focus(true),
+        ];
+        for event in &back {
+            pages.wait();
+            pages.wake(event, true);
+            assert!(!pages.holds_the_car());
+        }
     }
 
     #[test]
