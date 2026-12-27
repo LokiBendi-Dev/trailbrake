@@ -76,7 +76,7 @@ A tyre that warms and wears changes the car during a test. So `simlab`, its prog
 
 [text/src/all.rs](../text/src/all.rs) shows the format with an example, and [roadster.car](../content/cars/roadster.car) is a real file. Units are SI. Write above each value where it comes from, with the calculation. Code reads a file with `tb_text::read`, asks for each field once, checks ranges with `Reader::refuse`, and is tested with mutated files, as in [car_file](../sim/car_file/src/all/tests.rs).
 
-`content/tracks/NAME.line` is the practised line for `NAME.track`, which the opponents drive. It belongs to one track and one car, and names both by a digest. After a change to the track, the car, the physics or the driver, `ci.sh` says if the line is another one now, and what to do.
+`content/tracks/NAME.CAR.line` is the practised line for `NAME.track` and `CAR.car`, which the opponents drive. It belongs to one track and one car, and names both by a digest. After a change to the track, the car, the physics or the driver, `ci.sh` says if the line is another one now, and what to do.
 
 `content/tracks/NAME.cameras` has the fixed cameras of `NAME.track` for whoever watches a race, and says itself how it is written. A camera that doesn't show the car all along its stretch is left out, and the log names its line. The game's tests want none left out for the Falkenbruchring, so run them after a change to it.
 

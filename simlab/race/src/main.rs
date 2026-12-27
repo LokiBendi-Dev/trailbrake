@@ -1,5 +1,7 @@
 //! Races without a picture. Run it at the top of the repository.
 //!
+//!     races car NAME ...                  any of the following with the car `content/cars/NAME.car`, for all. `hashes` and
+//!                                         `rules` have cars of their own
 //!     races whole CARS LAPS SEED [FILE]   a race from the grid to the end, with a person who doesn't look out for others.
 //!                                         It is recorded, into the file if there is one, and has to play back.
 //!     races play FILE                     such a file, or one of the game's
@@ -7,9 +9,10 @@
 //!     races hashes                        what two compilers or two systems have to agree on
 //!     races rules check|write             whether opponents and rules are as before; `write` puts what they are now into
 //!                                         `racecraft::RULES`, and older recordings of races can't be played any more
-//!     races limits RACES LAPS SEED [trace]
+//!     races limits RACES LAPS SEED... [trace]
 //!                                         twelve cars against the limits of docs/M4-OPPONENTS.md. One is a stranger, who
-//!                                         drives otherwise and doesn't look to the side. `trace` tells of each contact
+//!                                         drives otherwise and doesn't look to the side. With several seeds, so many races
+//!                                         from each are judged together. `trace` tells of each contact
 //!     races starts [COUNT]                whether opponents get away from the grid as a person at full throttle does, and
 //!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one
@@ -24,16 +27,24 @@ mod starts;
 mod whole;
 
 fn main() -> std::process::ExitCode {
-    let words: Vec<String> = std::env::args().skip(1).collect();
+    let mut words: Vec<String> = std::env::args().skip(1).collect();
+    let mut car = String::from("roadster");
+    let mut has_car = false;
+    if words.first().is_some_and(|word| word == "car") && words.len() > 1 {
+        car = words[1].clone();
+        words.drain(..2);
+        has_car = true;
+    }
     let done = match words.first().map(|word| word.as_str()) {
-        Some("whole") => whole::whole(&words[1..]),
-        Some("play") => whole::play(&words[1..]),
-        Some("chase") => rude::chase(&words[1..]),
-        Some("starts") => starts::starts(&words[1..]),
-        Some("rude") => rude::rude(),
-        Some("ticks") => limits::ticks(),
-        Some("limits") => limits::limits(&words[1..]),
-        Some("check") => whole::check(),
+        Some("whole") => whole::whole(&car, &words[1..]),
+        Some("play") => whole::play(&car, &words[1..]),
+        Some("chase") => rude::chase(&car, &words[1..]),
+        Some("starts") => starts::starts(&car, &words[1..]),
+        Some("rude") => rude::rude(&car),
+        Some("ticks") => limits::ticks(&car),
+        Some("limits") => limits::limits(&car, &words[1..]),
+        Some("check") => whole::check(&car),
+        Some("hashes" | "rules") if has_car => Err(String::from("`hashes` and `rules` have cars of their own")),
         Some("hashes") => rules::hashes(),
         Some("rules") => rules::rules(&words[1..]),
         _ => Err(String::from("see src/main.rs")),

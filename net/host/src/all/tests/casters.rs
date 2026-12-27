@@ -599,14 +599,14 @@ fn casters_come_and_go_with_a_limit() {
 /// A bad server, which lets a caster in and then sends anything, also a car of their own.
 #[test]
 fn a_bad_server_does_a_caster_no_harm() {
-    let World { version, content, garage, track, .. } = world();
+    let World { version, car, content, garage, track, .. } = world();
     let mut random = Random(82);
     for round in 0..12 {
-        let request = guest::Request { name: String::from("Clara"), version: version.clone(), content, role: with("") };
+        let request = guest::Request { name: String::from("Clara"), version: version.clone(), car: car.clone(), content, role: with("") };
         let mut game = guest::Guest::new(request, guest::World { garage: garage.clone(), track: track.clone() }, 5, 0);
         let packets = game.take_packets();
         let Some(ToServer::Hello { number, .. }) = ToServer::read(&packets[0].1) else { panic!("no hello") };
-        let proof = Proof { number, version: version.clone(), content, name: String::new(), players: 0, most_players: 0, proof: 1 };
+        let proof = Proof { number, version: version.clone(), content, car: car.clone(), track: String::new(), name: String::new(), players: 0, most_players: 0, proof: 1 };
         game.hear(1000, 0, &ToPlayer::Proof(proof).write());
         // A place among the cars is no answer to a caster.
         game.hear(1000, 0, &ToPlayer::Accepted { number, connection: 9, place: Some(3), tick: 0 }.write());

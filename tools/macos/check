@@ -222,6 +222,7 @@ failed=
 start physics "$crates/physics" check
 start races "$crates/races" rules check
 start opponents tools/check_races "$crates/races" --few
+start opponents-gt3 tools/check_races "$crates/races" --few gt3
 start hashes "$crates/simlab" hashes
 start simlab "$crates/simlab" all
 start simlab-gt3 "$crates/simlab" all content/cars/gt3.car
@@ -230,6 +231,7 @@ start kerbs-live "$crates/kerbs" check @live
 start wheel "$crates/wheel_lab" check
 start wheels backend/tests/wheel.sh
 start laps "$crates/lap" $track check
+start laps-gt3 "$crates/lap" $track car content/cars/gt3.car check
 suites=("${running[@]}") suite_names=("${names[@]}")
 running=() names=()
 

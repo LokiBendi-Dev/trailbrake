@@ -14,7 +14,8 @@ use super::Form;
 
 /// So many ticks lie between two decisions of a driver.
 pub(super) const THINKS: u64 = 100;
-/// How far ahead and behind others count, in m.
+/// How far ahead and behind others count, in m. Ahead it is for the roadster, and more by `Form::vigour`: a GT3 car met one that
+/// came the wrong way too late to get out of its way.
 const FAR: f64 = 120.0;
 const FAR_BEHIND: f64 = 25.0;
 /// The brake for each m/s that it is too quick. With half as much it hit cars that braked fully, at up to 5 m/s.
@@ -35,9 +36,7 @@ const MOST_RETURNS: u32 = 3;
 /// to so much from the driver's own.
 const STRETCH: f64 = 150.0;
 const VARIATION: f64 = 0.015;
-/// At the start it holds the throttle down up to this speed in m/s, which is past the first shift, as a person does. A
-/// tenth of a second there decides who is beside whom at the first bend. If it isn't that quick after so many ticks, somebody is in its way.
-const LAUNCHED: f64 = 20.0;
+/// If it isn't as quick as `Form::launched` after so many ticks, somebody is in its way.
 const LAUNCH_TIME: u64 = 5_000;
 /// So many ticks after the lights the driver of strength 0 gets away. All of a field of strength 100 are on time.
 const LATEST: f64 = 200.0;
@@ -131,7 +130,7 @@ impl Pilot {
             for (seat, sight) in view.sights.iter().enumerate() {
                 let Some(sight) = sight else { continue };
                 let gap = view.circuit.between(own.distance, sight.distance);
-                if seat != view.seat && gap < FAR && gap > -FAR_BEHIND {
+                if seat != view.seat && gap < FAR * view.circuit.form.vigour && gap > -FAR_BEHIND {
                     rivals[count] = Rival::of(sight, gap, &view.futures[seat], view.tick);
                     count += 1;
                 }
@@ -167,7 +166,7 @@ impl Pilot {
             self.driver.wait();
         }
         let mut input = self.driver.drive(&self.plan, snapshot);
-        self.is_launching &= speed < LAUNCHED && view.time < LAUNCH_TIME;
+        self.is_launching &= speed < view.circuit.form.launched && view.time < LAUNCH_TIME;
         if self.is_launching {
             (input.throttle, input.brake) = if view.time < delay(self.share) { (0.0, 1.0) } else { (1.0, 0.0) };
         }

@@ -94,9 +94,9 @@ fn mean(numbers: &[f64]) -> (f64, f64) {
 }
 
 /// `races starts [COUNT]`: how they get away, and so many starts with an attacker.
-pub fn starts(words: &[String]) -> Result<(), String> {
+pub fn starts(car: &str, words: &[String]) -> Result<(), String> {
     let count = words.first().map_or(Ok(0), |word| word.parse::<u64>()).map_err(|_| "see src/main.rs")?;
-    let ring = Ring::real()?;
+    let ring = Ring::real(car)?;
     get_away(&ring)?;
     if count > 0 { defend(&ring, count) } else { Ok(()) }
 }

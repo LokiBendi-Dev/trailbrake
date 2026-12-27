@@ -3,6 +3,7 @@
 use hud::{clock, Row, Table, Tag};
 use math::{smooth_step, Vec3, UP};
 use race::Fate;
+use settings::CARS;
 use session::{Connection, End, Invitation, OnlineNow, OtherCar, RaceNow};
 use std::path::Path;
 use std::sync::Arc;
@@ -12,7 +13,8 @@ use track::Track;
 use wire::{clean_name, content_of, Board, Drive, Entry, Phase, Refusal, Role, Stage, MOST_CODE, MOST_NAME, MOST_TEXT};
 
 use crate::options::Options;
-use crate::racing::{opponents_car, read};
+use crate::files::stem;
+use crate::racing::read;
 
 /// Whom to join, and as whom.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,8 +28,15 @@ pub struct Wish {
 /// Of a build that has no name of its own.
 const DEVELOPMENT: &str = "development";
 
-/// All that the server wants to know. `setup` is that of the car, as in `setups::Dressed`.
-pub fn invitation(wish: &Wish, options: &Options, track: &Option<Track>, setup: &str) -> Result<Invitation, String> {
+/// All that the server wants to know. `car` is the number of the one that the player brings along, and `setup` its setup, as
+/// in `setups::Dressed`.
+pub fn invitation(
+    wish: &Wish,
+    options: &Options,
+    car: usize,
+    track: &Option<Track>,
+    setup: &str,
+) -> Result<Invitation, String> {
     let (Some(track_path), Some(track)) = (&options.track, track) else {
         return Err(String::from("there is no track to drive on"));
     };
@@ -36,12 +45,13 @@ pub fn invitation(wish: &Wish, options: &Options, track: &Option<Track>, setup: 
     if name.is_empty() {
         return Err(String::from("your name needs letters or digits"));
     }
-    let car_path = opponents_car(&options.cars);
-    let (car, track_text) = (read(&car_path)?, read(track_path)?);
+    let car_path = options.garage.path(car);
+    let (car, track_text) = (read(car_path)?, read(track_path)?);
     let garage = car_file::parse_garage(&car).map_err(|error| format!("{car_path}: {error}"))?;
     let request = guest::Request {
         name,
         version: version(&options.cars),
+        car: String::from(stem(car_path)),
         content: content_of(&car, &track_text),
         role: wish.casts.as_ref().map_or(Role::Driver(values(setup)), |code| Role::Caster(clean_name(code, MOST_CODE))),
     };
@@ -86,6 +96,11 @@ pub fn reason(end: &End) -> String {
             }
             guest::Why::OtherVersion(version) => {
                 format!("The server has another version of the game: {version}. Both need the same one.")
+            }
+            // The game has tried to change to it by now.
+            guest::Why::OtherCar(car) => {
+                let name = CARS.iter().find(|known| known.file == car).map_or(car.as_str(), |known| known.name);
+                format!("Everybody drives the {name} there, and your game couldn't change to it.")
             }
             guest::Why::OtherContent => {
                 String::from("The server has another car or track than your game, though the version is the same.")

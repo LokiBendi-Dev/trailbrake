@@ -109,9 +109,12 @@ fn versions_have_to_be_the_same() {
     net.world.version = String::from("test");
     net.world.content += 1;
     net.join("Berta", CALM);
+    // Another car is the reason that a game can do something about, so it comes first.
+    net.world.car = String::from("gt3");
+    net.join("Clara", CALM);
     net.run(300);
     assert!(net.is_offline(0, Why::OtherVersion(String::from("test"))) && net.is_offline(1, Why::OtherContent));
-    assert!(net.host.player_count() == 0);
+    assert!(net.is_offline(2, Why::OtherCar(String::from("roadster"))) && net.host.player_count() == 0);
 }
 
 #[test]

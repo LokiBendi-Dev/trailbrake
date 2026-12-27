@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs a server with scripted players, with four who broadcast, and with somebody who sends it rubbish, and beside it one
-# whose grid the computer's drivers fill, all on this computer.
+# whose grid the computer's drivers fill and whose car is the GT3, all on this computer.
 #
 #   server/check.sh SERVER CROWD FOLDER [SECONDS]
 #
@@ -22,9 +22,9 @@ for port in ports:
     port.bind(("::", 0))
 print(*(port.getsockname()[1] for port in ports))')
 read -r port mixed_port <<< "$port"
-settings='[server]\nport = %s\nmost_per_address = 12\nrace_laps = 1\npractice_minutes = 5\nopponents = %s\nmost_casters = 4\ncaster_code = the league 2026\n'
-printf "$settings" "$port" no > "$folder/settings"
-printf "$settings" "$mixed_port" yes > "$folder/mixed-settings"
+settings='[server]\nport = %s\nmost_per_address = 12\nrace_laps = 1\npractice_minutes = 5\nopponents = %s\nmost_casters = 4\ncaster_code = the league 2026\ncar = %s\n'
+printf "$settings" "$port" no roadster > "$folder/settings"
+printf "$settings" "$mixed_port" yes gt3 > "$folder/mixed-settings"
 
 "$server" --content content --settings "$folder/mixed-settings" --check > "$folder/check.txt" 2>&1 || fail "--check"
 "$server" --content content --settings "$folder/settings" > "$folder/server.txt" 2>&1 &
@@ -34,7 +34,7 @@ second=$!
 trap 'kill $first $second 2> /dev/null || true' EXIT
 sleep 0.5
 "$server" --probe "localhost:$port" > "$folder/probe.txt" 2>&1 || fail "--probe"
-"$crowd" "localhost:$mixed_port" 2 "$seconds" ready > "$folder/mixed-crowd.txt" 2>&1 &
+"$crowd" "localhost:$mixed_port" 2 "$seconds" ready car gt3 > "$folder/mixed-crowd.txt" 2>&1 &
 few=$!
 "$crowd" "localhost:$port" 12 "$seconds" ready light flood 1000 casters 4 code "the league 2026" > "$folder/crowd.txt" 2>&1 || fail "the scripted players"
 wait $few || fail "the scripted players among the computer's drivers"

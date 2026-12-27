@@ -104,16 +104,22 @@ step() {
         # Whether best laps still count: the drives that tell. If they changed, it says what to do.
         physics) bazel-bin/simlab/physics/physics check ;;
         # The GT3 car gets the same checks as the roadster.
-        gt3) tools/check_car content/cars/gt3.car ;;
+        gt3)
+            tools/check_car content/cars/gt3.car
+            cmp target/gt3/falkenbruch.line content/tracks/falkenbruch.gt3.line || {
+                echo "the GT3's practised line has changed: copy target/gt3/falkenbruch.line to content/tracks/falkenbruch.gt3.line"
+                return 1
+            }
+            ;;
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
             local track=content/tracks/falkenbruch
             last lap-kerbs bazel-bin/simlab/lap/lap $track.track kerbs laps 4 check &
-            last lap bazel-bin/simlab/lap/lap $track.track check line target/falkenbruch.line
+            last lap bazel-bin/simlab/lap/lap $track.track check line target/falkenbruch.roadster.line
             # The opponents drive this line, so it has to be the one of today's track, car and driver.
-            cmp target/falkenbruch.line $track.line || {
-                echo "the practised line has changed: copy target/falkenbruch.line to content/tracks/ and commit it"
+            cmp target/falkenbruch.roadster.line $track.roadster.line || {
+                echo "the practised line has changed: copy target/falkenbruch.roadster.line to content/tracks/ and commit it"
                 return 1
             }
             wait $!

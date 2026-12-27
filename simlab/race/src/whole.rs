@@ -10,7 +10,6 @@ use tape::{CircuitFiles, Header, Place, Player, Recorder, Recording};
 use tb_types::{Aids, DT};
 
 const TRACK: &str = "content/tracks/falkenbruch.track";
-const LINE: &str = "content/tracks/falkenbruch.line";
 /// Half an hour in ticks. No race of the checks takes that long.
 const TOO_LONG: u64 = 1_800_000;
 
@@ -25,13 +24,15 @@ pub fn read(path: &str) -> Result<String, String> {
 }
 
 impl Ring {
-    pub fn real() -> Result<Ring, String> {
-        let (track_text, car_text, line) = (read(TRACK)?, read(garage::CAR_FILE)?, read(LINE)?);
+    /// With the car of this name, which all drive, on the line that was practised with it.
+    pub fn real(name: &str) -> Result<Ring, String> {
+        let line_path = format!("content/tracks/falkenbruch.{name}.line");
+        let (track_text, car_text, line) = (read(TRACK)?, read(&format!("content/cars/{name}.car"))?, read(&line_path)?);
         let files = files(&track_text, &car_text, FileHash::of(line.as_bytes()))?;
         let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
         let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
         let origin = Origin::of(&track_text, &car_text);
-        let circuit = Circuit::read(Arc::new(track), &car, &line, &origin).map_err(|error| format!("{LINE}: {error}"))?;
+        let circuit = Circuit::read(Arc::new(track), &car, &line, &origin).map_err(|error| format!("{line_path}: {error}"))?;
         Ok(Ring { files, circuit })
     }
 
@@ -182,9 +183,9 @@ fn told(driven: &Driven) -> String {
     )
 }
 
-pub fn whole(words: &[String]) -> Result<(), String> {
+pub fn whole(car: &str, words: &[String]) -> Result<(), String> {
     let number = |i: usize| words.get(i).and_then(|word| word.parse::<u64>().ok()).ok_or("see src/main.rs");
-    let ring = Ring::real()?;
+    let ring = Ring::real(car)?;
     let header = header(&ring, number(0)? as usize, number(1)? as u32, number(2)?);
     let driven = drive(&ring, &header, reckless(&ring))?;
     println!("{}", told(&driven));
@@ -196,18 +197,18 @@ pub fn whole(words: &[String]) -> Result<(), String> {
     }
 }
 
-pub fn play(words: &[String]) -> Result<(), String> {
+pub fn play(car: &str, words: &[String]) -> Result<(), String> {
     let path = words.first().ok_or("see src/main.rs")?;
     let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;
-    let player = play_back(&Ring::real()?, &bytes)?;
+    let player = play_back(&Ring::real(car)?, &bytes)?;
     let field = player.contest().field();
     println!("{} ticks, {:?}, {:?}, order {:?}", player.ticks(), player.recording().end(), field.phase(), field.order());
     Ok(())
 }
 
 /// Races of one lap with a reckless person. What has to hold whatever happens in them.
-pub fn check() -> Result<(), String> {
-    let ring = Ring::real()?;
+pub fn check(car: &str) -> Result<(), String> {
+    let ring = Ring::real(car)?;
     let (mut blows, mut returns, mut worst) = (0, 0, 0.0_f64);
     // Side by side, since each takes some seconds.
     let results: Vec<Result<Driven, String>> = std::thread::scope(|scope| {
