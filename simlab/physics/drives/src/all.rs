@@ -1,8 +1,11 @@
 //! The reference drives. They use as much of the simulation as they can, and `Seen` says whether they still do.
 
-use math::{clamp, vec3, wrap_half, UP};
+use math::{clamp, vec3, wrap_half, Vec3, LEFT, UP};
 use sim::{Car, Observer};
-use tb_types::{Aids, ControlInput, Lap, LapTimes, Plane, Snapshot, Surface, SurfaceKind, DT};
+use tb_types::{
+    Aids, Barrier, ControlInput, Ground, Lap, LapTimes, Plane, Road, Segment, Snapshot, Surface, SurfaceKind, TrackPoint,
+    Under, DT,
+};
 use timing::Timer;
 use track::Track;
 
@@ -12,13 +15,23 @@ const PRIME: u64 = 0x0000_0100_0000_01b3;
 /// Of what the player gets to see, and not of the state: a new field there changes no lap.
 struct Digest {
     value: u64,
+    /// Without which laps count.
+    driving: u64,
+}
+
+fn mixed(value: u64, word: u64) -> u64 {
+    (0..8).fold(value, |value, byte| (value ^ ((word >> (8 * byte)) & 0xff)).wrapping_mul(PRIME))
 }
 
 impl Digest {
     fn add(&mut self, word: u64) {
-        for byte in 0..8 {
-            self.value = (self.value ^ ((word >> (8 * byte)) & 0xff)).wrapping_mul(PRIME);
-        }
+        self.add_judged(word, word);
+    }
+
+    /// `driving` is the word without what says whether the lap counts.
+    fn add_judged(&mut self, word: u64, driving: u64) {
+        self.value = mixed(self.value, word);
+        self.driving = mixed(self.driving, driving);
     }
 
     fn add_numbers(&mut self, numbers: &[f64]) {
@@ -43,8 +56,11 @@ impl Digest {
             Lap::Timed { ticks, sector, is_valid } => (2 + ticks, sector, is_valid),
         };
         self.add(ticks);
-        self.add(sector as u64 * 2 + is_valid as u64);
-        self.add(times.last.map_or(0, |last| last.ticks * 2 + last.is_valid as u64));
+        self.add_judged(sector as u64 * 2 + is_valid as u64, sector as u64);
+        self.add_judged(
+            times.last.map_or(0, |last| last.ticks * 2 + last.is_valid as u64),
+            times.last.map_or(0, |last| last.ticks + 1),
+        );
     }
 }
 
@@ -61,6 +77,8 @@ pub struct Seen {
     pub abs: u32,
     pub traction: u32,
     pub blows: u32,
+    /// Hits against a wall with a wheel on the asphalt, on a lap that counted until then.
+    pub street_blows: u32,
     pub shifts_up: u32,
     pub shifts_down: u32,
     pub valid: u32,
@@ -70,6 +88,8 @@ pub struct Seen {
 
 pub struct Result {
     pub digest: u64,
+    /// The same without which laps count, for a change of nothing but the rules for that.
+    pub driving: u64,
     /// Lines for people, who can see from them how much has changed.
     pub figures: Vec<String>,
     pub seen: Seen,
@@ -84,14 +104,15 @@ pub fn are_as_built() -> bool {
 }
 
 pub fn all(car: &Car, track: &Track) -> Result {
-    let mut result = Result { digest: 0, figures: Vec::new(), seen: Seen::default() };
-    let mut digest = Digest { value: OFFSET };
+    let mut result = Result { digest: 0, driving: 0, figures: Vec::new(), seen: Seen::default() };
+    let mut digest = Digest { value: OFFSET, driving: OFFSET };
     laps(car, track, &mut digest, &mut result);
     let normal = vec3(0.06, -0.08, 1.0).normalized_or(UP);
     for (name, aids) in [("without aids", Aids::NONE), ("with aids", Aids { has_abs: true, has_traction_control: true })] {
         slope(car, Plane { normal, surface: Surface { grip: 0.7, ..Surface::ASPHALT } }, name, aids, &mut digest, &mut result);
     }
-    result.digest = digest.value;
+    street(car, track, &mut digest, &mut result);
+    (result.digest, result.driving) = (digest.value, digest.driving);
     result
 }
 
@@ -203,6 +224,78 @@ fn laps(car: &Car, track: &Track, digest: &mut Digest, result: &mut Result) {
         before = now;
     }
     result.figures.push(end_of("oval", &before));
+}
+
+/// The oval with a wall to the right of its first straight, so close that a car hits it with wheels on the asphalt.
+struct Street<'a> {
+    track: &'a Track,
+}
+
+/// To the right of the centreline in m. The asphalt ends at 6 m.
+const WALL: f64 = 5.0;
+
+impl Road for Street<'_> {
+    fn ground(&self, point: Vec3, near: &mut Segment) -> Ground {
+        self.track.ground(point, near)
+    }
+
+    fn under(&self, point: Vec3, near: &mut Segment) -> Under {
+        self.track.under(point, near)
+    }
+
+    fn barrier(&self, point: Vec3, _near: &mut Segment) -> Option<Barrier> {
+        // The straight goes along x, and all of the oval is to the left of it.
+        Some(Barrier { point: vec3(point.x, -WALL, point.z), normal: LEFT, depth: -WALL - point.y })
+    }
+
+    fn place(&self, point: Vec3, near: &mut Segment) -> Option<TrackPoint> {
+        self.track.place(point, near)
+    }
+}
+
+/// From rest over the line, a light touch of the wall on the first lap, and then a hard hit.
+fn street(car: &Car, track: &Track, digest: &mut Digest, result: &mut Result) {
+    let info = track.info();
+    let lock = sim::info(car).steering_lock;
+    let road = Street { track };
+    let mut state = sim::standing(car, &road, info.start, info.start_facing);
+    let mut observer = Observer::new(car);
+    let mut timer = Timer::new(info);
+    let mut before = observer.begin(car, &road, &state);
+    timer.after(&before);
+    let mut input = ControlInput::NONE;
+    let mut shifted_at = 0;
+    for tick in 0..12_000 {
+        let place = before.place.map_or(0.0, |place| if place.distance > 500.0 { 0.0 } else { place.distance });
+        let body = &before.body;
+        let own = body.orientation.inverse();
+        let aside = if (15.0..60.0).contains(&place) || place >= 110.0 { -7.0 } else { 0.0 };
+        let ahead = if place >= 110.0 { 14.0 } else { 40.0 };
+        let way = own.rotate(vec3(body.position.x + ahead, aside, 0.0) - body.position);
+        let bend = 2.0 * way.y / (way.x * way.x + way.y * way.y).max(1.0);
+        input.steering = clamp(math::divide_or(bend * 2.6, lock, 0.0), -1.0, 1.0);
+        input.throttle = if place < 110.0 { 1.0 } else { 0.0 };
+        shift(&mut input, &before, tick, &mut shifted_at, false);
+        let Ok(feedback) = sim::step(car, &road, &mut state, &input) else {
+            result.seen.faults += 1;
+            break;
+        };
+        let now = observer.after(car, &road, &state, &input, &feedback);
+        note(&mut result.seen, &before, &now);
+        let times = timer.after(&now);
+        digest.add_snapshot(&now);
+        digest.add_times(&times);
+        if let (Some(blow), Lap::Timed { is_valid, .. }) = (now.last_blow, times.lap) {
+            if now.last_blow != before.last_blow {
+                let is_on = now.wheels.iter().any(|wheel| wheel.surface == SurfaceKind::Asphalt);
+                result.seen.street_blows += is_on as u32;
+                let word = if is_valid { "valid" } else { "invalid" };
+                result.figures.push(format!("street: hits the wall at {:.2} m/s, and the lap is {word}", blow.speed));
+            }
+        }
+        before = now;
+    }
+    result.figures.push(end_of("street", &before));
 }
 
 fn end_of(name: &str, now: &Snapshot) -> String {
