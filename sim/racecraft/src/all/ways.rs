@@ -7,7 +7,7 @@ use math::{blend, clamp, divide_or, vec3, Vec3, FORWARD};
 
 use super::circuit::{bend, Circuit, TARGETS};
 use super::future::{Future, Rival, STEP, STEPS};
-use super::pilot::TURNS_IN_GUESSED;
+use super::pilot::{close_guessed, TURNS_IN_GUESSED};
 use super::Form;
 
 /// Between two cars that are beside each other, between their sides in m, while neither moves across and while one does.
@@ -89,7 +89,7 @@ const CUT_TIME: f64 = 0.6;
 /// What it costs for each m/s to have to brake harder than `Form::gentle` for the car that one moves behind.
 const HURRY: f64 = 2.0;
 /// Behind somebody whose future is a guess, braking so many times as hard as `Form::gentle` costs nothing yet, since
-/// `Form::follow` counts on more of the brakes there too.
+/// `Form::follow` counts on more of the brakes behind them if they are quick. Behind a slow one that is a little too kind.
 const HURRY_LATER: f64 = 1.32;
 
 /// Where a car goes: an offset at each station.
@@ -393,11 +393,12 @@ impl Desk {
                 if aside > width + apart + rival.future.wide {
                     // `pilot::look` will brake for a stranger who turns in, so there is no way past them here. It begins with
                     // that before it is there, and those behind it have to know.
+                    let is_close = rival.speed > 0.0 && gap < close_guessed(length, speed, rival.speed);
                     let turns_in = |&soon: &f64| {
                         let (its, its_offset, _) = rival.after(time + soon);
                         let there = made + speed * soon;
                         let offset = way.offsets[(near + (there / spacing) as usize) % count];
-                        (soon < TURNS_IN_GUESSED && rival.speed > 0.0 || its - there < length + 1.0)
+                        (is_close && soon < TURNS_IN_GUESSED || its - there < length + 1.0)
                             && (its_offset - offset).abs() < width + 0.2 + rival.future.wide
                     };
                     let is_behind = rival.future.is_guess && gap > 0.6 * length;

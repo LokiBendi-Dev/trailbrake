@@ -33,10 +33,11 @@ const CLOSE: f64 = 12.0;
 /// A stranger who comes the wrong way is also close whom it would reach in so many s, if they stood. That counts from bumper
 /// to bumper.
 const CLOSE_GUESSED: f64 = 0.2;
-/// Somebody is let in who would turn in within so many s: an opponent that is close, which tells what it is up to, and a
-/// stranger who goes the same way, at any distance. `Form::follow` knows from where on that matters. As long as they had to be
-/// close too, it went for the inside 10 m/s quicker than somebody who came across to the apex and braked: it had 13 m then,
-/// and needed 30.
+/// A stranger who goes the same way is close from further away, by the way that they make in so many s. Without that it went
+/// for the inside 10 m/s quicker than somebody who came across to the apex and braked: it had 13 m then, and needed 30. At any
+/// distance it braked for whoever crawled along the edge, 80 m before it got there.
+const CLOSE_SAME_WAY: f64 = 2.0;
+/// Somebody close is let in who would turn in within so many s: an opponent, which tells what it is up to, and a stranger.
 const TURNS_IN_TOLD: f64 = 1.3;
 pub(super) const TURNS_IN_GUESSED: f64 = 1.7;
 /// Behind a stranger in a bend, it keeps so many s more for the whole of the brakes that the bend takes. Both brake as hard
@@ -473,9 +474,9 @@ pub(super) fn lets_by(form: &Form, rivals: &[Rival], offset: f64, speed: f64, pl
     })
 }
 
-struct Look {
+pub(super) struct Look {
     /// The most speed in m/s that keeps it behind those whose way it would cross, or a very great one.
-    most: f64,
+    pub(super) most: f64,
     is_blocked_behind: bool,
     /// Who allows no more, by their place among the rivals.
     yields: Yields,
@@ -489,8 +490,14 @@ impl Look {
     }
 }
 
+/// From how many m on a stranger is close. Whoever stops for somebody who comes the wrong way is hit all the same, so it goes
+/// round them.
+pub(super) fn close_guessed(length: f64, speed: f64, its_speed: f64) -> f64 {
+    CLOSE.max(length + CLOSE_GUESSED * speed) + CLOSE_SAME_WAY * its_speed.max(0.0)
+}
+
 /// `offsets` are where the car goes, and `own` is what it said that it is up to.
-fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Future, passes: f64) -> Look {
+pub(super) fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Future, passes: f64) -> Look {
     let mut look = Look { most: f64::MAX, is_blocked_behind: false, yields: Yields::Nobody };
     let Some(place) = view.runner.place() else { return look };
     let age = view.tick.saturating_sub(own.tick) as f64 * DT;
@@ -534,9 +541,7 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
         let time = clamp(gap / speed.max(5.0), 0.0, 1.0);
         let mut least = (rival.offset + rival.drift(time) - offsets[view.circuit.station(place.distance + gap)]).abs();
         let (close, far) = if rival.future.is_guess {
-            // Whoever stops for somebody who comes the wrong way is hit all the same. It goes round them.
-            let close = if rival.speed > 0.0 { f64::MAX } else { CLOSE.max(length + CLOSE_GUESSED * speed) };
-            (close, TURNS_IN_GUESSED)
+            (close_guessed(length, speed, rival.speed), TURNS_IN_GUESSED)
         } else {
             (CLOSE, TURNS_IN_TOLD)
         };
