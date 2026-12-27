@@ -7,7 +7,7 @@ player=$out/players/cars
 { taps 3250:key:82 3300:key:82 3350:key:79 3400:key:81 3450:key:81 3500:key:81 3550:key:81 3600:key:81 3650:key:81 3700:key:40 4300:key:81 4350:key:81 \
       4450:key:79 4550:key:79 4700:key:41 4900:key:82 4950:key:82 5000:key:82 5050:key:82 5100:key:82 5150:key:82 5200:key:80 5250:key:79 \
       5260:key:19 6500:key:41 6600:key:82 6650:key:82 6750:key:40 6950:key:82 7000:key:82 7050:key:80 7060:key:19 \
-      8300:key:41 8400:key:82 8450:key:82 8550:key:40 8750:key:82 8800:key:82 8850:key:79 8855:key:79 8860:key:19
+      8300:key:41 8400:key:82 8450:key:82 8550:key:40 8750:key:82 8800:key:82 8850:key:79 8905:key:79 8915:key:19
   echo "10000 quit 0 0"; } > "$out/cars.hands"
 handed cars --data "$player" --recordings "$out/recordings"
 finish cars 1500

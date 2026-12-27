@@ -1,6 +1,6 @@
 # A touring car
 
-Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 3 are built, and the first test drive is next: `content/cars/touring.car` has the values, which replace those of sections 3 and 10, and the game doesn't offer it yet. Section 11 has what step 2 decided. Section 9 has what was decided overnight, for the owner to confirm.
+Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 3 are built, and the first test drive is next: `content/cars/touring.car` has the values, which replace those of sections 3 and 10. Section 11 has what step 2 decided. Section 9 has what was decided overnight, for the owner to confirm.
 
 ## Overview
 
@@ -181,7 +181,7 @@ The eight values stay. Their texts, remedies and limits depend on the driven axl
 
 ### The body that is made up
 
-`coupe.rs` tells a racing car by its downforce, which fails here. Slicks are the better sign: `warm_from` in `CarInfo` is 70 °C for the GT3 car's, 49 for this car's and 35 for the roadster's tyres. The centre of mass lies 0.38 m further forward here, so the roof, the driver and all that is inside are placed from the axles. A roofline of its own comes only with the model.
+`coupe.rs` told a racing car by its downforce, of which this one has little. Slicks are the better sign: what a car holds in a slow turn, which is 9.4 m/s² for the roadster, 12.2 for this car and 12.9 for the GT3 car. The sound goes by the same. The centre of mass lies 0.38 m further forward here, so the roof, the driver and all that is inside are placed from the axles. A roofline of its own comes only with the model.
 
 ### Races, server, model and sound
 
@@ -201,7 +201,7 @@ One branch for each step, each on its own useful and safe to merge. After every 
 |---|---|---|---|
 | 1. Front-wheel drive | **Nothing** | First the field in `types`, as a commit of its own, since it proves every package again and others build on it. Then the table in section 2 down to the sound, and what the control unit believes. | `physics check` and `races rules check` say what they said. A lap from before is still a best time and a ghost. All proofs pass. The GT3 car's file with `drive = front` drives, shifts, brakes and turns. Traction control in a turn keeps within 10% of the speed that the true slip allows, also with a full stick. ABS holds with a rear wheel in the air, all wheels locked, half on grass, both pedals and in reverse. A tick takes no longer (`simlab/bench/run.sh`). |
 | 2. The car | Step 1 | `touring.car` with a reason for each value; `simlab`, `handling.py`, the input lab and the rig ask for the driven axle; the pull at the wheel; heat; ABS on half grass; steady and lively setups, their limits and texts | `tools/check_car` passes but for races, which are step 4's, and `check_setups --all` once. Each limit that differs says why. Live tyres cost at most 0.2 s a lap, and the front treads stay within their full grip. With one side on grass it goes at most 1.5 m aside. No rim swings by itself with the pull on. "Steady" and "Lively" differ from Standard after `fit`. It can be driven with `--car`. |
-| 3. Choosing, and **first test drive** | Step 2 | Third in the list of cars and its two arrays, the name in the title and on a kept lap's page, the made-up body | It can be chosen, with its own laps, ghost and setups. `game/check/parts/cars.sh` also takes a third car before the second has come, and a file that can't be read: the old car, its setup and its ghost stay together. The owner has driven it and says what to change. Steps 2 and 3 repeat until it feels right. **Then the size is fixed.** |
+| 3. Choosing, and **first test drive** | Step 2 | Third in the list of cars and its two arrays, the name in the title and on a kept lap's page, the made-up body | It can be chosen, with its own laps, ghost and setups. `game/check/parts/cars.sh` also takes a third car before the second has come, and a file that can't be read: the old car and its setup stay together, and the setting goes back. The ghost isn't looked at: the laps hear of a car only once it has come. The owner has driven it and says what to change. Steps 2 and 3 repeat until it feels right. **Then the size is fixed.** |
 | 4. Races and server | Step 3 and **GT3 step 4** | Line, opponents, the server's `car` | `check_races` keeps its limits with this car. `online.py` joins a server that has it. |
 | 5. Model and sound | Step 3 and **GT3 step 5** | `touring.py`, `touring.model`, the voice | First a grey shape to accept, then the whole. `tools/looks` has pictures of it, and the other cars' don't change. |
 | 6. Finish | Steps 4 and 5 | The reference drive with front-wheel drive; `CONVENTIONS.md`, `M4-OPPONENTS.md`, `NEWS.md`, the page on itch.io | Merged. The release and the owner's server need their own go-ahead. |
@@ -308,7 +308,7 @@ As of 2026-12-27, with `tools/check_car content/cars/touring.car` passing.
 | 11. 0.85 of the stick at 30 km/h | 76% of the best turn in place of 82. It gives 78. | The best turn needs the whole lock |
 | 12. The gamepad's motors at full throttle in a tight bend | Only the light one | The front wheels slide, and the tail doesn't |
 
-**Setups of this car** may miss five limits by a little, as those of the GT3 car may: 1.889 m aside in the change of lane, where 1.9 are needed (2% are allowed), 1% more grip on a circle with twice the front bar, where the rear one is at its stiffest and the rear tyres give way first (2% are allowed), 20% more time until locked wheels roll again, 20% more time for the stop after driving backwards (up to 2.51 s with the longest final ratios, 2.2 are allowed), and the outer wheels may leave the kerb at full throttle.
+**Setups of this car** may miss five limits by a little, as those of the GT3 car may: 1.889 m aside in the change of lane, where 1.9 are needed (1% is allowed), 1% more grip on a circle with twice the front bar, where the rear one is at its stiffest and the rear tyres give way first (1% is allowed), 20% more time until locked wheels roll again, 15% more time for the stop after driving backwards (up to 2.51 s with the longest final ratios, 2.2 are allowed), and the outer wheels may leave the kerb at full throttle.
 
 Rows 6 to 8 rest on the compound's curve, which is an estimate. The front treads reach 111 °C where full grip ends at 110, so "within their full grip" is missed by 0.3% of grip.
 
