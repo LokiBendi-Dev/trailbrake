@@ -39,7 +39,8 @@ fn drive(contest: &mut Contest) {
 
 /// Two opponents and a person, from the grid to the end. All finish without a contact, the quicker opponent gets past the
 /// other one, and afterwards the person's car is driven on. Now and then the quicker one is held up for the whole lap: in
-/// one of 32 races, also when all kept a longer distance. So it may fail once.
+/// 4 of 128 races before the repair of the drivers on 2026-12-27, and in 19 of 128 since. So for now that may happen in two
+/// of the six, as the owner has agreed. Once passing works better again, it goes back to one.
 #[test]
 fn a_whole_race() {
     let circuit = oval();
@@ -62,7 +63,7 @@ fn a_whole_race() {
         let place = |seat: usize| order.iter().position(|&other| other == seat);
         held_up += usize::from(place(1) > place(2));
     }
-    assert!(held_up <= 1, "{held_up}");
+    assert!(held_up <= 2, "{held_up}");
 }
 
 /// An opponent drives home slowly. The person stops on the way, so that the race goes on.
