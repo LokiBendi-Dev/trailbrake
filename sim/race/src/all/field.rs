@@ -1,11 +1,13 @@
 //! What changes in a race.
 
 use sim::{Observer, Presence, State, Together};
+use stewards::Stewards;
 use tb_types::{ControlInput, Snapshot, TrackPoint};
 
 use super::digest::Digest;
 use super::progress::Progress;
 use super::race::RESULTS_AFTER;
+use super::rules::Judged;
 use super::Wish;
 
 /// A third fault within so many ticks puts a car out, as it ends a single drive.
@@ -118,6 +120,8 @@ pub struct Field {
     pub(super) order: Vec<usize>,
     /// Of the track in m.
     pub(super) length: f64,
+    /// Only with the rules on.
+    pub(super) judged: Option<Judged>,
 }
 
 impl Field {
@@ -140,6 +144,7 @@ impl Field {
             together: Together::new(count),
             order,
             length,
+            judged: None,
         }
     }
 
@@ -187,6 +192,16 @@ impl Field {
         &self.order
     }
 
+    /// The judge with its flags and rulings, if the rules are on.
+    pub fn stewards(&self) -> Option<&Stewards> {
+        self.judged.as_ref().map(|judged| judged.stewards())
+    }
+
+    /// Whether others drive through this car, by the rules.
+    pub fn is_see_through(&self, place: usize) -> bool {
+        self.stewards().is_some_and(|stewards| stewards.is_see_through(place))
+    }
+
     /// Over all that the next tick goes by.
     pub fn hash(&self) -> u64 {
         let mut digest = Digest::new();
@@ -215,6 +230,7 @@ impl Field {
             digest.add(snapshot.epoch);
             digest.add(sim::hash(&self.states[place]));
         }
+        self.judged.iter().flat_map(|judged| judged.words()).for_each(|word| digest.add(word));
         digest.value()
     }
 
@@ -226,7 +242,7 @@ impl Field {
     pub(super) fn take_wish(&mut self, place: usize, wish: Wish) {
         let runner = &mut self.runners[place];
         match (wish, runner.fate) {
-            (Wish::None, _) | (_, Fate::Empty) => {}
+            (Wish::None | Wish::Unsteered, _) | (_, Fate::Empty) => {}
             (Wish::PutBack | Wish::Away, Fate::Racing) => {
                 runner.fate = Fate::Waiting { since: self.tick };
                 runner.is_on_road = false;

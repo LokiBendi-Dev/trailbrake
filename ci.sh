@@ -37,7 +37,7 @@ wheel         2  300 build stock
 kerbs         3  300 build stock
 server        2 1000 build
 rules         2  300 build
-same-rules    2  300 stock
+same-rules    4  500 build stock
 wine-rules    2  500 windows
 rig           1  300 build
 handling      1  300 build
@@ -149,7 +149,16 @@ step() {
             $tool/compare.sh bazel-bin/$tool/tool sim/target/replay_tool content/tracks/falkenbruch.track
             sim/trace/tool/compare.sh bazel-bin/sim/trace/tool/tool sim/target/trace_tool
             ;;
-        same-rules) sim/target/races rules check ;;
+        # Races with the rules off, and one with them on.
+        same-rules)
+            bazel-bin/simlab/race/races hashes judged > target/judged.txt & rattle=$!
+            sim/target/races hashes judged > target/judged-stock.txt & judged=$!
+            sim/target/races rules check
+            wait $rattle
+            wait $judged
+            diff target/judged.txt target/judged-stock.txt
+            echo "the same race with its rules from both compilers"
+            ;;
         kerbs)
             last kerbs-live bazel-bin/simlab/kerbs/kerbs check @live & live=$!
             sim/target/kerbs check content/cars/roadster.car > target/kerbs-stock.txt & stock=$!

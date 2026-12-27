@@ -2,6 +2,7 @@
 
 use tb_types::DT;
 
+use super::sum::Sum;
 use super::{Seen, MOST_CARS};
 
 /// About as long is a piece, in m.
@@ -55,6 +56,22 @@ pub(super) struct Pace {
 }
 
 impl Pace {
+    pub(super) fn add_to(&self, sum: &mut Sum) {
+        let Pace { size: _, pieces, ways } = self;
+        for Piece { least, whose, speeds } in pieces {
+            sum.float(*least);
+            sum.add(*whose as u64);
+            speeds[..ways.len()].iter().for_each(|speed| sum.float(*speed));
+        }
+        for Way { start, waiting, count, was_off } in ways {
+            let (at, since) = start.unwrap_or((i64::MIN, 0.0));
+            [at as u64, since.to_bits(), *count as u64, *was_off].iter().for_each(|word| sum.add(*word));
+            for Pass { piece, took, speed, at } in &waiting[..*count] {
+                [*piece as u64, took.to_bits(), speed.to_bits(), *at].iter().for_each(|word| sum.add(*word));
+            }
+        }
+    }
+
     pub(super) fn new(length: f64, cars: usize) -> Pace {
         let count = ((length / PIECE) as usize).clamp(1, 10_000);
         let pass = Pass { piece: 0, took: 0.0, speed: 0.0, at: 0 };

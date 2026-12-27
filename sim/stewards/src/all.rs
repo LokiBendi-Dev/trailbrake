@@ -15,6 +15,7 @@ mod flags;
 mod pace;
 mod past;
 mod shield;
+mod sum;
 #[cfg(test)]
 mod tests;
 

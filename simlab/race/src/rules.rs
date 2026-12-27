@@ -6,11 +6,12 @@ use std::sync::Arc;
 
 use race::{Digest, Fate, Order, Wish};
 use racecraft::{Circuit, Tyres, RULES};
+use stewards::Flag;
 use replay::FileHash;
 use tape::{Header, Place};
 use tb_types::{Aids, ControlInput};
 
-use crate::whole::{drive, files, play_back, read, Driven, Ring};
+use crate::whole::{drive_by, files, play_back, read, Driven, Ring};
 
 const CAR: &str = "simlab/physics/reference.car";
 const TRACK: &str = "simlab/physics/reference.track";
@@ -57,21 +58,28 @@ fn races() -> Result<Vec<Driven>, String> {
     std::thread::scope(|scope| {
         let races: Vec<_> = [(&usual, 1, Tyres::Warm), (&usual, 2, Tyres::Cold), (&quicker, 3, Tyres::Warm)]
             .into_iter()
-            .map(|(ring, seed, tyres)| scope.spawn(move || race(ring, seed, tyres)))
+            .map(|(ring, seed, tyres)| scope.spawn(move || race(ring, seed, tyres, None)))
             .collect();
         races.into_iter().map(|race| race.join().unwrap_or(Err(String::from("a race panicked")))).collect()
     })
 }
 
-fn race(ring: &Ring, seed: u64, tyres: Tyres) -> Result<Driven, String> {
+/// With somewhere to count into, the rules are on: how many ticks somebody was see-through, and was shown a flag.
+fn race(ring: &Ring, seed: u64, tyres: Tyres, mut judged: Option<&mut [u64; 2]>) -> Result<Driven, String> {
     let mut places = vec![Place::Person(ring.files.car.clone()), Place::Empty];
     places.extend(racecraft::field_of(80.0, 7, seed).iter().map(|share| Place::Driver(*share)));
     places.push(Place::Person(ring.files.car.clone()));
     let grid = vec![2, 3, 4, 0, 5, 6, 7, 8, 9];
     let circuit = ring.files.clone();
     let header = Header { circuit, places, grid, laps: 2, tyres, seed, program: String::new() };
-    let driven = drive(ring, &header, |contest| {
+    let has_rules = judged.is_some();
+    let driven = drive_by(ring, &header, has_rules, |contest| {
         let time = contest.field().time();
+        if let (Some([through, flags]), Some(stewards)) = (&mut judged, contest.field().stewards()) {
+            let count = contest.race().count();
+            *through += (0..count).any(|place| stewards.is_see_through(place)) as u64;
+            *flags += (0..count).any(|place| stewards.flag(place) != Flag::None) as u64;
+        }
         let input = |throttle: f64| ControlInput { throttle, aids: Aids::ALL, ..ControlInput::NONE };
         let steering = match time {
             4_000..5_500 => 0.2,
@@ -92,7 +100,9 @@ fn race(ring: &Ring, seed: u64, tyres: Tyres) -> Result<Driven, String> {
         };
         vec![first, second]
     })?;
-    play_back(ring, &driven.bytes)?;
+    if !has_rules {
+        play_back(ring, &driven.bytes)?;
+    }
     Ok(driven)
 }
 
@@ -102,8 +112,20 @@ fn digest(races: &[Driven]) -> u64 {
     digest.value()
 }
 
-pub fn hashes() -> Result<(), String> {
-    for (race, driven) in races()?.iter().enumerate() {
+/// `races hashes [judged]`: with the rules off, or the first of the races with them on.
+pub fn hashes(words: &[String]) -> Result<(), String> {
+    let races = if words.first().is_some_and(|word| word == "judged") {
+        let mut told = [0; 2];
+        let driven = race(&oval(false)?, 1, Tyres::Warm, Some(&mut told))?;
+        if told.contains(&0) {
+            return Err(format!("change simlab/race/src/rules.rs until its race has it all: {told:?} ticks see-through and with a flag"));
+        }
+        println!("{told:?} ticks somebody was see-through and was shown a flag");
+        vec![driven]
+    } else {
+        races()?
+    };
+    for (race, driven) in races.iter().enumerate() {
         for (second, hash) in driven.hashes.iter().enumerate() {
             println!("{race} {second:4} {hash:016x}");
         }

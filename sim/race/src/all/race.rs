@@ -11,6 +11,7 @@ use tyre::Tread;
 use super::dice::Dice;
 use super::field::{Fate, Field, Finish, Phase, Runner};
 use super::progress::{Gates, Progress};
+use super::rules::Judged;
 use super::{Order, Wish, GRID_GAP, MOST_CARS, MOST_LAPS};
 
 /// In ticks, which are ms.
@@ -71,6 +72,7 @@ pub struct Race {
     /// How long the lights stay on, in ticks.
     lights: u64,
     has_contact: bool,
+    has_rules: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -131,12 +133,22 @@ impl Race {
             grid: grid.to_vec(),
             lights: LEAST_LIGHTS + Dice::new(seed).below(MORE_LIGHTS + 1),
             has_contact: true,
+            has_rules: false,
         })
     }
 
     /// The same race, in which cars drive through each other and give no tow.
     pub fn without_contact(self) -> Race {
         Race { has_contact: false, ..self }
+    }
+
+    /// The same race with a judge, who shows flags and makes cars see-through that nobody should run into.
+    pub fn with_rules(self) -> Race {
+        Race { has_rules: true, ..self }
+    }
+
+    pub fn has_rules(&self) -> bool {
+        self.has_rules
     }
 
     pub fn track(&self) -> &Track {
@@ -195,7 +207,10 @@ impl Race {
                 observer,
             });
         }
-        Field::new(runners, states, &self.grid, self.gates.length)
+        let mut field = Field::new(runners, states, &self.grid, self.gates.length);
+        // Nobody asks it who drove into whom, so it needn't know how hard the cars brake.
+        field.judged = self.has_rules.then(|| Judged::new(self, |_| 0.0));
+        field
     }
 
     fn treads(&self, place: usize) -> [Tread; 4] {
@@ -221,6 +236,9 @@ impl Race {
             field.enter(Phase::Lights);
         }
         field.tick += 1;
+        if let Some(judged) = &mut field.judged {
+            judged.prepare(&field.runners);
+        }
         let order = |place: usize| orders.get(place).copied().unwrap_or(Order::NONE);
         for place in 0..self.count() {
             field.take_wish(place, order(place).wish);
@@ -228,6 +246,7 @@ impl Race {
         self.drive(field, &order);
         self.see(field);
         self.count_laps(field);
+        self.judge(field, &order);
         if matches!(field.phase, Phase::Racing | Phase::Over) {
             self.put_one_back(field, &order);
         }
@@ -245,7 +264,9 @@ impl Race {
                 field.forget_shifts(place, &given);
             }
             let is_there = field.runners[place].is_on_road;
-            field.presences[place] = match (is_there, self.has_contact) {
+            let is_unsteered = self.has_rules && order(place).wish == Wish::Unsteered;
+            let is_solid = self.has_contact && !is_unsteered && !field.is_see_through(place);
+            field.presences[place] = match (is_there, is_solid) {
                 (false, _) => Presence::Absent,
                 (true, true) => Presence::Full,
                 (true, false) => Presence::Apart,
@@ -295,6 +316,14 @@ impl Race {
                 let (tick, laps) = (field.tick - field.lights_out, runner.progress.laps());
                 runner.fate = Fate::Finished(Finish { ticks: tick, past: crossing.past, laps });
             }
+        }
+    }
+
+    fn judge(&self, field: &mut Field, order: &impl Fn(usize) -> Order) {
+        let time = if field.phase == Phase::Lights { 0 } else { field.time() };
+        let Field { judged, runners, together, .. } = field;
+        if let Some(judged) = judged {
+            judged.see(self.track(), runners, together.touches(), time, |place| order(place).wish != Wish::Unsteered);
         }
     }
 

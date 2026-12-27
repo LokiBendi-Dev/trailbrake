@@ -107,3 +107,41 @@ fn keeps_the_last_rulings() {
     let rulings = world.stewards.rulings();
     assert_eq!((rulings.len(), rulings[0].number, rulings[MOST_RULINGS - 1].number), (MOST_RULINGS, 4, 35));
 }
+
+/// It tells of a difference in anything that a car is seen doing, also later on, once only what it remembers differs.
+#[test]
+fn the_hash_tells_judges_apart() {
+    let watch = |change: &dyn Fn(&mut Seen), blows: &[Blow]| {
+        let mut world = World::after(3, 4_000.0);
+        let was = world.cars[1];
+        change(&mut world.cars[1]);
+        world.step(blows);
+        let at_once = world.stewards.hash();
+        (world.cars[1].is_there, world.cars[1].is_driven, world.cars[1].is_racing) = (true, true, true);
+        (world.cars[1].is_off, world.cars[1].is_at_wall, world.cars[1].along) = (was.is_off, was.is_at_wall, was.along);
+        world.step(&[]);
+        [at_once, world.stewards.hash()]
+    };
+    let same = watch(&|_| {}, &[]);
+    assert!(same == watch(&|_| {}, &[]));
+    let changes: [&dyn Fn(&mut Seen); 10] = [
+        &|car| car.is_there = false,
+        &|car| car.is_racing = false,
+        &|car| car.is_driven = false,
+        &|car| car.epoch += 1,
+        &|car| car.metres += 1.0,
+        &|car| car.offset += 1.0,
+        &|car| car.along += 1.0,
+        &|car| car.slide += 0.1,
+        &|car| car.is_off = true,
+        &|car| car.is_at_wall = true,
+    ];
+    for (i, change) in changes.iter().enumerate() {
+        assert!(watch(change, &[])[0] != same[0], "{i}");
+    }
+    // What lasts: where it was, that it was put back, off the road, at a wall, and hit.
+    for i in [3, 4, 8, 9] {
+        assert!(watch(changes[i], &[])[1] != same[1], "{i}");
+    }
+    assert!(watch(&|_| {}, &[Blow { cars: [0, 1], speed: 9.0 }])[1] != same[1]);
+}

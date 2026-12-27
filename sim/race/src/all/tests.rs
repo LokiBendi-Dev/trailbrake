@@ -16,6 +16,7 @@ mod faults;
 mod finish;
 mod laps;
 mod phases;
+mod rules;
 
 const FULL_THROTTLE: ControlInput = ControlInput { throttle: 1.0, ..ControlInput::NONE };
 const SECTORS: [f64; 3] = [0.0, 320.0, 640.0];

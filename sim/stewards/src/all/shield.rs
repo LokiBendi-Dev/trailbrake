@@ -1,5 +1,6 @@
 //! Who is in the way or goes the wrong way, and who is see-through.
 
+use super::sum::Sum;
 use super::{since, Seen, Stewards, MOST_CARS};
 
 /// In m/s, below which a car goes the wrong way, and above which it goes the right way again.
@@ -69,6 +70,20 @@ pub(super) struct Shield {
 }
 
 impl Shield {
+    pub(super) fn add_to(&self, sum: &mut Sum) {
+        let Shield {
+            state, wrong_since, slow_since, quick_since, put_back, is_driven, hits, until, is_danger, normal_since
+        } = self;
+        let state = match state {
+            State::Solid => 0,
+            State::SeeThrough => 1,
+            State::Clearing(since) => 2 + since,
+        };
+        let bits = *is_driven as u64 + 2 * *is_danger as u64;
+        let words = [state, *wrong_since, *slow_since, *quick_since, *put_back, bits, *hits as u64, *until, *normal_since];
+        words.iter().for_each(|word| sum.add(*word));
+    }
+
     pub(super) fn new() -> Shield {
         Shield {
             state: State::Solid,

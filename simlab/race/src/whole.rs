@@ -69,9 +69,22 @@ pub struct Driven {
 }
 
 /// `person` gives the orders of all people.
-pub fn drive(ring: &Ring, header: &Header, mut person: impl FnMut(&Contest) -> Vec<Order>) -> Result<Driven, String> {
+pub fn drive(ring: &Ring, header: &Header, person: impl FnMut(&Contest) -> Vec<Order>) -> Result<Driven, String> {
+    drive_by(ring, header, false, person)
+}
+
+/// Also with the rules on. A recording doesn't know of them yet, so such a race can't be played back.
+pub fn drive_by(
+    ring: &Ring,
+    header: &Header,
+    has_rules: bool,
+    mut person: impl FnMut(&Contest) -> Vec<Order>,
+) -> Result<Driven, String> {
     let start = header.start().ok_or("a car can't be read")?;
     let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+    if has_rules {
+        contest = contest.with_rules();
+    }
     let mut recorder = Recorder::new(header);
     let (mut bytes, mut hashes, mut blows, mut hardest) = (Vec::new(), Vec::new(), 0, 0.0_f64);
     let mut times = [0.0_f64; 2];

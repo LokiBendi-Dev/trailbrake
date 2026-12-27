@@ -1,5 +1,7 @@
 //! What a car did in the last 4 s, one look every 40 ms.
 
+use super::sum::Sum;
+
 const LOOKS: usize = 100;
 /// So many of them are 2 s.
 pub(super) const LATE: usize = 50;
@@ -20,6 +22,16 @@ pub(super) struct Past {
 }
 
 impl Past {
+    pub(super) fn add_to(&self, sum: &mut Sum) {
+        let Past { looks, next, count } = self;
+        // What isn't there yet is the same everywhere.
+        for Look { offset, share } in &looks[..*count] {
+            sum.float(*offset);
+            sum.float(*share);
+        }
+        sum.add((next * LOOKS + count) as u64);
+    }
+
     pub(super) fn new() -> Past {
         Past { looks: [Look { offset: 0.0, share: -1.0 }; LOOKS], next: 0, count: 0 }
     }
