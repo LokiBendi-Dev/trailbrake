@@ -14,7 +14,7 @@ use super::cockpit::CarNow;
 use super::engine::{Engine, News, Orders, IDLE};
 use super::notes::Note;
 use super::others::Seen;
-use super::racer::{RaceNow, NOBODY};
+use super::racer::{solidity, RaceNow, NOBODY};
 use super::runner::steering_of;
 use super::tape::Jump;
 use super::Timing;
@@ -116,12 +116,13 @@ impl Engine for Show {
 
     fn see_others(&self, others: &mut Vec<Seen>) {
         others.clear();
-        for (number, (runner, timer)) in self.contest.field().runners().iter().zip(&self.timers).enumerate() {
+        let field = self.contest.field();
+        for (number, (runner, timer)) in field.runners().iter().zip(&self.timers).enumerate() {
             others.push(Seen {
                 number,
                 is_there: runner.is_on_road(),
                 snapshot: *runner.snapshot(),
-                solid: 1.0,
+                solid: solidity(field, number, None),
                 laps: Some(timer.times()),
                 details: Some(timer.details()),
             });

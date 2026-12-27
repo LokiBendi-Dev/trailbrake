@@ -4,7 +4,8 @@
 //! player's orders at the right time. It gives no notes of laps, since others may have towed the player, and only a drive
 //! alone counts there.
 
-use race::{Fate, Order, Phase, Wish, MOST_CARS};
+use math::{smooth_step, Vec3};
+use race::{Fate, Field, Flag, Order, Phase, Ruling, Wish, MOST_CARS};
 use racecraft::Contest;
 use tb_types::{LapTimes, RawInput, Snapshot};
 use timing::{Details, Timer};
@@ -50,6 +51,50 @@ pub struct Standing {
 /// `RaceNow::player` of a race that somebody only watches.
 pub const NOBODY: usize = usize::MAX;
 
+/// What the rules have to say to the player. With the rules off, and to whoever only watches, that is nothing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RulesNow {
+    pub flag: Flag,
+    pub is_wrong_way: bool,
+    /// Nobody can touch the player's car.
+    pub is_see_through: bool,
+    /// The last one about the player.
+    pub ruling: Option<Ruling>,
+}
+
+impl RulesNow {
+    pub const NONE: RulesNow = RulesNow { flag: Flag::None, is_wrong_way: false, is_see_through: false, ruling: None };
+
+    fn of(field: &Field, player: usize) -> RulesNow {
+        let (Some(stewards), Some(runner)) = (field.stewards(), field.runners().get(player)) else { return RulesNow::NONE };
+        let is_racing = runner.fate() == Fate::Racing;
+        RulesNow {
+            flag: if is_racing { stewards.flag(player) } else { Flag::None },
+            is_wrong_way: is_racing && stewards.is_wrong_way(player),
+            is_see_through: runner.is_on_road() && field.is_see_through(player),
+            ruling: last_about(stewards.rulings(), player),
+        }
+    }
+}
+
+pub(super) fn last_about(rulings: &[Ruling], player: usize) -> Option<Ruling> {
+    rulings.iter().rev().find(|ruling| ruling.car == player).copied()
+}
+
+/// How solid a see-through car is, far from `eye` and next to it, and the distances in m where that begins and ends to change.
+const SEE_THROUGH: (f64, f64) = (0.5, 0.2);
+const NEAR: (f64, f64) = (6.0, 20.0);
+
+/// How solid to draw a car. One that others drive through is half clear, and even clearer next to the player's car.
+pub(super) fn solidity(field: &Field, number: usize, from: Option<Vec3>) -> f64 {
+    if !field.is_see_through(number) {
+        return 1.0;
+    }
+    let place = field.runners()[number].snapshot().body.position;
+    let far = from.map_or(1.0, |from| smooth_step(NEAR.0, NEAR.1, (place - from).length()));
+    math::blend(SEE_THROUGH.1, SEE_THROUGH.0, far)
+}
+
 /// How the race is.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct RaceNow {
@@ -62,6 +107,7 @@ pub struct RaceNow {
     pub player: usize,
     /// From 3 s after the player finished or was out. A driver has the car then, if it finished.
     pub are_results_open: bool,
+    pub rules: RulesNow,
     /// From the first car to the last.
     pub(super) order: [Option<Standing>; MOST_CARS],
 }
@@ -80,6 +126,7 @@ impl RaceNow {
             laps: contest.race().laps(),
             player,
             are_results_open: field.are_results_open(),
+            rules: RulesNow::of(field, player),
             order,
         }
     }
@@ -90,7 +137,7 @@ impl RaceNow {
         for (row, car) in order.iter_mut().zip(cars) {
             *row = Some(*car);
         }
-        RaceNow { phase, time, laps, player, are_results_open: false, order }
+        RaceNow { phase, time, laps, player, are_results_open: false, rules: RulesNow::NONE, order }
     }
 
     /// All cars from the first to the last.
@@ -255,10 +302,12 @@ impl<T: RaceTape> Engine for Racer<T> {
 
     fn see_others(&self, others: &mut Vec<Seen>) {
         others.clear();
-        for (number, runner) in self.contest.field().runners().iter().enumerate() {
+        let field = self.contest.field();
+        let own = self.latest.body.position;
+        for (number, runner) in field.runners().iter().enumerate() {
             if number != self.player {
                 let snapshot = *runner.snapshot();
-                others.push(Seen { number, is_there: runner.is_on_road(), snapshot, solid: 1.0, laps: None, details: None });
+                others.push(Seen { number, is_there: runner.is_on_road(), snapshot, solid: solidity(field, number, Some(own)), laps: None, details: None });
             }
         }
     }

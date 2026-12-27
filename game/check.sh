@@ -47,7 +47,7 @@ done
 game=game_fast
 [ $is_whole = 0 ] || game=game
 targets=("//game:$game" //backend:shaders //sim/replay/tool)
-! grep -qx race <<< "${parts// /$'\n'}" || targets+=(//simlab/race:races)
+! grep -qxE 'race|rules' <<< "${parts// /$'\n'}" || targets+=(//simlab/race:races)
 ! grep -qx online <<< "${parts// /$'\n'}" || targets+=(//server //server/crowd)
 tools/rbuild build "${targets[@]}"
 

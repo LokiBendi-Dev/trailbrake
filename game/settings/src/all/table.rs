@@ -33,9 +33,10 @@ pub enum Setting {
     RaceLaps,
     Strength,
     GridPlace,
+    Rules,
 }
 
-pub(super) const COUNT: usize = 25;
+pub(super) const COUNT: usize = 26;
 
 impl Setting {
     /// In the order of the pages and the file.
@@ -65,6 +66,7 @@ impl Setting {
         Setting::RaceLaps,
         Setting::Strength,
         Setting::GridPlace,
+        Setting::Rules,
     ];
 
     /// In `ALL`.
@@ -293,6 +295,14 @@ impl Setting {
                 help: "",
                 range: Range::Choice { names: &["back", "middle", "front"], labels: &["At the back", "In the middle", "At the front"] },
                 default: 0.0,
+            },
+            Setting::Rules => Row {
+                tab: Tab::Race,
+                name: "rules",
+                label: "Rules",
+                help: "Flags, and a message if you gain time off the road. Nobody can hit a car that is in the way.",
+                range: Range::Choice { names: &["off", "warnings"], labels: &["Off", "Warnings"] },
+                default: 1.0,
             },
         }
     }
