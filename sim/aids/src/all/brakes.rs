@@ -1,8 +1,8 @@
 //! ABS.
 //!
 //! From how a wheel's speed changes and what its brake does, the control unit knows what else turns the wheel: the road,
-//! and at the back also the engine. A brake of just that torque holds the wheel's slip where it is, and a little less or
-//! more brings it to the target. A wheel that stands far from it is let go altogether.
+//! and at the driven wheels also the engine. A brake of just that torque holds the wheel's slip where it is, and a
+//! little less or more brings it to the target. A wheel that stands far from it is let go altogether.
 
 use super::reference::GroundSpeed;
 use super::{LOOSE_SLIP, target, turning_share, AidsParams, AidsState, Build, Sensors};
@@ -57,8 +57,10 @@ pub(super) fn weigh(build: &Build, state: &mut AidsState, sensors: &Sensors, gro
     // Front wheels that are turned push to the car's side, and that a part of it backwards.
     let front_share = divide_or(-build.ahead[1], build.ahead[0] - build.ahead[1], 0.5);
     let aside = build.mass * front_share * state.push_left;
+    let own = if build.is_front_driven { 0 } else { 1 };
+    held[own] -= state.drive_torque / build.radius[own];
     let front = divide_or(held[0] + aside * ground.sin, ground.cos, held[0]);
-    let rear = held[1] - state.drive_torque / build.radius[1];
+    let rear = held[1];
     let speed = state.forward;
     // The accelerometer shows what pushes the car, and no slope is a part of that.
     let pushed = build.mass * (ground.gain + state.slope);

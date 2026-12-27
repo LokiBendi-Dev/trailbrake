@@ -92,6 +92,7 @@ pub(super) fn build_of(car: &super::Car) -> Build {
         wheel_inertia: drive.wheel_inertia,
         mass,
         drag: car.chassis.drag,
+        is_front_driven: drive.is_front_driven,
         turning_grip: super::info::turning_grip(car),
         brake_torque: [
             0.5 * drive.brake_torque * drive.brake_bias,
@@ -251,7 +252,7 @@ pub(super) fn free<R: Road, T: Grip, D: Drive>(
         tyre_step(parts.rear_tyre, &parts.heat, state, &contacts, &ground, upright[2], dt, 2),
         tyre_step(parts.rear_tyre, &parts.heat, state, &contacts, &ground, upright[3], dt, 3),
     ];
-    let road_spin = road_spin(parts.chassis, &state.chassis);
+    let road_spin = road_spin(parts.chassis, &state.chassis, parts.aids.build.is_front_driven);
     let sensed = sensors(state, input);
     let caps = aids::step(parts.aids.params, &parts.aids.build, &mut state.aids, input.aids, &sensed, dt);
     let driven = parts.drive.step(&mut state.powertrain, &drive_input(input, &caps, &contacts, &tyres, road_spin, dt));
@@ -271,7 +272,11 @@ pub(super) fn free<R: Road, T: Grip, D: Drive>(
         rack_force,
         loads: [contacts[0].load, contacts[1].load, contacts[2].load, contacts[3].load],
         engine_torque: driven.engine_torque,
-        drive_torque: driven.drive_torque[2] + driven.drive_torque[3],
+        drive_torque: if parts.aids.build.is_front_driven {
+            driven.drive_torque[0] + driven.drive_torque[1]
+        } else {
+            driven.drive_torque[2] + driven.drive_torque[3]
+        },
     })
 }
 
@@ -415,13 +420,14 @@ fn drive_input(
 /// A car that turns faster than this in rad/s is in a spin. Backwards on full lock, one gets there at about 4 m/s.
 const TURNING_ROUND: f64 = 1.0;
 
-/// How fast the wheels would turn if they rolled along with the car. All of its speed counts, since one that slides
+/// How fast the driven wheels would turn if they rolled along with the car. All of its speed counts, since one that slides
 /// sideways may roll on at any time. It is below 0 only for one that goes backwards rather than sideways, and that
 /// doesn't just point there in the middle of a spin.
-fn road_spin(params: &ChassisParams, chassis: &chassis::ChassisState) -> f64 {
+fn road_spin(params: &ChassisParams, chassis: &chassis::ChassisState, is_front_driven: bool) -> f64 {
+    let axle = if is_front_driven { &params.front } else { &params.rear };
     let speed = chassis.velocity.length();
     let ahead = chassis.orientation.rotate(math::FORWARD).dot(chassis.velocity);
-    let spin = math::divide_or(speed, params.rear.tyre_radius, 0.0);
+    let spin = math::divide_or(speed, axle.tyre_radius, 0.0);
     let is_turning_round = chassis.angular_velocity.length() > TURNING_ROUND;
     if ahead < -0.7 * speed && !is_turning_round { -spin } else { spin }
 }

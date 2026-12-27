@@ -97,17 +97,20 @@ pub struct Rumbler {
     rear_load: f64,
     /// Of the engine, in rad/s.
     speed_limit: f64,
+    /// The driven wheels.
+    driven: [usize; 2],
 }
 
 impl Rumbler {
     /// For when the car isn't known: that of a car of about 1000 kg, without the limiter.
-    const UNKNOWN: Rumbler = Rumbler { front_load: 2500.0, rear_load: 2500.0, speed_limit: f64::INFINITY };
+    const UNKNOWN: Rumbler = Rumbler { front_load: 2500.0, rear_load: 2500.0, speed_limit: f64::INFINITY, driven: [2, 3] };
 
     pub fn new(car: &CarInfo) -> Rumbler {
         Rumbler {
             front_load: car.front.load_at_rest,
             rear_load: car.rear.load_at_rest,
             speed_limit: car.speed_limit,
+            driven: car.driven_wheels(),
         }
     }
 
@@ -119,7 +122,7 @@ impl Rumbler {
         let speed = snapshot.body.velocity.length();
         let moving = ramp(speed, (CREEPING, MOVING));
         let [a, b, c, d] = &snapshot.wheels;
-        let held = Held::of(snapshot);
+        let held = Held::of(snapshot, self.driven);
         let ground = rough(snapshot);
         let ground = if held.has_abs { Strength { low: UNDER_ABS * ground.low, ..ground } } else { ground };
         let [e, f, g, h] = held.wheels;
@@ -164,7 +167,7 @@ struct Held {
 }
 
 impl Held {
-    fn of(snapshot: &Snapshot) -> Held {
+    fn of(snapshot: &Snapshot, driven: [usize; 2]) -> Held {
         let (control, aids) = (&snapshot.control, &snapshot.aids);
         let mut wheels = [false; 4];
         let mut has_abs = false;
@@ -174,8 +177,9 @@ impl Held {
         }
         let has_traction_control = aids.throttle < control.throttle - HELD;
         if has_traction_control {
-            wheels[2] = true;
-            wheels[3] = true;
+            for wheel in driven {
+                wheels[wheel] = true;
+            }
         }
         Held { has_abs, has_traction_control, wheels }
     }

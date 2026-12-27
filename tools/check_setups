@@ -30,6 +30,7 @@ MOST, LEAST = "most", "least"
 MISSES = [
     # More grip in front than Standard's rear can follow makes ABS and traction control work harder.
     ("traction", r"its speed after 3 s", LEAST, 0.92, "a locked or open differential puts less power down in a tight turn"),
+    ("traction", r"km/h: after 3 s", LEAST, 0.92, "traction control holds a loose car back, since its tail comes out"),
     ("traction", r"damp asphalt, 65 km/h: slides", MOST, 1.2, "a loose car slides further before traction control holds it"),
     ("traction", r"damp asphalt, 75 km/h: slides", MOST, 1.15, "the same"),
     ("traction", r"both pedals, with ABS", MOST, 1.1, "a short final drive pushes harder against the brakes"),

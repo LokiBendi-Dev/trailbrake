@@ -15,7 +15,7 @@ pub fn info(car: &Car) -> CarInfo {
     CarInfo {
         front: axle(&car.chassis.front, &car.front_tyre, &car.rubber, front),
         rear: axle(&car.chassis.rear, &car.rear_tyre, &car.rubber, rear),
-        is_front_driven: false,
+        is_front_driven: car.powertrain.is_front_driven,
         mass_height: car.chassis.mass_height,
         length: car.body.nose - car.body.tail,
         width: car.body.width,
