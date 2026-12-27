@@ -115,6 +115,9 @@ impl Future {
     }
 }
 
+/// A slow car that is off its way comes back to it within so many m.
+const BACK_ON_WAY: f64 = 12.0;
+
 /// Another car, as a driver takes it to be.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Rival<'a> {
@@ -133,14 +136,16 @@ pub(super) struct Rival<'a> {
 }
 
 impl Rival<'_> {
-    /// Whether a way with these offsets leads past this car, which stands, with so much `room` in m between the sides.
-    pub(super) fn is_passed(&self, circuit: &Circuit, offsets: &[f64], distance: f64, room: f64) -> bool {
+    /// Whether a way with these offsets leads past this car, which stands, with so much `room` in m between the sides. The
+    /// driver is `error` m to the left of that way now.
+    pub(super) fn is_passed(&self, circuit: &Circuit, offsets: &[f64], distance: f64, error: f64, room: f64) -> bool {
         let Form { length, width, .. } = circuit.form;
         let (from, to) = ((self.gap - length - 0.5).max(0.0), self.gap + length);
         let steps = ((to - from).max(0.0) / circuit.spacing()) as usize + 1;
         (0..steps + 1).all(|k| {
-            let there = distance + from + k as f64 * circuit.spacing();
-            (offsets[circuit.station(there)] - self.offset).abs() > width + room
+            let way = from + k as f64 * circuit.spacing();
+            let left = error * (1.0 - way / BACK_ON_WAY).max(0.0);
+            (offsets[circuit.station(distance + way)] + left - self.offset).abs() > width + room
         })
     }
 
