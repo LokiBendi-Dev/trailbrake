@@ -278,6 +278,27 @@ vec4 glass(vec3 normal, vec3 view, vec3 colour, float open, float sunny, float c
     return vec4(light, 1.0 - (1.0 - mirrored) * (1.0 - OWN));
 }
 
+// ---- Wire ------------------------------------------------------------------------------------
+
+// How much of a pixel lies on lines of this thickness, one for each whole number. `pixel` is how much of `at` it covers.
+float lines(float at, float thick, float pixel) {
+    float reach = max(pixel, 1e-4), low = at - 0.5 * reach, high = at + 0.5 * reach;
+    float up_to = floor(high) * thick + min(fract(high), thick);
+    return clamp((up_to - floor(low) * thick - min(fract(low), thick)) / reach, 0.0, 1.0);
+}
+
+// How much of a pixel the wires of a fence hide. `at` is in m. `facing` is how squarely one looks at it, as a cosine: from
+// aside, the wires are as thick as before, and what is between them is narrower.
+float net(vec2 at, vec2 pixel, float facing) {
+    const float MESH = 0.055, WIRE = 0.0035, CABLES = 0.5, CABLE = 0.016;
+    float thicker = 1.0 / max(facing, 0.2);
+    vec2 across = vec2(at.x + at.y, at.x - at.y) / (MESH * 1.41421);
+    float of_pixel = (pixel.x + pixel.y) / (MESH * 1.41421);
+    float thick = min(WIRE * mix(1.0, thicker, 0.7) / MESH, 1.0);
+    float open = (1.0 - lines(across.x, thick, of_pixel)) * (1.0 - lines(across.y, thick, of_pixel));
+    return 1.0 - open * (1.0 - lines(at.y / CABLES, CABLE / CABLES, pixel.y / CABLES));
+}
+
 // ---- Grain -----------------------------------------------------------------------------------
 
 // The camera's place comes back to 0 after so many m, so that a float is fine enough. Cells are a part of it.

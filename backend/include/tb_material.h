@@ -20,7 +20,8 @@
 #define TB_MATERIAL_STEEL 14 // with a dull coat
 #define TB_MATERIAL_SKY 15 // the sky in the direction where it is, whatever its colour
 #define TB_MATERIAL_DIRT 16
-#define TB_MATERIAL_COUNT 17
+#define TB_MATERIAL_NET 17 // a fence of wire, for TB_DRAW_GLASS. `place` is where on the fence a point is, in m
+#define TB_MATERIAL_COUNT 18
 
 // The kinds of tb_images_set.
 #define TB_IMAGES_COLOUR 0 // of surfaces

@@ -387,6 +387,47 @@ static void test_see_through(const char *out_dir) {
     free(image.rgba);
 }
 
+// A black fence of wire in front of a grey wall, without light: what is left of the wall is what the wires don't hide.
+static void test_net(void) {
+    const float half[4] = {0.5f, 0.5f, 0.5f, 1};
+    // Both wires cross the light's way with a share of 0.0035 / 0.055 each, and a cable of 16 mm every 0.5 m.
+    const float thin = 1 - 0.0035f / 0.055f, far_off = 0.5f * thin * thin * (1 - 0.016f / 0.5f);
+    const struct {
+        float middle[2], reach; // of the fence, in m
+        float left;
+    } looks[] = {
+        {{0.2722f, 0.2333f}, 0.01f, 0.5f}, // through a mesh
+        {{0.2540f, 0.2151f}, 0.01f, 0},    // at a wire
+        {{0.2722f, 0.0080f}, 0.01f, 0},    // at a cable
+        {{0, 0}, 500, far_off},            // from so far that 14 m of it are in a pixel
+    };
+    int32_t grey = square_create(half);
+    TbCamera camera = camera_create(WIDTH, HEIGHT);
+    Image image = image_create(WIDTH, HEIGHT);
+    for (size_t look = 0; look < sizeof looks / sizeof *looks; look++) {
+        TbVertex vertices[4];
+        for (int i = 0; i < 4; i++) {
+            const float y = i & 1 ? 1.0f : -1.0f, z = i & 2 ? 1.0f : -1.0f;
+            vertices[i] = (TbVertex){
+                .position = {0, y, z},
+                .place = {looks[look].middle[0] + y * looks[look].reach, looks[look].middle[1] + z * looks[look].reach},
+                .packed_normal = {-32767, 0},
+                .surface = 255u << 8 | TB_MATERIAL_NET,
+            };
+        }
+        int32_t net = tb_gfx_mesh_create(vertices, 4, (uint32_t[]){0, 1, 2, 2, 1, 3}, 6);
+        CHECK(net >= 0);
+        TbDraw draws[] = {draw_at(net, ONE, (float[]){5, 0, 0}, WHITE), draw_at(grey, (float[]){1, 9, 9}, (float[]){8, 0, 0}, WHITE)};
+        draws[0].flags = TB_DRAW_GLASS;
+        CHECK_CODE(TB_OK, draw(&(TbScene){&camera, draws, 2, NULL, 0, NULL, 0, NULL, NULL, 0}, &image));
+        const float left = looks[look].left;
+        image_expect_light(&image, 320, 180, left, left, left, 1);
+        CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(net));
+    }
+    free(image.rgba);
+    CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(grey));
+}
+
 // Plates straight ahead, one after the other, whose light can be worked out by hand.
 static void test_materials(void) {
     const float colour[3] = {0.5f, 0.3f, 0.1f};
@@ -1274,6 +1315,7 @@ int main(int argc, char **argv) {
     test_shadows(argv[2]);
     test_below_car(argv[2]);
     test_see_through(argv[2]);
+    test_net();
     test_materials();
     test_haze(argv[2]);
     test_images();

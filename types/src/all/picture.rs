@@ -119,6 +119,8 @@ pub enum Material {
     Sky = 15,
     /// Bare soil, where grass is worn away.
     Dirt = 16,
+    /// A fence of wire, for `Draw::GLASS`. `place` is where on the fence a point is in m: along it, and up.
+    Net = 17,
 }
 
 /// The images that surfaces are made of, in `Backend::set_images`. `tb_backend.h` says what is in them. The numbers are
@@ -219,7 +221,7 @@ impl Draw {
     /// It shows what is behind it. Such things are drawn after all others, in their order here, so what is further away has
     /// to come first. Ghosts in a row are one thing, whose insides don't show. A ghost hides what comes after it.
     pub const GHOST: u32 = 16;
-    /// The same, with the look of glass.
+    /// The same, with the look of glass, unless its material is `Net`.
     pub const GLASS: u32 = 32;
     /// It has the holes of a sheet of `Images::Sheet`, and its colours times its own. `place` goes from 0 at the sheet's top
     /// left corner to 1. Without sheets it is solid.
