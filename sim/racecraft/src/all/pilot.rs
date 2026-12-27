@@ -28,18 +28,15 @@ const FOLLOW_GAIN: f64 = 0.7;
 const TOO_NEAR: f64 = 0.25;
 const GIVES_WAY: (&[f64], f64) = (&[0.5], 3.0);
 const GIVES_WAY_GUESSED: (&[f64], f64) = (&[0.5, 1.0, 1.5, 2.0], 6.0);
-/// Where they may be by then, in so many s.
-const MOVES_OVER: [f64; 4] = [0.0, 0.3, 0.6, 0.9];
-/// So much more room in m than others has to be beside them, before somebody goes there.
-const BESIDE: f64 = 1.8;
 /// Behind another car, it looks at so many steps of 0.2 s ahead, and this is close in m.
 const CLOSE: f64 = 12.0;
 /// A stranger who comes the wrong way is also close whom it would reach in so many s, if they stood. That counts from bumper
 /// to bumper.
 const CLOSE_GUESSED: f64 = 0.2;
 /// Somebody is let in who would turn in within so many s: an opponent that is close, which tells what it is up to, and a
-/// stranger who goes the same way, at any distance. `Form::follow` knows from where on that matters. As long as strangers had to be close too, it
-/// went for the inside 10 m/s quicker than somebody who came across to the apex and braked: it had 13 m then, and needed 30.
+/// stranger who goes the same way, at any distance. `Form::follow` knows from where on that matters. As long as they had to be
+/// close too, it went for the inside 10 m/s quicker than somebody who came across to the apex and braked: it had 13 m then,
+/// and needed 30.
 const TURNS_IN_TOLD: f64 = 1.3;
 pub(super) const TURNS_IN_GUESSED: f64 = 1.7;
 /// Behind a stranger in a bend, it keeps so many s more for the whole of the brakes that the bend takes. Both brake as hard
@@ -554,11 +551,7 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
             }
         }
         // A stranger who brakes hard may stay in front of it, or come there. So it brakes too, until there is room beside them.
-        if rival.future.is_guess && rival.brakes_hard() {
-            let apart = |&time: &f64| (rival.offset + rival.drift(time) - place.offset).abs();
-            least = MOVES_OVER.iter().map(apart).fold(least, |least, apart| least.min(apart - BESIDE));
-        }
-        if rival.stands || least < width + 0.2 + rival.future.wide {
+        if rival.stands || rival.shuts(0.0, place.offset, width) || least < width + 0.2 + rival.future.wide {
             // Behind one who stands it stops where it can still turn out.
             let gap = if rival.stands { gap - TURNS_OUT } else { gap };
             let takes = if rival.future.is_guess { view.circuit.turn_takes(place.distance, speed) } else { 0.0 };

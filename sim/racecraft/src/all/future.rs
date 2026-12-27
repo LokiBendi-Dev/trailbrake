@@ -135,7 +135,10 @@ fn along(there: &[f64; STEPS + 1], time: f64) -> (f64, f64) {
 /// Somebody brakes hard who gets slower by more than this in m/s^2 over the next `BRAKES_SOON` s.
 const BRAKES_HARD: f64 = 3.0;
 const BRAKES_SOON: f64 = 0.6;
-
+/// Where they may be by then, in so many s.
+const MOVES_OVER: [f64; 4] = [0.0, 0.3, 0.6, 0.9];
+/// So much more room in m than others has to be beside them, before somebody goes there.
+const BESIDE: f64 = 1.8;
 /// A slow car that is off its way comes back to it within so many m.
 const BACK_ON_WAY: f64 = 12.0;
 
@@ -189,8 +192,19 @@ impl Rival<'_> {
         (self.gap + then - now, then_offset + fading * (self.offset - now_offset), speed)
     }
 
-    pub(super) fn brakes_hard(&self) -> bool {
-        self.speed - self.after(BRAKES_SOON).2 > BRAKES_HARD * BRAKES_SOON
+    /// Whether it gets slower quickly in `time` s.
+    pub(super) fn brakes_hard(&self, time: f64) -> bool {
+        let then = if time > 0.0 { self.after(time).2 } else { self.speed };
+        then - self.after(time + BRAKES_SOON).2 > BRAKES_HARD * BRAKES_SOON
+    }
+
+    /// Whether it is a stranger who brakes hard in `time` s, and may then stay in front of a car at this offset, or come
+    /// there. Nobody goes beside them until there is room.
+    pub(super) fn shuts(&self, time: f64, offset: f64, width: f64) -> bool {
+        let there = self.after(time).1;
+        let apart = |soon: f64| (there + self.drift(time + soon) - self.drift(time) - offset).abs();
+        let is_near = |&soon: &f64| apart(soon) - BESIDE < width + 0.2 + self.future.wide;
+        self.future.is_guess && self.brakes_hard(time) && MOVES_OVER.iter().any(is_near)
     }
 
     /// How far it moves to the left in the next `time` s.

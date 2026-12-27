@@ -31,13 +31,14 @@ pub struct Wish {
 const DEVELOPMENT: &str = "development";
 
 /// All that the server wants to know. `car_path` is the file of the car that the player brings along, `cars` the folder of
-/// all of them, and `setup` the car's setup, as in `setups::Dressed`. The track comes with the path of its file.
+/// all of them, `setup` the car's setup, as in `setups::Dressed`, and `livery` the one that the player has chosen. The track comes with the path of its file.
 pub fn invitation(
     wish: &Wish,
     car_path: &str,
     cars: &str,
     track: Option<(&str, &Track)>,
     setup: &str,
+    livery: usize,
 ) -> Result<Invitation, String> {
     let Some((track_path, track)) = track else {
         return Err(String::from("there is no track to drive on"));
@@ -49,11 +50,12 @@ pub fn invitation(
     }
     let (car, track_text) = (read(car_path)?, read(track_path)?);
     let garage = car_file::parse_garage(&car).map_err(|error| format!("{car_path}: {error}"))?;
+    let driver = || Role::Driver { setup: values(setup), livery: livery as u8 };
     let request = guest::Request {
         name,
         version: version(cars),
         content: content_of(&car, &track_text),
-        role: wish.casts.as_ref().map_or(Role::Driver(values(setup)), |code| Role::Caster(clean_name(code, MOST_CODE))),
+        role: wish.casts.as_ref().map_or_else(driver, |code| Role::Caster(clean_name(code, MOST_CODE))),
     };
     Ok(Invitation { request, world: guest::World { garage, track: Arc::new(track.clone()) }, place })
 }
@@ -274,16 +276,17 @@ pub fn tags(names: &[(usize, String)], cars: &[OtherCar], share: f64, camera: &C
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use tb_types::LapTime;
     use timing::Splits;
 
-    fn entry(place: u8, stage: Stage, best: Option<u64>) -> Entry {
+    pub(in crate::all) fn entry(place: u8, stage: Stage, best: Option<u64>) -> Entry {
         Entry {
             place,
             stage,
             name: format!("P{place}"),
+            livery: 0,
             setup: [None; 8],
             setup_number: 0,
             is_ready: place == 2,
@@ -298,7 +301,7 @@ mod tests {
         }
     }
 
-    fn board(phase: Phase, ends: Option<u64>) -> Board {
+    pub(in crate::all) fn board(phase: Phase, ends: Option<u64>) -> Board {
         let players = vec![
             entry(0, Stage::Present, None),
             entry(2, Stage::Present, Some(90_000)),

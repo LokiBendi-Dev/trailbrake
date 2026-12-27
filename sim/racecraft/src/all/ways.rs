@@ -91,11 +91,6 @@ const HURRY: f64 = 2.0;
 /// Behind somebody whose future is a guess, braking so many times as hard as `Form::gentle` costs nothing yet, since
 /// `Form::follow` counts on more of the brakes there too.
 const HURRY_LATER: f64 = 1.32;
-/// What each step costs for each m/s² that a stranger close behind would have to brake harder than `Form::gentle`, because
-/// this way is slower than theirs. They count if there is no more room than this in m between the sides, since they may
-/// come over.
-const SLOWS_DOWN: f64 = 4.0;
-const SLOWS_BESIDE: f64 = 1.5;
 
 /// Where a car goes: an offset at each station.
 #[derive(Clone, Debug)]
@@ -197,7 +192,7 @@ pub(super) fn sides(circuit: &Circuit, own: &Situation) -> (f64, f64) {
         // A stranger who is ahead may turn in at any time, so it never comes nearer to them, and doesn't cross over behind
         // them any more. It has to be free to get out of the way of one who comes towards it.
         let soon_slow = rival.after(1.0).2;
-        let may_stop = rival.future.is_guess && rival.brakes_hard() && soon_slow < BRAKES_FOR_NO_BEND * rival.future.bend;
+        let may_stop = rival.future.is_guess && rival.brakes_hard(0.0) && soon_slow < BRAKES_FOR_NO_BEND * rival.future.bend;
         let its_speed = if may_stop { soon_slow.min(rival.speed) } else { rival.speed };
         let is_near = rival.gap - length < KEEPS_ITS_SIDE * (own.speed - its_speed);
         let is_soon_beside = is_near && aside.abs() > width && rival.speed >= 0.0;
@@ -211,7 +206,10 @@ pub(super) fn sides(circuit: &Circuit, own: &Situation) -> (f64, f64) {
         if !is_beside {
             continue;
         }
-        let middle = own.offset + 0.5 * aside;
+        // A stranger who comes nearer doesn't look, so it makes room for where they will be.
+        let comes = if rival.future.is_guess { rival.drift(SOON) } else { 0.0 };
+        let comes = if aside > 0.0 { clamp(comes, -aside, 0.0) } else { clamp(comes, 0.0, -aside) };
+        let middle = own.offset + 0.5 * (aside + comes);
         // Nobody is pushed off the road.
         if aside > 0.0 {
             high = high.min(middle.min(left - half).max(right + half) - half);
@@ -391,13 +389,6 @@ impl Desk {
                 if rival.stands && rival.is_passed(circuit, &way.offsets, own.distance, 0.0, ROUND) {
                     continue;
                 }
-                // Nobody brakes hard for a bend right in front of a quicker one who may not see it coming.
-                let closing = its_speed - speed;
-                let is_followed = rival.future.is_guess && !rival.laps && rival.gap < 0.0 && gap < -length;
-                if is_followed && closing > 0.0 && aside < width + SLOWS_BESIDE {
-                    let must = 0.5 * closing * closing / (-gap - length).max(0.5);
-                    cost += (SLOWS_DOWN * (must - form.gentle).max(0.0)).min(0.5 * CLASH);
-                }
                 let apart = if is_moving || rival.future.is_moving { APART_MOVING } else { APART };
                 if aside > width + apart + rival.future.wide {
                     // `pilot::look` will brake for a stranger who turns in, so there is no way past them here. It begins with
@@ -409,7 +400,8 @@ impl Desk {
                         (soon < TURNS_IN_GUESSED && rival.speed > 0.0 || its - there < length + 1.0)
                             && (its_offset - offset).abs() < width + 0.2 + rival.future.wide
                     };
-                    if rival.future.is_guess && gap > 0.6 * length && TURNS_IN.iter().any(turns_in) {
+                    let is_behind = rival.future.is_guess && gap > 0.6 * length;
+                    if is_behind && (TURNS_IN.iter().any(turns_in) || rival.shuts(time, offset, width)) {
                         wanted = wanted.min(form.follow(gap, its_speed, speed, true));
                     }
                     continue;

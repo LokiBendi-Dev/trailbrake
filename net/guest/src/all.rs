@@ -336,7 +336,10 @@ impl Guest {
         if self.is_caster() {
             return;
         }
-        self.request.role = Role::Driver(setup);
+        // The next wish to join has it too.
+        if let Role::Driver { setup: own, .. } = &mut self.request.role {
+            *own = setup;
+        }
         let dealt = self.board.as_ref().and_then(|board| board.player(self.place?)).map_or(0, |entry| entry.setup_number);
         // One that is on its way already has a number, and this one comes after it.
         let last = self.next_setup.map_or(dealt, |(number, _)| if is_newer(number, dealt) { number } else { dealt });
