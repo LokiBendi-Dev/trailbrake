@@ -148,12 +148,16 @@ fn firm_turn(car: &Car) -> f64 {
 /// What a car with downforce holds in fast bends, each of them as tight as it can just take at that speed.
 fn fast_circles(car: &Car, report: &mut Report) {
     report.title("skidpad: with downforce, wider circles");
-    let bicycle = Bicycle::of(car);
+    let (bicycle, estimate) = (Bicycle::of(car), Estimate::of(car));
     for kmh in [100.0, 150.0, 200.0, 250.0] {
         let speed = kmh * KMH;
         let mut radius = speed * speed / (1.5 * GRAVITY);
         for _ in 0..20 {
             radius = speed * speed / bicycle.peak(radius);
+        }
+        if !estimate.holds_on_circle(speed, radius) {
+            report.note(&format!("{kmh:.0} km/h: the engine can't hold it on {radius:.0} m, so the car never gets to its limit there"));
+            continue;
         }
         let seen = circle_of(car, radius, 0.92 * speed, 0.1, 0.2 * speed / 0.1, report);
         let name = format!("peak at {kmh:.0} km/h, on {radius:.0} m");

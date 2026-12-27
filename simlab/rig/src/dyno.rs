@@ -1,7 +1,7 @@
-//! The engine and the driveline alone, with a dynamometer that holds the rear wheels at a speed.
+//! The engine and the driveline alone, with a dynamometer that holds the driven wheels at a speed.
 
 use crate::chart::{Chart, Series, Stroke};
-use crate::drive::{overall_ratio, rolling_radius};
+use crate::drive::{driven, overall_ratio, rolling_radius};
 use crate::report::Report;
 use powertrain::{PowertrainInput, PowertrainOutput, PowertrainParams, PowertrainState};
 use sim::Car;
@@ -31,7 +31,7 @@ fn pedals(throttle: f64) -> PowertrainInput {
     }
 }
 
-/// Until all is steady, with the rear wheels at these speeds.
+/// Until all is steady, with the driven wheels at these speeds.
 fn held(car: &Car, gear: i32, wheels: [f64; 2], throttle: f64) -> (PowertrainState, PowertrainOutput) {
     let params = &car.powertrain;
     let cage = 0.5 * (wheels[0] + wheels[1]);
@@ -39,12 +39,15 @@ fn held(car: &Car, gear: i32, wheels: [f64; 2], throttle: f64) -> (PowertrainSta
     state.gear = gear;
     state.next_gear = gear;
     state.engine_speed = (cage * overall_ratio(car, gear)).max(params.idle_speed);
-    state.wheel_spin = [cage, cage, wheels[0], wheels[1]];
+    let first = driven(car);
+    state.wheel_spin = [cage; 4];
+    state.wheel_spin[first] = wheels[0];
+    state.wheel_spin[first + 1] = wheels[1];
     let mut input = pedals(throttle);
     let mut out = powertrain::step(params, &mut state, &input);
     for _ in 0..2500 {
         for side in 0..2 {
-            let wheel = 2 + side;
+            let wheel = first + side;
             input.ground_torque[wheel] = HOLD * (wheels[side] - state.wheel_spin[wheel]) - out.drive_torque[wheel];
         }
         out = powertrain::step(params, &mut state, &input);
@@ -52,8 +55,8 @@ fn held(car: &Car, gear: i32, wheels: [f64; 2], throttle: f64) -> (PowertrainSta
     (state, out)
 }
 
-fn at_wheels(out: &PowertrainOutput) -> f64 {
-    out.drive_torque[2] + out.drive_torque[3]
+fn at_wheels(car: &Car, out: &PowertrainOutput) -> f64 {
+    out.drive_torque[driven(car)] + out.drive_torque[driven(car) + 1]
 }
 
 fn engine(car: &Car, report: &mut Report) {
@@ -73,7 +76,7 @@ fn engine(car: &Car, report: &mut Report) {
         let cage = rpm * RPM / ratio;
         let (state, out) = held(car, 4, [cage, cage], 1.0);
         let speed = state.engine_speed;
-        let on_shafts = at_wheels(&out);
+        let on_shafts = at_wheels(car, &out);
         torque.add(rpm, out.clutch_torque);
         wheel_torque.add(rpm, on_shafts / ratio);
         power.add(rpm, out.clutch_torque * speed / 1000.0);
@@ -84,7 +87,7 @@ fn engine(car: &Car, report: &mut Report) {
         best_wheels = best_wheels.max(on_shafts * cage / 1000.0);
         worst = worst.max((on_shafts / (out.clutch_torque * ratio) - params.efficiency).abs());
         let (_, out) = held(car, 4, [cage, cage], 0.0);
-        closed.add(rpm, at_wheels(&out) / ratio);
+        closed.add(rpm, at_wheels(car, &out) / ratio);
     }
     // 200 hp is 149.1 kW.
     report.near("peak torque", best_torque.1, 215.0, 0.5, "N m");
@@ -114,7 +117,7 @@ fn gears(car: &Car, report: &mut Report) {
         let top = params.speed_limit / ratio * radius * 3.6;
         let shift = if i < shifts.len() { format!("shift up at {:.0} rpm", shifts[i] / RPM) } else { "top gear".to_string() };
         let (_, out) = held(car, gear, [576.0 / ratio, 576.0 / ratio], 1.0);
-        let push = at_wheels(&out) / radius;
+        let push = at_wheels(car, &out) / radius;
         report.note(&format!("gear {gear}: {ratio:.2} to 1, {push:.0} N at 5500 rpm, {top:.0} km/h at the limiter, {shift}"));
         if i < written.len() {
             report.near(&format!("gear {gear}: speed at the limiter"), top, written[i], 1.0, "km/h");
@@ -151,12 +154,12 @@ fn differential(car: &Car, report: &mut Report) {
     for i in 0..41 {
         let throttle = i as f64 / 40.0;
         let (_, out) = held(car, 2, [cage - 2.0, cage + 2.0], throttle);
-        let sum = at_wheels(&out);
+        let sum = at_wheels(car, &out);
         // What the losses leave of the torque under power, and what they add to it on the overrun.
         let on_cage = if sum > 0.0 { sum / params.efficiency } else { sum / (2.0 - params.efficiency) };
         let ramp = if on_cage > 0.0 { params.differential_ramp } else { params.differential_coast_ramp };
         let expected = params.differential_preload + ramp * on_cage.abs();
-        let difference = out.drive_torque[2] - out.drive_torque[3];
+        let difference = out.drive_torque[driven(car)] - out.drive_torque[driven(car) + 1];
         worst = worst.max((difference / expected - 1.0).abs());
         measured.add(on_cage, difference);
         data.add(on_cage, expected);

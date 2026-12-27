@@ -77,18 +77,21 @@ fn stopped(car: &Car, report: &mut Report) {
 fn drifted(car: &Car, report: &mut Report) {
     report.title("tyres: full throttle and full lock for 10 s");
     // The first gear of a racing car reaches as far as the second one of the roadster. In its own second one the engine
-    // is too slow at first to spin the wheels.
-    let gear = if garage::is_racing(car) { 1 } else { 2 };
+    // is too slow at first to spin the wheels. Driven front wheels lose load to the push and spin in second gear too. In
+    // first the limiter ends it before they get hot.
+    let is_front = car.powertrain.is_front_driven;
+    let gear = if garage::is_racing(car) && !is_front { 1 } else { 2 };
     let mut trip = Trip::new(car, Patch::of(DRY), rolling(car, 40.0 * KMH, gear), Aids::NONE);
     let hottest = worst(&mut trip, 10.0, |_| (pedals(1.0, 1.0, 0.0), false));
-    let (driven, free, name, against) = if car.powertrain.is_front_driven {
+    let (driven, free, name, against) = if is_front {
         (FRONT, REAR, "front tread after 10 s of wheelspin", "front against rear, over the start")
     } else {
         (REAR, FRONT, "rear tread after a long slide", "rear against front, over the start")
     };
     report.of("Tyre heat").within(name, hottest[driven].temperature(), 90.0, 180.0, "C");
     let lost = 1.0 - car.rubber.grip_of(&hottest[driven]);
-    report.of("Tyre heat").within("grip that it costs there", lost, 0.05, 0.35, "");
+    // Wheels that spin straight on share the heat all around the tread, which costs a slick little.
+    report.of("Tyre heat").within("grip that it costs there", lost, if is_front { 0.01 } else { 0.05 }, 0.35, "");
     report.at_least(against, warmed(car, &hottest[driven]) / warmed(car, &hottest[free]), 1.3, "");
     cooled(car, &hottest, report);
 }

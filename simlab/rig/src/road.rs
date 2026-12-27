@@ -1,7 +1,7 @@
 //! The driveline and the brakes in the whole car, on dry asphalt.
 
 use crate::chart::{Chart, Series, Stroke};
-use crate::drive::{Run, overall_ratio, rolling, rolling_radius, slip_ratio, speed};
+use crate::drive::{driven, Run, overall_ratio, rolling, rolling_radius, slip_ratio, speed};
 use crate::report::{Report, shown};
 use sim::Car;
 use tb_types::{ControlInput, DT, Plane};
@@ -65,7 +65,7 @@ fn launch(car: &Car, from_neutral: bool, name: &str, stroke: Stroke, report: &mu
         } else {
             before = pull;
         }
-        launch.most_slip = launch.most_slip.max(slip_ratio(car, &run.state, 2)).max(slip_ratio(car, &run.state, 3));
+        launch.most_slip = launch.most_slip.max(slip_ratio(car, &run.state, driven(car))).max(slip_ratio(car, &run.state, driven(car) + 1));
         if run.steps() % 20 == 0 {
             launch.speed.add(run.seconds(), 3.6 * speed(&run.state));
             launch.engine.add(run.seconds(), run.state.powertrain.engine_speed / RPM);
@@ -84,7 +84,7 @@ fn launches(car: &Car, report: &mut Report) {
     report.within("first gear selected at the limiter", dropped.seconds, plain.seconds - 0.3, plain.seconds + 0.5, "s");
     // First gear pulls harder than the tyres can, so they go a little past their peak at 0.12.
     let most = 1.05 * plain.most_slip;
-    report.at_most("rear tyres' greatest slip from idle", plain.most_slip, 0.2, "");
+    report.at_most("driven tyres' greatest slip from idle", plain.most_slip, 0.2, "");
     report.at_most("the same for first gear at the limiter", dropped.most_slip, most, "");
     let title = "First gear at the limiter ends up as a normal launch";
     let lines = vec![plain.engine, dropped.engine];

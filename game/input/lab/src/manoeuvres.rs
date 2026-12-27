@@ -55,8 +55,10 @@ pub fn map(car: &Car, report: &mut Report) {
         let share = half / best;
         report.check(share > 0.25 && share < 0.8, &format!("{kmh:.0} km/h: half the stick gives {share:.2} of the best"));
         let (near, _) = steady(car, kmh, 0.85);
-        // The rack of a racing car is slower: at 30 km/h its best turn needs nearly the whole lock.
-        let least = if kmh > 40.0 { 0.93 } else { garage::expected(car, 0.93, 0.82) };
+        // The rack of a racing car is slower: at 30 km/h its best turn needs nearly the whole lock, and with driven front
+        // wheels, which turn in under power, all of it.
+        let slow = if car.powertrain.is_front_driven { 0.76 } else { garage::expected(car, 0.93, 0.82) };
+        let least = if kmh > 40.0 { 0.93 } else { slow };
         report.check(near > least * best, &format!("{kmh:.0} km/h: 0.85 of the stick gives {:.2} of it", near / best));
     }
 }
@@ -179,30 +181,64 @@ fn catching(driver: &Driver, old: &Look, reaction: f64) -> f64 {
     if is_out { (FRONT * old.yaw_rate / old.speed.max(3.0)) - tail } else { 0.0 }
 }
 
-/// From a tight left turn, full throttle in second gear, until the driver sees the tail come out by 6 degrees.
-/// Then they lift and point the front wheels to where the car goes, or don't.
+/// What brings the tail out of a tight bend, and what a driver does with the throttle to get it back. Full throttle does it
+/// with driven rear wheels, and lifting ends it. With driven front wheels nothing slides under power. There a light knock
+/// at the tail does it once the driver has lifted, and full throttle pulls the car straight.
+#[derive(Clone, Copy)]
+pub struct Loosening {
+    /// The throttle that lets the tail out, and the one that brings it back.
+    pub loose: f64,
+    pub calm: f64,
+    /// What the knock adds to the car's turning, in rad/s.
+    knock: f64,
+}
+
+impl Loosening {
+    /// `knock` is for a car with driven front wheels only.
+    pub fn of(car: &Car, knock: f64) -> Loosening {
+        if car.powertrain.is_front_driven {
+            Loosening { loose: 0.0, calm: 1.0, knock }
+        } else {
+            Loosening { loose: 1.0, calm: 0.0, knock: 0.0 }
+        }
+    }
+
+    /// Once, when the slide is to begin.
+    pub fn hit(&self, bench: &mut Bench) {
+        if self.knock > 0.0 {
+            bench.state.chassis.angular_velocity.z += self.knock;
+        }
+    }
+}
+
+/// From a tight left turn in second gear, with the throttle that lets the tail out, until the driver sees it 6 degrees out.
+/// Then they use the other one and point the front wheels to where the car goes, or don't.
 fn slide(car: &Car, source: Source, kmh: f64, angle: f64, reaction: f64, answers: bool) -> Slide {
     const START: f64 = 1.5;
     let mut bench = Bench::in_gear(car, source, kmh * KMH, 2);
     let mut driver = Driver::new(reaction);
     let mut result = Slide { is_caught: false, tail: 0.0, back: 0.0, counter: 0.0, seconds: 0.0, has_fault: false };
-    let mut has_seen = false;
+    let loosening = Loosening::of(car, 1.0);
+    let (mut has_seen, mut has_started) = (false, false);
     while bench.seconds() < 8.0 {
         let old = driver.look(&bench);
-        let has_started = bench.seconds() > START;
+        if !has_started && bench.seconds() > START {
+            has_started = true;
+            loosening.hit(&mut bench);
+        }
         has_seen = has_seen || (has_started && old.tail > 6.0);
         if has_seen && answers {
             let angle = catching(&driver, &old, reaction);
             driver.steer(&mut bench, angle);
-            driver.throttle(&mut bench, 0.0);
+            driver.throttle(&mut bench, loosening.calm);
         } else {
-            // The hands stay where they are once the throttle opens.
+            // The hands stay where they are once it begins.
             if !has_started {
                 driver.steer(&mut bench, angle);
             } else if source == Source::Keyboard {
                 bench.raw.steering = 1.0;
             }
-            let pedal = if has_started { 1.0 } else { bench.holding(kmh * KMH) };
+            let pedal = if has_started { loosening.loose } else { bench.holding(kmh * KMH) };
             driver.throttle(&mut bench, pedal);
         }
         bench.step();
@@ -225,7 +261,8 @@ fn slide(car: &Car, source: Source, kmh: f64, angle: f64, reaction: f64, answers
 }
 
 pub fn slides(car: &Car, report: &mut Report) {
-    report.title("slide: full throttle in second gear out of a tight left turn, then countersteer");
+    let how = if car.powertrain.is_front_driven { "lifting, and a knock at the tail," } else { "full throttle" };
+    report.title(&format!("slide: {how} in second gear out of a tight left turn, then countersteer"));
     report.line("  km/h  source    reaction s  result   tail deg  back deg  countersteer deg  over after");
     for (kmh, angle) in [(45.0, 12.0), (55.0, 10.0)] {
         for source in SOURCES {
@@ -247,6 +284,36 @@ pub fn slides(car: &Car, report: &mut Report) {
                 }
             }
         }
+    }
+    if car.powertrain.is_front_driven {
+        lift(car, report);
+    }
+}
+
+/// Off the throttle in the middle of a bend, with the hands still. The nose has to turn in, and the tail to stay.
+fn lift(car: &Car, report: &mut Report) {
+    const START: f64 = 2.5;
+    report.line("  km/h  the throttle shut in a bend: turning before m/s^2  most after  tail");
+    for kmh in [60.0, 100.0, 150.0] {
+        let mut bench = Bench::new(car, Source::Gamepad, kmh * KMH);
+        let (mut before, mut most, mut tail) = (0.0, 0.0_f64, 0.0_f64);
+        while bench.seconds() < START + 2.0 {
+            let has_lifted = bench.seconds() > START;
+            bench.raw.steering = moved(bench.raw.steering, 0.8);
+            let pedal = if has_lifted { 0.0 } else { bench.holding(kmh * KMH) };
+            bench.raw.throttle = moved(bench.raw.throttle, pedal);
+            bench.step();
+            let now = bench.look();
+            if has_lifted {
+                most = most.max(now.turning);
+                tail = tail.max(now.tail.abs());
+            } else {
+                before = now.turning;
+            }
+        }
+        report.line(&format!("{kmh:6.0}  {before:50.2}  {most:10.2}  {tail:4.1}"));
+        report.check(!bench.has_fault && most > 1.03 * before, &format!("{kmh:.0} km/h: the nose turns in when the driver lifts"));
+        report.check(tail < 10.0, &format!("{kmh:.0} km/h: lifting doesn't bring the tail round"));
     }
 }
 
@@ -348,6 +415,7 @@ pub fn rumble(car: &Car, report: &mut Report) {
     const SILENT: (f64, f64) = (0.0, 0.0);
     report.title("rumble: with the hands held still, sampled like the game does it, every 0.05 s");
     report.line("  what                       km/h  stick  low motor: most  mean  changes/s   high motor: most  mean");
+    let is_front = car.powertrain.is_front_driven;
     let flat = TestRoad::FLAT;
     // The left wheels run at 0.75 m.
     let beside = |surface, height| TestRoad::beside(0.3, height, surface);
@@ -364,7 +432,8 @@ pub fn rumble(car: &Car, report: &mut Report) {
         row("front at its limit     ", 100.0, 0.9, 0.0, SILENT, (0.02, 0.2)),
         row("front far beyond it    ", 100.0, 1.0, 0.0, SILENT, (0.2, 0.35)),
         row("wheels locked          ", 100.0, 0.0, 1.0, (0.7, 0.95), (0.3, 0.4)),
-        Feel { gear: 2, throttle: Some(1.0), ..row("power slide            ", 45.0, 0.8, 0.0, (0.8, 1.0), (0.2, 0.4)) },
+        // Driven front wheels spin and run wide, and the tail stays.
+        Feel { gear: 2, throttle: Some(1.0), ..row("power slide            ", 45.0, 0.8, 0.0, if is_front { SILENT } else { (0.8, 1.0) }, (0.2, 0.4)) },
         Feel { gear: 2, throttle: Some(1.0), ..row("at the limiter         ", 85.0, 0.0, 0.0, SILENT, (0.05, 0.12)) },
         Feel { road: beside(KERB, 0.0), ..row("left on a smooth kerb  ", 60.0, 0.0, 0.0, (0.1, 0.17), (0.03, 0.09)) },
         Feel { road: ribbed, ..row("left wheels on ribs    ", 60.0, 0.0, 0.0, (0.3, 0.5), (0.1, 0.25)) },

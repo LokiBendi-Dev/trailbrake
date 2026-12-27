@@ -143,6 +143,20 @@ impl<'a> Estimate<'a> {
         best
     }
 
+    /// Whether the engine can get to this speed on a circle that takes all of the grip. The tyres then point at least 0.04 rad
+    /// away from where they go, and that share of their force to the side slows the car.
+    pub fn holds_on_circle(&self, speed: f64, radius: f64) -> bool {
+        let parts = &self.car.powertrain;
+        let mut push = 0.0_f64;
+        for gear in 1..parts.gear_ratios.len() + 1 {
+            let engine = speed / self.driven_radius * self.ratio(gear);
+            if engine < parts.speed_limit {
+                push = push.max(parts.torque.at(engine) * self.ratio(gear) * parts.efficiency / self.driven_radius);
+            }
+        }
+        push > self.resistance(speed) + 0.04 * self.mass * speed * speed / radius
+    }
+
     /// From `speed` to rest with nothing but the air and the tyres.
     pub fn coasting_distance(&self, speed: f64) -> f64 {
         self.distance_to_rest(speed, 0.0)
