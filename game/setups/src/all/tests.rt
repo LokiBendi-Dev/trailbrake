@@ -385,6 +385,39 @@ fn another_car_gets_the_setup_as_far_as_it_allows() {
     let _ = fs::remove_dir_all(&game.folder);
 }
 
+/// A setup that was allowed when it was saved, with a short final drive and loose bars. This car asks for more now.
+#[test]
+#[unconfined]
+fn a_short_final_drive_says_why_it_goes_no_further() {
+    const FINAL: u32 = 17;
+    let mut game = Game::new("short");
+    let saved = "[setup]\nname = Old\n[values]\nfront_axle.anti_roll = 10000\npowertrain.final_ratio = 4.2\n";
+    game.write("a.txt", saved);
+    game.open();
+    game.wait();
+    game.answer(Answer::Picked(CHOICE, 3));
+    assert!(game.slider(FRONT_BAR) == 10.0 && game.slider(FINAL) == 4.2);
+    assert!(front_bar(&game.close().unwrap()) == 10000.0);
+
+    let limits = ROADSTER.lines().find(|line| line.starts_with("limits = ")).unwrap();
+    let share = game.setups.garage.balance(&game.setups.now()).on_brakes + 0.002;
+    let strict = ROADSTER.replace(limits, &format!("{limits}\nshort_drive = 4.1, {share}"));
+    let dressed = game.setups.change_car(&strict).unwrap();
+    assert!(front_bar(&dressed) > 10000.0);
+    game.open();
+    assert!(game.item(FRONT_BAR).help.starts_with("Saved as 10 N/mm, which this car doesn't take now."), "{}", game.item(FRONT_BAR).help);
+    // The page says why neither goes further, and what would help.
+    game.answer(Answer::Moved(FINAL, 4.1));
+    game.answer(Answer::Moved(FRONT_BAR, 10.0));
+    game.answer(Answer::Moved(FINAL, 4.2));
+    let help = game.item(FINAL).help;
+    assert!(game.slider(FINAL) == 4.1 && help.contains("the tail comes round when you brake into a corner"), "{help}");
+    assert!(help.contains("Move the brake balance to the front first."), "{help}");
+    assert!(game.close().is_some());
+    game.wait();
+    let _ = fs::remove_dir_all(&game.folder);
+}
+
 /// Back and forth, also before the disk has answered: each car has the setup that it had last, and only its own files.
 #[test]
 #[unconfined]

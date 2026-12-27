@@ -63,6 +63,15 @@ Read in the code at 6a24a97. About 1,000 changed car files went through `simlab`
 - **What the three speeds can't find** is a car that spins only somewhere between two of them, so within 105 to 135 or 145 to 175 km/h. None of ten mistakes that were tried did that. The owner knows, and agreed on 2026-12-27. A simulation that fails only at one of the other 14 speeds isn't found either.
 - The weights come from the speeds of 300 cars. A point of the share is worth 3.6 to 4.7 km/h. A point of brake balance is worth 0.35 to 0.39 of that with ABS and 0.52 to 0.67 without, so 0.45 is between the two. The locking on the throttle doesn't matter, and a shorter final drive costs up to 14 km/h for each 1.0.
 - From Standard, one value alone has two or three steps towards loose, and more once the brakes go forward.
+- **A short final drive asks for more of the GT3 car.** Of 150 setups within the old limits, 21 spun sooner than asked when braking into a bend. All had a final ratio of 3.8 or more and a second share of 0.470 to 0.475. So above 3.7 that share has to be 0.48 (`short_drive`), as the owner decided on 2026-12-27. That also refuses 10 of the 129 that didn't spin.
+- **Three setups of the GT3 car within the limits still spin sooner than asked,** without ABS only, among 57 that were driven near the limits. The speeds are by stick:
+
+  | Bars, springs | Locking on, off | Brakes | Final | Second share | Spins at, and is asked for, in km/h |
+  |---|---|---|---|---|---|
+  | 40000, 20000, 115000, 120000 | 45%, 5% | 67% | 4.0 | 0.482 | 145 and 160 on the level, 135 and 145 downhill |
+  | 45000, 25000, 125000, 150000 | 60%, 15% | 67% | 3.7 | 0.470 | 135 and 145 downhill |
+  | 50000, 20000, 110000, 150000 | 40%, 10% | 67% | 3.7 | 0.471 | 140 and 145 downhill |
+
 - **ABS and TC keep the car in hand but miss some of the limits that were tuned to Standard,** as the brake balance or a long final drive isn't the one they were made for. `MISSES` in `tools/check_setups` has each one, how far it may go, and why.
 - **With 1.3% less grip at the rear than in front,** Standard and Steady stay below 20° in the hairpin, and Lively spins. A clean lap wears all tyres without a loss of grip, so this comes only after long slides. A setup can't promise more than the car it starts from.
 
@@ -81,12 +90,14 @@ Read in the code at 6a24a97. About 1,000 changed car files went through `simlab`
 front_axle.anti_roll = 8000, 20000, 1000
 powertrain.brake_bias = 0.67, 0.73, 0.01
 limits = 0.465, 0.482, 0.45, 0.06        # on the throttle, on the brakes, and the two weights
+short_drive = 3.7, 0.48                  # only the GT3 car: above this final ratio, the limit on the brakes is this one
 [steady]                                 # a setup that comes with the car, and [lively] likewise
 front_axle.anti_roll = 16000
 ```
 
 - The three sections are optional. A car without `[setup]` can't be changed, and the page says so. Names other than our eight are refused, as are ranges that aren't in order or have more than 100 steps.
 - Steps count from the car's own value, so that is always one of them. If it lies outside its range, as in an experiment with F5, it stays allowed, and the next step leads into the range.
+- `short_drive` may be missing. It only ever makes the limit on the brakes stricter. A saved setup that it refuses goes through `fit` like any other, and the page shows what was saved.
 - The limits hold for setups, not for the car itself: a car that is looser than them sets its own numbers as the limits.
 
 ### A saved setup

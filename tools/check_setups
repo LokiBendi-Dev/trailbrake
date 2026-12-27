@@ -61,12 +61,19 @@ LAB_MISSES = [
     (r"one press after 0.3 s: caught", None, None, None, "a slow driver may need a second press in a loose car"),
 ]
 
+SWING = r"greatest swing of the deceleration"
+# The setups that come with the car, and the rows whose own limits they have to keep, whatever MISSES_OF leaves the others.
+OF_THE_CAR = ("standard", "steady", "lively")
+OWN_LIMITS = (SWING,)
+
 # What only setups of this car may miss, as in MISSES and LAB_MISSES.
 MISSES_OF = {"gt3": [
     ("abs", r"switched on with locked wheels", MOST, 1.1, "the brake balance isn't the best one"),
     ("skidpad", r"peak at \d+ km/h", None, 0.1, "the calculation gives a loose car's rear axle a little too little"),
     ("hills", r"full throttle: slides", MOST, 1.1, "a loose car slides further before traction control holds it"),
     ("reverse", r"on a quarter of the brakes", None, 0.25, "with more brake in front, even a quarter locks the front wheels backwards"),
+    # Not for the setups that come with the car: see OWN_LIMITS.
+    ("abs", SWING, MOST, 1.05, "a brake balance far to the back makes ABS work a little harder while shifting down"),
 ], "touring": [
     ("skidpad", r"the same, against the car as it is", MOST, 1.01, "with the stiffest rear bar the rear tyres give way first, and a stiffer front bar helps them"),
     ("abs", r"change of lane", LEAST, 0.99, "the softest rear and the stiffest front bar make it turn in a little less"),
@@ -204,15 +211,17 @@ class Check:
     def simlab(self, name):
         for manoeuvre in MANOEUVRES:
             for line in self.run("simlab", manoeuvre, self.path(name)).splitlines():
-                if line.startswith("  FAIL  ") and not self.is_known(manoeuvre, line):
+                if line.startswith("  FAIL  ") and not self.is_known(name, manoeuvre, line):
                     self.fail(f"{name}: simlab {manoeuvre}: {' '.join(line.split()[1:])}")
 
-    def is_known(self, manoeuvre, line):
+    def is_known(self, name, manoeuvre, line):
         value, limit = (numbers(part)[-1 if at == 0 else 0] if numbers(part) else None
                         for at, part in enumerate(re.sub(r"\([^)]*\)|\^2", "", line).split(", expected ")[:2])) \
             if ", expected " in line else (None, None)
         for where, row, side, share, _ in self.misses:
             if where != manoeuvre or not re.search(row, line) or value is None or limit is None:
+                continue
+            if name in OF_THE_CAR and row in OWN_LIMITS:
                 continue
             is_near = {MOST: value <= share * limit, LEAST: value >= share * limit,
                        None: abs(value / limit - 1.0) <= share}[side]
