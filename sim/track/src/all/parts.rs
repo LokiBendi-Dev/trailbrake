@@ -32,6 +32,8 @@ pub struct Forest {
 /// `Track::parts` gives them.
 #[derive(Clone, Copy, Debug)]
 pub struct Parts<'a> {
+    /// As `Track::pole`.
+    pub pole: usize,
     pub lay: &'a Ground,
     pub walls: &'a Walls,
     pub stands: &'a [Stand],

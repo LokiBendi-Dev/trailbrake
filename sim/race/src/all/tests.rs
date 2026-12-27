@@ -24,8 +24,10 @@ fn car() -> Car {
     car_file::parse_car(include_str!("tests/reference.car")).unwrap()
 }
 
+const OVAL: &str = include_str!("tests/reference.track");
+
 fn oval() -> Arc<Track> {
-    Arc::new(track::parse_track(include_str!("tests/reference.track")).unwrap())
+    Arc::new(track::parse_track(OVAL).unwrap())
 }
 
 fn entry(is_awaited: bool) -> Option<Entry> {
@@ -135,24 +137,28 @@ fn only_a_race_that_can_be_held_begins() {
     assert!(refusal(&bad, 3, &[0, 1]) == Some(Refusal::Car(0)));
 }
 
-/// 16 cars stand 8 m apart, by turns in the left and in the right half of the road.
+/// 16 cars stand 8 m apart, by turns in the left and in the right half of the road, or the other way round if the track's
+/// file says so.
 #[test]
 fn the_grid_has_its_order() {
     let entries = vec![entry(true); 16];
     let grid: Vec<usize> = (0..16).rev().collect();
-    let race = Race::new(oval(), &entries, 1, &grid, 1).unwrap();
-    let field = race.begin();
-    assert!(field.order() == grid);
-    for (row, &place) in grid.iter().enumerate() {
-        let runner = &field.runners()[place];
-        let at = runner.place().unwrap();
-        let metres = -8.0 * (row + 1) as f64;
-        assert!(runner.progress().metres() == metres && runner.fate() == Fate::Held && runner.is_on_road());
-        assert!((race.gates.between(0.0, at.distance) - metres).abs() < 0.2, "{at:?}");
-        // The last ones stand in the banked bend, where the middle of a car isn't right above the place on the ground.
-        let width = race.track().centre(metres).width_left;
-        assert!(row > 11 || (at.offset - if row % 2 == 0 { 0.5 } else { -0.5 } * width).abs() < 0.1, "{at:?}");
-        assert!(field.states()[place].chassis.velocity == ZERO);
+    let right = OVAL.replace("[track]\n", "[track]\npole = right\n");
+    for (track, first) in [(oval(), 0.5), (Arc::new(track::parse_track(&right).unwrap()), -0.5)] {
+        let race = Race::new(track, &entries, 1, &grid, 1).unwrap();
+        let field = race.begin();
+        assert!(field.order() == grid);
+        for (row, &place) in grid.iter().enumerate() {
+            let runner = &field.runners()[place];
+            let at = runner.place().unwrap();
+            let metres = -8.0 * (row + 1) as f64;
+            assert!(runner.progress().metres() == metres && runner.fate() == Fate::Held && runner.is_on_road());
+            assert!((race.gates.between(0.0, at.distance) - metres).abs() < 0.2, "{at:?}");
+            // The last ones stand in the banked bend, where the middle of a car isn't right above the place on the ground.
+            let width = race.track().centre(metres).width_left;
+            assert!(row > 11 || (at.offset - if row % 2 == 0 { first } else { -first } * width).abs() < 0.1, "{at:?}");
+            assert!(field.states()[place].chassis.velocity == ZERO);
+        }
     }
 }
 
