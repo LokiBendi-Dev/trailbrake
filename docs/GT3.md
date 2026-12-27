@@ -216,7 +216,7 @@ On 2026-12-27, while the owner slept, by their wish to go on with what is recomm
 4. **The model is made on this PC,** not on the Mac as decision 4 said, with Blender 5.3.0 as well. The owner agreed to that before the night. Always make it here, since the bytes differ between computers.
 5. **A racing car is told by its grip,** and not by a new line in its file, which every best lap and server would have to know.
 
-**Point 1 is a question for the owner,** since it lets one group of three go beyond a limit. The numbers of all groups, for the seeds 101, 201 and 501:
+**The owner agreed to point 1 on 2026-12-27:** the middle one of the three groups counts, although that lets one of them go beyond a limit. The numbers of all groups before the repairs below, for the seeds 101, 201 and 501:
 
 | Car | Hardest contact, 5 m/s allowed | Longest time off the road, 1 s allowed |
 |---|---|---|
@@ -227,7 +227,7 @@ So one limit is kept only because the middle one counts: the GT3's hardest conta
 
 ### Open: limits that the races break
 
-**Both cars keep every limit on the Falkenbruchring now.** They didn't, and there were two faults behind it, one in the ABS and one in the drivers. Both are mended, and the limits and the seeds stayed as they are. What is left is the question of point 1 above: with the GT3 and seed 501, the hardest contact is 5.74 m/s, and only the middle one of the three groups counts.
+**Both cars keep every limit on the Falkenbruchring now.** They didn't, and there were two faults behind it, one in the ABS and one in the drivers. Both are mended, and the limits and the seeds stayed as they are. With the GT3 and seed 501, one contact is above the limit, at 5.74 m/s. By point 1 above that may stand.
 
 **The ABS, mended on 2026-12-27** by the owner's decision, in `sim/aids/src/all/reference.rs`:
 
