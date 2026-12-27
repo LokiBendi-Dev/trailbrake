@@ -302,6 +302,15 @@ It goes into `content/tracks/moewenkai.scene`, so laps, lines and recordings sta
 - **Speed is measured after the first full row of houses,** not at the end. A town may draw faster than a forest, since houses hide what is behind them, but that is a hope. The limits stay those of [TRACK-LOOKS.md](TRACK-LOOKS.md): the slowest view takes at most 2.3 ms on the RTX 3080 and 5.5 ms on the RTX 2070, and the track's picture 1.5 s to make.
 - **Images** come from Poly Haven and ambientCG, which are free of rights (CC0). The licence is read on each one's page, and a README names each image. From anywhere else there is only a list, and the owner decides.
 
+**What step 4 built,** in all four parts:
+
+- **Nothing cuts into anything else.** Landmarks have their places first, then the houses in the order of the file. A house without room gets less deep or is left out, and trees keep 3 m away.
+- **No images were needed.** Houses, ships and the lighthouse are shapes with colours, windows included. Only the materials that the game already has give them their surface.
+- **Two new materials,** `Water` and `Paving`. The water is a disc to the horizon with waves that the card works out. Everything beyond a shore is cut off the land.
+- **The cathedral stands on the outside of Domplatz,** straight ahead of who comes from Rosentor. On the square inside the bend one only saw it by looking sideways.
+- **Speed at 1920x1080 on Medium:** the slowest view takes 1.8 ms on the RTX 3080, of 2.3 that are allowed, and 3.4 ms on the RTX 2070, of 5.5. The Falkenbruchring takes as long on the first and 4.6 ms on the second. Loading the whole track took 0.54 s.
+- **Not yet:** the cameras for replays know neither houses nor how high a wall is. That belongs to step 5. `tools/looks` already draws five places of the town.
+
 ## 5. Steps
 
 Each leaves the game whole, so it can land by itself. A fresh agent reviews each step before it is handed over. Where pictures have to be judged, a fresh agent looks at them too, and they are kept for the owner.

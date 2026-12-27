@@ -296,7 +296,7 @@ fn streets() -> Vec<View> {
         View { place: at(640.0, -3.0), speed: 50.0, ..still("burgberg") },
         View { place: at(2920.0, 3.0), speed: 50.0, ..still("promenade") },
         View { place: at(3250.0, 0.0), speed: 50.0, ..still("quay") },
-        View { place: at(1010.0, 0.0), speed: 30.0, ..still("domplatz") },
+        View { place: at(975.0, 0.0), speed: 30.0, ..still("domplatz") },
         View { place: at(2290.0, 0.0), speed: 30.0, ..still("docks") },
         from_above("whole", vec3(-300.0, 330.0, 560.0), vec3(-300.0, -330.0, 0.0)),
         from_above("harbour", vec3(-120.0, 260.0, 120.0), vec3(-330.0, -120.0, 0.0)),

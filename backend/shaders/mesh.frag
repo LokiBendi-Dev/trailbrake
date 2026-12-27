@@ -71,6 +71,8 @@ void main() {
         light = clouded(sky(direction), direction, 5) + sun_disc(direction);
     } else if (material == TB_MATERIAL_GLOW) {
         light = own;
+    } else if (KIND == 0 && material == TB_MATERIAL_WATER) {
+        light = mix(hazy(direction), water(place + frame.eye.xyz, direction, own, to_right, to_below), exp(-far * frame.sun.w));
     } else if (KIND == 3) {
         light = mix(hazy(direction), lit_leaf(place, normal, own, clamp(colour.a, 0.0, 1.0)), exp(-far * frame.sun.w));
     } else {
@@ -86,6 +88,7 @@ void main() {
                 case TB_MATERIAL_ASPHALT: lay_road(on_sheet, pixel_on, own); break;
                 case TB_MATERIAL_GRASS: mow(on_sheet, pixel_on, own); break;
                 case TB_MATERIAL_CONCRETE: set_blocks(on_sheet, pixel_on, own); break;
+                case TB_MATERIAL_PAVING: lay_slabs(at.xy, pixel, own); break;
                 default: break;
             }
             if (over > 0.0 && sheet == TB_MATERIAL_RUBBER) {

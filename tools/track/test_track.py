@@ -204,19 +204,19 @@ class Mistakes(unittest.TestCase):
         street.ELEMENTS = copy.deepcopy(street.ELEMENTS)
         next(e for e in street.ELEMENTS if isinstance(e, Corner) and e.number == 1).eases[0] /= 2
         circuit = Circuit(street)
-        lap = track.estimate(circuit, CAR, track.lines(circuit))
+        lap = track.laps(circuit, {"roadster": CAR})["roadster"]
         self.assertRegex("\n".join(check.driving_errors(circuit, lap, 600)), "the curvature at 1.. m changes too fast")
 
     def test_no_run_off(self):
         self.left_walls(lambda offset: 14.0)
         circuit = Circuit(layout)
-        lap = track.estimate(circuit, CAR, track.lines(circuit))
+        lap = track.laps(circuit, {"roadster": CAR})["roadster"]
         errors = "\n".join(check.crash_errors(circuit, check.run_off(circuit, lap), "roadster"))
         self.assertRegex(errors, "the roadster hits the wall after")
 
     def test_each_apex_has_its_kerb(self):
         circuit = Circuit(layout)
-        lap = track.estimate(circuit, CAR, track.lines(circuit))
+        lap = track.laps(circuit, {"roadster": CAR})["roadster"]
         for corner in circuit.corners:
             inside = [i for i, s in enumerate(circuit.stations) if corner.start <= s <= corner.end]
             i = max(inside, key=lambda i: lap.offsets[i] * corner.side)

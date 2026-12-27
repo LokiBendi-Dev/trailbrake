@@ -4,6 +4,7 @@
 use super::Piece;
 use super::build::{Builder, Coat, chance, noise};
 use super::furniture::axes;
+use super::plots::{self, Plot};
 use super::scene::{Bank, Scene, Vines};
 use super::trees::{self, OAK, Tree};
 use math::{UP, Vec3, smooth_step, vec3};
@@ -33,6 +34,12 @@ fn heights(track: &Parts, scene: &Scene, x: f64, y: f64) -> (f64, f64) {
     let found = track.lay.line.search(x, y);
     let spot = [found.at.segment as f64 * track.lay.line.step + found.at.past, found.across / found.at.level];
     (track.lay.lie(&found.at, found.across).height, rise_at(track, scene, spot, x, y))
+}
+
+/// The ground without banks.
+pub(super) fn ground(track: &Parts, x: f64, y: f64) -> Vec3 {
+    let found = track.lay.line.search(x, y);
+    vec3(x, y, track.lay.lie(&found.at, found.across).height)
 }
 
 /// The ground, with the banks on it.
@@ -230,7 +237,7 @@ fn reach(bank: &Bank) -> f64 {
 }
 
 /// A wall's face there, from the centreline.
-fn wall(track: &Parts, distance: f64, side: usize) -> Option<f64> {
+pub(super) fn wall(track: &Parts, distance: f64, side: usize) -> Option<f64> {
     let line = &track.lay.line;
     let distance = line.wrapped(distance);
     let wall = track.walls.at(line.split(distance).0, distance, side, line.length)?;
@@ -392,16 +399,23 @@ fn sites(track: &Parts, scene: &Scene) -> Vec<Site> {
     sites
 }
 
+/// Where they stand, tower and nave together.
+pub(super) fn chapel_plots(track: &Parts, scene: &Scene) -> Vec<Plot> {
+    let plot = |site: &Site| Plot { middle: site.at(-3.85, 0.0, 0.0), sides: [site.front * (7.7 * site.size), site.left * (3.8 * site.size)] };
+    sites(track, scene).iter().map(plot).collect()
+}
+
 /// Old oaks beside it.
-pub(super) fn chapel_trees(track: &Parts, scene: &Scene) -> Vec<Tree> {
+pub(super) fn chapel_trees(track: &Parts, scene: &Scene, plots: &[Plot]) -> Vec<Tree> {
     let mut trees = Vec::new();
     for site in sites(track, scene) {
         for (i, (front, left, size)) in [(-3.0, 11.5, 1.35), (-14.0, -8.0, 1.15), (-4.0, -11.5, 0.95)].into_iter().enumerate() {
             let place = site.at(front, left, 0.0);
-            if !trees::has_room(track, place.x, place.y, trees::WALL_GAP) {
-                continue;
+            let tree = Tree { kind: OAK + i % 2, foot: land(track, scene, place.x, place.y), turn: 1.7 * i as f64, size: size * site.size.sqrt(), tint: [1.0; 3] };
+            // They are large, so only the outer part of a crown may be over a roof.
+            if trees::has_room(track, place.x, place.y, trees::WALL_GAP) && plots::is_free(plots, place.x, place.y, 0.6 * trees::reach(&tree)) {
+                trees.push(tree);
             }
-            trees.push(Tree { kind: OAK + i % 2, foot: land(track, scene, place.x, place.y), turn: 1.7 * i as f64, size: size * site.size.sqrt(), tint: [1.0; 3] });
         }
     }
     trees

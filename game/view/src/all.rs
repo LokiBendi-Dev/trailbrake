@@ -159,6 +159,8 @@ pub struct Viewer {
     quality: Quality,
     /// Of the land around the scenery.
     land_height: f64,
+    /// Whether the scenery shows the land up to the horizon, so that `World::land` stays away.
+    has_horizon: bool,
     has_motion: bool,
     ghost: Option<Ghost>,
     others: Vec<Other>,
@@ -195,6 +197,7 @@ impl Viewer {
             woods: Woods::default(),
             quality: Quality::Medium,
             land_height: 0.0,
+            has_horizon: false,
             has_motion: true,
             ghost: None,
             others: Vec::new(),
@@ -210,6 +213,7 @@ impl Viewer {
     /// What to show in place of the endless plane with its cones. Without any, it shows that plane.
     pub fn set_scenery(&mut self, scenery: Vec<Placed>) {
         self.land_height = scenery::land_height(&scenery);
+        self.has_horizon = scenery::has_horizon(&scenery);
         self.scenery = scenery;
     }
 
@@ -476,7 +480,7 @@ impl Viewer {
 
     /// The land and the sky. They come last of what is solid, since most of them is behind something.
     fn far_draws(&self, draws: &mut Vec<Draw>, eye: Vec3) {
-        if !self.scenery.is_empty() {
+        if !self.scenery.is_empty() && !self.has_horizon {
             let land = still(vec3(0.0, 0.0, self.land_height - eye.z));
             draws.push(Draw::new(self.world.land, place::matrix(&land), WHITE));
         }

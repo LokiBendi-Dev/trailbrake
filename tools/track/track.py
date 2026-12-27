@@ -44,33 +44,31 @@ def car_file(name):
     return TOP / f"content/cars/{name}.car"
 
 
-def lines(circuit):
-    """A few lines, from sharp to round ones, as pairs of their offsets and places."""
+def laps(circuit, cars):
+    """The quickest lap of each car on one of a few lines, from sharp to round ones. `cars` has them by name."""
     points, normals = [], []
     for s in circuit.stations:
         x, y, angle, _ = circuit.line.at(s)
         points.append((x, y))
         normals.append((-math.sin(angle), math.cos(angle)))
     high = [circuit.half_width(s) - CLEARANCE for s in circuit.stations]
-    low = [-h for h in high]
-    # One for each processor, since they take most of the time.
+    heights = [circuit.heights.at(s) for s in circuit.stations]
+    ground = [circuit.lean(s) for s in circuit.stations], [h[1] for h in heights], [h[2] for h in heights]
+    # One process for each, since they take most of the time.
     powers = (2.5, 3.0, 3.5, 4.0)
     with ProcessPoolExecutor(len(powers)) as pool:
-        found = list(pool.map(racing_line, *zip(*((points, normals, low, high, power, 8) for power in powers))))
-    return [(offsets, [(p[0] + o * q[0], p[1] + o * q[1]) for p, q, o in zip(points, normals, offsets)]) for offsets in found]
+        tried = list(pool.map(laps_on_line, powers, *([same] * len(powers) for same in (circuit.stations, points, normals, high, ground, cars))))
+    return {name: min((its[name] for its in tried), key=lambda lap: lap.total) for name in cars}
 
 
-def estimate(circuit, car, tried):
-    """The quickest lap on one of the lines."""
-    leans = [circuit.lean(s) for s in circuit.stations]
-    heights = [circuit.heights.at(s) for s in circuit.stations]
-    best = None
-    for offsets, places in tried:
-        lap = Lap(car, circuit.stations, places, leans, [h[1] for h in heights], [h[2] for h in heights])
+def laps_on_line(power, stations, points, normals, high, ground, cars):
+    """Each car's lap on the line that bends least by this power."""
+    offsets = racing_line(points, normals, [-h for h in high], high, power, 8)
+    places = [(p[0] + o * q[0], p[1] + o * q[1]) for p, q, o in zip(points, normals, offsets)]
+    result = {name: Lap(car, stations, places, *ground) for name, car in cars.items()}
+    for lap in result.values():
         lap.offsets = offsets
-        if best is None or lap.total < best.total:
-            best = lap
-    return best
+    return result
 
 
 def longest_stretch(circuit, lap):
@@ -242,10 +240,10 @@ def make(name, is_check, folder):
         print(f"ERROR: {name}: {error}")
         return False
     errors = check.layout_errors(circuit)
-    tried = lines(circuit)
-    laps = {car: estimate(circuit, Car(read_car(car_file(car)), circuit.targets.lowest_gear), tried) for car in circuit.targets.impact}
-    crashes = {car: check.run_off(circuit, lap) for car, lap in laps.items()}
-    lap = laps["roadster"]
+    best = laps(circuit, {name: Car(read_car(car_file(name)), circuit.targets.lowest_gear) for name in circuit.targets.impact})
+    ways = {}
+    crashes = {car: check.run_off(circuit, lap, ways) for car, lap in best.items()}
+    lap = best["roadster"]
     stretch = longest_stretch(circuit, lap)
     errors += check.driving_errors(circuit, lap, stretch[1] - stretch[0])
     for car, its in crashes.items():
