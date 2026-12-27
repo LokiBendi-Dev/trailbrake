@@ -261,7 +261,7 @@ They see flags on nobody, and see-through cars as half clear. The line "Ben hit 
 ### Recordings and settings
 
 - **Race recording:** version 2 has the level. The rulings come out of the race again. It needs no mark for a stalled connection, since only races alone are recorded.
-- **`racecraft::JUDGE`** is the digest of two reference races with the rules on, both in `simlab/race/src/rules.rs`. `judged` has flags, see-through cars and a ruling. In `lapped`, a driver of the computer makes way for a leader and a person's connection stalls. Otherwise a change of any of these wouldn't show. It is apart from `RULES`, so only recordings with the rules on are lost when the judge changes, and older ones can still be played.
+- **`racecraft::JUDGE`** is the digest of two reference races with the rules on, both in `simlab/race/src/rules.rs`. `judged` has flags, see-through cars and a ruling. In `lapped`, a driver of the computer makes way for a leader and a person's connection stalls. That person has a setup of their own, and at the end the judge is asked what it would compare them with, over 200 and 800 m, with a clean lap and without one. Otherwise a change of any of these wouldn't show: the limits of "After step 4c" at first left the number as it was. It is apart from `RULES`, so only recordings with the rules on are lost when the judge changes, and older ones can still be played.
 - **The owner's four races:** step 1 wrote down what the judge saw in them, into a file beside the recordings on the owner's PC. It never comes into the repository.
 - **Settings:** `rules` in "Race".
 
@@ -848,7 +848,7 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 - **Why it was chosen all the same:** it follows the setup, so it also holds where setups gain more, as with another car or on another track. And 0.6 s would excuse everybody a little more, also those without a setup.
 - **Its price: a very quick setup of one player makes the measure a little milder for all others with this kind of car.** So a gain of theirs may be missed, but nobody is blamed for it.
 - **A slow setup wins nothing** beside the opponents' car. If no opponent drives this kind and all have slow setups, the reference is as slow as they are.
-- **The format of recordings stays,** since the race knows each car as it is driven. But `JUDGE` changes, so races with the rules on from before can't be played.
+- **The format of recordings stays,** since the race knows each car as it is driven. But `JUDGE` changes, so races with the rules on from before can't be played. It did so only once `races rules check` asked for the limits themselves. Planted, each of these four changes the number now: 0.4 s free, 3% free, the least clean times alone, and a setup that the reference leaves out. Before, none of them did.
 - **What this doesn't show:** these people are programs. The owner's races, above, are the only ones of a person.
 
 **Both together, as built, on new seeds: none of 1,732,243 clean stretches in 112 races would be ruled.** In 64 of these races everybody drives as in the 176 above, and in 48 three people of twelve drive the quickest setups, in the same way as above. The trials ran with 0.4 s in later laps, and the table is worked out for 0.5 s from their times:

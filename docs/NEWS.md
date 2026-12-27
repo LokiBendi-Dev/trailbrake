@@ -2,13 +2,24 @@
 
 Each release has a section here, the newest first, written for the people who test the game. `tools/publish` posts the top one to the Discord channel for releases, and stops if it is still the one of the last release.
 
+## Flags and warnings on servers
+
+- **Races on a server have rules now, as when you race the computer:** flags, the wrong way, "Off the track", and how much time you gained off the road. The server decides, so everybody gets the same. There are still no penalties.
+- **Nobody can hit you while you drive the wrong way, stand in the way, or your connection stalls.** Others see your car half transparent then.
+- **For whoever runs a server:** the rules are on, also without a word about them in `server.txt`. `rules = off` leaves them out.
+- **After your first lap, a warning about time gained comes only from 0.5 s on.** Before, it could be wrong for somebody much quicker than the others.
+- Everybody needs the new version to play together, servers too. Races against the computer with "Warnings" that were recorded with an older version can't be played any more.
+
+I'd like to know: was any warning on the server wrong, and was one missing?
+
 ## A display in the car, and your own paint
 
 - **The display in the GT3 and the touring car works.** It shows gear, speed, shift lights, lap times, tyres, ABS and traction control, and in a race your place and the gap to the car ahead. If that is enough for you, hide the gauges on the screen: Settings, Display, "Gauges in the cockpit".
 - **Choose the paint of your car** from 13 liveries, on the start screen below the car. In a race no two cars have the same. On a server everybody sees yours, unless somebody there has it already: then you get another one.
 - **See your car from the front** on the start screen while you choose it or its paint.
 - **The lamps of all cars shine.** They don't light the road, since it is always day.
-- **Flags and warnings on servers too:** the same as when you race the computer, and still no penalties. Whoever runs a server can switch them off with `rules = off` in `server.txt`. Without that line they are on.
+- **Your game changes to a server's track by itself,** as it does to its car. For a track of your own, everybody needs the same file.
+- Everybody needs the new version to play together, servers too. Your best times, laps and recordings stay.
 
 I'd like to know: can you read the display while you drive, and which liveries do you like or not?
 
