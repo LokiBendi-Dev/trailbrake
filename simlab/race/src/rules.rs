@@ -1,6 +1,7 @@
 //! Whether opponents and rules are as they were, by races on the oval of `simlab/physics`. Its car and its track are
 //! nobody's to improve, so only a change of the code changes them. One race is with a car that has more grip, a wing and
-//! long gears, since some numbers of `racecraft` grow with the car and are nothing special for the usual one.
+//! long gears, since some numbers of `racecraft` grow with the car and are nothing special for the usual one. And one is
+//! with driven front wheels, with which the drivers get away from the grid in their own way.
 
 use std::sync::Arc;
 
@@ -38,9 +39,12 @@ const QUICKER: [(&str, &str); 7] = [
     ("grip_left = 1.13", "grip_left = 1.45"),
 ];
 
-fn quicker(text: &str) -> Result<String, String> {
+/// What the one with driven front wheels has instead.
+const FRONT_DRIVEN: [(&str, &str); 1] = [("[powertrain]\n", "[powertrain]\ndrive = front\n")];
+
+fn changed(text: &str, changes: &[(&str, &str)]) -> Result<String, String> {
     let mut text = String::from(text);
-    for (line, other) in QUICKER {
+    for (line, other) in changes.iter().copied() {
         if text.matches(line).count() != 1 {
             return Err(format!("{CAR} hasn't `{line}` once"));
         }
@@ -49,11 +53,8 @@ fn quicker(text: &str) -> Result<String, String> {
     Ok(text)
 }
 
-fn oval(is_quicker: bool) -> Result<Ring, String> {
-    let (track_text, mut car_text) = (read(TRACK)?, read(CAR)?);
-    if is_quicker {
-        car_text = quicker(&car_text)?;
-    }
+fn oval(changes: &[(&str, &str)]) -> Result<Ring, String> {
+    let (track_text, car_text) = (read(TRACK)?, changed(&read(CAR)?, changes)?);
     let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
     let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
     let circuit = Circuit::unpractised(Arc::new(track), &car);
@@ -64,13 +65,14 @@ fn oval(is_quicker: bool) -> Result<Ring, String> {
 /// first bend, runs into the wall, is put back twice and stands in the way for a while, and leaves. The second one begins
 /// last, and stays where it ends up until the others are home. So there are queues, blows, places to look for and a finish.
 fn races() -> Result<Vec<Driven>, String> {
-    let (usual, quicker) = (oval(false)?, oval(true)?);
+    let (usual, quicker) = (oval(&[])?, oval(&QUICKER)?);
     std::thread::scope(|scope| {
+        let front_driven = scope.spawn(front_driven);
         let races: Vec<_> = [(&usual, 1, Tyres::Warm, USUAL), (&usual, 2, Tyres::Cold, USUAL), (&quicker, 3, Tyres::Warm, EARLY)]
             .into_iter()
             .map(|(ring, seed, tyres, swerve)| scope.spawn(move || race(ring, seed, tyres, swerve)))
             .collect();
-        races.into_iter().map(|race| race.join().unwrap_or(Err(String::from("a race panicked")))).collect()
+        races.into_iter().chain([front_driven]).map(|race| race.join().unwrap_or(Err(String::from("a race panicked")))).collect()
     })
 }
 
@@ -103,6 +105,22 @@ fn race(ring: &Ring, seed: u64, tyres: Tyres, (begins, swerve): (u64, f64)) -> R
         vec![first, second]
     })?;
     play_back(ring, &driven.bytes)?;
+    Ok(driven)
+}
+
+/// One lap of two opponents with driven front wheels. A person who stays on the grid stands behind one and ahead of the other.
+fn front_driven() -> Result<Driven, String> {
+    let ring = oval(&FRONT_DRIVEN)?;
+    let mut places = vec![Place::Person(ring.files.car.clone())];
+    places.extend(racecraft::field_of(80.0, 2, 1).iter().map(|share| Place::Driver(*share)));
+    let circuit = ring.files.clone();
+    let grid = vec![1, 0, 2];
+    let header = Header { circuit, places, grid, laps: 1, tyres: Tyres::Warm, seed: 1, has_rules: false, program: String::new() };
+    let driven = drive(&ring, &header, |contest| {
+        let wish = if contest.field().time() == 45_000 { Wish::Leave } else { Wish::None };
+        vec![Order { input: ControlInput { brake: 1.0, ..throttle(0.0) }, wish }]
+    })?;
+    play_back(&ring, &driven.bytes)?;
     Ok(driven)
 }
 
@@ -191,7 +209,7 @@ fn across(track: &track::Track, car: &sim::Car, snapshot: &Snapshot) -> ControlI
 /// Also with the rules on: the quickest of the computer's drivers laps a very slow one, which makes way, and a person's
 /// connection stalls as they drive off. A recording leaves the stall out, so this one isn't played back.
 fn lapped() -> Result<Driven, String> {
-    let ring = oval(false)?;
+    let ring = oval(&[])?;
     let places = vec![Place::Driver(1.0), Place::Driver(0.2), Place::Person(ring.files.car.clone())];
     let circuit = ring.files.clone();
     let header = Header {
@@ -256,9 +274,16 @@ pub fn rules(words: &[String]) -> Result<(), String> {
     });
     let (races, judged) = (races?, [judged?.0, lapped?]);
     // They would miss what they don't touch.
-    for driven in &races {
+    let finished = |driven: &Driven| {
         let runners = driven.contest.field().runners();
-        let has_finished = runners.iter().filter(|runner| matches!(runner.fate(), Fate::Finished(_))).count();
+        runners.iter().filter(|runner| matches!(runner.fate(), Fate::Finished(_))).count()
+    };
+    let (front_driven, others) = races.split_last().ok_or("no races")?;
+    if finished(front_driven) != 2 {
+        return Err(String::from("change simlab/race/src/rules.rs until both opponents finish with driven front wheels"));
+    }
+    for driven in others {
+        let has_finished = finished(driven);
         if driven.returns < 2 || has_finished < 5 || driven.blows == 0 {
             return Err(format!(
                 "change simlab/race/src/rules.rs until its races have it all: {} came back, {has_finished} finished, {} blows",
