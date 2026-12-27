@@ -46,19 +46,28 @@ DOWN = [
 NOSE = [(2.040, 0.425), (2.088, 0.375), (2.112, 0.315), (2.113, 0.250), (2.098, 0.185), (2.065, 0.130)]
 TAIL = [(-1.835, 0.747), (-1.838, 0.665), (-1.812, 0.560), (-1.800, 0.450), (-1.785, 0.345), (-1.750, 0.258)]
 
-ACROSS, DEEP = len(OVER) - 1, len(DOWN)
+
+class Form:
+    """The tables of a skin. Towards nose and tail its lines spread or draw together from the two `anchors`. `crisp(x)`
+    says for how many levels the shoulder stays sharp, `sill` between which stations the edge above the sill does, and
+    `lip` how sharp the tail's is."""
+
+    def __init__(self, stations, over, down, nose, tail, anchors, crisp, sill, lip):
+        self.stations, self.over, self.down, self.nose, self.tail = stations, over, down, nose, tail
+        self.anchors, self.crisp, self.sill, self.lip = anchors, crisp, sill, lip
 
 
-def lattice():
+def lattice(form):
     """The places that the skin should go through, for the left half: {(station, over, down): place}."""
-    first, last = STATIONS[0], STATIONS[-1]
-    anchor_front, anchor_rear = 0.76, -0.85
+    stations, across, deep = form.stations, len(form.over) - 1, len(form.down)
+    first, last = stations[0], stations[-1]
+    anchor_front, anchor_rear = form.anchors
     places = {}
-    lines = [(j, 0, line) for j, line in enumerate(OVER)] + [(ACROSS, k + 1, line) for k, line in enumerate(DOWN)]
+    lines = [(j, 0, line) for j, line in enumerate(form.over)] + [(across, k + 1, line) for k, line in enumerate(form.down)]
     for j, k, line in lines:
         x, y, z = np.array(line).T
         curves = spline(x, y), spline(x, z)
-        for i, station in enumerate(STATIONS):
+        for i, station in enumerate(stations):
             # Towards its ends, a line's own stations spread or draw together, so that all of them end at the lip.
             if station > anchor_front:
                 own = anchor_front + (station - anchor_front) * (x[-1] - anchor_front) / (last - anchor_front)
@@ -68,11 +77,11 @@ def lattice():
                 own = station
             places[i, j, k] = np.array([own, curves[0](own), curves[1](own)])
     # The columns of nose and tail. How far they fall back towards the corner is as at the lip.
-    for i, middle in ((len(STATIONS) - 1, NOSE), (0, TAIL)):
-        lip = [places[i, j, 0] for j in range(ACROSS + 1)]
-        for k in range(1, DEEP + 1):
-            corner = places[i, ACROSS, k]
-            for j in range(ACROSS):
+    for i, middle in ((len(stations) - 1, form.nose), (0, form.tail)):
+        lip = [places[i, j, 0] for j in range(across + 1)]
+        for k in range(1, deep + 1):
+            corner = places[i, across, k]
+            for j in range(across):
                 share = (lip[j][0] - lip[0][0]) / (lip[-1][0] - lip[0][0])
                 y = corner[1] * lip[j][1] / lip[-1][1]
                 x = middle[k][0] + share * (corner[0] - middle[k][0])
@@ -81,9 +90,10 @@ def lattice():
     return places
 
 
-def cage():
+def cage(form):
     """Both halves as quads, and the edges that stay sharp for a while."""
-    places = lattice()
+    stations, across, deep = form.stations, len(form.over) - 1, len(form.down)
+    places = lattice(form)
     index, points = {}, []
 
     def point(i, j, k, side):
@@ -93,7 +103,7 @@ def cage():
             points.append(places[i, j, k] * np.array([1, side if j else 0, 1]))
         return index[key]
 
-    last = len(STATIONS) - 1
+    last = len(stations) - 1
     quads, sharp = [], {}
     for side in (1, -1):
 
@@ -102,29 +112,29 @@ def cage():
             quads.append(four if side > 0 else four[::-1])
 
         for i in range(last):
-            for j in range(ACROSS):
+            for j in range(across):
                 quad((i, j, 0), (i + 1, j, 0), (i + 1, j + 1, 0), (i, j + 1, 0))
-            for k in range(DEEP):
-                quad((i, ACROSS, k), (i + 1, ACROSS, k), (i + 1, ACROSS, k + 1), (i, ACROSS, k + 1))
-        for j in range(ACROSS):
-            for k in range(DEEP):
+            for k in range(deep):
+                quad((i, across, k), (i + 1, across, k), (i + 1, across, k + 1), (i, across, k + 1))
+        for j in range(across):
+            for k in range(deep):
                 quad((last, j, k), (last, j, k + 1), (last, j + 1, k + 1), (last, j + 1, k))
                 quad((0, j, k), (0, j + 1, k), (0, j + 1, k + 1), (0, j, k + 1))
         # The shoulder is crisp along the doors and fades towards the nose. The lip of the tail is sharper.
         for i in range(last):
-            crisp = np.interp(STATIONS[i], [-1.75, -1.1, 0.9, 1.45, 1.62], [3.2, 3.5, 3.5, 2.2, 0.0])
-            sharp[point(i, ACROSS, 0, side), point(i + 1, ACROSS, 0, side)] = crisp
+            crisp = form.crisp(stations[i])
+            sharp[point(i, across, 0, side), point(i + 1, across, 0, side)] = crisp
             # So is the edge above the sill, between the wheels.
-            if -0.6 < STATIONS[i] < 0.7:
-                sharp[point(i, ACROSS, 4, side), point(i + 1, ACROSS, 4, side)] = 2.6
-        for j in range(ACROSS):
-            sharp[point(0, j, 0, side), point(0, j + 1, 0, side)] = 2.4
+            if form.sill[0] < stations[i] < form.sill[1]:
+                sharp[point(i, across, 4, side), point(i + 1, across, 4, side)] = 2.6
+        for j in range(across):
+            sharp[point(0, j, 0, side), point(0, j + 1, 0, side)] = form.lip
     return np.array(points), np.array(quads), {edge: s for edge, s in sharp.items() if s > 0}
 
 
-def skin(car, level):
-    """The left half, dense, with its swellings and exact normals."""
-    wanted, quads, sharp = cage()
+def skin(form, swell, level):
+    """The left half, dense, with exact normals. `swell(points, normals)` moves its points once more."""
+    wanted, quads, sharp = cage(form)
     points = wanted.copy()
     # The skin lies inside its cage, so push the cage out until the skin goes through the places.
     for _ in range(4):
@@ -133,7 +143,7 @@ def skin(car, level):
     points, quads = surface.catmull_clark(points, quads, sharp, level)
     triangles = surface.halves(quads)
     normals = surface.normals_of(points, triangles)
-    points = swell(car, points, normals)
+    points = swell(points, normals)
     points[np.abs(points[:, 1]) < 1e-7, 1] = 0.0
     whole = Mesh(points, triangles)
     left = triangles[points[triangles][:, :, 1].min(axis=1) > -1e-9]
@@ -168,15 +178,17 @@ def swell(car, points, normals):
     return points
 
 
+ROADSTER = Form(STATIONS, OVER, DOWN, NOSE, TAIL, (0.76, -0.85), lambda x: np.interp(x, [-1.75, -1.1, 0.9, 1.45, 1.62], [3.2, 3.5, 3.5, 2.2, 0.0]), (-0.6, 0.7), 2.4)
+
+
 class Arch:
     """A half circle whose middle is above the wheel's centre at rest, halfway up its bump travel, and straight down from
     there, since a steered wheel at its droop stop needs the width."""
 
 
     def __init__(self, axle):
-        clear = 0.015 if axle.x > 0 else 0.010
         self.x, self.z = axle.x, axle.z + 0.5 * axle.bump
-        self.radius = axle.radius + 0.5 * axle.bump + clear
+        self.radius = axle.radius + 0.5 * axle.bump + axle.clear
 
     def far(self, x, z):
         """From the edge, positive outside."""
@@ -260,10 +272,10 @@ class Panels:
         self.pieces[source] = clip(self.pieces[source], far - away)
         self.outlines[name] = outline
 
-    def thin(self, budget):
+    def thin(self, budget, tolerance=0.0004):
         for name, most in budget.items():
             self.thick[name] = self.pieces[name]
-            self.pieces[name] = surface.thin(self.pieces[name], int(most))
+            self.pieces[name] = surface.thin(self.pieces[name], int(most), tolerance)
 
     def dense(self, name):
         """A piece as it was before it was thinned."""
@@ -293,7 +305,7 @@ def deeper(mesh, depth):
 def build(car, add, level=4, share=1.0):
     """Adds all of the outside. `add(part, material, mesh, is_mirrored)` takes the left half of what is on both sides.
     `share` scales the numbers of triangles."""
-    whole = skin(car, level)
+    whole = skin(ROADSTER, lambda points, normals: swell(car, points, normals), level)
     ground = surface.Ground(whole)
     outlines = lines(car)
     outlines["lamp"], lamp_frame = lamp_line(whole)

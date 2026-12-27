@@ -73,7 +73,7 @@ step() {
         # The track file is made from its layout.
         track) tools/track/track.py --check ;;
         track-tests) tools/track/test_track.py ;;
-        # The car's model is made from what Blender wrote, and fits the car file.
+        # Each car's model is made from what Blender wrote, and fits the car file.
         model-tests)
             tools/model/convert.py --check
             tools/model/test_convert.py
@@ -85,7 +85,9 @@ step() {
             ;;
         tests) tools/rbuild test --test_tag_filters=-gpu //... ;;
         input) last input bazel-bin/game/input/lab/lab ;;
-        model) last model bazel-bin/game/model/lab/lab content/cars/roadster.model content/cars/roadster.car ;;
+        model)
+            for car in roadster gt3; do last "model-$car" bazel-bin/game/model/lab/lab "content/cars/$car.model" "content/cars/$car.car"; done
+            ;;
         # Window, devices and sound of the backend, and then its steering wheels.
         platform) last platform backend/tests/platform.sh plain ;;
         platform-asan) last platform-asan backend/tests/platform.sh address ;;

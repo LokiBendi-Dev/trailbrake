@@ -55,7 +55,8 @@ impl Steepening {
     }
 }
 
-/// The primaries into one long pipe with a catalyst, a muffler and a tail.
+/// The primaries into one long pipe with a catalyst, a muffler and a tail. A racing car's catalyst has wide channels, and
+/// its muffler hardly any wool, so the rasp gets out.
 pub struct Exhaust {
     pub resistance: f64,
     /// What a click of the valves loses per sample.
@@ -84,13 +85,14 @@ const CHAMBER: f64 = 4.5;
 const TAIL_WIDTH: f64 = 2.0;
 
 impl Exhaust {
-    pub fn new(cylinders: usize, rate: f64) -> Exhaust {
+    pub fn new(cylinders: usize, is_racing: bool, rate: f64) -> Exhaust {
         // Not quite equal, as on most cars.
         const LENGTHS: [f64; MOST_CYLINDERS] = [0.57, 0.45, 0.50, 0.63, 0.53, 0.58, 0.49, 0.55, 0.60, 0.48, 0.52, 0.57];
         let mut primaries = Vec::new();
         for i in 0..cylinders {
             primaries.push(Pipe::new(LENGTHS[i % MOST_CYLINDERS], HOT, rate));
         }
+        let (catalyst, wool) = if is_racing { (5200.0, 5600.0) } else { (2800.0, 2200.0) };
         Exhaust {
             resistance: EXHAUST_RESISTANCE,
             fading: (-1.0 / (0.0012 * rate)).exp(),
@@ -101,8 +103,8 @@ impl Exhaust {
             tail: Pipe::new(0.25, TAIL, rate),
             collector_loss: Lag::new(7000.0, rate),
             steepening: Steepening::new(2.4, HOT, rate),
-            catalyst: Lag::new(2800.0, rate),
-            wool: Lag::new(2200.0, rate),
+            catalyst: Lag::new(catalyst, rate),
+            wool: Lag::new(wool, rate),
             mouth: Lag::new(1000.0, rate),
             flow: Lag::new(400.0, rate),
             hiss: Filter::new(900.0, 0.5, rate),

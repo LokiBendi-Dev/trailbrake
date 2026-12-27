@@ -7,6 +7,10 @@ use std::f64::consts::PI;
 
 /// Of the ring gear on the rear axle, which meshes with the pinion.
 const TEETH: f64 = 41.0;
+/// Of the gear at the gearbox's entrance, which turns with the engine. One hears it only if its teeth are straight.
+const FIRST_TEETH: f64 = 19.0;
+/// How loud straight teeth are: those of the rear axle, and those at the entrance.
+const STRAIGHT: (f64, f64) = (0.034, 0.018);
 
 pub struct Around {
     rate: f64,
@@ -17,6 +21,11 @@ pub struct Around {
     whine: f64,
     whine_pace: Ramp,
     whine_gain: Ramp,
+    /// The same of the gear at the gearbox's entrance.
+    first: f64,
+    first_pace: Ramp,
+    first_gain: Ramp,
+    is_racing: bool,
     clack: Hit,
     blow: Hit,
     crunch: Filter,
@@ -81,7 +90,7 @@ impl Hit {
 }
 
 impl Around {
-    pub fn new(rate: f64) -> Around {
+    pub fn new(is_racing: bool, rate: f64) -> Around {
         Around {
             rate,
             wind: Filter::new(400.0, 0.5, rate),
@@ -91,6 +100,10 @@ impl Around {
             whine: 0.0,
             whine_pace: Ramp::default(),
             whine_gain: Ramp::default(),
+            first: 0.0,
+            first_pace: Ramp::default(),
+            first_gain: Ramp::default(),
+            is_racing,
             clack: Hit::new([92.0, 151.0, 263.0], 0.030, 0.006, rate),
             blow: Hit::new([58.0, 97.0, 171.0], 0.16, 0.09, rate),
             crunch: Filter::new(950.0, 0.6, rate),
@@ -113,6 +126,14 @@ impl Around {
         // It would tire the ear at speed, where the wind covers it.
         let heard = smooth_step(150.0, 500.0, mesh) * (1.0 - 0.8 * smooth_step(900.0, 1800.0, mesh));
         self.whine_gain.aim(0.0045 * heard * (0.3 + 0.7 * scene.gas));
+        if self.is_racing {
+            // Straight teeth strike all at once, forwards under load and backwards while the engine brakes.
+            let turning = FIRST_TEETH * scene.engine_speed / (2.0 * PI);
+            self.first_pace.aim(clamp(turning, 0.0, 0.1 * self.rate) / self.rate);
+            let load = 0.45 + 0.55 * scene.gas;
+            self.whine_gain.aim(STRAIGHT.0 * smooth_step(80.0, 500.0, mesh) * load);
+            self.first_gain.aim(STRAIGHT.1 * smooth_step(80.0, 500.0, mesh) * load);
+        }
         self.debris *= 1.0 - super::tools::share_in(CHUNK as f64 / self.rate, 0.35);
     }
 
@@ -133,7 +154,11 @@ impl Around {
         let gain = self.wind_gain.next();
         let wind = gain * (self.wind.next(white).band + 0.22 * self.whistle.next(white).band);
         self.whine = part(self.whine + self.whine_pace.next());
-        let whine = self.whine_gain.next() * (wave(self.whine) + 0.3 * wave(2.0 * self.whine));
+        let mut whine = self.whine_gain.next() * (wave(self.whine) + 0.3 * wave(2.0 * self.whine));
+        if self.is_racing {
+            self.first = part(self.first + self.first_pace.next());
+            whine += self.first_gain.next() * (wave(self.first) + 0.25 * wave(2.0 * self.first));
+        }
 
         let (thud, crack) = self.clack.next();
         let mut hits = thud + 0.6 * crack * white;
