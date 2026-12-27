@@ -12,8 +12,8 @@
 //!     races play FILE [TRACK]             such a file, or one of the game's, on the real track or the one of this file
 //!     races line TRACK                    writes a line beside this file that is only calculated, for tests with opponents
 //!     races check                         some short races, whose results have to make sense
-//!     races hashes [judged]               what two compilers or two systems have to agree on. `judged` is a race with the
-//!                                         rules on
+//!     races hashes [judged]               what two compilers or two systems have to agree on. `judged` are the two
+//!                                         races with the rules on
 //!     races rules check|write             whether opponents, rules and judge are as before; `write` puts what they are now
 //!                                         into `racecraft::RULES` and `JUDGE`, and older recordings of races can't be played
 //!                                         any more, or only those with the rules on

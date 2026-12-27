@@ -149,7 +149,7 @@ step() {
             $tool/compare.sh bazel-bin/$tool/tool sim/target/replay_tool content/tracks/falkenbruch.track
             sim/trace/tool/compare.sh bazel-bin/sim/trace/tool/tool sim/target/trace_tool
             ;;
-        # Races with the rules off, and one with them on. `rules` holds Rattle's build to the same two numbers.
+        # Races with the rules off, and two with them on. `rules` holds Rattle's build to the same two numbers.
         same-rules) sim/target/races rules check ;;
         kerbs)
             last kerbs-live bazel-bin/simlab/kerbs/kerbs check @live & live=$!
