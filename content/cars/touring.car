@@ -230,3 +230,33 @@ first_apart = 0.03
 [traction_control]
 slip = 0.15
 slip_turning = 0.12
+
+[setup]
+front_axle.anti_roll = 5000, 45000, 5000
+rear_axle.anti_roll = 35000, 115000, 5000
+front_axle.spring = 85000, 125000, 5000
+rear_axle.spring = 120000, 160000, 5000
+powertrain.differential_ramp = 0.20, 0.60, 0.05
+powertrain.differential_coast_ramp = 0.05, 0.50, 0.05
+powertrain.brake_bias = 0.78, 0.88, 0.01
+powertrain.final_ratio = 3.4, 4.2, 0.05
+# This car has 0.396: its front axle takes less of the load that a bend moves than the other two cars', whose limits are
+# above 0.46. No setup spins it: with all values at their loosest together, it braked into a bend at up to 180 km/h, and
+# lifting in one brought its tail out by 6 degrees at most. But the less the front axle takes, the further ABS lets it go
+# aside with one side on grass: 1.45 m as it is, and 1.54 at the limits. The second one is that much with the brakes
+# and the locking off the throttle at their loosest. The weights are the roadster's.
+limits = 0.355, 0.331, 0.45, 0.06
+
+# In hard turns the inner rear wheel is in the air, whatever the bars and springs are, so they matter less than in the other
+# cars. The two differ mostly off the throttle and on the brakes. Their brake balance is the car's own, since ABS lets go
+# of locked wheels more slowly with a little more in front.
+[steady]
+front_axle.anti_roll = 30000
+rear_axle.anti_roll = 50000
+powertrain.differential_coast_ramp = 0.35
+
+[lively]
+front_axle.anti_roll = 10000
+rear_axle.anti_roll = 80000
+powertrain.differential_ramp = 0.25
+powertrain.differential_coast_ramp = 0.05

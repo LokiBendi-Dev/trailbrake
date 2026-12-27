@@ -104,12 +104,18 @@ Published figures are from the [Audi RS 3 LMS](https://www.audi.com/en/audi-rs-3
 | Grip | About 1.45 times the load on the wheel | Estimate: a little less than the GT3 car's |
 | Downforce and drag | 0.52 in front and 0.38 at the rear, drag 0.58, in N/(m/s)² | About 0.88 with 57% in front, and 0.58 (thesis, by computer) |
 | Springs and bars, front and rear | 105 and 140 kN/m, 15 and 75 kN/m | Estimate: stiff at the rear, so that the car turns. With this rear bar the inner wheel lifts from about 1 g, and a stiffer one does nothing more. So the range has to begin well below. |
-| Brakes | 9.5 kN m, 84% in front, to be set from 78% | Discs of 378 and 272 mm (Audi). By hand, and tried. |
+| Brakes | 11 kN m, 82% in front, to be set from 78 to 88% | Discs of 378 and 272 mm (Audi). By hand, and tried. |
 | Power steering | 35% for the hands | Electric (Audi). The value is an estimate. |
 
 At 250 km/h the air presses with 4.3 kN, a third of the weight. For the GT3 car it is 9.2 kN.
 
 **Is 102 s right?** In a [qualifying session at Zandvoort in 2024](https://resultscdn.getraceresults.com/2024/Circuit%20Zandvoort/Voorjaarsraces/Supercar%20Challenge%20pb%20Hankook%20-%20Qualifying%202%20-%20per%20class.pdf) the best TCR car was 10% slower than the best GT3 car. Here that would be 102 s. That is another track with other rules of balance, so it only says that the whole is plausible.
+
+**What step 2 found out so far:**
+
+- **The front wheels turn by 32 degrees, like the other cars',** and not by 35. With 35, a rim that nobody holds swung by itself. The margin is small: with the GT3 car's `feel` of 0.40 in place of 0.35, one rim of 60 swings again.
+- **ABS hardly braked the light rear wheels on ribbed kerbs.** In a front-driven car the rear brakes now open as fast as they close.
+- **The setup changes little.** In hard turns the inner rear wheel is in the air, and then the rear axle can't carry more, whatever its bar. The bars, the locking and the brake balance, each tried near both ends of its range, changed a lap by 0.2 s at most, and how much a bend tightens on lifting hardly at all. The springs and the final drive weren't tried by themselves. The loosest setup within the ranges didn't spin either. What the limits in `[setup]` hold is how far the car goes aside on the brakes with one side on grass.
 
 **No figures found** for the tyres' grip, the springs, 0 to 100 km/h and top speed. As for the GT3 car, the file says of each value whether it is a source, a calculation or an estimate. Section 10 has the rest of the rough car.
 
