@@ -234,16 +234,18 @@ const WAYS: [(Aids, &str, f64, &str, f64); 4] = [
     (ABS, "ABS ", -0.08, "downhill", 90.0),
 ];
 
-/// The furthest that the tail comes out with any share of the brakes, and whether something failed.
-fn worst_tail(car: &Car, source: Source, aids: Aids, climb: f64, turn_in: f64) -> (f64, bool) {
-    let (mut worst, mut has_fault) = (0.0_f64, false);
+/// The furthest that the tail comes out with any share of the brakes, whether something failed, and whether the car came
+/// round each time.
+fn worst_tail(car: &Car, source: Source, aids: Aids, climb: f64, turn_in: f64) -> (f64, bool, bool) {
+    let (mut worst, mut has_fault, mut is_round) = (0.0_f64, false, true);
     for share in [0.3, 0.5, 0.6, 0.7, 0.8, 0.9] {
         let approach = Approach { source, aids, climb, from: turn_in + 60.0, turn_in, least: turn_in - 30.0, share };
         let result = round(car, &approach);
         worst = worst.max(result.tail);
         has_fault = has_fault || result.has_fault;
+        is_round = is_round && result.turned > 0.0;
     }
-    (worst, has_fault)
+    (worst, has_fault, is_round)
 }
 
 /// With its tail this far out, nobody holds a car.
@@ -251,7 +253,7 @@ const SPUN: f64 = 45.0;
 
 /// Whether a racing car spins on the brakes, for `lab all`. It isn't meant to at any speed, so three tell, and `trail`
 /// would drive 17. A spin at speeds between these only, so within 105 to 135 or 145 to 175 km/h, isn't found here.
-/// `check_setups` runs `trail`, but asks less of it.
+/// `check_setups` runs `trail`, for the stick only, and lets the GT3 car spin from some speeds on.
 pub fn trail_of_racing_car(car: &Car, report: &mut Report) {
     const SPEEDS: [f64; 3] = [100.0, 140.0, 180.0];
     report.title("trail: braking into a turn of 150 degrees at three speeds, with the worst share of the brakes");
@@ -260,13 +262,13 @@ pub fn trail_of_racing_car(car: &Car, report: &mut Report) {
         for source in SOURCES {
             let (mut tails, mut holds) = (String::new(), true);
             for turn_in in SPEEDS {
-                let (tail, has_fault) = worst_tail(car, source, aids, climb, turn_in);
+                let (tail, has_fault, is_round) = worst_tail(car, source, aids, climb, turn_in);
                 tails.push_str(&format!("{tail:6.1}"));
-                holds = holds && tail <= SPUN && !has_fault;
+                holds = holds && tail <= SPUN && is_round && !has_fault;
             }
             report.line(&format!("  {aids_name}  {road_name}  {}  {:10}{tails}", name_of(source), ""));
             let label = format!("{} {}, {}", aids_name.trim_end(), road_name.trim_end(), name_of(source).trim_end());
-            report.check(holds, &format!("trail with {label}: no spin at 100, 140 and 180 km/h"));
+            report.check(holds, &format!("trail with {label}: round without a spin at 100, 140 and 180 km/h"));
         }
     }
 }
@@ -283,7 +285,7 @@ pub fn trail(car: &Car, report: &mut Report) {
         for source in SOURCES {
             let (mut turn_in, mut looked, mut last, mut has_spun, mut has_fault) = (slowest, 0.0, 0.0, false, false);
             while !has_spun && turn_in <= fastest {
-                let (worst, fails) = worst_tail(car, source, aids, climb, turn_in);
+                let (worst, fails, _) = worst_tail(car, source, aids, climb, turn_in);
                 has_fault = has_fault || fails;
                 if turn_in == looks_at {
                     looked = worst;
