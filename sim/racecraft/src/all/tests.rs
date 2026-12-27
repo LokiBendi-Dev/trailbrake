@@ -490,6 +490,8 @@ fn each_keeps_to_its_side() {
     assert!(low == f64::MIN && (high - (1.2 - half)).abs() < 1e-9);
     let (low, high) = of(&[(-1.0, -2.4, 30.0, true)]);
     assert!(high == f64::MAX && (low - (half + 0.3 - 1.2)).abs() < 1e-9);
+    // It moves away from a stranger who is ahead, and may weave.
+    assert!(is(of(&[(1.0, 2.4, 30.0, true)]), f64::MIN, 1.2 - (half + 1.2)));
     assert!(is(of(&[(1.0, 2.6, 30.0, false), (2.0, -2.8, 30.0, false)]), half - 1.4, 1.3 - half));
     // Ahead, behind, soon beside, and past within a moment.
     assert!(of(&[(9.0, 2.4, 30.0, false), (-9.0, -2.4, 30.0, false), (3.0, 0.5, 30.0, false)]) == (f64::MIN, f64::MAX));

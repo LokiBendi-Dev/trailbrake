@@ -13,10 +13,13 @@ use super::Form;
 const APART: f64 = 0.5;
 const APART_MOVING: f64 = 0.8;
 /// Cars that are beside each other, or will be so soon in s, each keep to their side of a line between them, with so much
-/// from it to a car's side in m, and twice as much beside somebody who doesn't say what they are up to. They do so for
-/// so long ahead, and are free again bit by bit over the next seconds.
+/// from it to a car's side in m, and more beside somebody who doesn't say what they are up to. They do so for so long
+/// ahead, and are free again bit by bit over the next seconds.
 const SOON: f64 = 0.8;
 const SIDE_GAP: f64 = 0.3;
+/// The same to a stranger, and to one who is ahead: they may weave, and don't see it coming.
+const SIDE_GAP_GUESSED: f64 = 0.6;
+const SIDE_GAP_AHEAD: f64 = 1.5;
 const SIDE_TIME: f64 = 2.0;
 const FREE_TIME: f64 = 2.0;
 /// So many s before it gets to a stranger, it stays on the side of them on which it is.
@@ -29,7 +32,7 @@ const MOVE_TIMES: (f64, f64) = (1.3, 3.5);
 /// For each m across, a slow car goes at least so many m forward.
 const STEEPEST: f64 = 7.0;
 /// The same right behind a car that stands, where there is no room for that.
-const STEEPEST_ROUND: f64 = 3.0;
+const STEEPEST_ROUND: f64 = 5.0;
 /// Between it and the way round it, in m.
 const ROUND: f64 = 0.4;
 /// The length in m of what is renewed at a time.
@@ -110,6 +113,8 @@ impl Way {
         let time = clamp((5.8 * across / (MOVE_PUSH * circuit.form.vigour)).sqrt(), MOVE_TIMES.0, MOVE_TIMES.1);
         let is_held_up = own.rivals.iter().any(|rival| rival.stands && rival.gap > 0.0 && rival.gap < NEXT);
         let length = if is_held_up { (STEEPEST_ROUND * across).max(spacing) } else { (speed * time).max(STEEPEST * across) };
+        // Slowly round somebody it begins at once.
+        let lag = if is_held_up { 0 } else { lag };
         self.offsets.copy_from_slice(&from.offsets);
         for k in lag..count * 3 / 4 {
             let i = (near + k) % count;
@@ -157,7 +162,12 @@ pub(super) fn sides(circuit: &Circuit, own: &Situation) -> (f64, f64) {
     let Form { length, width, .. } = circuit.form;
     let (mut low, mut high) = (f64::MIN, f64::MAX);
     for rival in own.rivals {
-        let half = 0.5 * width + if rival.future.is_guess { 2.0 * SIDE_GAP } else { SIDE_GAP };
+        let half = 0.5 * width
+            + match rival.future.is_guess {
+                true if rival.gap > 0.0 => SIDE_GAP_AHEAD,
+                true => SIDE_GAP_GUESSED,
+                false => SIDE_GAP,
+            };
         let aside = rival.offset - own.offset;
         let soon = rival.gap + (rival.speed - own.speed) * SOON;
         let is_beside = rival.gap.abs().min(soon.abs()) < length + 1.0 || rival.gap * soon < 0.0;
@@ -352,7 +362,7 @@ impl Desk {
             for rival in own.rivals {
                 let (its, its_offset, its_speed) = rival.after(time);
                 let (gap, aside) = (its - made, (its_offset - offset).abs());
-                if rival.stands && rival.is_passed(circuit, &way.offsets, own.distance, ROUND) {
+                if rival.stands && rival.is_passed(circuit, &way.offsets, own.distance, 0.0, ROUND) {
                     continue;
                 }
                 let apart = if is_moving || rival.future.is_moving { APART_MOVING } else { APART };

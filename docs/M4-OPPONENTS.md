@@ -372,9 +372,15 @@ A car that is 3% quicker gets past in 48 of 50 runs without a contact, where 45 
 - **Alone, an opponent was 0.07 s later than full throttle after 60 m,** since it only began to press the pedal when the lights went out, and lifted before the first shift. Now it holds the throttle down up to 20 m/s, unless a car is in its way.
 - **A field of strength 100 gets away on time.** Below that each driver comes later, by up to 0.2 s at strength 0.
 - **`races starts` times it:** 4.625 s for 60 m at full throttle and at strength 100, and 4.825 s at strength 0.
-- **It also drives 8 starts with somebody who stays on the grid.** After 30 s, all opponents have to be 150 m away, and have hit nobody faster than 1 m/s. Before, the one right behind them stopped half a metre away, took itself for one in a queue, and stood there for good. Now it stops 9 m earlier and drives round them at up to 6.4 m/s. If it stands too close for that, it first goes back.
+- **It also drives 8 starts with somebody who stays on the grid.** After 30 s, all opponents have to be 150 m away, and have hit nobody faster than 1 m/s. Before, the one right behind them stopped half a metre away, took itself for one in a queue, and stood there for good. Now it stops 9 m earlier and drives round them at up to 6.4 m/s. If it stands too close for that, it first goes back, until its way leads past with 0.6 m to spare.
 - **It is no defence.** The owner's own lines and speeds, from six recorded races, were driven again in 72 starts. By the first bend they won 0.1 places instead of 0.3, and by the end of the third bend 1.4 instead of 1.6, with an uncertainty of 0.25. The next section is about that.
 - **Limits:** all hold in the 50 races from seed 101, where 14 of 728 pairs hit each other in a bend. Over all runs that were made it is 2.5%, and it was about 2.1% before. Two small runs were above the 4% that are allowed, with 3 of 33 and 1 of 14. So few pairs say little, so since 2026-12-26 only a run of 50 races or more judges this limit, and the others print the number. The quick check of `ci.sh` therefore doesn't notice if it gets worse: run `tools/check_races` without `--few` after a change to the opponents. The table above is from before this change.
+
+**Strangers who brake or weave, changed on 2026-12-27.** On the Rabenkamm, `races rude` and the races found opponents who drove into them. Three things are new, and only for people and the test's stranger, who don't tell what they are up to:
+
+- **Brake first, choose the side afterwards.** If somebody ahead brakes with more than 3 m/s², an opponent brakes too until it is 1.8 m clear of a car's width beside them, wherever they may move within 0.9 s. Before, it counted on the side that was free just then.
+- **1.5 m to the side instead of 0.6 m** of the middle between them, as long as the other is ahead. If they are behind, it stays at 0.6 m: with 1.5 m there too, an opponent under attack lost 0.8 s a lap more, and was passed in 8 of 48 duels instead of 3.
+- **What it costs:** 0 to 0.2 s a lap behind a person who is slower, by `races duel`, with either car. Opponents get past as often as before.
 
 **Defending, changed on 2026-12-26.** The cause wasn't a missing move. The cars stand 8 m apart on the grid, but each wanted 0.9 m and 0.3 s of room to the next one, which is 17 m from middle to middle at 40 m/s. So the field braked and lifted for each other on the way to the first bend, down to 27 to 31 m/s, while whoever came from behind drove past at 40.
 
@@ -431,7 +437,7 @@ Two more, `races strangers`, where not every crash can be avoided. Each has 128 
 
 | The stranger | Limit |
 |---|---|
-| Brakes earlier and takes another line, for 30 s, of which the first 8 don't count | Nobody drives into its tail, and the contacts add up to 0.5 m/s for each trial at most |
+| Brakes earlier and takes another line, for 30 s | Nobody drives into its tail, and the contacts add up to 0.5 m/s for each trial at most |
 | Stands beside the road, and drives back across it 2.4 to 4 s before the first opponent gets there | The contacts add up to 1.5 m/s for each trial at most |
 
 ## 5. Shared changes
