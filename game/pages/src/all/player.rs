@@ -1,7 +1,7 @@
 //! Shows a lap or a drive again, from its path. Nothing is simulated.
 
 use super::{side, Shown, Step};
-use crate::bodywork::{Body, CarShapes};
+use content::bodywork::{Body, CarShapes};
 use hud::clock;
 use laps::{Film, Opening, Playing};
 use menu::{Answer, Id, Item, Kind, Page, Place};
@@ -43,7 +43,7 @@ pub struct Player {
 }
 
 impl Player {
-    pub(super) fn new(title: &str, film: Film, body: &Body) -> Player {
+    pub fn new(title: &str, film: Film, body: &Body) -> Player {
         let mut player = Player {
             title: String::from(title),
             body: body.clone(),
@@ -61,7 +61,7 @@ impl Player {
     }
 
     /// Its path is still on its way from the disk.
-    pub(super) fn waiting(title: &str, opening: Opening, body: &Body) -> Player {
+    pub fn waiting(title: &str, opening: Opening, body: &Body) -> Player {
         Player {
             title: String::from(title),
             body: body.clone(),
@@ -88,12 +88,12 @@ impl Player {
     }
 
     /// The lap that the disk was too busy for.
-    pub(super) fn put_off(&self) -> Option<&str> {
+    pub fn put_off(&self) -> Option<&str> {
         self.opening.as_ref().and_then(|opening| opening.put_off())
     }
 
     /// What came of asking for it again.
-    pub(super) fn ask_again(&mut self, outcome: Result<Film, Opening>) {
+    pub fn ask_again(&mut self, outcome: Result<Film, Opening>) {
         self.opening = None;
         match outcome {
             Ok(film) => self.begin(film),
@@ -102,12 +102,12 @@ impl Player {
     }
 
     /// The graphics card has no room for the car.
-    pub(super) fn refuse(&mut self) {
+    pub fn refuse(&mut self) {
         self.playing = None;
         self.problem = String::from("There is nothing to see: the graphics card doesn't take the car's picture.");
     }
 
-    pub(super) fn pass(&mut self, frame_time: f64) -> Step {
+    pub fn pass(&mut self, frame_time: f64) -> Step {
         if let Some(outcome) = self.opening.as_mut().and_then(|opening| opening.take()) {
             self.opening = None;
             match outcome {
@@ -122,7 +122,7 @@ impl Player {
     }
 
     /// Any key, button or movement of the mouse brings the bar back.
-    pub(super) fn notice(&mut self, event: &Event) {
+    pub fn notice(&mut self, event: &Event) {
         let is_touch = match event {
             Event::Key { .. } | Event::MouseMove { .. } | Event::MouseButton { .. } | Event::MouseWheel { .. } => true,
             Event::PadButton { .. } => true,
@@ -139,11 +139,11 @@ impl Player {
     }
 
     /// While the film plays by itself, nothing is in front of the car.
-    pub(super) fn is_out_of_sight(&self) -> bool {
+    pub fn is_out_of_sight(&self) -> bool {
         self.idle > HIDES_AFTER && self.playing.as_ref().is_some_and(|playing| playing.moves())
     }
 
-    pub(super) fn page(&self) -> Page {
+    pub fn page(&self) -> Page {
         let mut items = Vec::new();
         let mut subtitle = String::new();
         if let Some(playing) = &self.playing {
@@ -168,7 +168,7 @@ impl Player {
         Page { subtitle, text, place: Place::Bar, darkness: 0.0, back: Some(String::from("Close")), ..side(&self.title, items) }
     }
 
-    pub(super) fn answer(&mut self, answer: &Answer) -> Step {
+    pub fn answer(&mut self, answer: &Answer) -> Step {
         if let Answer::Back = answer {
             return Step::Back;
         }
@@ -205,7 +205,7 @@ impl Player {
         Step::Stay
     }
 
-    pub(super) fn shown(&mut self) -> Option<Shown> {
+    pub fn shown(&mut self) -> Option<Shown> {
         let playing = self.playing.as_ref()?;
         let (previous, latest) = playing.around();
         let reading = Reading {

@@ -1,5 +1,6 @@
 //! What the game reads from files: cars, tracks and what belongs to them, on threads of their own.
 
+pub mod angles;
 pub mod bodywork;
 pub mod cars;
 pub mod files;

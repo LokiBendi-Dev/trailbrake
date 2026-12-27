@@ -89,12 +89,15 @@ RULES = [
     ("game/menu", ("game/canvas", "types", *LOWEST)),
     # What a setup may change is in the car's file. It has a page, and files of the player's.
     ("game/setups", ("game/menu", "game/store", "sim/car_file", "text")),
-    # What the game reads from files: cars and tracks as the physics, the opponents and the picture want them.
-    ("game/content", ("game/laps", "game/model", "game/scenery", "game/session", "game/settings", "game/setups", "game/store", "game/view", "sim", "types", *LOWEST)),
+    # What the game reads from files: cars and tracks as the physics, the opponents and the picture want them. Only its
+    # tests need the menu.
+    ("game/content", ("game/laps", "game/menu", "game/model", "game/scenery", "game/session", "game/settings", "game/setups", "game/store", "game/view", "sim", "types", *LOWEST)),
     # The cameras for who watches a race. Only its tests need a car.
     ("game/spectator", ("game/caption", "game/content", "game/moment", "game/scenery", "game/session", "game/view", "sim/car_file", "sim/sim", "sim/track", *PLAIN)),
     # What drivers and viewers are told, also on a server. It draws nothing: the display and the captions do.
     ("game/telling", ("game/caption", "game/content", "game/hud", "game/moment", "game/session", "game/settings", "game/store", "game/view", "net", "sim", "types", "text", *LOWEST)),
+    # What the program's pages need that doesn't know the program: the stack of open ones, and the player for laps.
+    ("game/pages", ("game/content", "game/hud", "game/laps", "game/menu", "game/session", "game/settings", "sim/race", "sim/timing", "sim/trace", "types", *LOWEST)),
     # It has a page, a file and the player's keys, and so it uses the packages for these.
     ("game/settings", ("game/menu", "game/store", "game/input", "types", "text", *LOWEST)),
     # The screen, the sound and the devices, which know neither the physics nor the backend.
@@ -118,6 +121,10 @@ MAY_ASSUME = {"game", "spikes/s1"}
 
 # In a crate with this root, any function may read a clock, a file or the net. With `lib.rt` each has to say so.
 MAY_HAVE_RS_ROOT = {"game/content", "game/pages", "game/spectator", "game/telling", "spikes/s3/spring_user"}
+# `#[test]`, `#[cfg(test)]` and all other ways to write something for tests alone.
+TEST_CODE = re.compile(r"#!?\[\s*(?:cfg\w*\b[^\]]*\btest\b|test\s*\])|\bcfg!\([^;{]*\btest\b")
+# Of the program in game/src. docs/SPLIT-GAME.md says why.
+MOST_LINES = 10000
 # Where stock Rust gets the crates of game/ from. The last one runs their tests, and nobody would notice if it left some out.
 STOCK_LISTS = ("tools/windows/build", "tools/release/stock-linux-inside", "tools/macos/common.sh", "tools/macos/check")
 
@@ -136,7 +143,8 @@ def problems(package, text, folder):
         if label not in (package, "visibility") and not any(is_in(label, prefix) for prefix in allowed):
             yield f"can't depend on //{label}"
 
-    rules = re.findall(r"^(rattle_\w+)\((.*?)^\)", text, re.M | re.S)
+    # On one line, or up to a bracket at the beginning of a line.
+    rules = re.findall(r"^(rattle_\w+)\(([^\n]*\)$|.*?^\))", text, re.M | re.S)
     names = [rule for rule, _ in rules]
     for word in ("axioms", "unproved", "unproved_tests"):
         if package not in MAY_ASSUME and re.search(rf"^\s*{word} *=", text, re.M):
@@ -148,17 +156,36 @@ def problems(package, text, folder):
             yield "each build has to prove it, with its tests"
     if "rattle_library" in names and (folder / "src/lib.rs").exists() and package not in MAY_HAVE_RS_ROOT:
         yield "its root has to be lib.rt"
+    if package == "game":
+        yield from problems_of_program(names, folder)
+        return
     # Rattle doesn't find tests by itself, so they would pass without being run.
     sources = [f for f in (folder / "src").rglob("*") if f.suffix in (".rs", ".rt")] if (folder / "src").is_dir() else []
     if not {"rattle_test", "rattle_sharded_test"} & set(names) and any("#[test]" in f.read_text() for f in sources):
         yield "has tests, but no rattle_test"
 
 
+def problems_of_program(rules, folder):
+    texts = {f.relative_to(folder): f.read_text() for f in sorted((folder / "src").rglob("*")) if f.suffix in (".rs", ".rt")}
+    below = "put what it tests into a package below, as game/pages, game/telling, game/spectator or game/content"
+    if {"rattle_test", "rattle_sharded_test"} & set(rules):
+        yield f"can't have a rattle_test: {below}"
+    for name, text in texts.items():
+        if TEST_CODE.search(re.sub(r"//.*", "", text)):
+            yield f"{name} has code for tests, so each build would prove the whole program twice: {below}"
+    lines = sum(text.count("\n") for text in texts.values())
+    if lines > MOST_LINES:
+        yield (
+            f"src has {lines} lines, and {MOST_LINES} is the most, since its proof grows with them: "
+            "put something that needs neither the backend nor `Game` into a package below"
+        )
+
+
 def left_out(top, libraries):
     """The crates of game/ that a list for stock Rust lacks. `sim/stock.sh` builds some of them before."""
     before = (top / "sim/stock.sh").read_text()
     for name in STOCK_LISTS:
-        listed = (top / name).read_text() + ("" if name.endswith("/check") else before)
+        listed = re.sub(r"#.*", "", (top / name).read_text() + ("" if name.endswith("/check") else before))
         for package, crate in libraries:
             if not re.search(rf"\b{crate}:{package}(?![\w/])", listed):
                 yield f"{name}: lacks {crate}:{package}"
@@ -181,7 +208,7 @@ def main():
             print(f"{name}: {problem}", file=sys.stderr)
             failed = True
         if package.startswith("game/"):
-            libraries += [(package, crate) for crate in re.findall(r'^rattle_library\(\s*name = "(\w+)"', text, re.M)]
+            libraries += [(package, crate) for crate in re.findall(r'^rattle_library\([^)]*?\bname = "(\w+)"', text, re.M)]
     for problem in left_out(top, libraries):
         print(problem, file=sys.stderr)
         failed = True
