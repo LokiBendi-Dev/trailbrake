@@ -245,6 +245,8 @@ pub(super) struct Desk {
     /// The way that is looked at, and the best one of the others.
     tried: Way,
     best: Way,
+    /// What each target was worth in the last choice, and `None` for those that weren't looked at. Only for `Reason`.
+    pub(super) scores: [Option<f64>; TARGETS],
 }
 
 impl Desk {
@@ -257,6 +259,7 @@ impl Desk {
             speeds: Vec::with_capacity(most),
             tried: Way::along(circuit, 0),
             best: Way::along(circuit, 0),
+            scores: [None; TARGETS],
         }
     }
 
@@ -395,6 +398,8 @@ impl Desk {
         };
         let (mut most, mut future) = self.judge(book, own, way);
         most += worth(way.target);
+        self.scores = [None; TARGETS];
+        self.scores[way.target] = Some(most);
         // Nor does anybody hurry to pass back who has just lapped them.
         let is_behind_leader = own.rivals.iter().any(|rival| rival.laps && rival.gap > 0.0 && rival.gap < NEXT);
         let blue = match (own.is_lapped, is_behind_leader) {
@@ -416,6 +421,7 @@ impl Desk {
             self.lay(book, own, &tried, ahead, 1.0 - sim::TOW);
             let (mut score, its) = self.judge(book, own, &tried);
             score += worth(target);
+            self.scores[target] = Some(score);
             self.tried = tried;
             if score - change > most {
                 (most, future, has_changed) = (score - change, its, true);

@@ -9,7 +9,9 @@
 //!                                         docs/RACE-RULES.md, which only races with the rules on have to keep
 //!     races whole CARS LAPS SEED [FILE]   a race from the grid to the end, with a person who doesn't look out for others.
 //!                                         It is recorded, into the file if there is one, and has to play back.
-//!     races play FILE [TRACK]             such a file, or one of the game's, on the real track or the one of this file
+//!     races play FILE [SEAT FROM TO] [TRACK]
+//!                                         such a file, or one of the game's, on the real track or the one of this file.
+//!                                         With a seat, it tells what this opponent does and why, between these times in s
 //!     races line TRACK                    writes a line beside this file that is only calculated, for tests with opponents
 //!     races check                         some short races, whose results have to make sense
 //!     races hashes [judged]               what two compilers or two systems have to agree on. `judged` are the two
@@ -25,6 +27,9 @@
 //!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one
 //!     races rude                          one that brakes hard, stands on the line, comes the wrong way, and weaves
+//!     races duel [few|KIND]               one opponent against one other car, from close starts at speed: whether it presses,
+//!                                         gets past, holds its place and drives fairly, as docs/RACECRAFT.md wants
+//!     races duel trace KIND SHARE TURN    one of them, with what the opponent does and why every 0.1 s
 //!     races judge [--few]                 the judge of `sim/stewards` against drivers who are to blame, and against traps in
 //!                                         which nobody is, by the limits of docs/RACE-RULES.md
 //!     races judged FILE...                what the judge says of recorded races
@@ -33,6 +38,7 @@
 //!                                         nothing else to do
 
 mod attacker;
+mod duel;
 mod judge;
 mod lapping;
 mod limits;
@@ -66,6 +72,7 @@ fn main() -> std::process::ExitCode {
         Some("line") => whole::line(&choice, &words[1..]),
         Some("chase") => rude::chase(&choice, &words[1..]),
         Some("starts") => starts::starts(&choice, &words[1..]),
+        Some("duel") => duel::duel(&choice, &words[1..]),
         Some("rude") => rude::rude(&choice),
         Some("judge") => judge::judge(&choice, &words[1..]),
         Some("judged") => judge::judged(&choice, &words[1..]),

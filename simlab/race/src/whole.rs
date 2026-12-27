@@ -225,13 +225,43 @@ pub fn whole(car: &Choice, words: &[String]) -> Result<(), String> {
 pub fn play(car: &Choice, words: &[String]) -> Result<(), String> {
     let path = words.first().ok_or("see src/main.rs")?;
     let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;
-    let player = play_back(&Ring::on(words.get(1).map_or(TRACK, |track| track), car)?, &bytes)?;
+    // The track comes last, with a seat and the times or without them.
+    let explains = words.len() >= 4;
+    let ring = Ring::on(words.get(if explains { 4 } else { 1 }).map_or(TRACK, |track| track), car)?;
+    if explains {
+        return explain(&ring, bytes, &words[1..4]);
+    }
+    let player = play_back(&ring, &bytes)?;
     let field = player.contest().field();
     println!("{} ticks, {:?}, {:?}, order {:?}", player.ticks(), player.recording().end(), field.phase(), field.order());
     if let Some(stewards) = field.stewards() {
         println!("with the rules on, and {} rulings", stewards.rulings().len());
     }
     Ok(())
+}
+
+/// What an opponent did in a recorded race and why, every 0.1 s, beside the next car ahead of it.
+fn explain(ring: &Ring, bytes: Vec<u8>, words: &[String]) -> Result<(), String> {
+    let seat: usize = words[0].parse().map_err(|_| "see src/main.rs")?;
+    let time = |word: &String| word.parse::<f64>().map(|time| (time / DT) as u64).map_err(|_| "see src/main.rs");
+    let (from, to) = (time(&words[1])?, time(&words[2])?);
+    let recording = Recording::open(bytes).map_err(|error| error.to_string())?;
+    let mut player = Player::new(recording, &ring.files, &ring.circuit).map_err(|error| error.to_string())?;
+    while player.advance() {
+        let field = player.contest().field();
+        if field.time() > to {
+            break;
+        }
+        if field.phase() == Phase::Racing && field.time() >= from && field.time() % 100 == 0 {
+            let place = field.order().iter().position(|&other| other == seat).ok_or("there is no such seat")?;
+            let ahead = place.checked_sub(1).map(|place| field.order()[place]);
+            println!("{}", crate::duel::told(player.contest(), seat, ahead));
+        }
+    }
+    match player.divergence() {
+        Some(divergence) => Err(format!("the race came out differently: {divergence:?}")),
+        None => Ok(()),
+    }
 }
 
 /// Writes the calculated line for a track beside it, so that the game can have opponents on a track that nobody practised on.
