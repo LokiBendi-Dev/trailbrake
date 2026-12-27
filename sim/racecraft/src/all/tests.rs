@@ -711,6 +711,8 @@ fn who_lets_somebody_by() {
     assert!(!lifts(&[rival(-20.0, 0.0, 23.0, true)], 23.0));
     // Not for somebody slower, whom it has just passed.
     assert!(!lifts(&[rival(-8.0, 0.0, 32.0, true)], 40.0));
+    // Nor for somebody who is quicker only since they are still on a faster stretch.
+    assert!(!lifts(&[rival(-100.0, 0.0, 44.0, true)], 30.0) && lifts(&[rival(-100.0, 0.0, 46.0, true)], 30.0));
     // Not in front of somebody in its tow, but for whoever is beside it. Not for a rival, or behind the leader.
     let towed = rival(-10.0, 0.0, 40.0, false);
     assert!(!lifts(&[leader, towed], 40.0) && lifts(&[rival(-1.0, 2.5, 50.0, true), towed], 40.0));

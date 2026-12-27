@@ -14,14 +14,14 @@ const SLOW: std::ops::Range<usize> = 2..8;
 const LAPS: u32 = 40;
 /// It comes to lap a car once it is less than so many s behind it, as for the blue flag.
 const NEAR: f64 = 1.5;
-/// What the leader loses is counted until so many m after the pass, and compared with laps in which nobody was within
-/// so many s ahead of it.
+/// What the leader loses is counted from when it is less than `FREE` s behind until so many m after the pass, and compared
+/// with laps in which nobody was that near ahead of it. The slow car makes way before the flag, which may cost it too.
 const AFTER: f64 = 300.0;
 const FREE: f64 = 4.0;
 /// The leader's times are taken every so many m.
 const PIECE: f64 = 10.0;
 /// Set nothing by the races from this seed on. Those from 500 on are for that.
-const FRESH: u64 = 1_300;
+const FRESH: u64 = 1_700;
 /// What docs/RACE-RULES.md allows, in m and s.
 const MOST_WAY: f64 = 1_000.0;
 const MOST_LOSS: f64 = 1.0;
@@ -30,7 +30,8 @@ const MOST_LOSS: f64 = 1.0;
 #[derive(Clone, Copy, Debug)]
 struct Pass {
     car: usize,
-    /// Where it came near, and where it was past, in m since the line at the start.
+    /// Where it was first less than `FREE` s behind, where it came near, and where it was past, in m since the line at the start.
+    begins: f64,
     from: f64,
     to: Option<f64>,
     /// It was in front again within a km.
@@ -106,6 +107,8 @@ fn race(ring: &Ring, seed: u64) -> Result<Found, String> {
     let mut found = Found { passes: Vec::new(), losses: Vec::new(), hardest: 0.0 };
     // For each piece of the leader's way: when it began, and whether somebody was ahead there.
     let mut times: Vec<(u64, bool)> = Vec::new();
+    // Where the leader was last further than `FREE` s behind each car.
+    let mut begins = [0.0; SLOW.end];
     let is_done = |found: &Found, metres: f64| {
         found.passes.len() == SLOW.len() && found.passes.iter().all(|pass| pass.to.is_some_and(|to| metres > to + 1_000.0))
     };
@@ -124,8 +127,13 @@ fn race(ring: &Ring, seed: u64) -> Result<Found, String> {
             // Until the leader is a lap ahead.
             let left = metres(car) + length - own;
             is_free &= !(-50.0..FREE * speed.max(10.0)).contains(&left.rem_euclid(length).min(left.abs()));
+            if left > FREE * speed {
+                begins[car] = own;
+            }
             match found.passes.iter_mut().find(|pass| pass.car == car) {
-                None if left < NEAR * speed => found.passes.push(Pass { car, from: own, to: None, is_undone: false }),
+                None if left < NEAR * speed => {
+                    found.passes.push(Pass { car, begins: begins[car], from: own, to: None, is_undone: false });
+                }
                 Some(pass) if pass.to.is_none() && left < -car_length => pass.to = Some(own),
                 Some(pass) => pass.is_undone |= pass.to.is_some_and(|to| own < to + 1_000.0) && left > car_length,
                 None => {}
@@ -151,12 +159,12 @@ fn race(ring: &Ring, seed: u64) -> Result<Found, String> {
 /// The time for the stretch of a pass, less what the middle one of the free laps took there. If the stretches of several
 /// touch each other, each of these cars has an equal share in what they cost together.
 fn loss(passes: &[Pass], pass: &Pass, times: &[(u64, bool)], length: f64) -> Option<f64> {
-    let (mut first, mut last, mut cars) = (pass.from, pass.to? + AFTER, 0);
+    let (mut first, mut last, mut cars) = (pass.begins, pass.to? + AFTER, 0);
     // Each round may bring one more that touches the others.
     for _ in passes {
         cars = 0;
         for other in passes {
-            let (from, to) = (other.from, other.to? + AFTER);
+            let (from, to) = (other.begins, other.to? + AFTER);
             if from <= last && to >= first {
                 (first, last, cars) = (first.min(from), last.max(to), cars + 1);
             }

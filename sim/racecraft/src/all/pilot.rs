@@ -48,9 +48,10 @@ const COMES: (f64, f64) = (3.0, 5.0);
 /// It lifts for them until it is slower than this share of their speed, or of its own plan. So it never slows down more and
 /// more with somebody who stays behind it.
 const LETS_BY: f64 = 0.6;
-/// They have to be quicker than it is by its plan, wherever they are, or else as quick as it is now, less so many m/s. It
-/// doesn't lift for whoever it has just passed because they were slow.
-const AS_QUICK: f64 = 1.0;
+/// They have to be quicker than it is by its plan, wherever they are. Less than so many s behind it, where they may be held up,
+/// it is enough if they are as quick as it is now, less so many m/s. It doesn't lift for whoever it has just passed because
+/// they were slow, nor from afar for whoever is only still on a faster stretch.
+const AS_QUICK: (f64, f64) = (1.5, 1.0);
 /// With somebody else less than so many m behind it, it lifts only once the leader is beside it. The other one would run into
 /// it out of its tow.
 const TOWED: f64 = 20.0;
@@ -321,7 +322,8 @@ pub(super) fn lets_by(form: &Form, rivals: &[Rival], offset: f64, speed: f64, pl
     let is_towing = rivals.iter().any(|rival| !rival.laps && rival.gap < 0.0 && rival.gap > -TOWED);
     rivals.iter().any(|rival| {
         let is_beside = rival.laps && rival.gap.abs() < form.length && (rival.offset - offset).abs() > 0.5 * form.width;
-        let is_quicker = rival.speed > speed - AS_QUICK || rival.speed > planned(rival.gap);
+        let is_held_up = rival.gap > -AS_QUICK.0 * rival.speed && rival.speed > speed - AS_QUICK.1;
+        let is_quicker = is_held_up || rival.speed > planned(rival.gap);
         let is_quick = speed > LETS_BY * rival.speed && speed > LETS_BY * planned(0.0);
         (is_beside || comes(rival) && !is_towing) && is_quicker && is_quick
     })
