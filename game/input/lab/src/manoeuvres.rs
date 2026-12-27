@@ -211,11 +211,14 @@ impl Loosening {
     }
 }
 
-/// From a tight left turn in second gear, with the throttle that lets the tail out, until the driver sees it 6 degrees out.
-/// Then they use the other one and point the front wheels to where the car goes, or don't.
-fn slide(car: &Car, source: Source, kmh: f64, angle: f64, reaction: f64, answers: bool) -> Slide {
+/// So far out in degrees, a driver sees the tail and answers.
+const SEEN: f64 = 6.0;
+
+/// From a tight left turn, with the throttle that lets the tail out, until the driver sees it. Then they use the other one
+/// and point the front wheels to where the car goes, or don't.
+fn slide(car: &Car, source: Source, gear: usize, kmh: f64, angle: f64, reaction: f64, answers: bool) -> Slide {
     const START: f64 = 1.5;
-    let mut bench = Bench::in_gear(car, source, kmh * KMH, 2);
+    let mut bench = Bench::in_gear(car, source, kmh * KMH, gear);
     let mut driver = Driver::new(reaction);
     let mut result = Slide { is_caught: false, tail: 0.0, back: 0.0, counter: 0.0, seconds: 0.0, has_fault: false };
     let loosening = Loosening::of(car, 1.0);
@@ -226,7 +229,7 @@ fn slide(car: &Car, source: Source, kmh: f64, angle: f64, reaction: f64, answers
             has_started = true;
             loosening.hit(&mut bench);
         }
-        has_seen = has_seen || (has_started && old.tail > 6.0);
+        has_seen = has_seen || (has_started && old.tail > SEEN);
         if has_seen && answers {
             let angle = catching(&driver, &old, reaction);
             driver.steer(&mut bench, angle);
@@ -263,12 +266,14 @@ fn slide(car: &Car, source: Source, kmh: f64, angle: f64, reaction: f64, answers
 pub fn slides(car: &Car, report: &mut Report) {
     let how = if car.powertrain.is_front_driven { "lifting, and a knock at the tail," } else { "full throttle" };
     report.title(&format!("slide: {how} in second gear out of a tight left turn, then countersteer"));
+    report.line("  In first gear, if second doesn't bring the tail of a calm car with long ratios out.");
     report.line("  km/h  source    reaction s  result   tail deg  back deg  countersteer deg  over after");
     for (kmh, angle) in [(45.0, 12.0), (55.0, 10.0)] {
         for source in SOURCES {
+            let gear = if slide(car, source, 2, kmh, angle, 0.0, false).tail > SEEN { 2 } else { 1 };
             for reaction in [0.0, 0.15, 0.2, 0.25, 0.3] {
                 let answers = reaction > 0.0;
-                let seen = slide(car, source, kmh, angle, reaction, answers);
+                let seen = slide(car, source, gear, kmh, angle, reaction, answers);
                 let shown = if answers { format!("{reaction:10.2}") } else { String::from("      none") };
                 report.line(&format!(
                     "{kmh:6.0}  {}  {shown}  {}  {:8.0}  {:8.0}  {:16.0}  {:8.1} s",
@@ -410,6 +415,21 @@ struct Feel {
     high: (f64, f64),
 }
 
+/// Whether full throttle in this gear brings the tail out, as `rumble` has it. A calm car with long ratios only slides in
+/// first gear.
+fn slides_on_power(car: &Car, gear: usize) -> bool {
+    let mut bench = Bench::on(car, TestRoad::FLAT, Source::Gamepad, 45.0 * KMH, gear);
+    while bench.seconds() < 2.5 {
+        bench.raw.steering = moved(bench.raw.steering, 0.8);
+        bench.raw.throttle = moved(bench.raw.throttle, 1.0);
+        bench.step();
+        if bench.look().tail > SEEN {
+            return true;
+        }
+    }
+    false
+}
+
 /// The strengths of the motors, each time with the hands held still. A wall isn't here, since the tests make one up.
 pub fn rumble(car: &Car, report: &mut Report) {
     const SILENT: (f64, f64) = (0.0, 0.0);
@@ -420,9 +440,13 @@ pub fn rumble(car: &Car, report: &mut Report) {
     // The left wheels run at 0.75 m.
     let beside = |surface, height| TestRoad::beside(0.3, height, surface);
     let ribbed = TestRoad { ribs: 0.008, ..beside(KERB, 0.0) };
+    // Below the limiter in second gear, but close enough to come to it.
+    let geared = car.powertrain.gear_ratios[1] * car.powertrain.final_ratio;
+    let nearly = 0.9 * car.powertrain.speed_limit / geared * car.chassis.rear.tyre_radius / KMH;
     let row = |name, kmh, stick, brake, low, high| {
         Feel { name, road: flat, kmh, gear: 4, stick, throttle: None, brake, low, high }
     };
+    let slide_gear = if is_front || slides_on_power(car, 2) { 2 } else { 1 };
     let rows = [
         row("straight on            ", 50.0, 0.0, 0.0, SILENT, SILENT),
         Feel { gear: 6, ..row("straight on, fast      ", 200.0, 0.0, 0.0, SILENT, SILENT) },
@@ -433,8 +457,8 @@ pub fn rumble(car: &Car, report: &mut Report) {
         row("front far beyond it    ", 100.0, 1.0, 0.0, SILENT, (0.2, 0.35)),
         row("wheels locked          ", 100.0, 0.0, 1.0, (0.7, 0.95), (0.3, 0.4)),
         // Driven front wheels spin and run wide, and the tail stays.
-        Feel { gear: 2, throttle: Some(1.0), ..row("power slide            ", 45.0, 0.8, 0.0, if is_front { SILENT } else { (0.8, 1.0) }, (0.2, 0.4)) },
-        Feel { gear: 2, throttle: Some(1.0), ..row("at the limiter         ", 85.0, 0.0, 0.0, SILENT, (0.05, 0.12)) },
+        Feel { gear: slide_gear, throttle: Some(1.0), ..row("power slide            ", 45.0, 0.8, 0.0, if is_front { SILENT } else { (0.8, 1.0) }, (0.2, 0.4)) },
+        Feel { gear: 2, throttle: Some(1.0), ..row("at the limiter         ", nearly.max(85.0), 0.0, 0.0, SILENT, (0.05, 0.12)) },
         Feel { road: beside(KERB, 0.0), ..row("left on a smooth kerb  ", 60.0, 0.0, 0.0, (0.1, 0.17), (0.03, 0.09)) },
         Feel { road: ribbed, ..row("left wheels on ribs    ", 60.0, 0.0, 0.0, (0.3, 0.5), (0.1, 0.25)) },
         Feel { road: ribbed, ..row("the same, faster       ", 130.0, 0.0, 0.0, (0.25, 0.5), (0.1, 0.25)) },
