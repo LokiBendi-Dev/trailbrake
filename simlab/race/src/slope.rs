@@ -11,7 +11,7 @@ use tb_types::{Aids, ControlInput, DT};
 
 use crate::judge::stadium;
 use crate::limits::{follow, side_by_side};
-use crate::whole::{course_of, files, Marks, Ring};
+use crate::whole::{Choice, course_of, files, Marks, Ring};
 
 const STRAIGHT: f64 = 2_600.0;
 /// Half the way round in m: a straight and a bend.
@@ -50,7 +50,7 @@ fn ring(real: &Ring, slope: f64) -> Result<Ring, String> {
     text.push_str(&format!("\n[profile]\ncolumns = distance, left, right, banking\n0, {WIDTH}, {WIDTH}, 0\n2600, {WIDTH}, {WIDTH}, 0\n"));
     let track = track::parse_track(&text).map_err(|error| error.to_string())?;
     let circuit = Circuit::unpractised(Arc::new(track), &real.car());
-    Ok(Ring { files: files(&text, real.files.car.text(), FileHash(0))?, circuit, marks: Marks::NONE })
+    Ok(Ring { files: files(&text, real.files.car.text(), FileHash(0))?, circuit, marks: Marks::NONE, has_rules: false })
 }
 
 /// What one car did behind the one that braked.
@@ -112,7 +112,7 @@ fn trial(ring: &Ring, wanted: f64, seed: u64) -> Result<Trial, String> {
 }
 
 /// `races slope`: nobody may be hit, whatever the slope.
-pub fn slope(car: &str) -> Result<(), String> {
+pub fn slope(car: &Choice) -> Result<(), String> {
     let real = Ring::real(car)?;
     let mut hits = 0;
     for slope in SLOPES {

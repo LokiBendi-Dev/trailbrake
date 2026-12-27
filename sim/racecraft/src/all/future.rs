@@ -106,12 +106,14 @@ pub(super) struct Rival<'a> {
     pub(super) future: &'a Future,
     /// Of `future`, in s.
     pub(super) age: f64,
+    /// It is about a lap further, and the rules are on: it is let past, and stays past.
+    pub(super) laps: bool,
 }
 
 impl Rival<'_> {
     pub(super) fn of<'a>(sight: &Sight, gap: f64, future: &'a Future, tick: u64) -> Rival<'a> {
         let age = tick.saturating_sub(future.tick) as f64 * DT;
-        Rival { gap, offset: sight.offset, speed: sight.speed, future, age }
+        Rival { gap, offset: sight.offset, speed: sight.speed, future, age, laps: false }
     }
 
     /// Its gap from where the driver is now, its offset and its speed in `time` s: by what it is up to, and in the

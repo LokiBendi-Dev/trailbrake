@@ -3,6 +3,11 @@
 //!     races car NAME ...                  any of the following with the car `content/cars/NAME.car`, for all, on the
 //!                                         Falkenbruchring. With `NAME@TRACK`, on another track that it has practised.
 //!                                         `hashes` and `rules` have cars and a track of their own
+//!     races [car NAME] with-rules ...     `limits`, `starts`, `chase` or `lapping` with the rules on. In
+//!                                         `rude`, others drive through most of those cars then
+//!     races lapping [RACES [SEED]] [trace]
+//!                                         whether slow opponents let somebody past who laps them, by the limits of
+//!                                         docs/RACE-RULES.md, which only races with the rules on have to keep
 //!     races whole CARS LAPS SEED [FILE]   a race from the grid to the end, with a person who doesn't look out for others.
 //!                                         It is recorded, into the file if there is one, and has to play back.
 //!     races play FILE                     such a file, or one of the game's
@@ -31,6 +36,7 @@
 
 mod attacker;
 mod judge;
+mod lapping;
 mod limits;
 mod rude;
 mod rules;
@@ -42,26 +48,34 @@ mod whole;
 
 fn main() -> std::process::ExitCode {
     let mut words: Vec<String> = std::env::args().skip(1).collect();
-    let mut car = String::from("roadster");
+    let mut choice = whole::Choice { car: String::from("roadster"), has_rules: false };
     let mut has_car = false;
     if words.first().is_some_and(|word| word == "car") && words.len() > 1 {
-        car = words[1].clone();
+        choice.car = words[1].clone();
         words.drain(..2);
         has_car = true;
     }
+    if words.first().is_some_and(|word| word == "with-rules") {
+        words.remove(0);
+        choice.has_rules = true;
+    }
+    const WITH_RULES: [&str; 4] = ["limits", "starts", "chase", "lapping"];
+    let is_with_rules = words.first().is_some_and(|word| WITH_RULES.contains(&word.as_str()));
     let done = match words.first().map(|word| word.as_str()) {
-        Some("whole") => whole::whole(&car, &words[1..]),
-        Some("play") => whole::play(&car, &words[1..]),
-        Some("chase") => rude::chase(&car, &words[1..]),
-        Some("starts") => starts::starts(&car, &words[1..]),
-        Some("rude") => rude::rude(&car, &words[1..]),
-        Some("slope") => slope::slope(&car),
-        Some("judge") => judge::judge(&car, &words[1..]),
-        Some("judged") => judge::judged(&car, &words[1..]),
-        Some("stalls") => stalls::stalls(&car, &words[1..]),
-        Some("ticks") => limits::ticks(&car),
-        Some("limits") => limits::limits(&car, &words[1..]),
-        Some("check") => whole::check(&car),
+        _ if choice.has_rules && !is_with_rules => Err(String::from("only some can be `with-rules`: see src/main.rs")),
+        Some("lapping") => lapping::lapping(&choice, &words[1..]),
+        Some("whole") => whole::whole(&choice, &words[1..]),
+        Some("play") => whole::play(&choice, &words[1..]),
+        Some("chase") => rude::chase(&choice, &words[1..]),
+        Some("starts") => starts::starts(&choice, &words[1..]),
+        Some("rude") => rude::rude(&choice, &words[1..]),
+        Some("slope") => slope::slope(&choice),
+        Some("judge") => judge::judge(&choice, &words[1..]),
+        Some("judged") => judge::judged(&choice, &words[1..]),
+        Some("stalls") => stalls::stalls(&choice, &words[1..]),
+        Some("ticks") => limits::ticks(&choice),
+        Some("limits") => limits::limits(&choice, &words[1..]),
+        Some("check") => whole::check(&choice),
         Some("hashes" | "rules") if has_car => Err(String::from("`hashes` and `rules` have cars of their own")),
         Some("hashes") => rules::hashes(&words[1..]),
         Some("rules") => rules::rules(&words[1..]),

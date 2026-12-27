@@ -2,12 +2,12 @@
 //! places against somebody from behind, up to the end of the third bend.
 
 use race::{Fate, Order};
-use racecraft::{field_of, Contest, Seat, Start, Tyres};
+use racecraft::{field_of, Seat, Start, Tyres};
 use tb_types::{Aids, ControlInput, DT};
 
 use crate::attacker::{Attacker, Skill};
 use crate::limits::{follow, side_by_side, Contact, Findings};
-use crate::whole::Ring;
+use crate::whole::{Choice, Ring};
 
 /// The way that is timed, in m.
 const WAY: f64 = 60.0;
@@ -28,7 +28,7 @@ fn time(ring: &Ring, share: Option<f64>) -> Result<f64, String> {
     }
     let car = grid[0];
     let start = Start { seats, grid, laps: 1, tyres: Tyres::Warm, seed: 1 };
-    let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+    let mut contest = ring.contest(&start)?;
     let speeds = sim::info(&ring.car()).shift_speeds;
     let begin = contest.field().runners()[car].progress().metres();
     let mut input = ControlInput { throttle: 1.0, aids: Aids::ALL, ..ControlInput::NONE };
@@ -62,7 +62,7 @@ fn attack(ring: &Ring, skill: &Skill, seed: u64) -> Result<([f64; 4], Findings),
     let mut grid: Vec<usize> = (1..seats.len()).collect();
     grid.insert(ahead, 0);
     let start = Start { seats, grid, laps: 1, tyres: Tyres::Warm, seed };
-    let contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+    let contest = ring.contest(&start)?;
     let mut attacker = Attacker::new(ring, skill);
     let marks = ring.marks.start;
     let (mut won, mut passed) = ([0.0; 4], 0);
@@ -92,7 +92,7 @@ fn mean(numbers: &[f64]) -> (f64, f64) {
 }
 
 /// `races starts [COUNT]`: how they get away, and so many starts with an attacker.
-pub fn starts(car: &str, words: &[String]) -> Result<(), String> {
+pub fn starts(car: &Choice, words: &[String]) -> Result<(), String> {
     let count = words.first().map_or(Ok(0), |word| word.parse::<u64>()).map_err(|_| "see src/main.rs")?;
     let ring = Ring::real(car)?;
     get_away(&ring)?;

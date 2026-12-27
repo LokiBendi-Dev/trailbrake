@@ -15,7 +15,7 @@ use tb_types::{Aids, ControlInput, DT};
 
 use crate::limits::{side_by_side, Stranger};
 use crate::watch::Watcher;
-use crate::whole::{course_of, Ring};
+use crate::whole::{Choice, course_of, Ring};
 
 /// Of the seeds of all trials, and of those that the numbers were set by.
 const SEED: u64 = 9_000;
@@ -463,7 +463,7 @@ fn jump(ring: &Ring, seed: u64) -> Result<Findings, String> {
 }
 
 /// `races judge [--few] [--tell] [--tune] [KIND...]`
-pub fn judge(car: &str, words: &[String]) -> Result<(), String> {
+pub fn judge(car: &Choice, words: &[String]) -> Result<(), String> {
     let has = |name: &str| words.iter().any(|word| word == name);
     let is_few = has("--few");
     let seed = if has("--tune") || is_few { TUNING } else { SEED };
@@ -546,7 +546,7 @@ pub fn judge(car: &str, words: &[String]) -> Result<(), String> {
 }
 
 /// `races judged FILE...`
-pub fn judged(car: &str, files: &[String]) -> Result<(), String> {
+pub fn judged(car: &Choice, files: &[String]) -> Result<(), String> {
     let ring = Ring::real(car)?;
     for path in files {
         println!("{path}");
