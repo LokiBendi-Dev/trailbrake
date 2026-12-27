@@ -1,5 +1,5 @@
 # Fixed cameras of the Möwenkai, for whoever watches a race. falkenbruch.cameras explains the columns, and what the game
-# asks of each camera. Most stand on top of a wall, since a camera behind one sees no road.
+# asks of each camera. They stand at a wall's face or before it, since a camera behind one sees no road.
 [fixed]
 columns = from, to, distance, offset, height, target, target_offset, target_height, field
 # The start and the finish, from above the road.
@@ -7,7 +7,7 @@ columns = from, to, distance, offset, height, target, target_offset, target_heig
 # Zollhaus, from the run-off.
 90, 210, 200, 28.6, 2.5, 200, 0, 0.5, 38
 # Burgberg, up the hill.
-670, 770, 785, -11, 2.5, 765, 0, 0.5, 18
+675, 770, 785, -11, 2.5, 765, 0, 0.5, 18
 # Rosentor, on the way out.
 895, 950, 960, 7, 2.5, 945, 0, 0.5, 25
 # Domplatz
@@ -19,7 +19,7 @@ columns = from, to, distance, offset, height, target, target_offset, target_heig
 # Speicher, below the footbridge.
 2130, 2240, 2250, 21.1, 2.5, 2235, 0, 0.5, 18
 # Trockendock and Fischmarkt
-2345, 2450, 2465, 7.7, 2.5, 2445, 0, 0.5, 18
+2385, 2450, 2465, 7.7, 2.5, 2445, 0, 0.5, 18
 # Slip
 2540, 2600, 2615, -6.5, 2.5, 2595, 0, 0.5, 18
 # Leuchtturm, on the way out.

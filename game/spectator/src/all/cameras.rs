@@ -252,13 +252,14 @@ mod tests {
         let mut seen = 0;
         for piece in &found {
             let mut near = Segment::UNKNOWN;
-            // By the sea the ground is another one than without a scene, and the sea goes on below it. Neither rises.
+            // By the sea the ground is another one than without a scene, and the sea goes on below it. Neither rises,
+            // nor throws a shadow.
             let rises = piece.shape.vertices.iter().any(|vertex| {
                 let [x, y, z] = vertex.position;
                 let point = piece.origin + vec3(x as f64, y as f64, z as f64);
                 point.z > track.ground(point, &mut near).point.z + 0.01
             });
-            if !rises {
+            if !rises && !piece.casts {
                 continue;
             }
             for vertex in &piece.shape.vertices {

@@ -35,10 +35,11 @@ const CAR: f64 = 0.6;
 const SPARE: f64 = 0.3;
 /// So far from the middle of a board, one looks past it, in m.
 const BOARD: f64 = 1.6;
-/// In a street there is no room before a wall, so the camera is on top of it, so far before its face in m. From there one
-/// sees over walls, but no further behind them than their fences: along one, its posts would hide a car.
+/// In a street there is no room before a wall, so the camera is at its face, only so far before it in m. If it is higher
+/// than the wall, one sees over walls from there, but only so far behind their faces: next come the fences, through which
+/// one sees badly, and their posts would hide a car.
 const ON_WALL: f64 = 0.15;
-const TO_FENCE: f64 = 0.6;
+const TO_FENCE: f64 = 0.2;
 /// Without a wall, trees and stands may begin so far from the centreline in m.
 const FREE: f64 = 20.0;
 /// How many metres of sight it is worth to stand on the outside of a bend.
@@ -87,7 +88,7 @@ pub(super) fn all(track: &Track) -> Vec<Post> {
     posts
 }
 
-/// `side` is 1 on the left and -1 on the right. `None` if there is no room between the asphalt and the wall, or if
+/// `side` is 1 on the left and -1 on the right. `None` if the wall is next to the asphalt, or if
 /// another part of the track is there.
 fn eye_at(track: &Track, distance: f64, side: f64) -> Option<Vec3> {
     let centre = track.centre(distance);
@@ -97,7 +98,7 @@ fn eye_at(track: &Track, distance: f64, side: f64) -> Option<Vec3> {
     let aside = edge + MOST_ASIDE;
     let offset = wall.map_or(aside.min(FREE - 1.0).max(least), |wall| aside.min(wall - WALL_GAP));
     let offset = match wall {
-        Some(wall) if offset < least => (wall - ON_WALL).max(edge + LEAST_ASIDE - WALL_GAP),
+        Some(wall) if offset < least => wall - ON_WALL,
         _ => offset,
     };
     if offset < edge + 1.0 {
@@ -140,7 +141,7 @@ pub(super) fn hides(board: Vec3, eye: Vec3, car: Vec3) -> bool {
 }
 
 /// No hill, wall or tree is between the camera and a car in the middle of the road, or nearer than `spare` to the line
-/// between them, in m. A camera on top of a wall sees over walls as well.
+/// between them, in m. A camera above the top of a wall, at its face, sees over walls as well.
 pub(super) fn sees(track: &Track, eye: Vec3, distance: f64, spare: f64) -> bool {
     let car = track.centre(distance).position + UP * CAR;
     let way = car - eye;
@@ -153,7 +154,7 @@ pub(super) fn sees(track: &Track, eye: Vec3, distance: f64, spare: f64) -> bool 
         let Some(place) = track.place(point, &mut near) else { return false };
         let [left, right] = track.walls(place.distance);
         let is_behind = place.offset + spare > left.unwrap_or(FREE) || spare - place.offset > right.unwrap_or(FREE);
-        let is_over = || behind_wall(track, point, &mut near.clone()).is_some_and(|(behind, above)| behind + spare < TO_FENCE && above > spare);
+        let is_over = || behind_wall(track, point, &mut near.clone()).is_some_and(|(behind, above)| behind < TO_FENCE && above > spare);
         if is_behind && !(is_on_wall && is_over()) {
             return false;
         }
