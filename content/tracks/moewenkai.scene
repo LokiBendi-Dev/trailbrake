@@ -22,8 +22,10 @@ columns = from, to, side, kind
 2985, 3062, 1, 2  # Promenade
 
 [fences]
+# None before Zollhaus: seen at a flat angle, its mesh would close up in front of the braking boards.
 columns = from, to, side, height
-3080, 240, 1, 3.2
+3080, 3450, 1, 3.2
+130, 240, 1, 3.2
 640, 960, -1, 3.2
 860, 1100, 1, 3.2
 1420, 1530, 1, 3.2
@@ -46,9 +48,10 @@ columns = from, to, side, up
 
 [banks]
 # Until houses stand there, ground that hides what is behind the inside of a corner, as they will.
+# Braking boards stand behind the walls too, so none is where a bank would bury them.
 columns = from, to, side, height, wide
 150, 245, -1, 5, 4  # Zollhaus
-650, 800, 1, 5, 4  # Burgberg
+650, 690, 1, 5, 4  # Burgberg, up to the boards for Rosentor
 865, 1090, -1, 5, 4  # Rosentor and Domplatz
 1165, 1270, 1, 5, 4  # Lange Gasse
 1690, 1870, 1, 5, 4  # Apotheke and Werfttor

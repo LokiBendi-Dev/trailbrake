@@ -78,7 +78,7 @@ The hardest braking by the tool's estimate: Zollhaus from 200 to 78 km/h in the 
 As on the Rabenkamm, the layout keeps the room free and nobody builds them now: 45 m deep on the right of the quay, inside the lap, from 415 m before the line to 110 m after it. The land there is level.
 
 - **The tool watches over it,** through `Pits` in the layout's targets, as on the Rabenkamm. The draft has a grandstand in that room, which moves to the other side of the road.
-- **Entry and exit are looked at in step 1:** an entry after Promenade, and an exit in the 60 m that are left before Zollhaus. If the exit is too short, the room ends earlier.
+- **Entry and exit:** an entry after Promenade, and an exit in the 60 m that are left before Zollhaus. "What step 1 found" in section 2 says that the exit is too short.
 
 ### Going straight on
 
@@ -134,13 +134,18 @@ Read in the code at ea6caba, and tried in a copy of it outside the repository, w
 - **Neither limit is raised to fit.** Below is what step 1 found, with a proposal.
 - **Touring car:** it has a wheel in the air for 7.5% of all trials together. Step 1 looks at where that is, and whether it does harm.
 
-**What step 1 found,** on the paved track with 3 m between its points. All three cars lap it cleanly, also on a line over the kerbs. `lap check` still says no in four places, and in none of them is the tool or the layout mistaken:
+**What step 1 found,** on the paved track with 3 m between its points. All three cars lap it cleanly, also on a line over the kerbs. `lap check` still says no in four places, and with the line over the kerbs in two more. In none of them is the tool or the layout mistaken:
 
 | Limit | Now | Why | Proposal, for the Möwenkai only |
 |---|---|---|---|
-| Both aids cost at most 0.3 s | Roadster 0.38, GT3 car 0.34 s | Traction control costs time on the way out of the slowest corners, here Kornmarkt, Apotheke and Leuchtturm. The Falkenbruchring has one such corner, and costs 0.23 and 0.21 s. | 0.45 s |
-| GT3 car from cold tyres: one of two laps clean, the first 2 to 6 s slower | None, 12.6 s | The trial's driver doesn't know that the tyres are cold, and runs wide at Zollhaus, Rosentor, Kornmarkt and Speicher. Elsewhere there is run-off, and here a wall. The game starts on warm tyres. | It has to get round twice by itself. No clean lap, and up to 15 s. |
+| Both aids cost at most 0.3 s | Roadster 0.38, GT3 car 0.34 s, touring car 0.01 s | Traction control costs time on the way out of the slowest corners, here Kornmarkt, Apotheke and Leuchtturm. The Falkenbruchring has one such corner, and costs 0.23 and 0.21 s. | 0.45 s for the roadster and the GT3 car. The touring car keeps 0.3 s. |
+| GT3 car from cold tyres: one of two laps clean, the first 2 to 6 s slower | None, 12.6 s | The trial's driver doesn't know that the tyres are cold, and runs wide at Zollhaus, Rosentor, Kornmarkt and Speicher. Elsewhere there is run-off, and here a wall. The game starts on warm tyres. | It has to get round twice by itself and without a fault. No clean lap, the first at most 15 s slower, and the second quicker than the first. |
 | Touring car from cold tyres: 1 to 6 s | 0.68 s | It loses less, as on the Rabenkamm | From 0.5 s |
+| Over the kerbs: at least 5 s of a lap on ribs | Roadster 3.6 s, the others from 2.7 s | The limit was made for the Falkenbruchring, which has longer kerbs | From 2.5 s |
+| Over the kerbs, roadster from cold tyres: 0.3 to 1.2 s | 0.23 s | It drives slower there, with room to the wall | From 0.2 s |
+
+- **Braking boards** stand before five of the seven right angles. The game puts them where a car loses 16 m/s or more, and before Slip and Leuchtturm it loses less, since they follow right after other corners. No fence and no bank is where it would hide a board.
+- **The pits' way out is too short.** From the end of the room at 110 m it is 60 m to Zollhaus, where cars brake from 150 m before the corner. Whoever leaves the pits would be in their way. **If pits are ever built, the way out has to go on inside Zollhaus and join after it, or the room ends at the line.** The way in is no problem: the room begins right after Promenade and is 525 m long, and from 188 to 60 km/h a car needs about 140 m.
 
 Until the owner has agreed, `ci.sh` doesn't run `lap check` on this track.
 
@@ -283,7 +288,7 @@ Each leaves the game whole, so it can land by itself. A fresh agent reviews each
 
 | Step | Needs | Work | Done when |
 |---|---|---|---|
-| 1. The track | nothing | `tools/track` as in section 4. The layout, paved, with its walls, room straight on and room for pits. The first scene. The game's lists, hidden from players. Where the aids lose time, and where the GT3 car leaves the road on cold tyres. | The other two files are the same to the byte. All three cars lap it cleanly, also over the kerbs, and `lap check` passes for each, or the owner has numbers and a proposal. The boards before each right angle can be seen in time. |
+| 1. The track | nothing | `tools/track` as in section 4. The layout, paved, with its walls, room straight on and room for pits. The first scene. The game's lists, hidden from players. Where the aids lose time, and where the GT3 car leaves the road on cold tyres. | The other two files are the same to the byte. All three cars lap it cleanly, also over the kerbs, and `lap check` passes for each, or the owner has numbers and a proposal. The boards before each right angle that has some can be seen in time. |
 | 2. Hitting walls | 1 | The rule, words on the screen, `physics rules`, and the trials | None of the ways in section 4 pays with any car. A clean lap and a light touch stay valid, and so do the players' saved laps. |
 | 4. The town | 1 | Ground and water first, then houses, landmarks and the street | Pictures after each part have been looked at. The limits for speed hold on both cards. |
 | The lines | 1 | One for each car | `ci.sh` accepts them |

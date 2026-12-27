@@ -143,7 +143,8 @@ def file_text(circuit):
     add("[centreline]")
     add(f"# {len(circuit.stations)} points, {spacing:.4f} m apart all the way, and {circuit.length:.3f} m once round. In {slow.name}, with a radius of {slow.radius:g} m,")
     add("# a smooth curve through them stays within 1 cm of the design. The digits matter: an error of e in a point bends the")
-    add(f"# curve by 4 e / {spacing:.0f}^2, so 0.05 mm is 0.03 m/s^2 of up and down at 60 m/s, and a whole mm would be 0.6.")
+    shake = 4 * 0.001 / round(spacing)**2 * 60**2
+    add(f"# curve by 4 e / {spacing:.0f}^2, so 0.05 mm is {0.05 * shake:.2f} m/s^2 of up and down at 60 m/s, and a whole mm would be {shake:.1f}.")
     add("columns = x, y, z")
     points = []
     for s in circuit.stations:

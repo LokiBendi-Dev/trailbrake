@@ -28,7 +28,8 @@ TARGETS = Targets(
     # The owner decided the roadster's on 2026-12-27, for street circuits only. The GT3 car keeps to the limit of all tracks, and
     # the touring car gets its own in the same way: 125.58 km/h is its worst on the Falkenbruchring.
     impact={"roadster": 90.0, "gt3": 167.5, "touring": 125.6},
-    # Zollhaus has 58 as one turns into it, and all three cars drive it cleanly. With half of its easing curve it would have 116.
+    # Zollhaus and Speicher have 55 as one turns into them, and all three cars drive them cleanly. With half of its easing curve
+    # Zollhaus would have 102.
     jerk=60.0,
     # A step of 3 m would stand on the road, where the wall is only 0.6 m behind the kerb.
     wall_step=0.4,

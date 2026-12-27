@@ -275,7 +275,7 @@ fn hills() -> Vec<View> {
     ]
 }
 
-/// The Möwenkai: what a driver sees 100 m before each right angle, the two fast corners, and the town from above.
+/// The Möwenkai: what a driver sees 44 to 105 m before each right angle, the two fast corners, and the town from above.
 fn streets() -> Vec<View> {
     let inside = |name: &'static str, distance: f64, offset: f64| View {
         place: at(distance, offset),
