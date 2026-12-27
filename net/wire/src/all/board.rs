@@ -6,7 +6,7 @@ use tb_types::LapTime;
 use timing::{Splits, SPLITS};
 
 use super::text::{read_text, write_text};
-use super::{MOST_CASTERS, MOST_NAME, MOST_PLAYERS, MOST_TEXT};
+use super::{LIVERIES, MOST_CASTERS, MOST_NAME, MOST_PLAYERS, MOST_TEXT};
 
 /// A setup's values as in `car_file::Setup`. Those that are `None` are the car's own.
 pub type Values = [Option<f64>; 8];
@@ -73,6 +73,8 @@ pub struct Entry {
     pub place: u8,
     pub stage: Stage,
     pub name: String,
+    /// Below `LIVERIES`. The server gives each car one of its own.
+    pub livery: u8,
     /// What the car drives with.
     pub setup: Values,
     /// The number of the player's last wish for a setup that the server has dealt with.
@@ -192,6 +194,12 @@ pub(super) fn write_values(to: &mut Writer, values: &Values) {
     }
 }
 
+/// One that doesn't exist becomes the first one. It is only a colour, and no reason to refuse anybody.
+pub(super) fn read_livery(from: &mut Reader<'_>) -> Option<u8> {
+    let livery = from.read_u8()?;
+    Some(if livery < LIVERIES { livery } else { 0 })
+}
+
 /// Only finite ones.
 pub(super) fn read_values(from: &mut Reader<'_>) -> Option<Values> {
     let marks = from.read_u8()?;
@@ -256,7 +264,7 @@ fn read_drive(from: &mut Reader<'_>) -> Option<Drive> {
 }
 
 fn write_entry(to: &mut Writer, entry: &Entry) {
-    let Entry { place, stage, name, setup, setup_number, is_ready, best, last, fate, .. } = entry;
+    let Entry { place, stage, name, livery, setup, setup_number, is_ready, best, last, fate, .. } = entry;
     to.write_u8(*place);
     let stage = match stage {
         Stage::Accepted => 0,
@@ -272,6 +280,7 @@ fn write_entry(to: &mut Writer, entry: &Entry) {
     };
     to.write_u8(stage | fate_kind << 2 | (*is_ready as u8) << 4 | (last.is_some_and(|last| last.is_valid) as u8) << 5);
     write_text(to, name, MOST_NAME);
+    to.write_u8(*livery);
     write_values(to, setup);
     to.write_short_u64(*setup_number as u64);
     write_count(to, *best);
@@ -300,6 +309,7 @@ fn read_entry(from: &mut Reader<'_>) -> Option<Entry> {
         _ => Stage::Watching,
     };
     let name = read_text(from, MOST_NAME)?;
+    let livery = read_livery(from)?;
     let setup = read_values(from)?;
     let setup_number = u32::try_from(from.read_short_u64()?).ok()?;
     let best = read_count(from)?;
@@ -324,6 +334,7 @@ fn read_entry(from: &mut Reader<'_>) -> Option<Entry> {
         place,
         stage,
         name,
+        livery,
         setup,
         setup_number,
         is_ready: marks & 16 != 0,

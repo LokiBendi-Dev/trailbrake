@@ -86,7 +86,7 @@ fn a_flood_doesnt_disturb_who_drives() {
                 }
                 1 => (0..random.below(200)).map(|_| random.next() as u8).collect(),
                 2 => play(&mut random, connection, 1, net.host.tick()),
-                3 => ToServer::Join { number: 1, proof: random.next(), old: connection, name: String::from("Eve"), role: Role::Driver([None; 8]) }.write(),
+                3 => ToServer::Join { number: 1, proof: random.next(), old: connection, name: String::from("Eve"), role: Role::Driver { setup: [None; 8], livery: 0 } }.write(),
                 4 => ToServer::Leave { connection }.write(),
                 _ => tap.packets.get(random.below(200) as usize).cloned().unwrap_or_default(),
             };
@@ -176,7 +176,7 @@ fn a_bad_server_does_the_game_no_harm() {
     let World { version, car, content, garage, track, .. } = world();
     let mut random = Random(79);
     for round in 0..12 {
-        let request = guest::Request { name: String::from("Anna"), version: version.clone(), content, role: Role::Driver([None; 8]) };
+        let request = guest::Request { name: String::from("Anna"), version: version.clone(), content, role: Role::Driver { setup: [None; 8], livery: 0 } };
         let world = guest::World { garage: garage.clone(), track: track.clone() };
         let mut game = guest::Guest::new(request, world, 5, 0);
         let number = |game: &mut guest::Guest| {
@@ -269,6 +269,7 @@ fn host_board(random: &mut Random) -> wire::Board {
         place,
         stage: Stage::Present,
         name: String::from("Eve"),
+        livery: random.next() as u8,
         setup: values(random),
         setup_number: random.next() as u32,
         is_ready: false,
@@ -300,7 +301,7 @@ fn a_bad_server_shows_no_impossible_cars() {
     let mut random = Random(4242);
     let mut shown = [0; 2];
     for _ in 0..1500 {
-        let request = guest::Request { name: String::from("Anna"), version: version.clone(), content, role: Role::Driver([None; 8]) };
+        let request = guest::Request { name: String::from("Anna"), version: version.clone(), content, role: Role::Driver { setup: [None; 8], livery: 0 } };
         let mut game = guest::Guest::new(request, guest::World { garage: garage.clone(), track: track.clone() }, 5, 0);
         let packets = game.take_packets();
         let Some(ToServer::Hello { number, .. }) = ToServer::read(&packets[0].1) else { panic!("no hello") };

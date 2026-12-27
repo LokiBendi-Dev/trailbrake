@@ -83,11 +83,26 @@ fn a_setup_has_only_finite_numbers() {
     for (number, is_fine) in [(1e300, true), (f64::NAN, false), (f64::INFINITY, false), (f64::NEG_INFINITY, false)] {
         let mut setup = [None; 8];
         setup[5] = Some(number);
-        let join = ToServer::Join { number: 1, proof: 2, old: 3, name: String::from("Anna"), role: Role::Driver(setup) };
+        let join = ToServer::Join { number: 1, proof: 2, old: 3, name: String::from("Anna"), role: Role::Driver { setup, livery: 0 } };
         assert!(ToServer::read(&join.write()).is_some() == is_fine);
         let mut board = board(&mut random, 1);
         board.players[0].setup = setup;
         assert!(Board::read(&board.write()).is_some() == is_fine);
+    }
+}
+
+/// Neither a player nor a server is refused for it.
+#[test]
+fn an_unknown_livery_is_the_first_one() {
+    let mut random = Random(27);
+    for (livery, read) in [(0, 0), (LIVERIES - 1, LIVERIES - 1), (LIVERIES, 0), (255, 0)] {
+        let role = Role::Driver { setup: [None; 8], livery };
+        let join = ToServer::Join { number: 1, proof: 2, old: 3, name: String::from("Anna"), role }.write();
+        let Some(ToServer::Join { role, .. }) = ToServer::read(&join) else { panic!("refused") };
+        assert!(role == Role::Driver { setup: [None; 8], livery: read });
+        let mut board = board(&mut random, 2);
+        board.players[1].livery = livery;
+        assert!(Board::read(&board.write()).unwrap().players[1].livery == read);
     }
 }
 
@@ -169,7 +184,7 @@ fn no_answer_is_longer_than_its_question() {
     assert!(ToServer::Watch { connection: 0, board: 0 }.write().len() >= unknown.len());
     let refused = ToPlayer::Refused { number: u64::MAX, why: Refusal::TooManyCodes }.write();
     let accepted = ToPlayer::Accepted { number: u64::MAX, connection: u64::MAX, place: None, tick: u64::MAX }.write();
-    for role in [Role::Driver([None; 8]), Role::Caster(String::new())] {
+    for role in [Role::Driver { setup: [None; 8], livery: 0 }, Role::Caster(String::new())] {
         let join = ToServer::Join { number: 0, proof: 0, old: 0, name: String::new(), role }.write();
         assert!(join.len() >= refused.len() && join.len() >= accepted.len());
     }

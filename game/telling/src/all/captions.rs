@@ -474,6 +474,7 @@ mod tests {
             place,
             stage,
             name: format!("P{place}"),
+            livery: 0,
             setup: [None; 8],
             setup_number: 0,
             is_ready: false,

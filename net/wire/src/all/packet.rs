@@ -5,7 +5,7 @@ use fields::Field;
 use sim::State;
 use tb_types::{ControlInput, Lap};
 
-use super::board::{read_values, write_values, Values};
+use super::board::{read_livery, read_values, write_values, Values};
 use super::car::{CarBytes, CAR_BYTES};
 use super::input::{read_block, write_block, Block, BLOCK};
 use super::text::{read_text, write_text};
@@ -65,8 +65,8 @@ pub enum ToServer {
 /// What somebody wants to do on a server.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Role {
-    /// With this setup.
-    Driver(Values),
+    /// With this setup, and with this livery if nobody has it.
+    Driver { setup: Values, livery: u8 },
     /// Shows the race to viewers. They never have a car, and none of the drivers' places. This is the code that the
     /// server's owner has given them, or nothing.
     Caster(String),
@@ -237,8 +237,9 @@ impl ToServer {
                 to.write_u64(*old);
                 write_text(&mut to, name, MOST_NAME);
                 match role {
-                    Role::Driver(setup) => {
+                    Role::Driver { setup, livery } => {
                         to.write_u8(0);
+                        to.write_u8(*livery);
                         write_values(&mut to, setup);
                     }
                     Role::Caster(code) => {
@@ -283,7 +284,10 @@ impl ToServer {
                 old: from.read_u64()?,
                 name: read_text(&mut from, MOST_NAME)?,
                 role: match from.read_u8()? {
-                    0 => Role::Driver(read_values(&mut from)?),
+                    0 => {
+                        let livery = read_livery(&mut from)?;
+                        Role::Driver { setup: read_values(&mut from)?, livery }
+                    }
                     1 => Role::Caster(read_text(&mut from, MOST_CODE)?),
                     _ => return None,
                 },

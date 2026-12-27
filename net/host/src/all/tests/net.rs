@@ -133,7 +133,7 @@ impl Net {
     }
 
     pub(super) fn join_with(&mut self, name: &str, weather: Weather, address: Address, setup: Values) -> usize {
-        self.ask(name, weather, address, Role::Driver(setup))
+        self.ask(name, weather, address, Role::Driver { setup, livery: 0 })
     }
 
     pub(super) fn cast(&mut self, name: &str, weather: Weather, code: &str) -> usize {
