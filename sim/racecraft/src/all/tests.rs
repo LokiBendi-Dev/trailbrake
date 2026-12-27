@@ -494,6 +494,12 @@ fn each_keeps_to_its_side() {
     // Beside a stranger who is ahead it never goes nearer to them, however much room there is.
     assert!(is(of(&[(1.0, 7.0, 30.0, true)]), f64::MIN, 0.0) && is(of(&[(1.0, -7.0, 30.0, true)]), 0.0, f64::MAX));
     assert!(of(&[(-1.0, 7.0, 30.0, true)]).1 > 1.0 && of(&[(1.0, 7.0, 30.0, false)]).1 > 1.0);
+    // It keeps its side already before it gets there, but not from one that is too far away, or who tells, or comes towards it.
+    let stranger = |gap: f64, speed: f64| of(&[(gap, 7.0, speed, true)]);
+    assert!(is(stranger(20.0, 20.0), f64::MIN, 0.0) && is(of(&[(20.0, -7.0, 20.0, true)]), 0.0, f64::MAX));
+    let free = (f64::MIN, f64::MAX);
+    assert!(stranger(40.0, 20.0) == free && stranger(20.0, 30.0) == free && stranger(60.0, -20.0) == free);
+    assert!(of(&[(20.0, 7.0, 20.0, false)]) == free);
     // Somebody near the edge isn't pushed off the road.
     let (_, high) = of(&[(0.0, 2.0 * room.1, 30.0, false)]);
     assert!((high - (room.1 - 2.0 * half)).abs() < 1e-9, "{high} {room:?}");

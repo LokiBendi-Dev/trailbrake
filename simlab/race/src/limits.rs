@@ -28,7 +28,7 @@ pub struct Contact {
     pub is_from_behind: bool,
     /// Whether they were beside each other in the seconds before.
     pub was_beside: bool,
-    last: u64,
+    pub last: u64,
 }
 
 /// What a race was like.
