@@ -1,6 +1,6 @@
 # A touring car
 
-Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 and 2 are built: `content/cars/touring.car` has the values, which replace those of sections 3 and 10, and the game doesn't offer it yet. Section 11 has what step 2 decided. Section 9 has what was decided overnight, for the owner to confirm.
+Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 3 are built, and the first test drive is next: `content/cars/touring.car` has the values, which replace those of sections 3 and 10, and the game doesn't offer it yet. Section 11 has what step 2 decided. Section 9 has what was decided overnight, for the owner to confirm.
 
 ## Overview
 
@@ -181,13 +181,13 @@ The eight values stay. Their texts, remedies and limits depend on the driven axl
 
 ### The body that is made up
 
-`coupe.rs` tells a racing car by its downforce, which fails here. Slicks are the better sign: `warm_from` in `CarInfo` is 70 °C for them and 35 for the roadster's tyres. The roof is placed from the centre of mass, which lies 0.38 m further forward here, so it has to be placed from the axles. A roofline of its own comes only with the model.
+`coupe.rs` tells a racing car by its downforce, which fails here. Slicks are the better sign: `warm_from` in `CarInfo` is 70 °C for the GT3 car's, 49 for this car's and 35 for the roadster's tyres. The centre of mass lies 0.38 m further forward here, so the roof, the driver and all that is inside are placed from the axles. A roofline of its own comes only with the model.
 
 ### Races, server, model and sound
 
 As for the GT3 car, whose steps 4 and 5 make them ready for any car: `falkenbruch.touring.line`, `car = touring` in `server.txt`, `assets/cars/touring.py`, `touring.model`, and a voice with four cylinders, a turbo's whistle and gears that whine.
 
-**Until there is a line for this car,** "Race" and "Multiplayer" are as they are for the GT3 car today: races against roadsters, and no server. If GT3 step 4 comes first and opens both for every car, step 3 greys out whatever has no line file for the car.
+**Until there is a line for this car,** "Race" is against roadsters, and its page says so. That is as the GT3 car's step 4 left it for every car without a line. "Multiplayer" changes to the server's car, so it works too.
 
 ### Best times
 
