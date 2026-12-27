@@ -92,6 +92,13 @@ impl Value {
     }
 }
 
+/// Whether two cars differ at most in what a player may change.
+pub fn is_same_but_for_setup(one: &Car, other: &Car) -> bool {
+    let mut dressed = one.clone();
+    Value::ALL.iter().for_each(|value| value.set(&mut dressed, value.of(other)));
+    dressed == *other
+}
+
 /// Values that differ from the car's own, in the order of `Value::ALL`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Setup {

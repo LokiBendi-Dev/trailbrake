@@ -4,6 +4,7 @@ use std::sync::Arc;
 
 use math::vec3;
 use sim::{Car, Observer, Presence, State};
+use stewards::Reference;
 use tb_types::{ControlInput, Snapshot, SurfaceKind, TrackPoint};
 use track::Track;
 use tyre::Tread;
@@ -44,6 +45,8 @@ pub enum Refusal {
     Grid,
     /// It is too short for so many cars.
     Track,
+    /// Its times are none for these cars on this track.
+    Reference,
 }
 
 impl std::fmt::Display for Refusal {
@@ -54,6 +57,7 @@ impl std::fmt::Display for Refusal {
             Refusal::Laps => write!(f, "a race has 1 to {MOST_LAPS} laps"),
             Refusal::Grid => write!(f, "the grid has to name each car once"),
             Refusal::Track => write!(f, "the track is too short for so many cars"),
+            Refusal::Reference => write!(f, "the reference lap makes no sense"),
         }
     }
 }
@@ -73,6 +77,7 @@ pub struct Race {
     lights: u64,
     has_contact: bool,
     has_rules: bool,
+    reference: Option<Reference>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -134,6 +139,7 @@ impl Race {
             lights: LEAST_LIGHTS + Dice::new(seed).below(MORE_LIGHTS + 1),
             has_contact: true,
             has_rules: false,
+            reference: None,
         })
     }
 
@@ -145,6 +151,20 @@ impl Race {
     /// The same race with a judge, who shows flags and makes cars see-through that nobody should run into.
     pub fn with_rules(self) -> Race {
         Race { has_rules: true, ..self }
+    }
+
+    /// The same, and the judge knows how long each car needs at its best: one kind of car for each place, also for an
+    /// empty one, and a time for each of the `pieces` of the lap.
+    pub fn with_reference(self, reference: Reference) -> Result<Race, Refusal> {
+        if !reference.fits(self.gates.length, self.count()) {
+            return Err(Refusal::Reference);
+        }
+        Ok(Race { has_rules: true, reference: Some(reference), ..self })
+    }
+
+    /// Of a reference lap.
+    pub fn pieces(&self) -> usize {
+        stewards::pieces(self.gates.length)
     }
 
     pub fn has_rules(&self) -> bool {
@@ -209,7 +229,7 @@ impl Race {
         }
         let mut field = Field::new(runners, states, &self.grid, self.gates.length);
         // Nobody asks it who drove into whom, so it needn't know how hard the cars brake.
-        field.judged = self.has_rules.then(|| Judged::new(self, |_| 0.0));
+        field.judged = self.has_rules.then(|| Judged::new(self, self.reference.as_ref(), |_| 0.0));
         field
     }
 
