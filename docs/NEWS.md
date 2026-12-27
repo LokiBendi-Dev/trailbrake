@@ -8,6 +8,8 @@ Each release has a section here, the newest first, written for the people who te
 - **Choose the paint of your car** from 13 liveries, on the start screen below the car. In a race no two cars have the same. On a server everybody sees yours, unless somebody there has it already: then you get another one.
 - **See your car from the front** on the start screen while you choose it or its paint.
 - **The lamps of all cars shine.** They don't light the road, since it is always day.
+- **Your game changes to a server's track by itself,** as it does to its car. For a track of your own, everybody needs the same file.
+- Everybody needs the new version to play together, servers too. Your best times, laps and recordings stay.
 
 I'd like to know: can you read the display while you drive, and which liveries do you like or not?
 
