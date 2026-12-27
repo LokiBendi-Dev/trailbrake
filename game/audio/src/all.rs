@@ -17,6 +17,7 @@ mod scene;
 mod tests;
 mod tone;
 mod tools;
+mod turbo;
 mod tyres;
 
 pub use example::example;
@@ -30,6 +31,7 @@ use mix::Mix;
 use scene::{Facts, Scene};
 use tb_types::{CarInfo, Snapshot};
 use tools::{eased, share_in, Chance, CHUNK};
+use turbo::Turbo;
 use tyres::Tyres;
 
 /// Seconds in which the sound comes and goes.
@@ -63,6 +65,8 @@ pub struct Voice {
     volumes: Volumes,
     chance: Chance,
     engine: Engine,
+    /// Only of a car that has one.
+    turbo: Option<Turbo>,
     tyres: Tyres,
     around: Around,
     mix: Mix,
@@ -93,6 +97,7 @@ impl Voice {
             volumes: Volumes { engine: 1.0, tyres: 1.0, around: 1.0 },
             chance: Chance::new(0x9E37_79B9_7F4A_7C15, rate),
             engine: Engine::new(&facts, rate),
+            turbo: facts.has_turbo.then(|| Turbo::new(&facts, rate)),
             tyres: Tyres::new(rate),
             around: Around::new(facts.is_racing, rate),
             mix: Mix::new(rate),
@@ -205,7 +210,8 @@ impl Voice {
         }
         self.left -= 1;
         let engine = self.engine.next(&mut self.chance);
-        let sum = self.volumes.engine * self.mix.body(engine)
+        let turbo = self.turbo.as_mut().map_or(0.0, |turbo| turbo.next(&mut self.chance));
+        let sum = self.volumes.engine * (self.mix.body(engine) + turbo)
             + self.volumes.tyres * self.tyres.next(&mut self.chance)
             + self.volumes.around * self.around.next(&mut self.chance);
         self.mix.out(sum) * eased(self.presence)
@@ -220,6 +226,9 @@ impl Voice {
             None => (true, false),
         };
         self.engine.control(&self.rounder, is_stalled, is_shifting, &mut self.chance);
+        if let Some(turbo) = &mut self.turbo {
+            turbo.control(&self.rounder);
+        }
         self.tyres.control(&self.rounder, &mut self.chance);
         self.around.control(&self.rounder, &mut self.chance);
     }

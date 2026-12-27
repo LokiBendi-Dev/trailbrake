@@ -1,4 +1,5 @@
-use super::tools::{Chance, Filter, HIGHEST_RATE, LOWEST_RATE};
+use super::tools::{Chance, Filter, CHUNK, HIGHEST_RATE, LOWEST_RATE};
+use super::turbo::Turbo;
 use super::others::VOICES;
 use super::scene::{Facts, Scene};
 use super::{example, Other, Others, Pace, Tone, Voice, Volumes};
@@ -408,6 +409,32 @@ fn a_racing_car_is_louder_and_brighter_and_its_gears_whine() {
     };
     let bursts = lifted(&racing) / lifted(&CarInfo { turning_grip: 9.4, ..racing.clone() });
     assert!(bursts > 1.1 * louder.sqrt() as f32, "{bursts}");
+}
+
+#[test]
+fn a_racing_four_has_a_turbo_that_spools_up_and_hisses_when_the_driver_lifts() {
+    let racing = CarInfo { turning_grip: 13.0, ..car() };
+    for (car, has_turbo) in [(car(), false), (CarInfo { cylinders: 8, ..racing.clone() }, false), (racing.clone(), true)] {
+        assert!(Facts::new(&car).has_turbo == has_turbo && Voice::new(&car, RATE).turbo.is_some() == has_turbo);
+    }
+    let facts = Facts::new(&racing);
+    let mut turbo = Turbo::new(&facts, RATE as f64);
+    let mut chance = Chance::new(5, RATE as f64);
+    let mut sound = |torque: f64, throttle: f64, seconds: f64| -> Vec<f32> {
+        let scene = Scene::of(&shot(6500.0, torque, throttle, 40.0), &facts);
+        let mut samples = Vec::new();
+        for _ in 0..(seconds * RATE as f64) as usize / CHUNK {
+            turbo.control(&scene);
+            samples.extend((0..CHUNK).map(|_| turbo.next(&mut chance) as f32));
+        }
+        samples
+    };
+    let loaded = sound(200.0, 1.0, 3.0);
+    let (first, last) = (power(&loaded[..9600]), power(&loaded[134_400..]));
+    assert!(last > 20.0 * first && band(&loaded[134_400..], 5200.0) > 0.3 * last, "{first} and {last}");
+    let lifted = sound(-40.0, 0.0, 3.0);
+    let (hiss, rest) = (power(&lifted[2400..9600]), power(&lifted[96_000..]));
+    assert!(hiss > 5.0 * last && rest < 0.1 * last, "{hiss}, {last} and {rest}");
 }
 
 #[test]
