@@ -45,7 +45,11 @@ def read_car(path):
         if ":" in value:
             section[key] = [tuple(float(n) for n in pair.split(":")) for pair in value.split(",")]
         else:
-            numbers = [float(n) for n in value.split(",")]
+            try:
+                numbers = [float(n) for n in value.split(",")]
+            except ValueError:
+                section[key] = value
+                continue
             section[key] = numbers[0] if len(numbers) == 1 else numbers
     return car
 
@@ -139,12 +143,14 @@ class Model:
         self.spin = [speed / self.radius(i, self.sink[i // 2]) for i in range(4)]
         self.loads = [0.0] * 4
         self.gathered = 0.0
+        # The left one of the wheels that the engine turns.
+        self.driven = 0 if self.power.get("drive", "rear") == "front" else 2
 
     def radius(self, i, sink):
         return self.axles[i // 2]["tyre_radius"] - sink / 3
 
     def advance(self, steering, drive, brake):
-        """One step. `drive` is on the rear axle and `brake` on all wheels, in N m."""
+        """One step. `drive` is on the driven axle and `brake` on all wheels, in N m."""
         dt, vx, turning = STEP, self.vx, self.yaw_rate
         travel, rate = [], []
         for i in range(4):
@@ -186,16 +192,17 @@ class Model:
         inertia = self.power["wheel_inertia"]
         for i in range(4):
             radius = self.radius(i, self.sink[i // 2] - self.wheel[i][0])
-            self.spin[i] += ((drive / 2 if i > 1 else 0.0) - along[i] * radius) * dt / inertia
+            self.spin[i] += ((drive / 2 if i // 2 == self.driven // 2 else 0.0) - along[i] * radius) * dt / inertia
             bias = self.power["brake_bias"] if i < 2 else 1 - self.power["brake_bias"]
             friction = brake * bias / 2 + self.tyres[i // 2].data["rolling_resistance"] * loads[i] * radius
             most = friction * dt / inertia
             self.spin[i] -= max(-most, min(most, self.spin[i]))
         ramp = self.power["differential_ramp" if drive > 0 else "differential_coast_ramp"]
         most = (self.power["differential_preload"] + ramp * abs(drive)) / 2 * dt / inertia
-        given = max(-most, min(most, (self.spin[2] - self.spin[3]) / 2))
-        self.spin[2] -= given
-        self.spin[3] += given
+        left_one, right_one = self.driven, self.driven + 1
+        given = max(-most, min(most, (self.spin[left_one] - self.spin[right_one]) / 2))
+        self.spin[left_one] -= given
+        self.spin[right_one] += given
 
         # The plane.
         pressure = vx * vx
@@ -233,7 +240,7 @@ class Model:
         self.loads = loads
 
     def hold(self, target):
-        """The torque on the rear axle that holds a speed."""
+        """The torque on the driven axle that holds a speed."""
         off = target - self.vx
         self.gathered += off * STEP
         return 3000 * off + 3000 * self.gathered

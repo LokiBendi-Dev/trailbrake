@@ -84,7 +84,7 @@ fn pull_away(car: &Car, report: &mut Report, is_limited: bool) {
         let name = if is_limited { "0 to 100 km/h, slip limited" } else { "0 to 100 km/h, full throttle" };
         report.of("Launch and acceleration").within_percent(name, run.seconds(), expected.seconds, 5.0, "s");
         report.note(&format!("{shifts} shifts, and {} in the estimate", expected.shifts));
-        report.at_most("rear tyres' greatest slip", most_slip, 1.4 * driver.rear_slip, "");
+        report.at_most("driven tyres' greatest slip", most_slip, 1.4 * driver.driven_slip, "");
         report.near("sideways drift", run.state.chassis.position.y, 0.0, 0.01, "m");
     }
 }
