@@ -180,7 +180,7 @@ impl Race {
             let row = self.grid.iter().position(|&other| other == place);
             let at = -GRID_GAP * (row.unwrap_or(0) + 1) as f64;
             // Left and right by turns, in the middle of each half.
-            let side = if row.unwrap_or(0) % 2 == 0 { 0.5 } else { -0.5 };
+            let side = if row.unwrap_or(0) % 2 == self.track.pole() { 0.5 } else { -0.5 };
             let state = State { treads: self.treads(place), ..self.standing(place, at, side) };
             let mut observer = Observer::new(&self.cars[place]);
             let snapshot = observer.begin(&self.cars[place], self.track(), &state);

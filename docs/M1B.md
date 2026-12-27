@@ -49,7 +49,7 @@ The track and the content agree on this format of `tb_text`. Distances run along
 
 | Section | Holds |
 |---|---|
-| `[track]` | `name`; `sector_starts`, a list of distances; `start`, the distance at which a car begins, negative for before the line |
+| `[track]` | `name`; `sector_starts`, a list of distances; `start`, the distance at which a car begins, negative for before the line; `pole`, `left` or `right`, the side of the first car in a race. Without it that is the left. |
 | `[centreline]` | Rows of `x y z`: points of a closed, smooth curve. The first is on the start line and isn't repeated at the end. |
 | `[profile]` | Rows of `distance left right banking`: the asphalt's width on each side in m, and the angle in rad by which the surface leans, positive if its left side is higher. It is blended smoothly between rows. |
 | `[kerbs]` | Rows of `from to side width height ribs pitch`. `height` is to the middle of the ribs, `ribs` is their height from valley to top, up to 0.015 m, and `pitch` is from one top to the next along the kerb's middle, 0.4 to 2 m. It is changed a little so that a whole number of them fits. A smooth kerb has 0 for both. |
