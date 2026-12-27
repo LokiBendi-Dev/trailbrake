@@ -22,8 +22,12 @@ const FAR_BEHIND: f64 = 25.0;
 const FAR_BEHIND_BLUE: f64 = 240.0;
 /// The brake for each m/s that it is too quick. With half as much it hit cars that braked fully, at up to 5 m/s.
 const FOLLOW_GAIN: f64 = 0.7;
-/// Beside another car, it gives way if less than this will be between their sides, in m.
+/// Beside another car, it gives way if less than this will be between their sides, in m, at one of these times ahead, in s.
+/// Then it goes slower than the other one by so much, in m/s. A stranger may cut across the road without looking, and gets
+/// clear ahead only if that begins early.
 const TOO_NEAR: f64 = 0.25;
+const GIVES_WAY: (&[f64], f64) = (&[0.5], 3.0);
+const GIVES_WAY_GUESSED: (&[f64], f64) = (&[0.5, 1.0, 1.5, 2.0], 6.0);
 /// Behind another car, it looks at so many steps of 0.2 s ahead, and this is close in m.
 const CLOSE: f64 = 12.0;
 const TURNS_IN: usize = 12;
@@ -427,9 +431,10 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
         let its_speed = rival.speed.max(0.0);
         if gap < 0.6 * length || (gap < length && aside > 0.8 * width) {
             // Beside each other, the one that is behind gives way if they come too near.
-            let soon = (rival.offset + rival.drift(0.5) - place.offset - drift(0.5)).abs();
-            if gap > 0.1 && soon.min(aside) < width + TOO_NEAR {
-                look.allow((its_speed - 3.0).max(0.0), Yields::Beside(i));
+            let (soon, slower) = if rival.future.is_guess { GIVES_WAY_GUESSED } else { GIVES_WAY };
+            let apart = |&time: &f64| (rival.offset + rival.drift(time) - place.offset - drift(time)).abs();
+            if gap > 0.1 && soon.iter().map(apart).fold(aside, f64::min) < width + TOO_NEAR {
+                look.allow((its_speed - slower).max(0.0), Yields::Beside(i));
             }
             continue;
         }

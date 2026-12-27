@@ -70,7 +70,7 @@ fn nobody_can_creep_on_for_good() {
 fn hits_count_only_if_asked_for() {
     let after_two = |is_asked: bool| {
         let mut world = World::new(4);
-        world.stewards = Stewards::new(LENGTH, &[BUILD; 4]);
+        world.stewards = Stewards::new(LENGTH, &[BUILD; 4], None);
         if is_asked {
             world.stewards = world.stewards.with_hits();
         }

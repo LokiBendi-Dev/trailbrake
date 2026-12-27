@@ -279,3 +279,15 @@ fn a_car_without_rules_has_no_setups() {
     assert!(garage.moved(&wanted, Value::FrontBar, 9000.0).1 == Some(Stop::Range));
     assert!(garage.stepped(&wanted, Value::FrontBar, true) == Err(Stop::Range));
 }
+
+#[test]
+fn a_car_is_the_same_whatever_its_setup() {
+    let garage = roadster();
+    for value in Value::ALL {
+        let other = garage.car_with(&setup(&[(value, 1.1 * value.of(garage.car()))]));
+        assert!(other != *garage.car() && is_same_but_for_setup(&other, garage.car()) && is_same_but_for_setup(garage.car(), &other));
+    }
+    let mut other = garage.car().clone();
+    other.powertrain.torque = garage.car().powertrain.engine_braking.clone();
+    assert!(!is_same_but_for_setup(&other, garage.car()));
+}
