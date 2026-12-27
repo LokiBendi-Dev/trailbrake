@@ -234,7 +234,8 @@ fn two_rulings_in_one_tick() {
     assert!(rulings.len() == 2 && rulings[0].0 == 1 && rulings[1].0 == 2 && rulings[0].1 == rulings[1].1, "{rulings:?}");
 }
 
-/// Nobody judges how a car drives on after the finish, which the computer may do.
+/// How a car drives on after the finish, which the computer may do, doesn't count. Its progress ends there too, so this holds
+/// for two reasons. That it isn't racing any more is what the blue flag shows above.
 #[test]
 fn after_the_finish_nothing_is_ruled() {
     let race = race(2, 1).with_rules();

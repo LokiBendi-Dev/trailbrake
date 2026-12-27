@@ -95,22 +95,39 @@ impl<'a> Bicycle<'a> {
         }
     }
 
-    /// The moment in N m that the differential can turn the car back with, when the rear tyres push
-    /// with `push`. The shafts differ by the locking torque, so each tyre has half of it more or less.
-    fn locking_moment(&self, push: f64) -> f64 {
-        let (parts, radius) = (&self.car.powertrain, self.estimate.rear_radius);
-        let input = push * radius / parts.efficiency;
-        let locking = parts.differential_preload + parts.differential_ramp * input;
-        locking / radius * 0.5 * self.rear.params.track
+    fn driven(&self) -> (&Axle<'a>, f64) {
+        (if self.car.powertrain.is_front_driven { &self.front } else { &self.rear }, self.estimate.driven_radius)
     }
 
-    /// The same if both rear wheels turn alike. The outer one has the longer path and, since it carries
+    /// The moment in N m that the differential can turn the car back with, when the driven tyres push
+    /// with `push`. The shafts differ by the locking torque, so each tyre has half of it more or less.
+    fn locking_moment(&self, push: f64) -> f64 {
+        let (parts, (axle, radius)) = (&self.car.powertrain, self.driven());
+        let input = push * radius / parts.efficiency;
+        let locking = parts.differential_preload + parts.differential_ramp * input;
+        locking / radius * 0.5 * axle.params.track
+    }
+
+    /// The same if both driven wheels turn alike. The outer one has the longer path and, since it carries
     /// more, a radius that is shorter by a third of what it sinks. So the inner one drives.
     fn locked_moment(&self, speed: f64, yaw_rate: f64, lean: &Lean, load: f64) -> f64 {
-        let track = self.rear.params.track;
-        let shorter = 2.0 * lean.moved / self.rear.params.tyre_stiffness / 3.0;
-        let difference = track * yaw_rate / speed + shorter / self.estimate.rear_radius;
-        0.5 * load * self.rear.tyre.stiffness_forward * difference * 0.5 * track
+        let (axle, radius) = self.driven();
+        let track = axle.params.track;
+        let shorter = 2.0 * lean.moved / axle.params.tyre_stiffness / 3.0;
+        let difference = track * yaw_rate / speed + shorter / radius;
+        0.5 * load * axle.tyre.stiffness_forward * difference * 0.5 * track
+    }
+
+    /// The moment that turns the car back when the front tyres push it with `push` and are at their peak. With their long
+    /// way round, the outer wheel slips less than the inner one, but it carries more. So in a tight turn the inner one pushes
+    /// more, up to what the differential allows, and in a wide one the outer one does and turns the car in.
+    fn pulling_moment(&self, radius: f64, lean: &Lean, load: f64, most: f64, push: f64) -> f64 {
+        let (track, limit) = (self.front.params.track, self.locking_moment(push));
+        let shorter = 2.0 * lean.moved / self.front.params.tyre_stiffness / 3.0;
+        let apart = 0.5 * (track / radius + shorter / self.estimate.front_radius);
+        let by_path = most / self.estimate.front_slip * apart;
+        let by_load = push * 2.0 * lean.moved / load;
+        clamp(0.5 * track * (by_path - by_load), -limit, limit)
     }
 
     /// The road wheels turn at once by `angle` in rad, positive to the left. The tyres are linear. Their
@@ -132,7 +149,11 @@ impl<'a> Bicycle<'a> {
             // The side forces point back by the slip angles.
             let push = straight.drag + straight.rolling + front_force * front_slip + rear_force * rear_slip;
             let limit = self.locking_moment(push);
-            let locked = self.locked_moment(speed, yaw_rate, &rear_lean, straight.rear_load);
+            let locked = if self.car.powertrain.is_front_driven {
+                self.locked_moment(speed, yaw_rate, &front_lean, straight.front_load)
+            } else {
+                self.locked_moment(speed, yaw_rate, &rear_lean, straight.rear_load)
+            };
             let trail = self.front.tyre.trail * front_force + self.rear.tyre.trail * rear_force;
             let turning = self.front.distance * front_force
                 - self.rear.distance * rear_force
@@ -151,11 +172,12 @@ impl<'a> Bicycle<'a> {
 
     /// The most lateral acceleration on a circle, from grip and load transfer. An axle that slides sets it.
     ///
-    /// The front tyres are at their peak or the rear ones are, which also push the car. Two moments load
+    /// The front tyres are at their peak or the rear ones are. Those that the engine turns also push the car. Two moments load
     /// the front tyres and relieve the rear ones: that of the differential, and that of the steered front
     /// wheels, whose side forces point back and are greater on the outside. The tyres' trail, most of which
     /// has gone at the peak, is left out.
     pub fn peak(&self, radius: f64) -> f64 {
+        let is_front_driven = self.car.powertrain.is_front_driven;
         let (mass, wheelbase) = (self.estimate.mass, self.estimate.wheelbase);
         let (front, rear) = (&self.front, &self.rear);
         let mut acceleration = 0.5 * GRAVITY;
@@ -172,21 +194,33 @@ impl<'a> Bicycle<'a> {
             let front_load = straight.front_load - backwards;
             let rear_load = straight.rear_load + backwards;
             let front_lean = self.lean(front, acceleration);
-            let front_most = most_sideways(front, front_load, &front_lean);
+            let front_whole = most_sideways(front, front_load, &front_lean);
+            // What is left to the side, if they push the car too.
+            let front_along = if is_front_driven { push / front_whole * front.tyre.grip_left / front.tyre.grip_forward } else { 0.0 };
+            let front_across = (1.0 - front_along * front_along).max(0.0).sqrt();
+            let front_most = if is_front_driven { front_whole * front_across } else { front_whole };
             let rear_most = most_sideways(rear, rear_load, &self.lean(rear, acceleration));
-            let front_slip = elementary::atan(slip_for(front, front_most / front_load, 1.0));
+            let front_slip = slip_for(front, front_whole / front_load, 1.0);
+            let front_slip = elementary::atan(if is_front_driven { front_slip * front_across } else { front_slip });
             let steering = wheelbase / radius + front_slip - rear_slip;
             let (steering_sin, steering_cos) = elementary::sin_cos(steering);
             let surplus = 2.0 * front_lean.moved / front_load * front_most;
+            let locking = if is_front_driven {
+                self.pulling_moment(radius, &front_lean, front_load, front_whole, push)
+            } else {
+                self.locking_moment(push)
+            };
             let couple =
-                (self.locking_moment(push) + surplus * steering_sin * 0.5 * front.params.track) / wheelbase;
+                (locking + surplus * steering_sin * 0.5 * front.params.track) / wheelbase;
 
+            // Steered wheels that push do so to the side as well.
+            let pull_sideways = if is_front_driven { push * steering_sin } else { 0.0 };
             let by_front =
-                (front_most * steering_cos - couple) * wheelbase / (rear.distance * mass * sideways_share);
+                (front_most * steering_cos + pull_sideways - couple) * wheelbase / (rear.distance * mass * sideways_share);
             let rear_force = sideways * front.distance / wheelbase - couple;
             push = straight.drag + straight.rolling + front_most * steering_sin + forwards;
             let across = rear_force / rear_most;
-            let along = push / rear_most * rear.tyre.grip_left / rear.tyre.grip_forward;
+            let along = if is_front_driven { 0.0 } else { push / rear_most * rear.tyre.grip_left / rear.tyre.grip_forward };
             let share = (across * across + along * along).sqrt();
             let slip = slip_for(rear, rear_most / rear_load, share.min(1.0)) * across / share.max(1e-9);
             rear_slip = 0.5 * (rear_slip + elementary::atan(slip));

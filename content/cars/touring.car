@@ -1,0 +1,268 @@
+# A touring car, our own invention: a small front-wheel-driven hatchback with a turbo engine of two litres, 1305 kg with its
+# driver and fuel. Units are m, kg, s, N, rad and rad/s, and g is 9.81. Of each value it says where it comes from:
+#   Source       published for cars of this kind, which docs/TOURING-CAR.md names
+#   Hand         a calculation from other values in this file
+#   Estimate     nothing was found. Tuned by `simlab` and the lap.
+
+[chassis]
+# Source: 1265 kg with the driver, and an estimated 40 kg of fuel. The wheels, hubs, brakes and half the links are
+# 2 * 42 + 2 * 38 = 160 kg of it.
+sprung_mass = 1145
+# Roll, pitch, yaw. Hand: a radius of gyration of 0.60 m in roll. Yaw by the rule for compact cars, Izz = m a b, is
+# 1145 * 1.021 * 1.679 = 1963, and pitch is a little less.
+inertia = 412, 1865, 2002
+# Of the body at rest. Estimate: a road car's body, lowered, with a heavy engine that sits high for a racing car's. Hand: the
+# whole car's is (1145 * 0.45 + 160 * 0.32) / 1305 = 0.434.
+mass_height = 0.45
+# Estimate: 32 degrees at the road wheels, as in the other cars. With 35, a steering wheel's rim that nobody holds began to
+# swing by itself, as `simlab/wheel` shows.
+steering_lock = 0.5585
+# Estimate, as in the GT3 car.
+ackermann = 0.30
+# Hand: 5 degrees of caster (estimate) at a wheel radius of 0.325 m: 0.325 * tan(5) = 0.028. The tyre's own trail adds.
+steering_trail = 0.03
+# From the kingpin axis to the tie rod. Estimate.
+steering_arm = 0.13
+# Source: 0.58, by computer for a car of this kind. In N/(m/s)^2.
+drag = 0.58
+# Hand: a slide at 90 degrees, 1/2 * 1.225 * 0.92 * 4.6 m^2 of flank = 2.6.
+side_drag = 2.6
+drag_height = 0.55
+# Source: about 0.88 in all with 57% in front, by computer. Hand: 4.3 kN at 250 km/h, a third of the weight.
+downforce_front = 0.52
+downforce_rear = 0.38
+
+[body]
+# What touches a wall, another car, or the ground: 4.60 m long and 1.95 m wide (source: 4.65 to 4.71 m, and 1.95 at most).
+# Hand: the overhangs are 0.93 m in front and 0.97 m behind.
+nose = 1.951
+tail = -2.649
+width = 1.95
+# As in the GT3 car: this is the chassis, since nothing here bends as a splitter does.
+floor = 0.12
+# The bonnet, and a hatchback's roof above the seats. Estimate.
+deck = 0.95
+roof = 1.30
+roof_position = -0.35
+roof_width = 1.15
+
+[power_steering]
+# The share of the rack's force that the driver feels. Source: electric help. The value is an estimate. With 0.35 and the
+# pull below, one rim of the 60 in `wheel_lab` swings by itself, and with 0.32 none does.
+feel = 0.30
+# How far outside its steering axis a front wheel is pushed, in m, so that it pulls at the rim under power. Estimate: 0.04 m
+# in such a car, and half of it to start with. Hand: 962 N m from the differential, by the wheel's 0.325 m, are 3.0 kN, and
+# those times this offset and by the steering arm are the rack's force.
+offset = 0.02
+
+[front_axle]
+# Hand: the front wheels carry (1145 * 1.679 / 2.70 + 84) * 9.81 = 7809 N, which is 3904 N each and 61% of the car (source: at
+# least 59%). The wheelbase is 1.021 + 1.679 = 2.70 (source: 2.67 to 2.75).
+position = 1.021
+# Hand: the car's 1.95 m, less a tyre of 0.27 m.
+track = 1.68
+# Estimate, at the wheel. A corner carries 356.0 kg of the body, so that is a ride frequency of sqrt(105000 / 356.0) / 2 pi =
+# 2.7 Hz: softer than the GT3 car, which has twice the downforce.
+spring = 105000
+# Hand: critical is 2 * sqrt(105000 * 356.0) = 12228. Bump takes 0.5 of it, and rebound 0.8, as in the other cars.
+bump_damping = 6114
+rebound_damping = 9783
+# Estimate: hardly a bar in front and a stiff one behind, so that the car turns. Roll stiffness, by hand: springs 148200 and
+# bar 42300 N m/rad here, and 197600 + 211700 at the rear. That is 32% in front.
+anti_roll = 15000
+bump_travel = 0.06
+# Hand: the spring's static deflection is 356.0 * 9.81 / 105000 = 33.3 mm.
+droop_travel = 0.033
+stop_stiffness = 300000
+# Estimate: low in front and higher at the rear, as in the other cars.
+roll_centre = 0.04
+brake_slope = 0.04
+# The engine pulls here, and a slope would lift the nose or hold it down. Estimate: none.
+drive_slope = 0.0
+# Estimate: as the GT3 car's front, with the driveshafts in place of its larger brakes.
+unsprung_mass = 42
+# Source: 27/65-18, which is 650 mm high and 270 mm wide, the same at all four wheels.
+tyre_radius = 0.325
+tyre_width = 0.27
+# Hand: it sinks by 3904 / 290000 = 13.5 mm, and the wheel hops at sqrt((290000 + 105000) / 42) / 2 pi = 15.4 Hz.
+tyre_stiffness = 290000
+# Hand: 6% of the wheel's critical 2 * sqrt(395000 * 42) = 8146.
+tyre_damping = 480
+# Estimate: -3.7 degrees at rest, since the front does the work and the body rolls more than the GT3 car's.
+camber = -0.03 : -0.052, 0 : -0.064, 0.05 : -0.078
+toe = -0.03 : 0.0004, 0 : 0, 0.05 : -0.0008
+
+[rear_axle]
+# Hand: (1145 * 1.021 / 2.70 + 76) * 9.81 = 4993 N, which is 2497 N on each wheel.
+position = -1.679
+track = 1.68
+# Estimate: 4.0 Hz with 216.5 kg on a corner. Stiff for its load, as is usual for a car that is driven in front.
+spring = 140000
+# Hand: critical is 2 * sqrt(140000 * 216.5) = 11011. Again 0.5 and 0.8 of it.
+bump_damping = 5505
+rebound_damping = 8808
+# Estimate: with this bar the inner wheel leaves the road from about 1 g, and a stiffer one does nothing more.
+anti_roll = 75000
+bump_travel = 0.06
+# Hand: the static deflection is 216.5 * 9.81 / 140000 = 15.2 mm. At the stop, a wheel still hangs on the spring.
+droop_travel = 0.015
+stop_stiffness = 300000
+roll_centre = 0.09
+brake_slope = 0.12
+drive_slope = 0.0
+# Estimate: no driveshafts, and smaller brakes.
+unsprung_mass = 38
+tyre_radius = 0.325
+tyre_width = 0.27
+tyre_stiffness = 290000
+# Hand: 6% of 2 * sqrt(430000 * 38) = 8084.
+tyre_damping = 460
+# Estimate: -2.4 degrees at rest.
+camber = -0.03 : -0.030, 0 : -0.042, 0.05 : -0.060
+toe = -0.03 : 0.0, 0 : 0.0, 0.05 : 0.0005
+
+[powertrain]
+drive = front
+cylinders = 4
+# Source: 250 kW at 6250 rpm and 420 N m at 2500. Hand: 382 N m at 654.5 rad/s are 250 kW. The points are at 0, 1000, 2000,
+# 2500, 4000, 5490, 6250, 6800 and 7160 rpm. Below 2500 the turbo has no pressure yet.
+torque = 0 : 120, 104.7 : 200, 209.4 : 360, 261.8 : 420, 418.9 : 420, 575.0 : 410, 654.5 : 382, 712.1 : 345, 750.0 : 300
+# Estimate: a third of the 6.2 litres of the GT3 car.
+engine_braking = 0 : 12, 104.7 : 14, 418.9 : 30, 733.0 : 52
+engine_inertia = 0.14
+idle_speed = 125.7
+# Estimate: 6900 rpm.
+speed_limit = 722.6
+# Hand: 1.7 times the engine's peak torque.
+clutch_capacity = 700
+# Six gears (source). Hand: the tyre rolls on 0.325 - 0.0135 / 3 = 0.320 m, so 6900 rpm are 78, 108, 141, 175, 212 and 253
+# km/h, and the power is enough for 259. First pulls 420 * 2.85 * 3.75 * 0.92 / 0.320 = 12.9 kN, more than the front tyres hold.
+gear_ratios = 2.85, 2.05, 1.58, 1.27, 1.05, 0.88
+# Estimate: a little shorter than first, as is usual. Hand: 72 km/h at the limit.
+reverse_ratio = 3.1
+final_ratio = 3.75
+efficiency = 0.92
+# Source: a sequential gearbox. The time is an estimate.
+shift_time = 0.05
+# Source: plates, whose preload can be set. The values are estimates.
+differential_preload = 80
+differential_ramp = 0.35
+differential_coast_ramp = 0.15
+# Hand: at 250 km/h the car carries 12800 + 4340 = 17140 N, and all four wheels lock at 1.5 times that, which takes
+# 1.5 * 17140 * 0.325 = 8360 N m. Backwards, most of the braking is up to the rear wheels, whose share is small, so the rest
+# of it is for them.
+brake_torque = 11000
+# Hand: at 1.5 g from rest the front carries 0.61 + 1.5 * 0.434 / 2.70 = 85% of the weight. A little less, for the rear
+# wheels' part backwards and at speed, where the air presses on them too.
+brake_bias = 0.82
+wheel_inertia = 1.5
+
+[front_tyre]
+# A slick. Estimate: a little less grip than the GT3 car's wider ones. The load that it is measured at is between those of the
+# axles, 3904 and 2497 N.
+grip_forward = 1.4935
+grip_left = 1.45
+load_sensitivity = 0.08
+nominal_load = 3200
+stiffness_forward = 34
+# Estimate. The same tyre is on all four wheels, but one that carries more is less stiff for its load. That is what makes 25
+# here and 28 at the rear.
+stiffness_left = 25
+# The shapes are the other cars'.
+shape_forward = 1.6
+shape_left = 1.35
+curvature_forward = 0.1
+curvature_left = -1.0
+camber_thrust = 1.0
+trail = 0.03
+# Hand: half the radius forward, and 1.5 times the radius to the side.
+relaxation_forward = 0.163
+relaxation_left = 0.49
+rolling_resistance = 0.015
+
+[rear_tyre]
+grip_forward = 1.4935
+grip_left = 1.45
+load_sensitivity = 0.08
+nominal_load = 3200
+stiffness_forward = 34
+# See the front. With 24, as first guessed, the car goes 1.9 m aside when it stops with one side on grass, and with 28 it goes
+# 1.45 m. More than that makes it dull: lifting in a bend should pull the nose in.
+stiffness_left = 28
+shape_forward = 1.6
+shape_left = 1.35
+curvature_forward = 0.1
+curvature_left = -1.0
+camber_thrust = 1.0
+trail = 0.03
+relaxation_forward = 0.163
+relaxation_left = 0.49
+rolling_resistance = 0.015
+
+# One set of values for all four, as in the other cars. All of it is an estimate, tuned so that a clean lap at the limit keeps
+# the treads where they have their full grip. The front does the work, so its treads run up to 111 degrees while the rear ones
+# stay at 56, and only a compound with a wide range suits both.
+[tyre_heat]
+start_surface = 75
+start_core = 75
+# In J/K. The GT3 car's, less by the size of the tyre.
+surface_capacity = 2200
+core_capacity = 15000
+conduction = 250
+# Less than the GT3 car's 0.7, with which the front treads would reach 132 degrees and lose 1.4 s a lap.
+heat_share = 0.53
+air_area = 0.22
+road_conduction = 180
+# Harder than the GT3 car's, which is best from 70 to 100 degrees: good for longer when hot. It is a little worse below 30
+# degrees, but gets to its full grip sooner, since the rear tyres cool down to 56 on a lap. The front ones get up to 111.
+grip = 20 : 0.80, 40 : 0.92, 55 : 1, 110 : 1, 130 : 0.94, 150 : 0.84, 180 : 0.65
+
+[tyre_wear]
+# In J of sliding. Hand: a harder compound, so that the front tyres last about 220 laps, as the other cars' do.
+energy = 260e6
+heat = 100
+span = 20
+grip = 0 : 1, 0.5 : 0.98, 1 : 0.92
+
+[abs]
+slip = 0.08
+slip_turning = 0.045
+# Where the front brakes begin to part with one side on grass. The front does 82% of the braking, so unequal front brakes turn
+# this car more than the others, which have 0.15. The stop there takes 44.1 m in place of 42.7, and the car goes 1.45 m
+# aside in place of 1.62. It also changes lanes better on the brakes.
+first_apart = 0.03
+
+[traction_control]
+slip = 0.15
+slip_turning = 0.12
+
+[setup]
+front_axle.anti_roll = 5000, 45000, 5000
+rear_axle.anti_roll = 35000, 115000, 5000
+front_axle.spring = 85000, 125000, 5000
+rear_axle.spring = 120000, 160000, 5000
+powertrain.differential_ramp = 0.20, 0.60, 0.05
+powertrain.differential_coast_ramp = 0.05, 0.50, 0.05
+# With 0.88, a kerb on one side makes its stops too long.
+powertrain.brake_bias = 0.78, 0.85, 0.01
+powertrain.final_ratio = 3.4, 4.2, 0.05
+# This car has 0.396: its front axle takes less of the load that a bend moves than the other two cars', whose limits are
+# above 0.46. No setup spins it: with all values at their loosest together, it braked into a bend at up to 180 km/h, and
+# lifting in one brought its tail out by 6 degrees at most. But the less the front axle takes, the further ABS lets it go
+# aside with one side on grass: 1.45 m as it is, and 1.54 at the limits. The second one is that much with the brakes
+# and the locking off the throttle at their loosest. The weights are the roadster's.
+limits = 0.355, 0.331, 0.45, 0.06
+
+# In hard turns the inner rear wheel is in the air, whatever the bars and springs are, so they matter less than in the other
+# cars. The two differ mostly off the throttle and on the brakes. Their brake balance is the car's own, since ABS lets go
+# of locked wheels more slowly with a little more in front.
+[steady]
+front_axle.anti_roll = 30000
+rear_axle.anti_roll = 50000
+powertrain.differential_coast_ramp = 0.35
+
+[lively]
+front_axle.anti_roll = 10000
+rear_axle.anti_roll = 80000
+powertrain.differential_ramp = 0.25
+powertrain.differential_coast_ramp = 0.05

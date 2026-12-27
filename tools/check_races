@@ -2,11 +2,12 @@
 # Whether the opponents race well: the limits of docs/M4-OPPONENTS.md, with each car that they drive.
 #   check_races PROGRAM [CAR]...         all of it, which takes many minutes on all cores
 #   check_races PROGRAM --few [CAR]...   four races, for ci.sh and tools/macos/check
+#   check_races PROGRAM --rules [CAR]... all of it with the rules of docs/RACE-RULES.md on, and whether slow ones let a leader by
 # PROGRAM is simlab/race: bazel-bin/simlab/race/races, or sim/target/races from stock Rust. CAR is a file's name in
 # content/cars without its ending. Without one, it takes every car that has a line on the Falkenbruchring, and --few only the
 # roadster. The seeds are fixed, so equal programs give equal races.
 set -euo pipefail
-[ $# -ge 1 ] || { sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 program=$(realpath "$1")
 shift
 cd "$(dirname "$0")/.."
@@ -18,17 +19,25 @@ if [ "${1:-}" = --few ]; then
     done
     exit
 fi
+rules=
+if [ "${1:-}" = --rules ]; then
+    shift
+    rules=with-rules
+    [ "${1:-}" != --few ] || { echo "check_races: --few is without --rules" >&2; exit 2; }
+fi
 lines=(content/tracks/falkenbruch.*.line)
 [ $# -gt 0 ] || set -- $(printf '%s\n' "${lines[@]}" | sed 's/.*falkenbruch\.\(.*\)\.line/\1/')
 failed=
 for car in "$@"; do
     echo "== $car"
-    "$program" car "$car" starts 100 || failed+=" $car"
-    "$program" car "$car" rude || failed+=" $car"
-    "$program" car "$car" chase 50 || failed+=" $car"
+    "$program" car "$car" $rules starts 100 || failed+=" $car"
+    # With the rules on, the others drive through most of the cars of `rude`, so it would find nothing.
+    [ -n "$rules" ] || "$program" car "$car" rude || failed+=" $car"
+    "$program" car "$car" $rules chase 50 || failed+=" $car"
     # What happens once in hundreds of races would break a limit by chance with one seed and not with another one.
-    "$program" car "$car" limits 50 5 101 201 501 || failed+=" $car"
-    "$program" car "$car" limits 1 20 301 || failed+=" $car"
+    "$program" car "$car" $rules limits 50 5 101 201 501 || failed+=" $car"
+    "$program" car "$car" $rules limits 1 20 301 || failed+=" $car"
+    [ -z "$rules" ] || "$program" car "$car" $rules lapping || failed+=" $car"
 done
 [ -z "$failed" ] || { echo "the opponents broke a limit with:$failed" >&2; exit 1; }
 echo "the opponents keep all limits with: $*"

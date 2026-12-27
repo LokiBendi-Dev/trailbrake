@@ -5,8 +5,9 @@
 //! and the practised line it holds only the hashes, and of the cars the whole files.
 //!
 //! It is another kind of file than that of a single drive, which `sim/replay` reads, but codes inputs in the same way.
-//! Only a program with the same `sim::PHYSICS` and `racecraft::RULES` can play it. Once a second it has the hash of the
-//! whole race, so a race that comes out differently is noticed in the second in which it parts.
+//! Only a program with the same `sim::PHYSICS` and `racecraft::RULES` can play it, and with the rules on
+//! also the same `racecraft::JUDGE`. Once a second it has the hash of the whole race, so a race that comes out
+//! differently is noticed in the second in which it parts.
 //!
 //! **To record,** make a `Recorder`, give it every tick, and append the blocks that it hands over to a file, in their
 //! order and on another thread. **To play,** open a `Recording` and make a `Player`. Recordings are untrusted: any bytes
@@ -58,6 +59,8 @@ pub struct Header {
     pub laps: u32,
     pub tyres: Tyres,
     pub seed: u64,
+    /// Whether there was a judge, as `Contest::with_rules` says.
+    pub has_rules: bool,
     /// The version of the program that recorded. At most 64 bytes are kept.
     pub program: String,
 }

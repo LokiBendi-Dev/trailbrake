@@ -3,13 +3,13 @@
 
 use std::sync::Arc;
 
-use race::{Fate, Order, Phase, Refusal, Wish};
+use race::{Fate, Flag, Order, Phase, Refusal, Wish};
 use sim::Car;
 use tb_types::{Aids, ControlInput, DT};
 
 use super::circuit::TARGETS;
 use super::future::{Future, Rival, STEP, STEPS};
-use super::pilot::View;
+use super::pilot::{is_lapped, lets_by, View};
 use super::sights::Sight;
 use super::ways::{guard, sides, Book, Desk, Situation, Way};
 use super::*;
@@ -249,6 +249,7 @@ fn asked(contest: &mut Contest, tick: u64, has_rolled_over: bool, others: &[Sigh
         air: 1.0,
         sights: &sights,
         futures: &futures,
+        lapping: None,
     };
     contest.pilots[1].as_mut().unwrap().order(&view, &mut Desk::new(&contest.circuit)).0
 }
@@ -472,6 +473,8 @@ fn each_keeps_to_its_side() {
             air: 1.0,
             share: 0.9,
             rivals: &rivals,
+            is_lapped: false,
+            lets_by: false,
         };
         sides(&circuit, &own)
     };
@@ -576,6 +579,8 @@ fn defence() {
             air: 1.0,
             share: 0.9,
             rivals: &rivals,
+            is_lapped: false,
+            lets_by: false,
         };
         guard(&book, &own, &Way { guard: before, ..Way::along(&circuit, 0) })
     };
@@ -592,6 +597,265 @@ fn defence() {
     assert!(of(away(30.0), -3.0, 46.0, begun) == begun);
     let past = (bend + 2) as f64 * circuit.spacing();
     assert!(of(past, -3.0, 46.0, begun).is_none());
+}
+
+/// Nobody defends against somebody who laps them. They leave the line to them, and say so.
+#[test]
+fn no_defence_under_a_blue_flag() {
+    let circuit = oval();
+    let caps = circuit.caps(0.9);
+    let lap = circuit.plan(&circuit.limits, 0.9);
+    let book = Book { circuit: &circuit, limits: &circuit.limits, lap: &lap, caps: &caps };
+    let speed = 45.0;
+    let count = circuit.count();
+    let brakes = (100..count).find(|&i| caps[0][i - 1] > speed + 1.0 && caps[0][i] <= speed + 1.0).unwrap();
+    let told = Future::standing(0, 0.0);
+    let drive = |is_lapped: bool| {
+        let distance = brakes as f64 * circuit.spacing() - 100.0;
+        let offset = circuit.targets[0][circuit.station(distance)];
+        let rival = Rival::of(&Sight { speed: speed + 1.0, ..standing(0.0, offset) }, -10.0, &told, 0);
+        let rivals = [Rival { laps: is_lapped, ..rival }];
+        let own = Situation {
+            tick: 0,
+            distance,
+            offset,
+            speed,
+            gear: 3,
+            air: 1.0,
+            share: 0.9,
+            rivals: &rivals,
+            is_lapped,
+            lets_by: is_lapped,
+        };
+        let (mut way, mut plan) = (Way::along(&circuit, 0), lap.clone());
+        let future = Desk::new(&circuit).choose(&book, &own, &mut way, &mut plan);
+        let there = circuit.station(distance + 100.0);
+        (way.guard.is_some(), (way.offsets[there] - circuit.targets[0][there]).abs(), future.way[10])
+    };
+    let (blue, usual) = (drive(true), drive(false));
+    assert!(!blue.0 && blue.1 > 2.5 && usual.0, "{blue:?} {usual:?}");
+    // It says that it gets slower.
+    assert!(blue.2 < usual.2 - 2.0, "{blue:?} {usual:?}");
+}
+
+/// Behind a car that is a little slower, on a straight.
+#[test]
+fn whom_it_passes() {
+    let circuit = oval();
+    let caps = circuit.caps(0.9);
+    let lap = circuit.plan(&circuit.limits, 0.9);
+    let book = Book { circuit: &circuit, limits: &circuit.limits, lap: &lap, caps: &caps };
+    // From 377 to 657 m the oval is straight.
+    let distance = 400.0;
+    let offset = circuit.targets[0][circuit.station(distance)];
+    let passes = |slower: f64, laps: bool, is_lapped: bool| {
+        let speed = 38.0;
+        let mut told = Future::standing(0, offset);
+        (0..STEPS + 1).for_each(|step| told.way[step] = (speed - slower) * step as f64 * STEP);
+        let rival = Rival::of(&Sight { speed: speed - slower, ..standing(0.0, offset) }, 14.0, &told, 0);
+        let rivals = [Rival { laps, ..rival }];
+        let own = Situation {
+            tick: 0,
+            distance,
+            offset,
+            speed,
+            gear: 3,
+            air: 1.0,
+            share: 0.9,
+            rivals: &rivals,
+            is_lapped,
+            lets_by: false,
+        };
+        let (mut way, mut plan) = (Way::along(&circuit, 0), lap.clone());
+        Desk::new(&circuit).choose(&book, &own, &mut way, &mut plan);
+        way.target != 0
+    };
+    assert!(passes(1.0, false, false) && passes(3.0, false, false) && passes(8.0, false, false));
+    // It doesn't hurry past somebody who has just lapped it, unless they are much slower.
+    assert!(!passes(3.0, true, false) && passes(8.0, true, false));
+}
+
+/// A lapped car leaves its line, but never into somebody beside it or ahead.
+#[test]
+fn it_makes_way_only_where_there_is_room() {
+    let circuit = oval();
+    let caps = circuit.caps(0.9);
+    let lap = circuit.plan(&circuit.limits, 0.9);
+    let book = Book { circuit: &circuit, limits: &circuit.limits, lap: &lap, caps: &caps };
+    let (distance, speed) = (400.0, 38.0);
+    let line = circuit.targets[0][circuit.station(distance)];
+    let steady = |speed: f64, offset: f64| {
+        let mut told = Future::standing(0, offset);
+        (0..STEPS + 1).for_each(|step| told.way[step] = speed * step as f64 * STEP);
+        told
+    };
+    // How far it goes aside, and how near it comes to the car that doesn't lap it, in lengths and widths.
+    let makes_way = |other: Option<(f64, f64, f64)>| {
+        let mut cars = vec![(speed + 8.0, line, -60.0)];
+        cars.extend(other);
+        let told: Vec<Future> = cars.iter().map(|&(speed, offset, _)| steady(speed, offset)).collect();
+        let rivals: Vec<Rival> = (0..cars.len())
+            .map(|i| {
+                let (speed, offset, gap) = cars[i];
+                Rival { laps: i == 0, ..Rival::of(&Sight { speed, ..standing(0.0, offset) }, gap, &told[i], 0) }
+            })
+            .collect();
+        let own = Situation {
+            tick: 0,
+            distance,
+            offset: line,
+            speed,
+            gear: 3,
+            air: 1.0,
+            share: 0.9,
+            rivals: &rivals,
+            is_lapped: true,
+            lets_by: true,
+        };
+        let (mut way, mut plan) = (Way::along(&circuit, 0), lap.clone());
+        let future = Desk::new(&circuit).choose(&book, &own, &mut way, &mut plan);
+        let near = (0..STEPS + 1).map(|step| {
+            let Some((speed, offset, gap)) = other else { return f64::MAX };
+            let along = gap + speed * step as f64 * STEP - future.way[step];
+            f64::max(along.abs() / circuit.form.length, (offset - future.offset[step]).abs() / circuit.form.width)
+        });
+        (future.offset[STEPS] - line, near.fold(f64::MAX, f64::min))
+    };
+    let (alone, _) = makes_way(None);
+    assert!(alone.abs() > 2.5, "{alone}");
+    let beside = line + alone.signum() * 1.3 * circuit.form.width;
+    // Beside it where it would go, a little ahead there, and slower ahead of it on the line and there.
+    for other in [(speed, beside, 0.0), (speed, line + alone, 6.0), (speed - 6.0, line, 15.0), (speed - 6.0, line + alone, 15.0)] {
+        let (aside, near) = makes_way(Some(other));
+        assert!(near > 1.0, "{other:?}: {aside} {near}");
+    }
+    assert!(makes_way(Some((speed - 6.0, line, 15.0))).0.abs() > 2.5);
+}
+
+fn is_blue(contest: &Contest, seat: usize) -> bool {
+    contest.field().stewards().is_some_and(|stewards| stewards.flag(seat) == Flag::Blue)
+}
+
+/// With the rules on, a race in which nobody is lapped or see-through is the same.
+#[test]
+fn rules_alone_change_nothing() {
+    let start = start(&[0.9, 0.85, 0.88], 2);
+    let (mut one, mut other) =
+        (Contest::new(&oval(), &start).unwrap(), Contest::new(&oval(), &start).unwrap().with_rules());
+    while one.field().phase() != Phase::Over {
+        drive(&mut one);
+        drive(&mut other);
+        assert!((0..4).all(|seat| !other.field().is_see_through(seat) && !is_blue(&other, seat)));
+    }
+    assert!(one.field().states() == other.field().states());
+}
+
+#[test]
+fn who_lets_somebody_by() {
+    let form = oval().form;
+    let told = Future::standing(0, 0.0);
+    let rival = |gap: f64, offset: f64, speed: f64, laps: bool| {
+        Rival { laps, ..Rival::of(&Sight { speed, ..standing(0.0, offset) }, gap, &told, 0) }
+    };
+    // By its plan, it drives at 40 m/s here and 45 m/s where the others are.
+    let planned = |ahead: f64| if ahead == 0.0 { 40.0 } else { 45.0 };
+    let lifts = |rivals: &[Rival], speed: f64| lets_by(&form, rivals, 0.0, speed, planned);
+    let leader = rival(-60.0, 0.0, 50.0, true);
+    assert!(lifts(&[leader], 40.0) && !lifts(&[], 40.0) && !lifts(&[rival(-160.0, 0.0, 50.0, true)], 40.0));
+    assert!(is_lapped(&[leader]) && !is_lapped(&[rival(-60.0, 0.0, 50.0, false)]) && !is_lapped(&[rival(-3.0, 0.0, 4.0, true)]));
+    // Only until it is clearly slower, also if the other one slows down with it.
+    assert!(!lifts(&[leader], 29.0) && lifts(&[rival(-20.0, 0.0, 26.0, true)], 26.0));
+    assert!(!lifts(&[rival(-20.0, 0.0, 23.0, true)], 23.0));
+    // Not for somebody slower, whom it has just passed.
+    assert!(!lifts(&[rival(-8.0, 0.0, 32.0, true)], 40.0));
+    // Nor for somebody who is quicker only since they are still on a faster stretch.
+    assert!(!lifts(&[rival(-100.0, 0.0, 44.0, true)], 30.0) && lifts(&[rival(-100.0, 0.0, 46.0, true)], 30.0));
+    // Not in front of somebody in its tow, but for whoever is beside it. Not for a rival, or behind the leader.
+    let towed = rival(-10.0, 0.0, 40.0, false);
+    assert!(!lifts(&[leader, towed], 40.0) && lifts(&[rival(-1.0, 2.5, 50.0, true), towed], 40.0));
+    assert!(!lifts(&[rival(-1.0, 2.5, 50.0, false)], 40.0) && !lifts(&[rival(20.0, 2.5, 50.0, true)], 40.0));
+}
+
+/// Somebody who is much quicker laps an opponent within a few hundred m, without a contact and without being passed back.
+#[test]
+fn a_leader_gets_past() {
+    let start = Start { grid: vec![2, 1, 0], ..start(&[0.68, 1.0], 30) };
+    let mut contest = Contest::new(&oval(), &start).unwrap().with_rules();
+    let length = contest.race().track().info().length;
+    let (mut came, mut past, mut far, mut lifted, mut hurries) = (None, None, 0, 0, 0);
+    while past.is_none_or(|past| contest.field().runners()[2].progress().metres() < past + 500.0) {
+        // The person keeps off the road.
+        contest.step(&[Order { wish: Wish::Away, ..Order::NONE }]);
+        let metres = |seat: usize| contest.field().runners()[seat].progress().metres();
+        let further = metres(2) - metres(1) - length;
+        assert!(contest.field().together().touches().is_empty() && contest.field().phase() != Phase::Ended);
+        if is_blue(&contest, 1) {
+            came = came.or(Some(metres(2)));
+        }
+        // Off the throttle from the flag on, also while the other one is still far behind. It goes on once it is clearly slower.
+        if is_blue(&contest, 1) && further < -30.0 {
+            far += 1;
+            let is_lifting = contest.orders()[1].input.throttle == 0.0;
+            lifted += is_lifting as u32;
+            let speed = |seat: usize| contest.field().runners()[seat].snapshot().body.velocity.length();
+            let place = contest.field().runners()[1].place().unwrap();
+            let planned = contest.pilots[1].as_ref().unwrap().lap.marks[contest.circuit.station(place.distance)].speed;
+            // The reason is that it is slow enough already. It never crawls.
+            hurries += (!is_lifting && speed(1) > 0.62 * speed(2).max(planned)) as u32;
+            assert!(speed(1) > 0.5 * planned.min(speed(2)), "{} {} {planned}", speed(1), speed(2));
+        }
+        if further > 5.0 {
+            past = past.or(Some(metres(2)));
+        }
+        assert!(past.is_none() || further > 0.0);
+    }
+    let way = past.unwrap() - came.unwrap();
+    assert!(way < 250.0 && far > 200 && lifted > far * 3 / 4 && hurries < 20, "{way} {far} {lifted} {hurries}");
+}
+
+/// A car that stands on the road is in the way at first, and then everybody drives through it as if it weren't there.
+#[test]
+fn through_a_see_through_car() {
+    let through = |has_rules: bool| {
+        let contest = Contest::new(&oval(), &Start { grid: vec![0, 1], ..start(&[0.9], 3) }).unwrap();
+        let mut contest = if has_rules { contest.with_rules() } else { contest };
+        // The person drives 200 m and stops on the line.
+        let mut nearest = f64::MAX;
+        while contest.field().runners()[1].progress().laps() < 2 {
+            let mut own = contest.order_of(0);
+            let is_far = contest.field().runners()[0].progress().metres() > 100.0;
+            if is_far {
+                (own.input.throttle, own.input.brake, own.wish) = (0.0, 1.0, Wish::None);
+            }
+            contest.step(&[own]);
+            assert!(contest.field().together().touches().is_empty() && contest.field().phase() != Phase::Ended);
+            let place = |seat: usize| contest.field().runners()[seat].place().unwrap();
+            let (one, other) = (place(0), place(1));
+            if is_far && contest.field().time() > 20_000 && (one.distance - other.distance).abs() < 1.0 {
+                nearest = nearest.min((one.offset - other.offset).abs());
+            }
+        }
+        nearest
+    };
+    let (with_rules, without) = (through(true), through(false));
+    assert!(with_rules < 1.0 && without > 1.8, "{with_rules} {without}");
+}
+
+/// A car whose reason to be see-through is over may be solid in any tick, so the drivers see it before that.
+#[test]
+fn a_car_that_waits_to_be_solid_is_seen() {
+    let mut contest = Contest::new(&oval(), &Start { grid: vec![0, 1], ..start(&[0.9], 3) }).unwrap().with_rules();
+    let mut waited = 0;
+    while contest.field().time() < 10_000 {
+        // Nobody steers the car in front until the one behind it is on its way.
+        let wish = if contest.field().time() < 1_500 { Wish::Unsteered } else { Wish::None };
+        contest.step(&[Order { wish, ..Order::NONE }]);
+        contest.see();
+        let has_reason = contest.field().has_reason(0);
+        assert!(contest.seen[0].is_none() == has_reason);
+        waited += (contest.field().is_see_through(0) && !has_reason) as u32;
+    }
+    assert!(waited > 500, "{waited}");
 }
 
 /// Nobody drives two bends equally well, and worn tyres take speed off everybody.

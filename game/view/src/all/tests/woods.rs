@@ -133,3 +133,34 @@ fn trees_behind_are_in_the_mirror() {
     assert!(mirrored.len() == 1 && mirrored[0].mesh == MIDDLE && mirrored[0].flags == Draw::LEAVES);
     assert!(place_of(mirrored[0]).x < 0.0);
 }
+
+/// The low quality is for slow graphics cards, and trees are what takes them the longest.
+#[test]
+fn the_low_quality_has_simpler_trees_and_no_undergrowth() {
+    let mut viewer = on_scenery();
+    let mut shapes = |quality: Quality, kind: usize, ahead: f64| -> Vec<Mesh> {
+        viewer.set_quality(quality);
+        seen(&mut viewer, kind, ahead).iter().map(|draw| draw.mesh).collect()
+    };
+    for (ahead, usual, low) in [(4.0, NEAR, NEAR), (22.0, NEAR, MIDDLE), (80.0, MIDDLE, FAR), (900.0, FAR, FAR)] {
+        assert!(shapes(Quality::Medium, 0, ahead) == [usual] && shapes(Quality::High, 0, ahead) == [usual]);
+        assert!(shapes(Quality::Low, 0, ahead) == [low]);
+    }
+    assert!(shapes(Quality::Medium, 1, 5.0) == [BUSH] && shapes(Quality::Low, 1, 5.0).is_empty());
+}
+
+#[test]
+fn the_low_quality_has_simpler_trees_through_a_long_lens_too() {
+    let mut viewer = on_scenery();
+    viewer.set_quality(Quality::Low);
+    viewer.set_shot(Some(Shot::Still { eye: vec3(-90.0, 0.0, 3.0), target: vec3(0.0, 0.0, 1.0), field: 2.0 }));
+    viewer.set_woods(woods(&[(0, vec3(10.0, 0.0, 0.0)), (0, vec3(0.0, 45.0, 0.0))]));
+    let found = leaves(&look(&mut viewer, &at_rest(), FRAME));
+    let meshes = |is_unseen: bool| -> Vec<Mesh> {
+        found.iter().filter(|draw| (draw.flags & Draw::UNSEEN != 0) == is_unseen).map(|draw| draw.mesh).collect()
+    };
+    // It fades from one to the other there.
+    assert!(meshes(false) == [MIDDLE, FAR]);
+    // This level has no middle map, and in the furthest one a flat shape is fine enough.
+    assert!(meshes(true).contains(&MIDDLE) && meshes(true).contains(&FAR));
+}

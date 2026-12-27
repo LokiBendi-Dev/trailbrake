@@ -3,6 +3,7 @@
 
 use crate::bench::{pedal, Bench, KMH};
 use crate::driver::{moved, Driver};
+use crate::manoeuvres::Loosening;
 use crate::report::{name_of, Report};
 use crate::road::{TestRoad, GRASS, GRAVEL, KERB};
 use sim::Car;
@@ -185,7 +186,9 @@ fn round(car: &Car, approach: &Approach) -> Round {
         tail = tail.max(now.tail.abs());
         if now.speed > 3.0 {
             front = front.min(now.front_drag);
-            rear = rear.min(now.rear_drag);
+            // The stiff rear of a car with driven front wheels lifts the inner one. The brakes stop it in the air, and it
+            // spins up again within 0.1 s of coming down, so only the outer one, on the right, tells.
+            rear = rear.min(if car.powertrain.is_front_driven { bench.state.tyres[3].slip_ratio } else { now.rear_drag });
         }
         if turned == 0.0 && begun > 0.0 && heading > 150.0 {
             turned = bench.seconds() - begun;
@@ -306,29 +309,35 @@ pub fn exit(car: &Car, report: &mut Report) {
     }
 }
 
-/// The throttle opened too far out of a tight turn, and a driver who only knows that a key is down or up: they lift, hold
-/// the key against the slide once they see the tail 6 degrees out, and let go once they see it come back.
+/// A slide out of a tight turn, and a driver who only knows that a key is down or up: with the throttle that calms the car,
+/// they hold the key against the slide once they see the tail 6 degrees out, and let go once they see it come back.
 pub fn catch(car: &Car, report: &mut Report) {
     const START: f64 = 1.5;
     // With twice the power the tail comes out so quickly that a driver who takes longer is too late.
     let slowest = garage::expected(car, 0.3, 0.25);
+    // One press is a rough answer, so it gets a lighter knock than the driver of `slide`, who steers all the time.
+    let loosening = Loosening::of(car, 0.8);
+    let (calming, staying) = if loosening.calm > 0.0 { ("opens ", "lifted") } else { ("lifts ", "stays ") };
     report.title("catch: a slide in second gear, caught by one press of the key against it");
     report.line("  km/h  reaction s  foot    result  tail deg  back deg  countersteer deg  over after");
     for kmh in [45.0, 55.0, 70.0] {
-        for (reaction, lifts) in [(0.15, true), (0.2, true), (0.25, true), (0.3, true), (0.5, true), (0.2, false)] {
+        for (reaction, calms) in [(0.15, true), (0.2, true), (0.25, true), (0.3, true), (0.5, true), (0.2, false)] {
             let mut bench = Bench::in_gear(car, Source::Keyboard, kmh * KMH, 2);
             let mut driver = Driver::new(reaction);
             let (mut tail, mut back, mut counter, mut over) = (0.0_f64, 0.0_f64, 0.0_f64, 0.0);
-            let (mut has_seen, mut has_let_go) = (false, false);
+            let (mut has_seen, mut has_let_go, mut has_started) = (false, false, false);
             while bench.seconds() < 8.0 && tail < 90.0 && back < 90.0 {
                 let old = driver.look(&bench);
-                let has_started = bench.seconds() > START;
+                if !has_started && bench.seconds() > START {
+                    has_started = true;
+                    loosening.hit(&mut bench);
+                }
                 has_seen = has_seen || (has_started && old.tail > 6.0);
                 has_let_go = has_let_go || (has_seen && old.tail > 6.0 && driver.tail_rate() < -20.0);
                 let is_late = old.tail < 2.0;
                 steer(&mut bench, if !has_seen { 1.0 } else if has_let_go || is_late { 0.0 } else { -1.0 });
-                let holding = if has_started { 1.0 } else { bench.holding(kmh * KMH) };
-                pedals(&mut bench, if has_seen && lifts { 0.0 } else { holding }, 0.0);
+                let holding = if has_started { loosening.loose } else { bench.holding(kmh * KMH) };
+                pedals(&mut bench, if has_seen && calms { loosening.calm } else { holding }, 0.0);
                 bench.step();
                 let now = bench.look();
                 if has_started {
@@ -343,11 +352,13 @@ pub fn catch(car: &Car, report: &mut Report) {
             let is_caught = !bench.has_fault && over < 5.0 && tail < 90.0 && back < 90.0;
             report.line(&format!(
                 "{kmh:6.0}  {reaction:10.2}  {}  {}  {tail:8.0}  {back:8.0}  {counter:16.0}  {over:8.1} s",
-                if lifts { "lifts " } else { "stays " },
+                if calms { calming } else { staying },
                 if is_caught { "caught" } else { "spins " },
             ));
             let label = format!("{kmh:.0} km/h, one press after {reaction} s");
-            if !lifts {
+            if !calms && car.powertrain.is_front_driven {
+                // The key alone is enough at low speeds, and the throttle only ends it sooner.
+            } else if !calms {
                 report.check(!is_caught, &format!("{label}, with the foot down: not caught"));
             } else if reaction <= slowest {
                 report.check(is_caught && back < 15.0, &format!("{label}: caught, without a swing back"));
