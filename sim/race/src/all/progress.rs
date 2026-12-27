@@ -67,6 +67,17 @@ impl Progress {
         Progress { at, gate: 0, gate_at: 0.0, crossings: 0 }
     }
 
+    /// Of a car that has driven `at` m since the line at the start of the race, and through all gates before.
+    pub(super) fn driven(at: f64, gates: &Gates) -> Progress {
+        let mut progress = Progress::new(at);
+        while progress.gate_at < at {
+            progress.crossings += (progress.gate as usize % gates.starts.len() == 0) as u32;
+            progress.gate += 1;
+            progress.gate_at = gates.at(progress.gate);
+        }
+        progress
+    }
+
     /// In m since the line at the start of the race, below 0 on the grid. It goes by the laps that count, and stops at a
     /// sector's start that the car has missed.
     pub fn metres(&self) -> f64 {

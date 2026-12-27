@@ -213,6 +213,28 @@ impl Race {
         field
     }
 
+    /// All cars in the middle of a race, for trials: each in a state in which it drove elsewhere, and so many m since the
+    /// line at the start. The clock begins at 0.
+    pub fn begin_moving(&self, cars: &[(State, f64)]) -> Field {
+        let mut field = self.begin();
+        // Tick 0 for the lights would mean that they are still on.
+        (field.tick, field.lights_out) = (1, 1);
+        field.enter(Phase::Racing);
+        for (place, (state, at)) in cars.iter().enumerate().take(self.count()) {
+            let runner = &mut field.runners[place];
+            if runner.fate == Fate::Empty {
+                continue;
+            }
+            field.states[place] = State { tick: field.tick, ..state.clone() };
+            runner.fate = Fate::Racing;
+            runner.progress = Progress::driven(*at, &self.gates);
+            runner.good = *at;
+            runner.snapshot = runner.observer.begin(&self.cars[place], self.track(), &field.states[place]);
+        }
+        field.sort();
+        field
+    }
+
     fn treads(&self, place: usize) -> [Tread; 4] {
         match &self.entries[place] {
             Some(seat) => seat.treads,
