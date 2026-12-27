@@ -58,7 +58,7 @@ fn rows(track: &Parts, scene: &Scene, field: &Vines, number: i64, pieces: &mut V
     let across = vec3(along.y, -along.x, 0.0);
     let (x, y) = middle.point(0.0);
     let from = vec3(x, y, 0.0);
-    let (wide, long) = (0.5 * field.range.reach + 40.0, field.offset + field.depth + 60.0);
+    let (wide, long) = (0.5 * field.range.reach + Vines::ASIDE, field.offset + field.depth + Vines::BEYOND);
     let is_in = |x: f64, y: f64| {
         let found = line.search(x, y);
         let offset = found.across * sign / found.at.level;
@@ -75,7 +75,7 @@ fn rows(track: &Parts, scene: &Scene, field: &Vines, number: i64, pieces: &mut V
         let side = across * (row as f64 * ROWS);
         // Where its plants stand, as far as nothing is between them.
         let mut feet: Vec<Vec3> = Vec::new();
-        let first = -((40.0 / PLANTS) as i64);
+        let first = -((Vines::ASIDE / PLANTS) as i64);
         for step in first..(long / PLANTS) as i64 + 1 {
             let place = from + side + along * (step as f64 * PLANTS);
             if step < (long / PLANTS) as i64 && is_in(place.x, place.y) {
@@ -368,6 +368,7 @@ impl Site {
     }
 }
 
+/// Only chapels that have room there.
 fn sites(track: &Parts, scene: &Scene) -> Vec<Site> {
     let line = &track.lay.line;
     let mut sites = Vec::new();
@@ -376,7 +377,17 @@ fn sites(track: &Parts, scene: &Scene) -> Vec<Site> {
         let (x, y) = at.point(SIGNS[chapel.side] * chapel.offset * at.level);
         let (sine, cosine) = elementary::sin_cos(chapel.turn * std::f64::consts::PI / 180.0);
         let front = vec3(cosine, sine, 0.0);
-        sites.push(Site { foot: land(track, scene, x, y), front, left: vec3(-sine, cosine, 0.0), size: chapel.size });
+        let site = Site { foot: land(track, scene, x, y), front, left: vec3(-sine, cosine, 0.0), size: chapel.size };
+        // Its corners, its door and the middle of its sides.
+        let has_room = [-11.5, -3.0, 5.3].iter().all(|&front| {
+            [-3.8, 0.0, 3.8].iter().all(|&left| {
+                let place = site.at(front, left, 0.0);
+                trees::has_room(track, place.x, place.y, 1.0)
+            })
+        });
+        if has_room {
+            sites.push(site);
+        }
     }
     sites
 }

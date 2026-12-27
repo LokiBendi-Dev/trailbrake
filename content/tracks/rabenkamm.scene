@@ -36,7 +36,7 @@ columns = from, to, side, up
 
 [marshals]
 columns = at, side
-405, -1
+425, -1
 925, -1
 1130, 1
 1440, -1
@@ -70,7 +70,8 @@ columns = from, to, side, offset, depth, turn
 
 [banks]
 # Ground that rises right behind the wall: so high, and over how many m. The road seems to be cut into the hill, or runs
-# below a slope with vines. No car gets there, so it is in no height of the track's file.
+# below a slope with vines. No car gets there, so it is in no height of the track's file. It needs a wall all along.
+# Marshals, masts and boards don't stand on it, so keep them away from where it is high.
 columns = from, to, side, height, wide
 230, 420, -1, 6, 24  # Kapelle
 415, 690, 1, 14, 60  # Weinberg

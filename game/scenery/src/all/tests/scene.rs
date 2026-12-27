@@ -103,9 +103,23 @@ fn land_that_cannot_be_is_told_with_its_line() {
     // Too many would take forever.
     let vines = "[vines]\ncolumns = from, to, side, offset, depth, turn\n";
     assert!(read_scene(&format!("{vines}0, 501, 1, 20, 40, 10\n"), LENGTH).unwrap_err().line == 3);
-    assert!(read_scene(&format!("{vines}{}", "0, 400, 1, 100, 100, 0\n".repeat(3)), LENGTH).unwrap_err().line == 5);
+    // Short fields in a bend fan out, so each counts with the land around it.
+    assert!(read_scene(&format!("{vines}{}", "0, 5, 1, 5, 295, 0\n".repeat(9)), LENGTH).unwrap_err().line == 11);
     let banks = "[banks]\ncolumns = from, to, side, height, wide\n";
     assert!(read_scene(&format!("{banks}{}", "0, 900, 1, 8, 30\n".repeat(3)), LENGTH).unwrap_err().line == 5);
+    assert!(read_scene(&format!("{banks}{}", "0, 50, 1, 8, 30\n".repeat(3)), LENGTH).is_ok());
+    assert!(read_scene(&format!("{banks}{}", "0, 50, 1, 8, 30\n".repeat(4)), LENGTH).is_err());
+}
+
+#[test]
+fn a_chapel_needs_room() {
+    let track = oval();
+    for (offset, count) in [(90, 1), (10, 0)] {
+        let scene = read_scene(&format!("[chapels]\ncolumns = at, side, offset, turn, size\n560, -1, {offset}, 90, 1\n"), LENGTH).unwrap();
+        let mut pieces = Vec::new();
+        country::chapels(&track.parts(), &scene, &mut pieces);
+        assert!(pieces.len() == count);
+    }
 }
 
 /// A bank rises behind the wall alone, and what grows there stands on it.

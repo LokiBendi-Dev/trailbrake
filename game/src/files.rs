@@ -165,7 +165,7 @@ pub fn start_track(path: &str, looks: LooksFrom) -> Making<Result<Built, String>
     making(move || Ok(build(read_track(&path)?, looks)))
 }
 
-fn build(track: NewTrack, looks: LooksFrom) -> Built {
+fn build(mut track: NewTrack, looks: LooksFrom) -> Built {
     let (looks, has_sheets, has_woods) = match looks {
         // What the card can't show is left out later.
         LooksFrom::Card { has_woods } => (None, true, has_woods),
@@ -178,13 +178,18 @@ fn build(track: NewTrack, looks: LooksFrom) -> Built {
             (Some(NewLooks { images, shapes }), has_sheets, has_woods)
         }
     };
-    let trees = if has_woods { scenery::trees(&track.track, &track.scene) } else { Vec::new() };
-    let mut plain = if has_woods { Vec::new() } else { scenery::plain_trees(&track.track, &track.scene) };
-    let mut pieces = scenery::pieces(&track.track, &track.scene);
+    let make = |track: &NewTrack| {
+        let trees = if has_woods { scenery::trees(&track.track, &track.scene) } else { Vec::new() };
+        let plain = if has_woods { Vec::new() } else { scenery::plain_trees(&track.track, &track.scene) };
+        (trees, plain, scenery::pieces(&track.track, &track.scene))
+    };
+    let (mut trees, mut plain, mut pieces) = make(&track);
     let count = pieces.len() + plain.len();
     if count > MOST_PIECES {
         complain(&format!("the track has {count} parts, which is too many, so there is little beside it"));
-        pieces = scenery::pieces(&track.track, &scenery::Scene::default());
+        // The trees too, since some stand on banks.
+        track.scene = Scene::default();
+        (trees, plain, pieces) = make(&track);
     }
     if !has_sheets {
         scenery::leave_out_sheets(&mut pieces);

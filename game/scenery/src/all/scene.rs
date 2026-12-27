@@ -38,6 +38,18 @@ pub(super) struct Vines {
     pub turn: f64,
 }
 
+impl Vines {
+    /// How far beside the field and before the road's middle its rows are looked for, and how far behind its end, in m. In
+    /// a bend it is wider than the road there is long.
+    pub const ASIDE: f64 = 40.0;
+    pub const BEYOND: f64 = 60.0;
+
+    /// The land that is looked at for it, in m^2.
+    fn land(&self) -> f64 {
+        (self.range.reach + 2.0 * Vines::ASIDE) * (self.offset + self.depth + Vines::ASIDE + Vines::BEYOND)
+    }
+}
+
 /// Ground that rises right behind the wall, so high in m and over so many m: steep where the road is cut into the hill, or
 /// a slope for vines.
 #[derive(Clone, Copy, Debug)]
@@ -145,9 +157,10 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
 /// So that a file doesn't take forever: a section has so many rows at most, and boards go so many times round the lap.
 const MOST_ROWS: usize = 200;
 const MOST_BOARDS: f64 = 3.0;
-/// The same for banks, and for all land from the road to the far ends of the vines, in m^2.
+/// The same for banks, of which so many may be at one place, and for all `Vines::land`.
 const MOST_BANKS: f64 = 2.0;
-const MOST_VINES: f64 = 200_000.0;
+const MOST_AT_ONCE: usize = 3;
+const MOST_VINES: f64 = 300_000.0;
 
 fn few<const N: usize>(rows: Vec<Row<N>>) -> Result<Vec<Row<N>>, TextError> {
     match rows.get(MOST_ROWS) {
@@ -183,17 +196,18 @@ fn fields(rows: &[Row<6>], length: f64) -> Result<Vec<Vines>, TextError> {
         within(row.line, "a field's offset in m", offset, 5.0, 300.0)?;
         within(row.line, "a field's depth in m", depth, 5.0, 300.0)?;
         within(row.line, "how far the rows are turned in degrees", turn, -60.0, 60.0)?;
-        land += range.reach * (offset + depth);
+        let field = Vines { range, side: side_of(side), offset, depth, turn };
+        land += field.land();
         if land > MOST_VINES {
-            return wrong(row.line, format!("there are too many vines: from the road to their far ends, all fields may take {MOST_VINES} m^2"));
+            return wrong(row.line, format!("there are too many vines: with the land around them, all fields may take {MOST_VINES} m^2"));
         }
-        all.push(Vines { range, side: side_of(side), offset, depth, turn });
+        all.push(field);
     }
     Ok(all)
 }
 
 fn slopes(rows: &[Row<5>], length: f64) -> Result<Vec<Bank>, TextError> {
-    let (mut all, mut whole) = (Vec::new(), 0.0);
+    let (mut all, mut whole): (Vec<Bank>, f64) = (Vec::new(), 0.0);
     for row in rows {
         let [from, to, side, height, wide] = row.values;
         let range = range(row.line, from, to, side, length)?;
@@ -204,6 +218,13 @@ fn slopes(rows: &[Row<5>], length: f64) -> Result<Vec<Bank>, TextError> {
             return wrong(row.line, format!("all banks together may be {MOST_BANKS} laps long at most"));
         }
         all.push(Bank { range, side: side_of(side), height, wide });
+    }
+    // The most are at a place where one of them begins.
+    for (row, bank) in rows.iter().zip(&all) {
+        let here = all.iter().filter(|other| other.side == bank.side && other.range.holds(bank.range.from, length)).count();
+        if here > MOST_AT_ONCE {
+            return wrong(row.line, format!("at one place there may be {MOST_AT_ONCE} banks at most"));
+        }
     }
     Ok(all)
 }

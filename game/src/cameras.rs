@@ -251,8 +251,9 @@ mod tests {
             for vertex in &piece.shape.vertices {
                 let [x, y, z] = vertex.position;
                 let point = piece.origin + vec3(x as f64, y as f64, z as f64);
-                // Where a bank ends, its edge is below the ground.
-                if !math::is_within(point.z - track.ground(point, &mut near).point.z, -0.1, 1.9) {
+                let height = point.z - track.ground(point, &mut near).point.z;
+                // Where nothing rises, the picture of a bank goes on so far below the ground.
+                if height > 1.9 || (height + 0.25).abs() < 0.02 {
                     continue;
                 }
                 let Some(place) = track.place(point, &mut near) else { continue };
