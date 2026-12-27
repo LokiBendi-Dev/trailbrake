@@ -148,7 +148,7 @@ At 250 km/h the air presses with 4.3 kN, a third of the weight. For the GT3 car 
 - **All of it for the front only,** so the other cars keep their bits.
 - **Traction control in a turn** is judged against a limiter that sees the true slip, as `simlab/src/traction.rs` already has one. Without traction control the car speeds up more, but by spinning its wheels and running wider, so that is no measure. The inner front wheel really turns faster in a tight turn because of the locking. So there the unit listens to the outer one, and the inner one's slip counts by 40%. Going by the inner one, even a limiter that sees the true slip would take a full stick from 60 to 30 km/h.
 - **The aids stay available** as for the other two cars (decision 3), although the class allows no traction control, and ABS only in long races.
-- **ABS with one side on grass:** the front does 84% of the braking, so unequal front brakes turn this car more. How far apart they may be when they begin to differ is `first_apart` in `[abs]`, or 0.15 without it. This car has 0.03.
+- **ABS with one side on grass:** the front does 82% of the braking, so unequal front brakes turn this car more. How far apart they may be when they begin to differ is `first_apart` in `[abs]`, or 0.15 without it. This car has 0.03.
 - **A rear wheel in the air tells nothing about the speed,** also when ABS has let go of it. This car's light tail bounces over a hump, and the control unit then took the car to be 2.7 m/s slower than it was, for the rest of the stop. So with front-wheel drive, a freed wheel only counts while the road slows it down with the car.
 
 ### Pull at the steering wheel
@@ -278,3 +278,42 @@ What section 3 doesn't have, so that the measurements can be repeated. What is m
                  stiffness_forward = 34   stiffness_left = 24
 [tyre_heat]      surface_capacity = 2200   core_capacity = 15000
 ```
+
+## 11. Open points for the owner, after the first part of step 2
+
+As of the night of 2026-12-27, on the branch `touring-car-2`. No limit was changed there. Not run yet: the proofs, `ci.sh`, `game/check.sh`, `check_setups`, `check_races` and the whole input lab.
+
+**A. Prepared as one commit on `touring-car-2-limits`: yes or no?**
+
+| | The car | Allowed | Proposal | Why |
+|---|---|---|---|---|
+| 1. Stop from 250 km/h | 144.9 m | 140 m | Each car's own best possible stop, worked out in `simlab`, plus 10%: 155.2 m here, 128.5 for the GT3 car, 211.6 for the roadster | This car needs 141.1 m at the very best. 140 was made for the GT3 car, whose limit gets stricter. |
+| 2. Spin with the brakes held: slides straight on afterwards for | 0 s | at least 0.1 s | Begin this car's spin at 2.0 rad/s in place of 3.0 | It then turns once and has speed left, like the others: 0.70 s. The planted mistake is still found. |
+
+**B. Limits that still fail, with nothing changed**
+
+| | The car | Allowed | Proposal | Why |
+|---|---|---|---|---|
+| 3. 0 to 100 km/h, foot flat, no aids | 5.77 s | 4.37 s ± 5% | Ask it only of the start with limited slip, which is 1% off | First gear pushes harder than the front tyres hold |
+| 4. Slip of the driven wheels in the same start | 6.2 | 0.15 | The same | The same |
+| 5. Fastest circle at 250 km/h | 13.6 m/s² | 16.0 ± 5% | Only speeds that the car can hold in the bend | Flat out it stays at 230 km/h there. Up to 200 it agrees within 1%. |
+| 6. Grip lost after 10 s of wheelspin | 0% | 5 to 35% | Second gear, and at least 1% | In first the treads reach 103 °C and hold in full to 110. In second it is 117 °C and 2%. |
+| 7. Treads on a lap | 56 to 111 °C | 65 to 115 °C | From 50 °C for a front-driven car | The rear tyres have little to do, and grip is full from 55 |
+| 8. The first lap on cold tyres costs | 1.3 s | 2 to 6 s | From 1 s | This compound is at its best from 55 °C, the GT3 car's from 70 |
+
+The last three rest on the compound's curve, which is an estimate. The front treads reach 111 °C where full grip ends at 110, so step 2's "within their full grip" is missed by 0.3% of grip.
+
+**C. Faults that were mended:** ABS hardly braked the light rear wheels on ribbed kerbs, a rim swung by itself, and the control unit took a rear wheel in the air for one on the road when the car rolled backwards.
+
+**D. The setup changes this car little.** Section 3 has the reason. If it only runs wide in the test drive, the bars won't cure it.
+
+**E. Thin margins**
+
+- One side on grass, furthest aside: 1.448 m, where 1.5 are allowed. The loosest setups reach 1.54, within the 5% that `check_setups` gives them.
+- Change of lane on the brakes: 1.926 m, at least 1.9.
+- Stop in reverse: 2.145 s, at most 2.2.
+- Grip lost in a locked stop: 5.2%, at least 5.
+- One step more brake in front, 83%: wheels that were locked take 0.22 s to roll again, where 0.2 are allowed.
+- The rim: with the GT3 car's `feel` of 0.40 in place of 0.35, one of 60 swings again.
+
+**F. Solved: the seven differences in `handling.py`.** The simulation is right, and the second model lacked something. Spinning wheels resist being turned with the car, which leans it out of the bend: 4 wheels of 1.5 kg m² at 60 rad/s and 0.49 rad/s are 177 N m. It mattered most here, since the stiff rear takes most of it. With that moment in the model all three cars agree. It leaves up to 93 N for this car and 97 for the GT3 car, where about 100 and 113 are allowed. That comes from this model turning 2 to 3% less with this car, and from the weight that shifts as the body rolls, which `handling.py` leaves out and says so.
