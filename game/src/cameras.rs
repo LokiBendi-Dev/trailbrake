@@ -152,6 +152,97 @@ mod tests {
         assert!(cameras.iter().any(|camera| camera.is_for(0.0)));
     }
 
+    /// Whether a line from one point to another goes through a triangle.
+    fn is_cut(from: Vec3, to: Vec3, corners: [Vec3; 3]) -> bool {
+        let [a, b, c] = corners;
+        let (way, one, two) = (to - from, b - a, c - a);
+        let across = way.cross(two);
+        let size = one.dot(across);
+        if size.abs() < 1e-9 {
+            return false;
+        }
+        let u = (from - a).dot(across) / size;
+        let turned = (from - a).cross(one);
+        let (v, share) = (way.dot(turned) / size, two.dot(turned) / size);
+        u >= 0.0 && v >= 0.0 && u + v <= 1.0 && share > 0.0 && share < 1.0
+    }
+
+    /// `scenery::sees` knows of hills, walls, trees and boards. This looks at all that is really drawn beside the track,
+    /// and finds what somebody puts into `falkenbruch.scene` in front of a camera. One may lose the car behind a post, but
+    /// not at two places in a row, which are 5 m apart.
+    #[test]
+    fn nothing_beside_the_falkenbruchring_hides_the_car_from_a_camera() {
+        let track = track();
+        let length = track.info().length;
+        let scene = scenery::read_scene(include_str!("shipped/falkenbruch.scene"), length).unwrap();
+        let mut things = scenery::pieces(&track, &scene);
+        // The ground throws no shadow, and nets and people aren't in the way of anything.
+        things.retain(|piece| piece.casts);
+        let is_hidden = |eye: Vec3, car: Vec3| {
+            let way = car - eye;
+            things.iter().any(|piece| {
+                let share = ((piece.origin - eye).dot(way) / way.dot(way)).clamp(0.0, 1.0);
+                (eye + way * share - piece.origin).length() < piece.radius
+                    && piece.shape.indices.chunks_exact(3).any(|corners| {
+                        is_cut(eye, car, [0, 1, 2].map(|i| {
+                            let [x, y, z] = piece.shape.vertices[corners[i] as usize].position;
+                            piece.origin + vec3(x as f64, y as f64, z as f64)
+                        }))
+                    })
+            })
+        };
+        let posts = scenery::posts(&track);
+        let mut stretches: Vec<(Vec3, f64, f64)> = Vec::new();
+        for (i, post) in posts.iter().enumerate() {
+            stretches.push((post.eye, post.from, posts.get(i + 1).map_or(length, |next| next.from)));
+        }
+        for camera in parse(&track, include_str!("shipped/falkenbruch.cameras")).0 {
+            stretches.push((camera.eye, camera.from, if camera.to < camera.from { camera.to + length } else { camera.to }));
+        }
+        assert!(stretches.len() > 25);
+        for (eye, from, to) in stretches {
+            let mut was_hidden = false;
+            let mut distance = from;
+            while distance < to {
+                let car = track.centre(distance % length).position + UP * (2.0 * CAR);
+                let hidden = is_hidden(eye, car);
+                assert!(!(hidden && was_hidden), "the car at {distance:.0} m from the camera at {eye:?}");
+                was_hidden = hidden;
+                distance += STEP;
+            }
+        }
+    }
+
+    /// A car can touch only what the track's file knows of. So nothing of `falkenbruch.scene` stands before a wall and lower
+    /// than cars are.
+    #[test]
+    fn nothing_beside_the_falkenbruchring_stands_before_a_wall() {
+        let track = track();
+        let scene = scenery::read_scene(include_str!("shipped/falkenbruch.scene"), track.info().length).unwrap();
+        let plain = scenery::pieces(&track, &scenery::Scene::default());
+        let mut found = scenery::pieces(&track, &scene);
+        // The ground, the start and the boards before corners are the same in both.
+        found.retain(|piece| !plain.iter().any(|other| other.origin == piece.origin && other.radius == piece.radius));
+        let mut seen = 0;
+        for piece in &found {
+            let mut near = Segment::UNKNOWN;
+            for vertex in &piece.shape.vertices {
+                let [x, y, z] = vertex.position;
+                let point = piece.origin + vec3(x as f64, y as f64, z as f64);
+                if point.z - track.ground(point, &mut near).point.z > 1.9 {
+                    continue;
+                }
+                let Some(place) = track.place(point, &mut near) else { continue };
+                let [left, right] = track.walls(place.distance);
+                let Some(wall) = (if place.offset > 0.0 { left } else { right }) else { continue };
+                // Boards on a wall are flat, and in a bend it isn't.
+                assert!(place.offset.abs() > wall - 0.2, "at {:.0} m, {:.2} m before the wall", place.distance, wall - place.offset.abs());
+                seen += 1;
+            }
+        }
+        assert!(seen > 100_000);
+    }
+
     #[test]
     fn a_stretch_may_go_over_the_line() {
         let camera = Fixed { from: 4300.0, to: 100.0, eye: UP, target: math::ZERO, field: 40.0 };

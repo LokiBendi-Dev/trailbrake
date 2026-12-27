@@ -1,0 +1,225 @@
+//! Boards of brands beside the track and over it, the marshals' posts, and masts with lights. All brands are made up.
+
+use super::Piece;
+use super::build::{Builder, chance};
+use super::furniture::{BAND, DARK, FOOT, ORANGE, STEEL, WHITE, axes};
+use super::ground::on_ground;
+use super::scene::{Scene, Spot};
+use super::sheet;
+use math::{UP, Vec3};
+use tb_types::{Finish, Material};
+use track::parts::{Parts, SIGNS};
+
+/// A place at the foot of a wall's face, and the axes there: along the face, and away from the track.
+struct Post {
+    foot: Vec3,
+    ahead: Vec3,
+    outward: Vec3,
+    side: usize,
+    /// Of the wall.
+    top: f64,
+    /// How far the wall comes out to the track before the straight line along these axes, and how far it goes back behind
+    /// it, both on the stretch that was asked for.
+    bulge: f64,
+    hollow: f64,
+}
+
+/// The ground at a wall's face, and the wall's height.
+fn face(track: &Parts, at: f64, side: usize) -> Option<(Vec3, f64)> {
+    let line = &track.lay.line;
+    let distance = line.wrapped(at);
+    let wall = track.walls.at(line.split(distance).0, distance, side, line.length)?;
+    let past = wall.range.past(distance, line.length);
+    Some((on_ground(track, &line.frame_at(distance), SIGNS[side] * wall.offset_at(past).0).0, wall.height_at(past)))
+}
+
+/// For something that reaches from `back` to `ahead` along the track. None where there is no wall all along, since a car
+/// could drive there.
+fn post(track: &Parts, at: f64, side: usize, back: f64, ahead: f64) -> Option<Post> {
+    const STEPS: usize = 8;
+    let mut feet = [math::ZERO; STEPS + 1];
+    for (step, foot) in feet.iter_mut().enumerate() {
+        *foot = face(track, at - back + (back + ahead) * step as f64 / STEPS as f64, side)?.0;
+    }
+    let (foot, top) = face(track, at, side)?;
+    let level = |way: Vec3| math::vec3(way.x, way.y, 0.0);
+    // A wall may slant away from the road, so its own ends say where it goes.
+    let frame = track.lay.line.frame_at(track.lay.line.wrapped(at));
+    let along = level(feet[STEPS] - feet[0]).normalized_or(axes(&frame).0);
+    let outward = math::vec3(-along.y, along.x, 0.0) * SIGNS[side];
+    let (mut bulge, mut hollow): (f64, f64) = (0.0, 0.0);
+    for there in feet {
+        let further = (there - foot).dot(outward);
+        bulge = bulge.max(-further);
+        hollow = hollow.max(further);
+    }
+    Some(Post { foot, ahead: along, outward, side, top, bulge, hollow })
+}
+
+impl Post {
+    /// `along` is ahead on the track, `outward` from the wall's face and `up` from the ground.
+    fn point(&self, along: f64, outward: f64, up: f64) -> Vec3 {
+        self.foot + self.ahead * along + self.outward * outward + UP * up
+    }
+
+    /// A picture that looks to the track, from its lower corner that one reaches first.
+    fn show(&self, part: sheet::Part, along: f64, outward: f64, up: f64, size: (f64, f64), builder: &mut Builder) {
+        let (from, to) = if self.side == 0 { (along, along + size.0) } else { (along + size.0, along) };
+        let corners = [(from, up), (to, up), (to, up + size.1), (from, up + size.1)].map(|(along, up)| self.point(along, outward, up));
+        sheet::show(part, corners, 1.0, 1.0, builder);
+    }
+}
+
+/// Of a board in m, and from one to the next.
+const BOARD: (f64, f64) = (4.0, 1.0);
+const APART: f64 = 4.25;
+/// One on a wall is so far in front of it.
+const BEFORE: f64 = 0.03;
+/// Where the wall bends more than this, there is none.
+const BENT: f64 = 0.12;
+/// How far behind the wall's face others stand.
+const BEHIND: f64 = 1.5;
+
+pub(super) fn boards(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
+    /// Boards of one mesh.
+    const GROUP: usize = 12;
+    for (number, along) in scene.boards.iter().enumerate() {
+        let count = ((along.range.reach + APART - BOARD.0) / APART) as usize;
+        for first in (0..count).step_by(GROUP) {
+            let (mut builder, mut pictures) = (Builder::new(), Builder::new());
+            for i in first..(first + GROUP).min(count) {
+                let half = 0.5 * BOARD.0;
+                let Some(post) = post(track, along.range.from + i as f64 * APART + half, along.side, half, half) else { continue };
+                // Three of a brand in a row, as whoever pays for them wants it.
+                let brand = (chance((i / 3) as i64, number as i64, 70) * sheet::BOARDS as f64) as usize;
+                if along.value == 0.0 {
+                    if post.bulge < BENT {
+                        post.show(sheet::board(brand), -half, -BEFORE - post.bulge, 0.0, (BOARD.0, post.top), &mut pictures);
+                    }
+                    continue;
+                }
+                let behind = BEHIND + post.hollow;
+                post.show(sheet::board(brand), -half, behind - 0.05, along.value, BOARD, &mut pictures);
+                builder.block(post.point(0.0, behind, along.value - 0.02), post.ahead * (half + 0.02), post.outward * 0.03, BOARD.1 + 0.04, STEEL);
+                for aside in [-1.4, 1.4] {
+                    builder.bar(post.point(aside, behind + 0.08, -FOOT), post.point(aside, behind + 0.08, along.value + BOARD.1), 0.04, STEEL);
+                }
+            }
+            builder.finish(pieces);
+            pictures.finish_sheet(pieces);
+        }
+    }
+}
+
+const LAMP: Finish = Finish::new(Material::Plastic, [0.75, 0.75, 0.72]);
+
+pub(super) fn marshals(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
+    for (number, &Spot { at, side }) in scene.marshals.iter().enumerate() {
+        let half = 1.6;
+        let pole = half + 0.7;
+        let Some(post) = post(track, at, side, pole + 0.2, half + 0.2) else { continue };
+        let (mut builder, mut people) = (Builder::new(), Builder::new());
+        let floor = post.top - 0.25;
+        let (near, far) = (1.3 + post.hollow, 3.3 + post.hollow);
+        // A platform on legs, with a roof.
+        builder.block(post.point(0.0, 0.5 * (near + far), floor - 0.12), post.ahead * half, post.outward * (0.5 * (far - near)), 0.12, STEEL);
+        for aside in [-half + 0.05, half - 0.05] {
+            for deep in [near + 0.05, far - 0.05] {
+                builder.bar(post.point(aside, deep, -FOOT), post.point(aside, deep, floor + 2.5), 0.04, WHITE);
+            }
+            builder.bar(post.point(aside, near + 0.05, floor + 1.0), post.point(aside, far, floor + 1.0), 0.025, ORANGE);
+        }
+        builder.bar(post.point(-half, near + 0.05, floor + 1.0), post.point(half, near + 0.05, floor + 1.0), 0.03, ORANGE);
+        builder.block(post.point(0.0, 0.5 * (near + far), floor + 2.5), post.ahead * (half + 0.2), post.outward * (0.5 * (far - near) + 0.25), 0.14, ORANGE);
+        // The back wall and a box of extinguishers.
+        builder.block(post.point(0.0, far - 0.05, floor), post.ahead * half, post.outward * 0.03, 2.5, WHITE.seeing(0.7));
+        // The panel of lights, for whoever comes: dark, as long as nothing is wrong.
+        builder.bar(post.point(-pole, near, -FOOT), post.point(-pole, near, floor + 2.6), 0.05, STEEL);
+        builder.block(post.point(-pole, near - 0.10, floor + 1.7), post.ahead * 0.08, post.outward * 0.45, 0.9, DARK);
+        for row in 0..3 {
+            for column in 0..3 {
+                let place = post.point(-pole - 0.09, near - 0.38 + 0.28 * column as f64, floor + 1.82 + 0.28 * row as f64);
+                builder.block(place, post.ahead * 0.02, post.outward * 0.09, 0.18, LAMP.times(0.12));
+            }
+        }
+        let size = (sheet::STANDS / 4.0, sheet::height_of(sheet::STANDS));
+        post.show(sheet::standing(if number % 2 == 0 { 0 } else { 1 }, 2), -0.9, near + 0.6, floor, size, &mut people);
+        builder.finish(pieces);
+        people.finish_sheet(pieces);
+    }
+}
+
+pub(super) fn masts(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
+    const HIGH: f64 = 24.0;
+    for &Spot { at, side } in &scene.masts {
+        let Some(post) = post(track, at, side, 0.3, 0.3) else { continue };
+        let mut builder = Builder::new();
+        const DEEP: f64 = 3.0;
+        builder.bar(post.point(0.0, DEEP, -FOOT), post.point(0.0, DEEP, 0.5 * HIGH), 0.22, WHITE.times(0.6));
+        builder.bar(post.point(0.0, DEEP, 0.5 * HIGH), post.point(0.0, DEEP, HIGH), 0.15, WHITE.times(0.6));
+        for row in 0..2 {
+            let up = HIGH - 1.6 + 1.1 * row as f64;
+            builder.bar(post.point(-2.4, DEEP - 0.25, up), post.point(2.4, DEEP - 0.25, up), 0.06, STEEL);
+            for lamp in 0..5 {
+                let along = -2.0 + lamp as f64;
+                // They look down to the track.
+                builder.block(post.point(along, DEEP - 0.45, up - 0.3), post.ahead * 0.36, post.outward * 0.14, 0.62, STEEL);
+                let corners = [(-0.31, -0.25), (0.31, -0.25), (0.31, 0.27), (-0.31, 0.27)].map(|(aside, high)| {
+                    post.point(along + aside * if post.side == 0 { 1.0 } else { -1.0 }, DEEP - 0.60, up + high)
+                });
+                builder.face(&corners, LAMP);
+            }
+        }
+        builder.finish(pieces);
+    }
+}
+
+/// Above the road, in m. Trackside cameras stand up to 6 m high, and look down.
+const CLEAR: f64 = 6.4;
+
+/// Bridges for people, from behind one wall to behind the other.
+pub(super) fn bridges(track: &Parts, scene: &Scene, pieces: &mut Vec<Piece>) {
+    const DEEP: f64 = 1.4;
+    const HIGH: f64 = 1.7;
+    for (number, &at) in scene.bridges.iter().enumerate() {
+        let (mut builder, mut pictures) = (Builder::new(), Builder::new());
+        let [Some(left), Some(right)] = [0, 1].map(|side| post(track, at, side, DEEP + 0.5, DEEP + 0.5)) else { continue };
+        let ends = [left, right];
+        let ahead = axes(&track.lay.line.frame_at(track.lay.line.wrapped(at))).0;
+        let up = ends[0].foot.z.max(ends[1].foot.z) + CLEAR;
+        let feet = [0, 1].map(|end| ends[end].point(0.0, BEHIND + 0.6 + ends[end].hollow, 0.0));
+        let level = |point: Vec3, z: f64| math::vec3(point.x, point.y, z);
+        let (one, two) = (level(feet[0], up), level(feet[1], up));
+        let across = (two - one).normalized_or(ends[1].outward);
+        for foot in feet {
+            // A tower of stairs.
+            builder.block(foot - UP * FOOT, ahead * (DEEP + 0.5), across * 1.0, up + HIGH - foot.z + FOOT + 1.1, WHITE.times(0.75));
+        }
+        let middle = (one + two) * 0.5;
+        let half = (two - one) * 0.5;
+        builder.block(middle, ahead * DEEP, half, HIGH, BAND);
+        // From below.
+        builder.face(&[one + ahead * DEEP, two + ahead * DEEP, two - ahead * DEEP, one - ahead * DEEP], STEEL.seeing(0.4));
+        // Railings on top.
+        for aside in [-DEEP, DEEP] {
+            let place = |point: Vec3| point + ahead * aside + UP * (HIGH + 1.0);
+            builder.bar(place(one), place(two), 0.04, WHITE);
+            for i in 1..12 {
+                let top = place(one + (two - one) * (i as f64 / 12.0));
+                builder.bar(top - UP, top, 0.025, WHITE);
+            }
+        }
+        let long = 4.0 * HIGH;
+        for (way, brand) in [(-1.0, number), (1.0, number + 3)] {
+            // Whoever comes sees the side towards them, with the track's right on their right.
+            let right = across * (0.5 * long * -way);
+            for shift in [-0.5, 0.5] {
+                let place = middle + across * (shift * (long + 0.4)) + ahead * (way * (DEEP + 0.04));
+                let corners = [place - right, place + right, place + right + UP * HIGH, place - right + UP * HIGH];
+                sheet::show(sheet::board(brand + if shift > 0.0 { 1 } else { 0 }), corners, 1.0, 1.0, &mut pictures);
+            }
+        }
+        builder.finish(pieces);
+        pictures.finish_sheet(pieces);
+    }
+}

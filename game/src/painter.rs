@@ -411,9 +411,13 @@ pub fn upload_looks(
     pieces: &mut Vec<Piece>,
 ) -> Result<(Woods, usize), String> {
     let has_sheets = upload_images(backend, images)?;
+    if !has_sheets {
+        // Without the holes of their sheets, people would be solid squares.
+        scenery::leave_out_sheets(pieces);
+    }
     match woods {
         Some(woods) if has_sheets => upload_woods(backend, woods),
-        // Without the holes of their sheets, leaves would be solid squares.
+        // And so would leaves.
         Some(_) => {
             pieces.append(&mut scenery::plain_trees(track));
             Ok((Woods::default(), 0))

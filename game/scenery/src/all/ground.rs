@@ -175,6 +175,11 @@ impl Stations {
         chunks
     }
 
+    /// How many stretches from one station to the next there are.
+    pub fn gaps(&self) -> usize {
+        self.distances.len() - 1
+    }
+
     pub fn distance(&self, station: usize) -> f64 {
         self.distances[station]
     }

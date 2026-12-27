@@ -1,5 +1,6 @@
 #!/bin/bash
-# Makes the trees: content/images/sheet.images and content/images/trees.shapes, from assets/trees.
+# Makes the trees and the sheets: content/images/sheet.images and content/images/trees.shapes, from assets/trees. The last
+# sheet is that of assets/beside, with people and boards, since all of them are in one file.
 #
 #   tools/trees/build [OUT_FOLDER]
 #
@@ -7,7 +8,7 @@
 # It needs curl, unzip, Python 3 with NumPy, FFmpeg and stock Rust, and takes about half a minute after the first time.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-[ $# -le 1 ] && [[ ${1:-} != -* ]] || { sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[ $# -le 1 ] && [[ ${1:-} != -* ]] || { sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 result=${1:-content/images} out=target/trees
 scans=$out/scans
 mkdir -p "$scans" "$result"
@@ -27,8 +28,11 @@ for set in "$scans"/*.zip; do
     case $set in */Leaf*) unzip -qo "$set" '*_Opacity.jpg' -d "$scans" ;; esac
 done
 
+mkdir -p "$out/made"
+python3 assets/beside/beside.py "$out/made/beside.png" & beside=$!
 python3 assets/trees/trees.py "$scans" "$out/made" "$out/trees.shapes"
-for name in branches trees; do
+wait "$beside"
+for name in branches trees beside; do
     echo "sheet $name $out/made/$name.png $(shasum -a 256 "$out/made/$name.png" | cut -d' ' -f1)"
 done > "$out/list.txt"
 tools/images/pack "$out/list.txt" "$result"

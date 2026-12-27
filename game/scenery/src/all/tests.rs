@@ -2,6 +2,7 @@ mod drawn;
 mod images;
 mod posts;
 mod ribs;
+mod scene;
 mod tracks;
 mod trees;
 
