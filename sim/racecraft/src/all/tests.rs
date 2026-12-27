@@ -9,7 +9,7 @@ use tb_types::{Aids, ControlInput, DT};
 
 use super::circuit::TARGETS;
 use super::future::{Future, Rival, STEP, STEPS};
-use super::pilot::{is_lapped, lets_by, View};
+use super::pilot::{is_lapped, lets_by, look, View};
 use super::sights::Sight;
 use super::ways::{guard, sides, Book, Desk, Situation, Way};
 use super::*;
@@ -176,6 +176,12 @@ fn the_hash_has_the_drivers_memory() {
     assert!(contest.hash() != hash);
     let hash = contest.hash();
     contest.futures[1].offset[STEPS] += 0.001;
+    assert!(contest.hash() != hash);
+    let hash = contest.hash();
+    contest.futures[0].bend += 0.001;
+    assert!(contest.hash() != hash);
+    let hash = contest.hash();
+    contest.futures[0].steady.as_mut().unwrap()[STEPS] += 0.001;
     assert!(contest.hash() != hash);
     let hash = contest.hash();
     contest.pilots[1].as_mut().unwrap().guard();
@@ -462,6 +468,20 @@ fn each_keeps_to_its_side() {
     let told = Future::standing(0, 0.0);
     let guessed = Future { is_guess: true, ..told.clone() };
     let room = circuit.room(0);
+    fn own<'a>(rivals: &'a [Rival<'a>]) -> Situation<'a> {
+        Situation {
+            tick: 0,
+            distance: 0.0,
+            offset: 0.0,
+            speed: 30.0,
+            gear: 2,
+            air: 1.0,
+            share: 0.9,
+            rivals,
+            is_lapped: false,
+            lets_by: false,
+        }
+    }
     let of = |rivals: &[(f64, f64, f64, bool)]| {
         let rivals: Vec<Rival> = rivals
             .iter()
@@ -470,19 +490,7 @@ fn each_keeps_to_its_side() {
                 Rival::of(&sight, gap, if is_guess { &guessed } else { &told }, 0)
             })
             .collect();
-        let own = Situation {
-            tick: 0,
-            distance: 0.0,
-            offset: 0.0,
-            speed: 30.0,
-            gear: 2,
-            air: 1.0,
-            share: 0.9,
-            rivals: &rivals,
-            is_lapped: false,
-            lets_by: false,
-        };
-        sides(&circuit, &own)
+        sides(&circuit, &own(&rivals))
     };
     let half = 0.5 * circuit.form.width + 0.3;
     let is = |found: (f64, f64), low: f64, high: f64| {
@@ -508,6 +516,10 @@ fn each_keeps_to_its_side() {
     let free = (f64::MIN, f64::MAX);
     assert!(stranger(40.0, 20.0) == free && stranger(20.0, 30.0) == free && stranger(60.0, -20.0) == free);
     assert!(of(&[(20.0, 7.0, 20.0, false)]) == free);
+    // From further away if they brake hard and no bend is the reason, since they may stop.
+    let stops = Future { bend: 20.0, ..guessed.clone() };
+    let rivals = [Rival::of(&Sight { speed: 20.0, ..standing(0.0, 7.0) }, 40.0, &stops, 0)];
+    assert!(is(sides(&circuit, &own(&rivals)), f64::MIN, 0.0));
     // Somebody near the edge isn't pushed off the road.
     let (_, high) = of(&[(0.0, 2.0 * room.1, 30.0, false)]);
     assert!((high - (room.1 - 2.0 * half)).abs() < 1e-9, "{high} {room:?}");
@@ -796,6 +808,56 @@ fn it_lets_a_stranger_come_across() {
     };
     let (across, beside) = (told(1.8), told(0.0));
     assert!(across < speed - 2.0 && beside > speed - 1.0, "{across} {beside}");
+}
+
+/// When it brakes for a stranger ahead: for one who comes across, from further away the quicker they go, for one beside its
+/// way who brakes hard, and in a bend sooner than on a straight.
+#[test]
+fn whom_it_brakes_for() {
+    let circuit = oval();
+    let mut contest = Contest::new(&circuit, &start(&[0.9], 1)).unwrap();
+    let caps = circuit.caps(0.95).swap_remove(0);
+    let slowest = (0..circuit.count()).min_by(|&a, &b| caps[a].total_cmp(&caps[b])).unwrap();
+    let mut most = |until: f64, own: f64, gap: f64, speed: f64, aside: f64, across: f64, slows: f64| {
+        while contest.field().runners()[1].progress().metres() < until {
+            contest.step(&[]);
+        }
+        let runner = &contest.field().runners()[1];
+        let offset = runner.place().unwrap().offset;
+        let mut future = Future { is_guess: true, ..Future::standing(0, offset + aside) };
+        for step in 0..STEPS + 1 {
+            let time = step as f64 * STEP;
+            future.way[step] = speed * time - 0.5 * slows * time * time;
+            future.offset[step] = offset + aside - across * time;
+        }
+        let rivals = [Rival::of(&Sight { speed, ..standing(0.0, offset + aside) }, gap, &future, 0)];
+        let (sights, futures) = ([], []);
+        let view = View {
+            circuit: &circuit,
+            tick: 0,
+            time: contest.field().time(),
+            seat: 1,
+            runner,
+            has_rolled_over: false,
+            air: 1.0,
+            sights: &sights,
+            futures: &futures,
+            lapping: None,
+        };
+        look(&view, &rivals, own, &vec![offset; circuit.count()], &Future::standing(0, offset), 0.1).most
+    };
+    let width = circuit.form.width;
+    let mut on_straight = |gap, speed, aside, across, slows| most(400.0, 38.0, gap, speed, width + aside, across, slows);
+    // Who comes across: somebody quick, one who crawls, and one who comes the wrong way.
+    assert!(on_straight(40.0, 33.0, 2.5, 1.8, 0.0) < 38.0 && on_straight(40.0, 33.0, 2.5, 0.0, 0.0) == f64::MAX);
+    assert!(on_straight(92.0, 4.0, 2.5, 1.8, 0.0) == f64::MAX && on_straight(140.0, -15.0, 2.5, 1.8, 0.0) == f64::MAX);
+    // Who brakes beside its way.
+    assert!(on_straight(15.0, 38.0, 1.2, 0.0, 8.0) < 38.0 && on_straight(15.0, 38.0, 1.2, 0.0, 0.0) == f64::MAX);
+    // Behind one who drives as quickly, in a bend and on the straight.
+    let (there, quick) = (slowest as f64 * circuit.spacing(), caps[slowest]);
+    let straight = most(400.0, quick, 12.0, quick, 0.0, 0.0, 0.0);
+    let bend = most(there.max(400.0), quick, 12.0, quick, 0.0, 0.0, 0.0);
+    assert!(bend < straight - 1.0, "{bend} {straight}");
 }
 
 /// A bend takes brakes from whoever is quick in it, and a straight takes none.
