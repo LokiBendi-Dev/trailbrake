@@ -60,9 +60,10 @@ The same Blender gives the same bytes each time on the same computer. Another ve
 | `touring_body.py`, `touring_fittings.py`, `touring_cabin.py` | The same for the touring car |
 | `shade.py` | The soft shade |
 | `fit.py` | The checks |
+| `wiper.py` | The wiper of the two cars with a roof |
 | `pictures.py` | The pictures |
 
-The skin is one Catmull-Clark surface with creases. It is cut into panels, and each border is rolled inwards. Panels get their normals from the dense surface, so neither cutting nor thinning shows in the shading.
+The skin is one Catmull-Clark surface with creases. It is cut into panels, and each border is rolled inwards. Panels get their normals from the dense surface, so cutting doesn't show in the shading, and thinning only where too few points are left. `heed` in `touring_body.py` says where that car's skin keeps them: with the weights of the other cars, the light showed patches behind its rear arches.
 
 ## What the converter can rely on
 
@@ -115,6 +116,7 @@ It reads the car file each time, and writes nothing if one of these fails.
 - **Wheels:** centres, radii and widths to 5 mm.
 - **Outline** against `[body]`, to 30 mm: nose, tail, width, floor, deck and hoops, or the painted roof of a closed car. Nothing reaches more than 10 cm above that. The mirrors stick out further and don't count. The car file has one height for the deck, but the skin curves, so it is measured where the car meets a wall: over the front wheels, and at the tail. The humps behind the seats are higher.
 - **Tyres** stay more than 3 mm clear of body and cabin, over the whole suspension travel and from lock to lock, with the simulation's own toe, camber and caster.
+- **Nothing floats,** on a car with a roof: each piece outside is at most 5 mm from another, and all of them lead to the body. The wipers once hung 11 mm above the glass, which this finds. It doesn't find a piece that lies on the car and should be fixed to it, such as a wiper without its pivot.
 - **View:** from the driver's eyes, nothing solid hides more of the road than on the car that `game/view` generated at dbe19d0, give or take half a degree. It counts what the cockpit camera shows: 48° to either side and 33° down. Nothing solid is within 15 cm of the eyes. In a closed car, the horizon may be hidden only by pillars, at most 6° wide on each side, and the road by them and the mirror over 14° on each side. What is lower than 4.5° below the horizon isn't judged, which is the road nearer than about 13 m. Within 10° of straight ahead, the roof begins at least 8° above the horizon.
 - **Holes:** seen from outside, less than one ray in 10,000 meets the back of a triangle.
 - **Windscreen:** cabin, driver and steering wheel stay more than 2 mm away from the glass.
