@@ -67,6 +67,8 @@ fn a_car_has_to_be_quicker_than_both() {
         let (found, is) = third_lap(0.38, 200.0, gain);
         assert!((found - (gain - 0.3)).abs() < 0.02 && is == is_ruled, "{found}");
     }
+    // The clean laps need 32 s and the reference 24 s, so 0.48 s are free, and not 0.64.
+    assert!(!third_lap(0.3, 1_500.0, 8.42).1 && third_lap(0.3, 1_500.0, 8.55).1);
 }
 
 /// Each piece takes longer than the one before, so that another place gives another time.
