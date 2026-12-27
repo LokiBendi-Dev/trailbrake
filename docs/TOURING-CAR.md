@@ -1,6 +1,6 @@
 # A touring car
 
-Status: a plan, reviewed by four other models on 2026-12-27. Step 1 is built, and no car uses it yet. Section 9 has what was decided overnight, for the owner to confirm.
+Status: a plan, reviewed by four other models on 2026-12-27. Step 1 is built. Step 2 has begun: `content/cars/touring.car` has the values, which replace those of sections 3 and 10, and the game doesn't offer it yet. Section 9 has what was decided overnight, for the owner to confirm.
 
 ## Overview
 
@@ -142,7 +142,8 @@ At 250 km/h the air presses with 4.3 kN, a third of the weight. For the GT3 car 
 - **All of it for the front only,** so the other cars keep their bits.
 - **Traction control in a turn** is judged against a limiter that sees the true slip, as `simlab/src/traction.rs` already has one. Without traction control the car speeds up more, but by spinning its wheels and running wider, so that is no measure. The inner front wheel really turns faster in a tight turn because of the locking. So there the unit listens to the outer one, and the inner one's slip counts by 40%. Going by the inner one, even a limiter that sees the true slip would take a full stick from 60 to 30 km/h.
 - **The aids stay available** as for the other two cars (decision 3), although the class allows no traction control, and ABS only in long races.
-- **ABS with one side on grass:** the front does 84% of the braking, so unequal front brakes turn this car more. How far apart they may be when they begin to differ is 0.15 for all cars today. It becomes an optional value in `[abs]`.
+- **ABS with one side on grass:** the front does 84% of the braking, so unequal front brakes turn this car more. How far apart they may be when they begin to differ is `first_apart` in `[abs]`, or 0.15 without it. This car has 0.03.
+- **A rear wheel in the air tells nothing about the speed,** also when ABS has let go of it. This car's light tail bounces over a hump, and the control unit then took the car to be 2.7 m/s slower than it was, for the rest of the stop. So with front-wheel drive, a freed wheel only counts while the road slows it down with the car.
 
 ### Pull at the steering wheel
 
