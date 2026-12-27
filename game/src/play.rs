@@ -80,6 +80,8 @@ pub fn play(
 struct Round {
     /// Of the car, as in `Cars`.
     of_run: usize,
+    /// The one that the player has chosen last, as in `Game`.
+    base: usize,
     own: Worn,
     /// The hash of the car's file.
     number: u64,
@@ -107,14 +109,12 @@ fn driven(
     // It asks which setup the last game had, and that answer comes while the track is loading.
     let setups = Setups::new(options.garage.stem(of_run), &text, &store)?;
     let servers = Servers::new(&store);
-    // Until somebody uses it. A pointer that stays is no reason not to drive.
-    let _ = backend.set_mouse(MouseMode::Hidden);
     let mut statistics = Statistics::new(Start::at(began.elapsed().as_secs_f64()));
     let painter = Painter::new(backend, &info, shapes)?;
     let mut devices = Devices::new();
     let wheel = Wheel::new(backend, &store, &options.name);
     let mut kept = Kept { store, keeper, settings, servers, wheel };
-    let mut round = Round { of_run, own: Worn { car, file, info }, number, setups, painter, track: None, complaint };
+    let mut round = Round { of_run, base: of_run, own: Worn { car, file, info }, number, setups, painter, track: None, complaint };
     let mut looks = None;
     let mut frames = Frames::new();
     if let Some(making) = track {
@@ -146,6 +146,12 @@ fn driven(
         let waits = !is_first || options.script.is_none() && !options.go;
         // A race takes its place before the first tick.
         let is_paused = waits || round.track.is_some() && (options.race.is_some() || options.join.is_some());
+        // Until somebody uses it, as every game expects. A pointer that stays is no reason not to drive.
+        let _ = backend.set_mouse(MouseMode::Hidden);
+        // A drive that the player has asked for doesn't begin on a track or in a car that they haven't chosen.
+        if !is_first && round.complaint.is_some() {
+            pages.forget_drive();
+        }
         let mut game = new_game(options, round, kept, is_paused)?;
         if let Some(is_fullscreen) = frames.fullscreen {
             game.notice_fullscreen(is_fullscreen);
@@ -177,7 +183,7 @@ fn driven(
                 frames = Frames::new();
                 let devices = &mut devices;
                 Next { backend, options, devices, kept: &mut kept, frames: &mut frames, looks }
-                    .round(left.painter, left.car, number, built)
+                    .round(left.painter, (left.car, left.base), number, built)
             }
             (outcome, _) => outcome.map(|_| None),
         };
@@ -235,7 +241,7 @@ impl Round {
 }
 
 fn new_game<'a>(options: &'a Options, round: Round, kept: Kept, is_paused: bool) -> Result<Game<'a>, String> {
-    let Round { of_run, own, number, mut setups, painter, track, complaint } = round;
+    let Round { of_run, base, own, number, mut setups, painter, track, complaint } = round;
     let track_name = String::from(options.track.as_ref().map_or("plane", |path| stem(path)));
     let mut label = Label { track: TrackFile::none(), track_name: track_name.clone(), program: options.name.clone() };
     let mut road = None;
@@ -261,7 +267,7 @@ fn new_game<'a>(options: &'a Options, round: Round, kept: Kept, is_paused: bool)
         setup: setups.dressed().setup,
     };
     let laps = Laps::new(road, Arc::new(own), sim::PHYSICS, &options.name);
-    Ok(Game::new(options, of_run, session, label, painter, info, laps, writer, setups, kept, complaint))
+    Ok(Game::new(options, (of_run, base), session, label, painter, info, laps, writer, setups, kept, complaint))
 }
 
 /// The way from one track to the next.
@@ -275,9 +281,9 @@ struct Next<'n> {
 }
 
 impl Next<'_> {
-    /// The same car on the track with this number, or on the one before if the graphics card doesn't take it. `None` if the
+    /// The same car, with the one that the player chose last, on the track with this number, or on the one before if the graphics card doesn't take it. `None` if the
     /// window was closed.
-    fn round(mut self, painter: Painter, of_run: usize, number: usize, built: Built) -> Result<Option<Round>, String> {
+    fn round(mut self, painter: Painter, cars: (usize, usize), number: usize, built: Built) -> Result<Option<Round>, String> {
         let before = self.options.track_number().unwrap_or(COMMON);
         let common = painter.give_back(self.backend)?;
         let mut complaint = None;
@@ -305,13 +311,16 @@ impl Next<'_> {
             self.options.tracks.remember(number, &mut self.kept.settings);
         }
         say(&format!("track: {}, {} meshes", self.options.track.as_deref().map_or("", stem), loaded.scenery.len()));
-        let (of_run, car, other) = car_or_common(self.options, of_run, &mut self.kept.settings, true)?;
+        let (of_run, car, other) = car_or_common(self.options, cars.0, &mut self.kept.settings, true)?;
         let NewCar { car, number, file, text, info, shapes } = car;
         let setups = Setups::new(self.options.garage.stem(of_run), &text, &self.kept.store)?;
         let painter = Painter::with(self.backend, common, &info, shapes)?;
         let own = Worn { car, file, info };
         let complaint = complaint.or(other);
-        let mut round = Round { of_run, own, number, setups, painter, track: None, complaint };
+        let base = if of_run == cars.0 { cars.1 } else { of_run };
+        // What the mouse did under the bar steers nothing.
+        self.devices.centre_mouse();
+        let mut round = Round { of_run, base, own, number, setups, painter, track: None, complaint };
         round.take_track(loaded);
         Ok(Some(round))
     }
@@ -412,8 +421,10 @@ impl Run<'_, '_> {
             }
             self.game.go_on_with_reload(backend)?;
             if self.pages.is_at_start() {
-                if let Some((number, built)) = self.game.take_track() {
-                    return Ok(Over::Track(number, built));
+                match self.game.take_track() {
+                    Some((number, Some(built))) => return Ok(Over::Track(number, built)),
+                    Some((_, None)) => self.pages.forget_drive(),
+                    None => {}
                 }
             }
 

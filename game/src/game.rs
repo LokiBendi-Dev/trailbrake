@@ -106,8 +106,9 @@ pub struct Left {
     pub kept: Kept,
     /// The graphics card still has its cars and its track.
     pub painter: Painter,
-    /// The one that the player has chosen last, as in `Cars`.
+    /// The present one, as in `Cars`, and the one that the player has chosen last.
     pub car: usize,
+    pub base: usize,
     pub timing: Timing,
     /// Of the recordings.
     pub paths: Vec<String>,
@@ -230,7 +231,7 @@ pub struct Game<'a> {
 impl<'a> Game<'a> {
     pub fn new(
         options: &'a Options,
-        car: usize,
+        (car, base): (usize, usize),
         session: Session,
         label: Label,
         painter: Painter,
@@ -251,7 +252,7 @@ impl<'a> Game<'a> {
         let mut game = Game {
             options,
             car,
-            base: car,
+            base,
             wanted: None,
             next_track: NextTrack::nothing(),
             recalls_until: Instant::now(),
@@ -344,7 +345,7 @@ impl<'a> Game<'a> {
         // A page that is still open closes now. The next game gives the car what is chosen there.
         self.setups.close(&self.store);
         self.wheel.save(&self.store, true);
-        let Game { session, mut notes, writer, mut old_writers, mut laps, timing, painter, base, .. } = self;
+        let Game { session, mut notes, writer, mut old_writers, mut laps, timing, painter, car, base, .. } = self;
         let Game { store, keeper, settings, servers, wheel, .. } = self;
         let timing = timing.and(session.stop(&mut notes));
         log_laps(&notes);
@@ -363,7 +364,7 @@ impl<'a> Game<'a> {
         // The session has dropped its tape, so the last recording is complete.
         old_writers.extend(writer);
         let paths = old_writers.into_iter().flat_map(|writer| writer.finish()).collect();
-        Left { kept: Kept { store, keeper, settings, servers, wheel }, painter, car: base, timing, paths }
+        Left { kept: Kept { store, keeper, settings, servers, wheel }, painter, car, base, timing, paths }
     }
 
     /// How things are now, with all cars.
@@ -782,6 +783,10 @@ impl<'a> Game<'a> {
     pub fn choose_track(&mut self, number: usize) {
         let options = self.options;
         let Some(present) = options.track_number() else { return };
+        if number == present {
+            // The settings may still name one that couldn't be read at the start.
+            options.tracks.remember(number, &mut self.settings);
+        }
         let looks = LooksFrom::Card { has_woods: self.painter.has_woods() };
         self.next_track.choose(number, present, || files::start_track(options.tracks.path(number), looks));
     }
@@ -792,18 +797,18 @@ impl<'a> Game<'a> {
     }
 
     /// The track that the player has chosen, by its number in `Tracks`, once it can take the place of the present one. A car
-    /// on its way comes first. If the track can't be read, the present one stays.
-    pub fn take_track(&mut self) -> Option<(usize, Built)> {
+    /// on its way comes first. Without its picture if the track can't be read, and then the present one stays.
+    pub fn take_track(&mut self) -> Option<(usize, Option<Built>)> {
         if self.is_changing_car() {
             return None;
         }
         let (number, made) = self.next_track.take()?;
         match made {
-            Ok(built) => Some((number, built)),
+            Ok(built) => Some((number, Some(built))),
             Err(message) => {
                 complain(&format!("the old track stays: {message}"));
                 self.notice.show(self.painter.hud(), short(&message, self.options.tracks.path(number)), LONG);
-                None
+                Some((number, None))
             }
         }
     }

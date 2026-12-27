@@ -144,7 +144,10 @@ impl Frames {
         backend.poll(&mut events).map_err(graphics)?;
         let mut commands = Vec::new();
         for event in &events {
-            devices.handle(event, &mut commands);
+            // The mouse has nothing to steer yet.
+            if !matches!(event, Event::MouseMove { .. } | Event::MouseButton { down: true, .. }) {
+                devices.handle(event, &mut commands);
+            }
             match *event {
                 Event::Quit => return Ok(false),
                 Event::Fullscreen(is_fullscreen) => self.fullscreen = Some(is_fullscreen),

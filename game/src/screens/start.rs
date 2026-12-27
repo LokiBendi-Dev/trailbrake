@@ -34,7 +34,22 @@ impl Start {
         if game.is_changing() {
             return Step::Stay;
         }
-        self.put_off.take().map_or(Step::Stay, |put_off| answer(&put_off, game))
+        match self.put_off.take() {
+            // On the track before, there may have been opponents.
+            Some(Answer::Chosen(RACE)) if !has_opponents(game) => Step::Stay,
+            Some(put_off) => answer(&put_off, game),
+            None => Step::Stay,
+        }
+    }
+
+    /// The player wants to drive from a page above this one, but the car or the track is still on its way.
+    pub(super) fn put_off_drive(&mut self) {
+        self.put_off = Some(Answer::Go);
+    }
+
+    /// What the player has chosen didn't come, so nothing begins by itself.
+    pub(super) fn forget(&mut self) {
+        self.put_off = None;
     }
 
     pub(super) fn answer(&mut self, wanted: &Answer, game: &mut Game) -> Step {
@@ -46,6 +61,10 @@ impl Start {
         }
         answer(wanted, game)
     }
+}
+
+fn has_opponents(game: &Game) -> bool {
+    game.options.garage.rivals_of(game.chosen_car()).is_some()
 }
 
 fn car(game: &Game) -> Item {

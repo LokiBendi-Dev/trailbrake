@@ -549,6 +549,13 @@ impl Pages {
                 self.menu.open(self.stack.last().and_then(|open| open.focus));
             }
             Step::Open(screen) => self.open(screen),
+            Step::Drive(None) if self.is_too_early(game) => {
+                self.stack.truncate(1);
+                if let Some(Open { screen: Screen::Start(start), .. }) = self.stack.first_mut() {
+                    start.put_off_drive();
+                }
+                self.menu.open(self.stack.first().and_then(|open| open.focus));
+            }
             Step::Drive(command) => {
                 self.stack.clear();
                 commands.extend(command);
@@ -561,6 +568,20 @@ impl Pages {
             Step::Quit => return false,
         }
         true
+    }
+
+    /// Whether a page of settings above the start screen asks for a drive, while the car or the track is on its way.
+    fn is_too_early(&self, game: &Game) -> bool {
+        let is_above = self.has_start_screen()
+            && self.stack.last().is_some_and(|open| matches!(open.screen, Screen::Settings(_) | Screen::Graphics | Screen::Wheel));
+        is_above && game.is_changing()
+    }
+
+    /// What the player had chosen before a drive didn't come.
+    pub fn forget_drive(&mut self) {
+        if let Some(Open { screen: Screen::Start(start), .. }) = self.stack.first_mut() {
+            start.forget();
+        }
     }
 
     /// Another drive in place of the session's, if the open page has one.
