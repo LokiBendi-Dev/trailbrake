@@ -11,7 +11,6 @@ mod laps;
 mod multiplayer;
 mod online;
 mod pause;
-mod player;
 mod quit;
 mod race_page;
 mod results;
@@ -22,15 +21,16 @@ mod start;
 mod stopped;
 mod wheel;
 
-
-use crate::bodywork::CarShapes;
 use crate::game::Game;
 use input::Devices;
-use menu::{Answer, Device, Id, Item, Menu, Page, Place};
-use race::Phase as RacePhase;
+use menu::{Answer, Device, Menu, Page};
+use pages::player::Player;
+use pages::side;
+use pages::stack::Stack;
+pub use pages::Shown;
 use session::{Connection, RaceNow, Reading};
 use ::settings::Sheet;
-use tb_types::{Aids, CarInfo, Command, Event, Phase, Quad, Texture};
+use tb_types::{Command, Event, Phase, Quad, Texture};
 
 pub enum Screen {
     Start(start::Start),
@@ -66,7 +66,7 @@ pub enum Screen {
     /// Whether to delete it.
     Delete(String),
     /// Shows a lap or a drive again.
-    Player(Box<player::Player>),
+    Player(Box<Player>),
     /// Shows another drive, for tests.
     Sample(sample::Sample),
 }
@@ -86,17 +86,20 @@ pub enum Step {
     Quit,
 }
 
-/// Another drive, which a page shows in place of the session's. Its picture and its sound go by this, but laps, notices,
-/// statistics and rumble only by the session.
-pub struct Shown {
-    /// Its phase says whether it moves.
-    pub reading: Reading,
-    /// How fast its time goes. It has a sound only at 1.
-    pub speed: f64,
-    pub aids: Aids,
-    pub is_automatic: bool,
-    /// Its car, with the first one and whenever it changes. Nothing is shown before that.
-    pub car: Option<(CarInfo, CarShapes)>,
+impl From<pages::Step> for Step {
+    fn from(step: pages::Step) -> Step {
+        match step {
+            pages::Step::Stay => Step::Stay,
+            pages::Step::Back => Step::Back,
+            pages::Step::Do(command) => Step::Do(command),
+        }
+    }
+}
+
+impl pages::stack::Sheet for Screen {
+    fn is_results(&self) -> bool {
+        matches!(self, Screen::Results)
+    }
 }
 
 impl Screen {
@@ -109,7 +112,7 @@ impl Screen {
                 if let Some(name) = player.put_off().map(String::from) {
                     player.ask_again(game.film(&name));
                 }
-                player.pass(frame_time)
+                player.pass(frame_time).into()
             }
             Screen::Lap(name) => laps::pass(name, game),
             Screen::Connecting => online::pass_connecting(game),
@@ -162,7 +165,7 @@ impl Screen {
             Screen::Laps => laps::answer(answer, game),
             Screen::Lap(name) => laps::answer_of(name, answer, game),
             Screen::Delete(name) => laps::answer_question(name, answer, game),
-            Screen::Player(player) => player.answer(answer),
+            Screen::Player(player) => player.answer(answer).into(),
             Screen::Sample(sample) => sample.answer(answer),
         }
     }
@@ -215,40 +218,13 @@ fn to_start_screen(game: &Game) -> Step {
     if game.is_race_on() { Step::Open(Screen::EndRace(end_race::Next::StartScreen)) } else { Step::StartScreen }
 }
 
-/// A page on the left with these items, which the others change to what they need.
-fn side(title: &str, items: Vec<Item>) -> Page {
-    Page {
-        title: String::from(title),
-        subtitle: String::new(),
-        text: String::new(),
-        tabs: Vec::new(),
-        tab: 0,
-        items,
-        place: Place::Side,
-        darkness: 0.5,
-        is_sudden: false,
-        back: Some(String::from("Back")),
-    }
-}
-
-struct Open {
-    screen: Screen,
-    /// Where the focus was when another page opened above it.
-    focus: Option<Id>,
-}
-
 /// The pages that are open, each above the one that it was opened from.
 pub struct Pages {
-    menu: Menu,
-    stack: Vec<Open>,
+    stack: Stack<Screen>,
     /// The epoch of the last fault that opened a page, so that it does so only once.
     seen_fault: Option<u64>,
-    /// The results of the present race have been open.
-    has_seen_results: bool,
     /// Of the steering wheel's setup, the step that the menu knows.
     wheel_step: u64,
-    /// The race waits although the results are open, since the player paused it or can't see it.
-    is_waiting: bool,
 }
 
 impl Pages {
@@ -260,32 +236,28 @@ impl Pages {
         for (pad, kind) in pads {
             menu.meet(pad, kind);
         }
-        Pages { menu, stack: Vec::new(), seen_fault: None, has_seen_results: false, wheel_step: 0, is_waiting: false }
+        Pages { stack: Stack::new(menu), seen_fault: None, wheel_step: 0 }
     }
 
     pub fn is_open(&self) -> bool {
-        !self.stack.is_empty()
+        self.stack.is_open()
     }
 
     /// The car waits then. A race goes on behind its results, so that the others can finish.
     pub fn holds_the_car(&self) -> bool {
-        self.stack.last().is_some_and(|open| self.is_waiting || !matches!(open.screen, Screen::Results))
-    }
-
-    fn has_results(&self) -> bool {
-        self.stack.last().is_some_and(|open| matches!(open.screen, Screen::Results))
+        self.stack.holds_the_car()
     }
 
     /// Whether the player uses the mouse on a page, and so has to see it.
     pub fn has_pointer(&self) -> bool {
-        let is_hidden = self.stack.last().is_some_and(|open| open.screen.is_out_of_sight());
-        self.is_open() && !is_hidden && self.menu.device() == Device::Mouse
+        let is_hidden = self.stack.top().is_some_and(|screen| screen.is_out_of_sight());
+        self.is_open() && !is_hidden && self.stack.menu.device() == Device::Mouse
     }
 
     pub fn open_start_screen(&mut self) {
         self.stack.clear();
         self.open(Screen::Start(start::Start::new()));
-        self.menu.open(Some(start::Start::FOCUS));
+        self.stack.menu.open(Some(start::Start::FOCUS));
     }
 
     /// Above the start screen. `is_asking` if the game is on the way to a server already.
@@ -299,43 +271,44 @@ impl Pages {
 
     /// Whether the player writes something now.
     pub fn wants_text(&self, game: &Game) -> bool {
-        self.stack.last().is_some_and(|open| self.menu.wants_text(&open.screen.page(game)))
+        self.stack.top().is_some_and(|screen| self.stack.menu.wants_text(&screen.page(game)))
     }
 
     /// The server has gone or doesn't want the player, whatever page is open.
     pub fn notice_connection(&mut self, game: &Game) {
         let is_over = game.online().is_some_and(|now| matches!(now.connection, Connection::Over(_)));
-        if is_over && !self.stack.iter().any(|open| matches!(open.screen, Screen::Connecting)) {
+        if is_over && !self.stack.has(|screen| matches!(screen, Screen::Connecting)) {
             self.open_multiplayer(true);
         }
     }
 
     /// Whether no drive has begun, though other pages may be open above the start screen.
     pub fn has_start_screen(&self) -> bool {
-        self.stack.first().is_some_and(|open| matches!(open.screen, Screen::Start(_)))
+        self.stack.first().is_some_and(|screen| matches!(screen, Screen::Start(_)))
     }
 
     /// Whether it is open with no other page above it.
     pub fn is_at_start(&self) -> bool {
-        self.stack.last().is_some_and(|open| matches!(open.screen, Screen::Start(_)))
+        self.stack.top().is_some_and(|screen| matches!(screen, Screen::Start(_)))
     }
 
     /// Another track takes the place of the present one, while the start screen stays. What is held down doesn't repeat then.
     pub fn leave_track(&mut self, game: &Game) {
-        if let Some(open) = self.stack.last() {
-            self.menu.handle(&Event::Focus(false), &open.screen.page(game), &mut Vec::new());
+        if let Some(screen) = self.stack.top() {
+            self.stack.menu.handle(&Event::Focus(false), &screen.page(game), &mut Vec::new());
         }
-        (self.seen_fault, self.has_seen_results, self.is_waiting) = (None, false, false);
+        self.seen_fault = None;
+        self.stack.forget_race();
     }
 
     /// Something that happened while there was no page to see.
     pub fn watch(&mut self, event: &Event) {
-        self.menu.watch(event);
+        self.stack.menu.watch(event);
     }
 
     /// Whether the steering wheel's page is open, and not only below another one.
     pub fn has_wheel_page(&self) -> bool {
-        self.stack.last().is_some_and(|open| matches!(open.screen, Screen::Wheel))
+        self.stack.top().is_some_and(|screen| matches!(screen, Screen::Wheel))
     }
 
     /// A pause that nobody asked for, as when a device is gone.
@@ -344,16 +317,11 @@ impl Pages {
     }
 
     fn is_asking_to_quit(&self) -> bool {
-        self.stack.last().is_some_and(|open| matches!(open.screen, Screen::Quit))
+        self.stack.top().is_some_and(|screen| matches!(screen, Screen::Quit))
     }
 
     fn open(&mut self, screen: Screen) {
-        if let Some(below) = self.stack.last_mut() {
-            below.focus = self.menu.focus();
-        }
-        self.stack.push(Open { screen, focus: None });
-        self.is_waiting = false;
-        self.menu.open(None);
+        self.stack.open(screen);
     }
 
     /// The simulation has given up, so nothing else is left to do, whatever page is open.
@@ -367,12 +335,7 @@ impl Pages {
 
     /// Opens the results of a race once.
     pub fn notice_results(&mut self, race: Option<&RaceNow>) {
-        let are_open = race.is_some_and(|race| race.are_results_open || race.phase == RacePhase::Ended);
-        if are_open && !self.has_seen_results {
-            self.stack.clear();
-            self.open(Screen::Results);
-        }
-        self.has_seen_results = are_open;
+        self.stack.notice_results(race, Screen::Results);
     }
 
     /// Takes in one event. What the car or the game is to do goes to `commands`. False if the game is to end.
@@ -383,26 +346,10 @@ impl Pages {
         game: &mut Game,
         commands: &mut Vec<Command>,
     ) -> bool {
-        let has_waited = self.is_waiting;
+        let has_waited = self.stack.is_waiting();
         let goes_on = self.take_in(event, devices, game, commands);
-        self.wake(event, has_waited);
+        self.stack.wake(event, has_waited);
         goes_on
-    }
-
-    /// Behind its results, a race that waited goes on once the player is back. That is also so if they press the key for
-    /// a pause again, so `has_waited` is from before the event.
-    fn wake(&mut self, event: &Event, has_waited: bool) {
-        let is_back = matches!(
-            event,
-            Event::Focus(true)
-                | Event::Minimised(false)
-                | Event::Key { down: true, .. }
-                | Event::MouseButton { down: true, .. }
-                | Event::PadButton { down: true, .. }
-        );
-        if has_waited && is_back {
-            self.is_waiting = false;
-        }
     }
 
     fn take_in(
@@ -415,20 +362,20 @@ impl Pages {
         if *event == Event::Quit {
             return false;
         }
-        if self.stack.last_mut().is_some_and(|open| open.screen.grabs(event, game)) {
-            self.menu.watch(event);
+        if self.stack.top_mut().is_some_and(|screen| screen.grabs(event, game)) {
+            self.stack.menu.watch(event);
             return true;
         }
         let was_open = self.is_open();
         let mut goes_on = true;
         let mut is_used = false;
-        if let Some(open) = self.stack.last() {
-            let page = open.screen.page(game);
+        if let Some(screen) = self.stack.top() {
+            let page = screen.page(game);
             let mut answers = Vec::new();
-            is_used = self.menu.handle(event, &page, &mut answers);
+            is_used = self.stack.menu.handle(event, &page, &mut answers);
             goes_on = self.act(&answers, game, commands);
         } else {
-            self.menu.watch(event);
+            self.stack.menu.watch(event);
         }
         // The keys for whoever watches a race come before those of the driver.
         is_used = game.handle_watching(event, was_open) || is_used;
@@ -474,15 +421,15 @@ impl Pages {
                 self.open(Screen::Pause(pause::Pause { is_sudden: command == Command::Pause }));
                 true
             }
-            Command::TogglePause | Command::Pause if self.has_results() => {
-                self.is_waiting = true;
+            Command::TogglePause | Command::Pause if self.stack.has_results() => {
+                self.stack.wait();
                 true
             }
             // The focus or the gamepad is gone. A page that shows something stops it.
             Command::Pause => self.act(&[Answer::Asked(command)], game, commands),
             Command::TogglePause => {
-                let takes_it = match self.stack.last() {
-                    Some(open) => self.menu.takes_choices(&open.screen.page(game)),
+                let takes_it = match self.stack.top() {
+                    Some(screen) => self.stack.menu.takes_choices(&screen.page(game)),
                     None => false,
                 };
                 if takes_it { self.act(&[Answer::Go], game, commands) } else { true }
@@ -497,17 +444,17 @@ impl Pages {
 
     /// Once per frame: what is held repeats, and what takes time goes on. False if the game is to end.
     pub fn pass(&mut self, game: &mut Game, frame_time: f64, commands: &mut Vec<Command>) -> bool {
-        game.device = self.menu.device();
-        let Some(open) = self.stack.last_mut() else { return true };
-        let step = open.screen.pass(game, frame_time);
+        game.device = self.stack.menu.device();
+        let Some(screen) = self.stack.top_mut() else { return true };
+        let step = screen.pass(game, frame_time);
         if !self.take(step, game, commands) {
             return false;
         }
         self.follow_wheel(game);
-        let Some(open) = self.stack.last() else { return true };
-        let page = open.screen.page(game);
+        let Some(screen) = self.stack.top() else { return true };
+        let page = screen.page(game);
         let mut answers = Vec::new();
-        self.menu.pass(frame_time, &page, &mut answers);
+        self.stack.menu.pass(frame_time, &page, &mut answers);
         self.act(&answers, game, commands)
     }
 
@@ -517,7 +464,7 @@ impl Pages {
         let step = game.wheel.desk.steps();
         let is_new = step != self.wheel_step && self.has_wheel_page();
         if is_new {
-            self.menu.open(None);
+            self.stack.menu.open(None);
         }
         self.wheel_step = step;
         is_new
@@ -526,8 +473,8 @@ impl Pages {
     /// False if the game is to end.
     fn act(&mut self, answers: &[Answer], game: &mut Game, commands: &mut Vec<Command>) -> bool {
         for answer in answers {
-            let Some(open) = self.stack.last_mut() else { return true };
-            let step = open.screen.answer(answer, game);
+            let Some(screen) = self.stack.top_mut() else { return true };
+            let step = screen.answer(answer, game);
             // The rest was meant for this page.
             let stays = matches!(step, Step::Stay | Step::Do(_));
             if !self.take(step, game, commands) {
@@ -543,17 +490,13 @@ impl Pages {
     fn take(&mut self, step: Step, game: &mut Game, commands: &mut Vec<Command>) -> bool {
         match step {
             Step::Stay => {}
-            Step::Back => {
-                self.stack.pop();
-                self.menu.open(self.stack.last().and_then(|open| open.focus));
-            }
+            Step::Back => self.stack.close(),
             Step::Open(screen) => self.open(screen),
             Step::Drive(None) if self.is_too_early(game) => {
-                self.stack.truncate(1);
-                if let Some(Open { screen: Screen::Start(start), .. }) = self.stack.first_mut() {
+                self.stack.close_to_first();
+                if let Some(Screen::Start(start)) = self.stack.first_mut() {
                     start.put_off_drive();
                 }
-                self.menu.open(self.stack.first().and_then(|open| open.focus));
             }
             Step::Drive(command) => {
                 self.stack.clear();
@@ -572,25 +515,25 @@ impl Pages {
     /// Whether a page of settings above the start screen asks for a drive, while the car or the track is on its way.
     fn is_too_early(&self, game: &Game) -> bool {
         let is_above = self.has_start_screen()
-            && self.stack.last().is_some_and(|open| matches!(open.screen, Screen::Settings(_) | Screen::Graphics | Screen::Wheel));
+            && self.stack.top().is_some_and(|screen| matches!(screen, Screen::Settings(_) | Screen::Graphics | Screen::Wheel));
         is_above && game.is_changing()
     }
 
     /// What the player had chosen before a drive didn't come.
     pub fn forget_drive(&mut self) {
-        if let Some(Open { screen: Screen::Start(start), .. }) = self.stack.first_mut() {
+        if let Some(Screen::Start(start)) = self.stack.first_mut() {
             start.forget();
         }
     }
 
     /// Another drive in place of the session's, if the open page has one.
     pub fn shown(&mut self) -> Option<Shown> {
-        self.stack.last_mut().and_then(|open| open.screen.shown())
+        self.stack.top_mut().and_then(|screen| screen.shown())
     }
 
     /// The graphics card has no room for the car of that drive.
     pub fn refuse_shown(&mut self) {
-        match self.stack.last_mut().map(|open| &mut open.screen) {
+        match self.stack.top_mut() {
             Some(Screen::Player(player)) => player.refuse(),
             Some(Screen::Sample(sample)) => sample.refuse(),
             _ => {}
@@ -599,66 +542,10 @@ impl Pages {
 
     /// The open page. `top` is how much of the window a notice takes, in pixels.
     pub fn quads(&mut self, game: &Game, size: (u32, u32), top: f64) -> Vec<Quad> {
-        match self.stack.last() {
-            Some(open) if open.screen.is_out_of_sight() => Vec::new(),
-            Some(open) => self.menu.quads(&open.screen.page(game), size, top),
+        match self.stack.top() {
+            Some(screen) if screen.is_out_of_sight() => Vec::new(),
+            Some(screen) => self.stack.menu.quads(&screen.page(game), size, top),
             None => Vec::new(),
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn pages() -> Pages {
-        let menu = Menu::new(tb_types::WHITE, Device::Keyboard);
-        Pages { menu, stack: Vec::new(), seen_fault: None, has_seen_results: false, wheel_step: 0, is_waiting: false }
-    }
-
-    fn race(phase: RacePhase) -> RaceNow {
-        RaceNow::new(phase, 0, 3, 0, &[])
-    }
-
-    /// Also those of the next race, but each only once, so that they stay closed.
-    #[test]
-    fn the_results_of_each_race_open_once() {
-        let mut pages = pages();
-        for _ in 0..2 {
-            pages.notice_results(Some(&race(RacePhase::Racing)));
-            assert!(!pages.is_open());
-            pages.notice_results(Some(&race(RacePhase::Ended)));
-            assert!(pages.has_results());
-            pages.stack.clear();
-            pages.notice_results(Some(&race(RacePhase::Ended)));
-            assert!(!pages.is_open());
-        }
-        pages.notice_results(None);
-        assert!(!pages.is_open());
-    }
-
-    #[test]
-    fn the_race_goes_on_behind_its_results_unless_the_player_pauses() {
-        let mut pages = pages();
-        pages.open(Screen::Start(start::Start::new()));
-        assert!(pages.holds_the_car());
-        pages.stack.clear();
-        assert!(!pages.holds_the_car());
-        pages.open(Screen::Results);
-        assert!(!pages.holds_the_car());
-        pages.is_waiting = true;
-        assert!(pages.holds_the_car());
-        // What made it wait doesn't wake it, nor does a key that is let go or a mouse that moves.
-        pages.wake(&Event::Key { scancode: 19, down: true }, false);
-        pages.wake(&Event::Focus(false), true);
-        pages.wake(&Event::Key { scancode: 19, down: false }, true);
-        pages.wake(&Event::MouseMove { x: 1.0, y: 0.0, at: [0, 0] }, true);
-        assert!(pages.holds_the_car());
-        pages.wake(&Event::Focus(true), true);
-        assert!(!pages.holds_the_car());
-        // Another page forgets it.
-        pages.is_waiting = true;
-        pages.open(Screen::Results);
-        assert!(!pages.holds_the_car());
     }
 }

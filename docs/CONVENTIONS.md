@@ -21,7 +21,7 @@ What every package keeps to. [PLAN.md](PLAN.md) has the reasons for the architec
 
 ```
 game                                             the program: window, threads, files
-telling    spectator                             what drivers and viewers are told; cameras for who watches
+pages  telling  spectator                        open pages; what one is told of a race; cameras for who watches
 content                                          what the program reads from files
 laps                                             which laps count, the ghost and the gap
 session                                          runs input and sim on a thread
@@ -47,7 +47,8 @@ Each group knows only what is below it.
 - **A session** (`game/session`) holds a drive or a race and never changes from one to the other: the game stops the old session and starts a new one. A race gives no notes of laps, so nothing that a tow made quicker is ever kept. `Hands` is the one place where a `RawInput` becomes a `ControlInput`. The other cars come from `read_all`, as plain data that doesn't say who drives them.
 - **A drive on a server** has its rules in `net/host` and the player's side in `net/guest`. Both get bytes and the time, and know neither a socket nor a clock, so a test can play a whole evening between them on a made-up net. `net/wire` has the packets, `net/link` the sockets, and `server` the program. Whatever arrives is checked in `wire` before anything is calculated with it. A player's result is what the server says, and nothing of it is kept as a lap of their own. `game/online.py` and `server/check.sh` run all of it together.
 - **`types` and `math` are below everything,** so each change to a signature there proves every crate again. Only the orchestrator changes `types`.
-- **A new page** is a file in `game/src/screens/`, whose parent `screens.rs` says how to add it. `menu` turns its plain data into rectangles and presses into answers.
+- **The program `game` holds only what needs the backend or `Game`.** All else goes into a package below, such as `game/telling` or `game/pages`, and so does whatever has a test. A test in `game/src`, or anything else for tests alone, would make each build prove the whole program twice. `tools/check_packages.py` refuses it, and also more than 10,000 lines there. [SPLIT-GAME.md](SPLIT-GAME.md) says why.
+- **A new page** is a file in `game/src/screens/`, whose parent `screens.rs` says how to add it. Which pages are open, and whether the car waits for them, is `game/pages`. `menu` turns its plain data into rectangles and presses into answers.
 - **A new setting** is an entry in `game/settings/src/all/table.rs`, which gives it a place on its page and in the file, and a line in `Game::apply` in `game/src/game.rs` that does what follows from it.
 - **A file of the player's** goes through `game/store`, on its thread, since a save takes longer than a frame. The package that owns such files has a constant `Kind`, and checks what it reads.
 - **`setups` is the one screen package that reads a car's file,** through `car_file`, since a setup is a changed car file. It never drives.
