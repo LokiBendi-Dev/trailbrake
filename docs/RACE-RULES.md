@@ -330,21 +330,22 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 | Goal | Found |
 |---|---|
 | With the rules off, all as before | `races hashes` gives the same 405 lines as before step 2, and `RULES` is the same |
-| With them on, both compilers give the same | `races hashes judged`: one race in which cars are see-through and flags are shown. `ci.sh same-rules` compares it. |
-| At most 3 µs more for a tick with 12 cars | **2.2 µs on average and 3.8 µs in the slowest tick,** for the judge's own work, as the least of seven runs. The PC was too busy to see it in `races ticks`, which now measures with the rules off and on. |
+| With them on, both compilers give the same | `races hashes judged`: one race in which cars are see-through, flags are shown and a car stalls. Nothing is ruled in it. `ci.sh same-rules` compares it. |
+| At most 3 µs more for a tick with 12 cars | **2.2 µs on average, but 3.8 µs in the slowest tick.** That is the judge's own work, timed once with a program that isn't kept, as the least of seven tries for each tick. `races ticks` now measures whole ticks with the rules off and on, three times each. It said 81 and 97 µs, but the PC was too busy for that to mean anything, so **it has to be run once on a quiet PC.** |
+| A test for each row of the tables, also two at once | The judge's own tests have the rows, and those of `sim/race` show that the race does it. **Without a test in the race:** "drove into others" and a pile of cars, since races don't rule on contact, and who really drives a car after its finish. |
 | Places won by see-through cars | See below |
 
-**Whoever fakes a stalled connection wins places.** In 12 races of two laps against 11 of the computer's drivers, somebody drove the same way each time and only used the rules differently:
+**Whoever fakes a stalled connection wins places.** `races stalls` drives 12 races of two laps against 11 of the computer's drivers, with seeds from 700 on. The stranger of `races limits` drives in them, and only uses the rules differently:
 
 | | See-through for | Places won while see-through | Finished on average |
 |---|---|---|---|
 | Drives as usual, with the rules or without them | 0 s | 0 | 6.1 |
-| Stops on the road for 5.2 s once | 1.8 s | 0 | 10.9 |
-| Lets the connection stall for 0.3 s behind each car, and drives through it | 11.9 s | 3.6 | **3.3** |
+| Stops on the road for 5.2 s once | 1.8 s | 0, and 0.6 lost | 10.9 |
+| Lets the connection stall for 0.3 s behind others, 4.2 times in a race, and drives through them | 12.8 s | 3.5 | **3.4** |
 
-Each stall of 0.3 s is worth over 4 s without contact, since the car only gets solid again once there is room. Nothing alone in the game can stall, so it matters from step 5 on. A stall of an honest player must stay harmless for others, so the way out isn't to leave the car solid. **Proposed for step 5:** from the third stall of a race on, the car is off the road at once and then put back, as today after 5 s. That costs more than it wins. It has to be tried first.
+Each stall of 0.3 s is worth about 3 s without contact, since the car only gets solid again once there is room. Nothing alone in the game can stall, so it matters from step 5 on. A stall of an honest player must stay harmless for others, so the way out isn't to leave the car solid. **Proposed for step 5:** from the third stall of a race on, the car is off the road at once and then put back, as today after 5 s. That costs more than it wins. Nobody has tried it yet.
 
-- **Recordings stay as they are.** They have no mark for a race with rules, and a stall isn't written down. Step 4 adds both to the format, or refuses to record such a race.
+- **Recordings stay as they are.** They have no mark for a race with rules, and a stall isn't written down. A race with rules can be recorded, but doesn't play back. Nothing does that today, and step 4 adds the mark for the rules. A stall needs none, since only races alone are recorded.
 - **Planted mistakes:** 11 of 12 in the race were noticed by its tests. The twelfth was that a car at a wall isn't reported to the judge, which only counts for who drove into whom.
 
 **To try in the first test version:** turn round and drive back. Stop on the road. Drive into somebody at the end of the straight, twice. Brake for nothing in front of somebody. Get lapped by going slowly. Cut every bend that you think is worth it. Was any message wrong, and was one missing?
@@ -354,8 +355,8 @@ Each stall of 0.3 s is worth over 4 s without contact, since the car only gets s
 | Check | Finds | Takes |
 |---|---|---|
 | Unit tests of `sim/stewards` with made-up cars: each condition just met and just missed | A condition that was turned round or forgotten | Under a second, besides the proof |
-| Tests of `sim/race`: what the race does with each reason, flag, ruling and special case | What the judge isn't told, or the race doesn't do | About a second |
-| `races hashes judged` from both compilers, in `ci.sh same-rules` | A race with rules that isn't the same everywhere | 6 to 12 s on a busy PC, beside the check that was there |
+| Tests of `sim/race`: what the race does with reasons, flags, rulings and special cases | What the judge isn't told, or the race doesn't do. See "What step 2 found" for the rows without one. | About a second |
+| `races hashes judged` from both compilers, in `ci.sh same-rules` | A race with rules that isn't the same everywhere | 28 s on a busy PC, together with the check that was there. It took 6 to 12 s alone. |
 | `races judge --few` in `ci.sh`: 8 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps |
 | `races judge`, by hand: all 220 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | A test in `net/host` with real guests on the made-up net | A ruling or a flag that doesn't arrive | Under a second. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
@@ -424,7 +425,7 @@ While step 2 was built, these came up:
 
 | | Decided | Instead |
 |---|---|---|
-| 14 | **"Nobody steers it" is a wish, `Wish::Unsteered`,** beside being put back and leaving. So no other program had to change. | A field of its own in `Order`. Then a car could be stalled and be put back in one tick, which no server needs. |
+| 14 | **"Nobody steers it" is a wish, `Wish::Unsteered`,** beside being put back and leaving. So only the recording's format had to name it, which leaves it out. | A field of its own in `Order`. Then a car could be stalled and be put back in one tick, which no server needs. |
 | 15 | **The hash of a race has the judge only with the rules on.** So old recordings and `RULES` stay. | |
 | 16 | **Races don't tell the judge how hard a car brakes,** since only who drove into whom goes by it | |
 | 17 | **Faked stalls are left for step 5,** and written down in "What step 2 found" | A limit now, before any server uses the rules |

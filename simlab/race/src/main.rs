@@ -21,6 +21,7 @@
 //!     races judge [--few]                 the judge of `sim/stewards` against drivers who are to blame, and against traps in
 //!                                         which nobody is, by the limits of docs/RACE-RULES.md
 //!     races judged FILE...                what the judge says of recorded races
+//!     races stalls [COUNT]                what somebody wins who fakes a stalled connection, over so many races
 //!     races ticks                         how long a tick with twelve cars takes, with the rules off and on, if the computer has
 //!                                         nothing else to do
 
@@ -29,6 +30,7 @@ mod judge;
 mod limits;
 mod rude;
 mod rules;
+mod stalls;
 mod starts;
 mod watch;
 mod whole;
@@ -50,6 +52,7 @@ fn main() -> std::process::ExitCode {
         Some("rude") => rude::rude(&car),
         Some("judge") => judge::judge(&car, &words[1..]),
         Some("judged") => judge::judged(&car, &words[1..]),
+        Some("stalls") => stalls::stalls(&car, &words[1..]),
         Some("ticks") => limits::ticks(&car),
         Some("limits") => limits::limits(&car, &words[1..]),
         Some("check") => whole::check(&car),

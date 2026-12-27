@@ -9,7 +9,7 @@ use tb_types::{Aids, SurfaceKind, DT};
 
 use crate::whole::{course_of, Ring};
 
-const CARS: usize = 12;
+pub const CARS: usize = 12;
 /// The end of the first bend in m from the line.
 const FIRST_BEND: f64 = 550.0;
 /// Two blows of the same cars within so many ticks are one contact.
@@ -56,8 +56,8 @@ pub struct Findings {
 /// The stranger's place among the cars. It is a person as far as the others know.
 pub const STRANGER: usize = 0;
 
-/// Drives a calculated line, which isn't the opponents' one, brakes earlier than they do and for those ahead of it, and
-/// tells nobody what it is up to.
+/// Drives a calculated line, which isn't the opponents' one, brakes earlier than they do and for those ahead of it unless
+/// it is see-through, and tells nobody what it is up to.
 #[derive(Clone)]
 pub struct Stranger {
     course: Course,
@@ -110,7 +110,8 @@ impl Stranger {
         };
         let mut input = self.driver.drive(plan, runner.snapshot());
         let speed = runner.snapshot().body.velocity.length();
-        for other in contest.field().runners().iter().filter(|other| other.is_on_road()) {
+        let is_solid = !contest.field().is_see_through(STRANGER);
+        for other in contest.field().runners().iter().filter(|other| is_solid && other.is_on_road()) {
             let Some(its) = other.place() else { continue };
             let gap = (its.distance - place.distance).rem_euclid(self.course.length);
             if gap < 0.5 * self.limits.length || gap > 90.0 || (its.offset - place.offset).abs() > self.limits.width + 0.36 {

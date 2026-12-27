@@ -64,8 +64,9 @@ fn races() -> Result<Vec<Driven>, String> {
     })
 }
 
-/// With somewhere to count into, the rules are on: how many ticks somebody was see-through, and was shown a flag.
-fn race(ring: &Ring, seed: u64, tyres: Tyres, mut judged: Option<&mut [u64; 2]>) -> Result<Driven, String> {
+/// With somewhere to count into, the rules are on: how many ticks somebody was
+/// see-through, was shown a flag, and wasn't steered.
+fn race(ring: &Ring, seed: u64, tyres: Tyres, mut judged: Option<&mut [u64; 3]>) -> Result<Driven, String> {
     let mut places = vec![Place::Person(ring.files.car.clone()), Place::Empty];
     places.extend(racecraft::field_of(80.0, 7, seed).iter().map(|share| Place::Driver(*share)));
     places.push(Place::Person(ring.files.car.clone()));
@@ -75,9 +76,10 @@ fn race(ring: &Ring, seed: u64, tyres: Tyres, mut judged: Option<&mut [u64; 2]>)
     let has_rules = judged.is_some();
     let driven = drive_by(ring, &header, has_rules, |contest| {
         let time = contest.field().time();
-        if let (Some([through, flags]), Some(stewards)) = (&mut judged, contest.field().stewards()) {
+        if let (Some([through, flags, stalls]), Some(stewards)) = (&mut judged, contest.field().stewards()) {
             let count = contest.race().count();
             *through += (0..count).any(|place| stewards.is_see_through(place)) as u64;
+            *stalls += (0..count).any(|place| stewards.reasons(place).is_not_driven) as u64;
             *flags += (0..count).any(|place| stewards.flag(place) != Flag::None) as u64;
         }
         let input = |throttle: f64| ControlInput { throttle, aids: Aids::ALL, ..ControlInput::NONE };
@@ -96,7 +98,11 @@ fn race(ring: &Ring, seed: u64, tyres: Tyres, mut judged: Option<&mut [u64; 2]>)
         };
         let second = Order {
             input: input(if time < 10_000 { 0.6 } else { 0.0 }),
-            wish: if time == 130_000 { Wish::Leave } else { Wish::None },
+            wish: match time {
+                20_000..20_400 if has_rules => Wish::Unsteered,
+                130_000 => Wish::Leave,
+                _ => Wish::None,
+            },
         };
         vec![first, second]
     })?;
@@ -115,12 +121,13 @@ fn digest(races: &[Driven]) -> u64 {
 /// `races hashes [judged]`: with the rules off, or the first of the races with them on.
 pub fn hashes(words: &[String]) -> Result<(), String> {
     let races = if words.first().is_some_and(|word| word == "judged") {
-        let mut told = [0; 2];
+        let mut told = [0; 3];
         let driven = race(&oval(false)?, 1, Tyres::Warm, Some(&mut told))?;
         if told.contains(&0) {
-            return Err(format!("change simlab/race/src/rules.rs until its race has it all: {told:?} ticks see-through and with a flag"));
+            return Err(format!("change simlab/race/src/rules.rs until its race has it all: {told:?} ticks see-through, with a flag and not steered"));
         }
-        println!("{told:?} ticks somebody was see-through and was shown a flag");
+        let ruled = driven.contest.field().stewards().map_or(0, |stewards| stewards.rulings().len());
+        println!("{told:?} ticks somebody was see-through, was shown a flag, and wasn't steered, and {ruled} rulings");
         vec![driven]
     } else {
         races()?

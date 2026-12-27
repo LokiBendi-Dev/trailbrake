@@ -113,14 +113,16 @@ fn nobody_steers() {
     assert!(!field.is_see_through(0));
 }
 
+/// Also without contact, where it only informs.
 #[test]
 fn the_wrong_way() {
-    let race = race(3, 1).with_rules();
-    let mut field = standing(&race);
-    hold(&race, &mut field, 600, &[(0, -10.0)]);
-    assert!(judge(&field).is_wrong_way(0) && !field.is_see_through(0));
-    hold(&race, &mut field, 1_500, &[(0, -10.0)]);
-    assert!(judge(&field).reasons(0).goes_wrong_way && field.is_see_through(0));
+    for race in [race(3, 1).with_rules(), race(3, 1).without_contact().with_rules()] {
+        let mut field = standing(&race);
+        hold(&race, &mut field, 600, &[(0, -10.0)]);
+        assert!(judge(&field).is_wrong_way(0) && !field.is_see_through(0));
+        hold(&race, &mut field, 1_500, &[(0, -10.0)]);
+        assert!(judge(&field).reasons(0).goes_wrong_way && field.is_see_through(0));
+    }
 }
 
 /// A car that is put back or faults stands in a free place afterwards, and is solid.
@@ -194,26 +196,70 @@ fn a_blue_flag_until_the_finish() {
     assert!(!has_finished(&field, 1) && judge(&field).flag(0) == Flag::None);
 }
 
-/// From the first straight across the grass to the end of the bend.
+/// Carries these cars, one through the other, from the first straight across the grass to the end of the bend, since a
+/// wall stands beside this road. `lap` is where that begins in m.
+fn cut(race: &Race, field: &mut Field, lap: f64, cars: &[usize]) {
+    let speeds: Vec<(usize, f64)> = cars.iter().map(|&place| (place, 60.0)).collect();
+    cars.iter().for_each(|&place| put(race, field, place, lap + 60.0, 60.0));
+    hold(race, field, 20, &speeds);
+    let (from, to) = (field.states[cars[0]].chassis.position, race.track().centre(312.0).position);
+    let ticks = ((to - from).length() / 0.12) as u64;
+    for tick in 1..=ticks {
+        for &place in cars {
+            let chassis = &mut field.states[place].chassis;
+            chassis.position = from + (to - from) * (tick as f64 / ticks as f64);
+            chassis.velocity = (to - from) * (120.0 / (to - from).length());
+        }
+        race.step(field, &[]);
+    }
+    hold(race, field, 3_000, &speeds);
+}
+
 #[test]
 fn a_cut_is_ruled_once() {
     let race = race(2, 1).with_rules();
     let mut field = started(&race);
-    put(&race, &mut field, 0, 60.0, 60.0);
-    hold(&race, &mut field, 20, &[(0, 60.0)]);
-    // It is carried, since a wall stands beside this road.
-    let (from, to) = (field.states[0].chassis.position, race.track().centre(312.0).position);
-    let ticks = ((to - from).length() / 0.12) as u64;
-    for tick in 1..=ticks {
-        let chassis = &mut field.states[0].chassis;
-        chassis.position = from + (to - from) * (tick as f64 / ticks as f64);
-        chassis.velocity = (to - from) * (120.0 / (to - from).length());
-        race.step(&mut field, &[]);
-    }
-    hold(&race, &mut field, 3_000, &[(0, 60.0)]);
+    cut(&race, &mut field, 0.0, &[0]);
     let rulings = judge(&field).rulings();
-    let is_gain = |kind: &Kind| matches!(kind, Kind::Gain { .. });
-    assert!(rulings.len() == 1 && rulings[0].car == 0 && is_gain(&rulings[0].kind), "{rulings:?}");
+    assert!(rulings.len() == 1 && rulings[0].car == 0 && matches!(rulings[0].kind, Kind::Gain { .. }), "{rulings:?}");
+}
+
+/// Two rulings in one tick come by the number of the car.
+#[test]
+fn two_rulings_in_one_tick() {
+    let race = race(3, 1).without_contact().with_rules();
+    let mut field = started(&race);
+    cut(&race, &mut field, 0.0, &[2, 1]);
+    let rulings: Vec<(usize, u64)> = judge(&field).rulings().iter().map(|ruling| (ruling.car, ruling.time)).collect();
+    assert!(rulings.len() == 2 && rulings[0].0 == 1 && rulings[1].0 == 2 && rulings[0].1 == rulings[1].1, "{rulings:?}");
+}
+
+/// Nobody judges how a car drives on after the finish, which the computer may do.
+#[test]
+fn after_the_finish_nothing_is_ruled() {
+    let race = race(2, 1).with_rules();
+    let mut field = started(&race);
+    put(&race, &mut field, 0, goal(&race) - 5.0, 40.0);
+    hold(&race, &mut field, 200, &[(0, 40.0)]);
+    assert!(has_finished(&field, 0));
+    cut(&race, &mut field, goal(&race), &[0]);
+    assert!(judge(&field).rulings().is_empty() && judge(&field).flag(0) == Flag::None);
+}
+
+/// Whoever leaves in front of others is no danger to them any more.
+#[test]
+fn who_leaves_is_gone() {
+    let race = race(3, 1).with_rules();
+    let mut field = standing(&race);
+    hold(&race, &mut field, 5_100, &[(0, 7.0)]);
+    put(&race, &mut field, 1, 10.0, 0.0);
+    hold(&race, &mut field, 600, &[(0, 0.0), (1, 7.0)]);
+    assert!(judge(&field).flag(1) != Flag::None);
+    race.step(&mut field, &wishes(3, &[(0, Wish::Leave)]));
+    race.step(&mut field, &[]);
+    assert!(judge(&field).flag(1) == Flag::None && field.presences[0] == Presence::Absent);
+    run(&race, &mut field, 6_000);
+    assert!(!judge(&field).reasons(0).any() && judge(&field).flag(1) == Flag::None);
 }
 
 /// Equal orders give equal races, and the hash knows the judge.
@@ -229,25 +275,37 @@ fn the_hash_has_the_judge() {
     assert!(one.hash() == same.hash() && one.hash() != other.hash() && one.states() == other.states());
 }
 
+/// Also with an empty place, and with cars that leave.
 #[test]
 fn any_orders_are_fine_with_rules() {
-    let race = race(5, 2).with_rules();
-    let mut dice = Dice::new(9);
-    let mut field = race.begin();
-    let mut orders = wishes(5, &[]);
-    for tick in 0..40_000 {
-        if tick % 50 == 0 {
-            for order in &mut orders {
-                let numbers = [-1.0, 1.0, 0.5, 0.0, f64::NAN, 1e300];
-                let mut number = || numbers[dice.below(6) as usize];
-                order.input = ControlInput { steering: number(), throttle: number(), brake: number(), ..order.input };
-                order.wish = [Wish::None, Wish::None, Wish::PutBack, Wish::Unsteered, Wish::Away][dice.below(5) as usize];
+    let entries = [entry(true), entry(true), None, entry(false), entry(false)];
+    let race = Race::new(oval(), &entries, 2, &[0, 1, 3, 4], 1).unwrap().with_rules();
+    for seed in 9..11 {
+        let mut dice = Dice::new(seed);
+        let mut field = race.begin();
+        let mut orders = wishes(5, &[]);
+        for tick in 0..40_000 {
+            if tick % 50 == 0 {
+                for order in &mut orders {
+                    let numbers = [-1.0, 1.0, 0.5, 0.0, f64::NAN, 1e300];
+                    let mut number = || numbers[dice.below(6) as usize];
+                    order.input = ControlInput { steering: number(), throttle: number(), brake: number(), ..order.input };
+                    order.wish = match dice.below(1000) {
+                        0 => Wish::Leave,
+                        1..200 => Wish::PutBack,
+                        200..400 => Wish::Unsteered,
+                        400..600 => Wish::Away,
+                        _ => Wish::None,
+                    };
+                }
             }
+            if dice.below(2000) == 0 {
+                spoil(&mut field.states[dice.below(5) as usize]);
+            }
+            race.step(&mut field, &orders);
+            let mut order = field.order().to_vec();
+            order.sort();
+            assert!(order == [0, 1, 3, 4] && !field.is_see_through(2) && judge(&field).flag(2) == Flag::None);
         }
-        if dice.below(2000) == 0 {
-            spoil(&mut field.states[dice.below(5) as usize]);
-        }
-        race.step(&mut field, &orders);
-        assert!(field.order().len() == 5);
     }
 }
