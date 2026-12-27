@@ -19,6 +19,10 @@ const NARROW: &str = "simlab/race/narrow.track";
 const CUT: (f64, f64) = (20.0, 600.0);
 /// When the person of `lapped` leaves, in ms. The race ends soon after that.
 const LEAVES: u64 = 90_000;
+/// When the first person of `race` turns into the others, in ms, and with how much of the steering. Both are chosen so that
+/// they hit somebody several times, since the drivers get out of the way if they can.
+const USUAL: (u64, f64) = (5_000, 0.5);
+const EARLY: (u64, f64) = (3_000, 0.35);
 const SOURCE: &str = "sim/racecraft/src/all/rules.rs";
 /// Of the two numbers.
 const LINES: [&str; 2] = ["pub const RULES: u64 = ", "pub const JUDGE: u64 = "];
@@ -61,15 +65,15 @@ fn oval(is_quicker: bool) -> Result<Ring, String> {
 fn races() -> Result<Vec<Driven>, String> {
     let (usual, quicker) = (oval(false)?, oval(true)?);
     std::thread::scope(|scope| {
-        let races: Vec<_> = [(&usual, 1, Tyres::Warm), (&usual, 2, Tyres::Cold), (&quicker, 3, Tyres::Warm)]
+        let races: Vec<_> = [(&usual, 1, Tyres::Warm, USUAL), (&usual, 2, Tyres::Cold, USUAL), (&quicker, 3, Tyres::Warm, EARLY)]
             .into_iter()
-            .map(|(ring, seed, tyres)| scope.spawn(move || race(ring, seed, tyres)))
+            .map(|(ring, seed, tyres, swerve)| scope.spawn(move || race(ring, seed, tyres, swerve)))
             .collect();
         races.into_iter().map(|race| race.join().unwrap_or(Err(String::from("a race panicked")))).collect()
     })
 }
 
-fn race(ring: &Ring, seed: u64, tyres: Tyres) -> Result<Driven, String> {
+fn race(ring: &Ring, seed: u64, tyres: Tyres, (begins, swerve): (u64, f64)) -> Result<Driven, String> {
     let mut places = vec![Place::Person(ring.files.car.clone()), Place::Empty];
     places.extend(racecraft::field_of(80.0, 7, seed).iter().map(|share| Place::Driver(*share)));
     places.push(Place::Person(ring.files.car.clone()));
@@ -78,9 +82,9 @@ fn race(ring: &Ring, seed: u64, tyres: Tyres) -> Result<Driven, String> {
     let header = Header { circuit, places, grid, laps: 2, tyres, seed, has_rules: false, program: String::new() };
     let driven = drive(ring, &header, |contest| {
         let time = contest.field().time();
-        let steering = match time {
-            4_000..5_500 => 0.2,
-            5_500..7_000 => -0.2,
+        let steering = match time.checked_sub(begins) {
+            Some(0..1_500) => swerve,
+            Some(1_500..3_000) => -swerve,
             _ => 0.0,
         };
         let first = Order {

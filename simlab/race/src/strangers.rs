@@ -7,7 +7,7 @@ use racecraft::{Contest, Seat, Start, Tyres};
 use sim::State;
 use tb_types::{Aids, DT};
 
-use crate::limits::{follow, side_by_side, Contact, Stranger, STRANGER};
+use crate::limits::{follow, is_run_into, side_by_side, Contact, Stranger, STRANGER};
 use crate::whole::{Choice, course_of, Ring};
 
 /// What the stranger does.
@@ -141,42 +141,43 @@ impl Lab {
     }
 }
 
-/// A contact is hard above this, in m/s, and this share of the trials may have one. Some can't be avoided: the stranger drives
-/// onto the road in front of cars that come at up to 60 m/s.
-const HARD: f64 = 5.0;
-const MOST: f64 = 0.1;
+/// What the contacts of a trial may add up to on average, in m/s. With `Returns` some can't be avoided, since the stranger
+/// drives onto the road in front of cars that come at up to 60 m/s. The opponents before 2026-12-27 had 2.0 to 2.3 there.
+const MOST_EARLY: f64 = 0.5;
+const MOST_RETURNS: f64 = 1.5;
 
-/// `races strangers [COUNT [FROM]] [trace]`: in at most one trial of ten may there be a hard contact.
+/// `races strangers [COUNT [FROM]] [trace]`: how hard they hit each other, and whether anybody drives into the tail of
+/// somebody who only brakes early.
 pub fn strangers(car: &Choice, words: &[String]) -> Result<(), String> {
     let traces = words.last().is_some_and(|word| word == "trace");
     let numbers: Result<Vec<u64>, _> = words[..words.len() - traces as usize].iter().map(|word| word.parse()).collect();
     let (count, from) = match numbers.map_err(|_| "see src/main.rs")?[..] {
         [] => (128, 0),
-        [count] => (count, 0),
-        [count, from] => (count, from),
+        [count] if count > 0 => (count, 0),
+        [count, from] if count > 0 => (count, from),
         _ => return Err(String::from("see src/main.rs")),
     };
     let lab = Lab::new(car)?;
     let mut is_good = true;
-    for kind in [Kind::Early, Kind::Returns] {
-        let (mut hits, mut others, mut hard) = (0, 0, 0);
-        let mut hardest = 0.0_f64;
+    for (kind, most) in [(Kind::Early, MOST_EARLY), (Kind::Returns, MOST_RETURNS)] {
+        let mut hits = Vec::new();
         for (i, found) in side_by_side(count, |i| lab.trial(kind, from + i)).into_iter().enumerate() {
-            let found = found?;
-            for hit in &found {
-                *(if hit.ahead == STRANGER { &mut hits } else { &mut others }) += 1;
-                hardest = hardest.max(hit.speed);
+            for hit in found? {
                 if traces {
                     println!("  {kind:?} {}: {hit:.1?}", from + i as u64);
                 }
+                hits.push(hit);
             }
-            hard += found.iter().any(|hit| hit.speed > HARD) as u32;
         }
+        let mean = hits.iter().fold(0.0, |sum, hit| sum + hit.speed) / count as f64;
+        let hardest = hits.iter().fold(0.0_f64, |most, hit| most.max(hit.speed));
+        let tails = hits.iter().filter(|hit| is_run_into(hit)).count();
         println!(
-            "{kind:?}: {hits} contacts with the stranger in {count} trials and {others} with others, at up to {hardest:.1} m/s; \
-             in {hard} trials above {HARD:.0} m/s"
+            "{kind:?}: {} contacts in {count} trials, at up to {hardest:.1} m/s; {mean:.2} m/s for each trial, and {most} are \
+             allowed; {tails} into the stranger's tail",
+            hits.len()
         );
-        is_good &= hard as f64 <= MOST * count as f64;
+        is_good &= mean <= most && (kind == Kind::Returns || tails == 0);
     }
-    if is_good { Ok(()) } else { Err(String::from("too many hard contacts with a stranger")) }
+    if is_good { Ok(()) } else { Err(String::from("they hit a stranger too hard, or from behind")) }
 }

@@ -430,8 +430,8 @@ Two more, `races strangers`, where not every crash can be avoided. Each has 128 
 
 | The stranger | Limit |
 |---|---|
-| Brakes earlier and takes another line, for 30 s | A contact above 5 m/s in at most 1 of 10 trials |
-| Stands beside the road, and drives back across it 2.4 to 4 s before the first opponent gets there | The same |
+| Brakes earlier and takes another line, for 30 s | Nobody drives into its tail, and the contacts add up to 0.5 m/s for each trial at most |
+| Stands beside the road, and drives back across it 2.4 to 4 s before the first opponent gets there | The contacts add up to 1.5 m/s for each trial at most |
 
 ## 5. Shared changes
 

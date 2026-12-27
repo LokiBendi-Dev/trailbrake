@@ -69,7 +69,7 @@ impl Future {
         // One that stands, crawls or slides doesn't follow the line.
         let is_moving = sight.speed > CRAWLS && !sight.slides;
         let aside = if is_moving { sight.aside - (line(0.5 * speed) - line(0.0)) * 2.0 } else { sight.aside };
-        let is_steep = !is_moving || sight.aside.abs() > STEEP * sight.speed;
+        let is_steep = sight.speed.abs() <= CRAWLS || sight.aside.abs() > STEEP * sight.speed.abs();
         let crosses = is_steep && !sight.slides && sight.aside * beside < 0.0;
         for step in 1..STEPS + 1 {
             if ((step - 1) as f64 * STEP < brakes || speed > bend) && speed > 0.0 {

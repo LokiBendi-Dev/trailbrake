@@ -350,7 +350,7 @@ struct Limit {
 const MOST_ALONE: f64 = 2.0;
 
 /// Whether an opponent drove into the stranger's tail.
-fn is_run_into(contact: &Contact) -> bool {
+pub fn is_run_into(contact: &Contact) -> bool {
     contact.ahead == STRANGER && contact.is_from_behind && !contact.was_beside && contact.speed > 0.5
 }
 

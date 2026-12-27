@@ -29,8 +29,7 @@
 //!     races rude                          one that brakes hard, stands on the line, comes the wrong way, and weaves
 //!     races strangers [COUNT [FROM]] [trace]
 //!                                         three opponents come up behind somebody who brakes early, or who drives back onto
-//!                                         the road in front of them: how often they hit each other hard. FROM is the first
-//!                                         trial
+//!                                         the road in front of them: how hard they hit each other. FROM is the first trial
 //!     races duel [few|KIND]               one opponent against one other car, from close starts at speed: whether it presses,
 //!                                         gets past, holds its place and drives fairly, as docs/RACECRAFT.md wants
 //!     races duel trace KIND SHARE TURN    one of them, with what the opponent does and why every 0.1 s

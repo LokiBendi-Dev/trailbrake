@@ -78,7 +78,7 @@ These are few tries with simple programs as people. They are enough to find caus
 | Another opponent, 96% | 1 / 2 of 12 | 91 / 97% | 2.2 / 2.5 s | 1.3 / 1.6 | 6 / 5 | 0.9 / 0.5 |
 
 - **Better:** behind a person there are 20 to 40% fewer changes of way, and about 60% fewer there and back. The attacker from behind passes in 12 / 3 of 48 starts, and blows above 1 m/s went from 3 / 8 to 0 / 2, the hardest 4.1 m/s.
-- **Worse:** behind a person, an opponent loses 0.2 to 0.4 s a lap more than the old drivers did with the mended ABS, and up to 0.8 s behind one who covers the inside. It passes one who covers the inside in 1 of 48 starts, where it was 5. It now gives way to a person who comes across, where it held its place before and was hit.
+- **Worse:** behind a person, an opponent loses 0.2 to 0.4 s a lap more than the old drivers did with the mended ABS, and up to 0.8 s behind one who covers the inside. It passes one who covers the inside in 1 of 48 starts, where it was 5. It now changes its way less readily, counts on having to brake for a person who turns in, and gives way to one who comes across.
 
 **What the repair cost has to be won back.** Loss against driving alone, a lap, GT3 / roadster, both with the mended ABS:
 
@@ -86,7 +86,7 @@ These are few tries with simple programs as people. They are enough to find caus
 |---|---|---|---|
 | A person at 90% | 5.1 / 5.5 s | 5.4 / 5.9 s | Step 2, with a person who accelerates and following by braking distance |
 | At 96% | 3.5 / 4.0 s | 3.9 / 4.3 s | The same |
-| Covers the inside, 90% | 5.5 / 6.5 s, past in 2 / 1 of 12 | 5.8 / 7.3 s, past in 0 / 0 of 12 | Step 4: `GIVES_WAY_GUESSED` in `pilot.rs` gives way in every case, also with the right to the bend |
+| Covers the inside, 90% | 5.5 / 6.5 s, past in 2 / 1 of 12 | 5.8 / 7.3 s, past in 0 / 0 of 12 | Step 3, with the score. The changes in `ways.rs` cost it, not the earlier giving way in `pilot.rs`: with the old `ways.rs` alone, the passes come back. `CHANGE_MOVING` makes up most of the time |
 | Covers the inside, 96% | 3.8 / 4.6 s, past in 1 / 1 of 12 | 4.2 / 4.9 s, past in 1 / 0 of 12 | The same |
 
 **It notices changes.** Opponents who don't brake for a car ahead were planted: behind covering drivers, blows above 1 m/s went from 0 to 3 of 24, up to 6.6 m/s. With cause 1 below mended, the GT3 was near a person for 40 to 87% of the time instead of 10 to 12%, and still never got past.

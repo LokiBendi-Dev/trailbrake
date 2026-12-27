@@ -345,7 +345,7 @@ impl Desk {
                         let (its, its_offset, _) = rival.after(time + soon);
                         let there = made + speed * soon;
                         let offset = way.offsets[(near + (there / spacing) as usize) % count];
-                        its - there < length + 1.0 && (its_offset - offset).abs() < width + 0.2
+                        its - there < length + 1.0 && (its_offset - offset).abs() < width + 0.2 + rival.future.wide
                     };
                     if rival.future.is_guess && gap > 0.6 * length && TURNS_IN.iter().any(turns_in) {
                         wanted = wanted.min(form.follow(gap, its_speed, speed, true));
