@@ -40,11 +40,11 @@ tail = -2.649
 width = 1.95
 # As in the GT3 car: this is the chassis, since nothing here bends as a splitter does.
 floor = 0.12
-# The bonnet, and a hatchback's roof above the seats. Estimate.
-deck = 0.95
+# The skin of the car's model, assets/cars/touring.py: over the wheels, and the long roof behind the driver. Estimate.
+deck = 0.93
 roof = 1.30
-roof_position = -0.35
-roof_width = 1.15
+roof_position = -0.94
+roof_width = 1.28
 
 [power_steering]
 # The share of the rack's force that the driver feels. Source: electric help. The value is an estimate. With 0.35 and the

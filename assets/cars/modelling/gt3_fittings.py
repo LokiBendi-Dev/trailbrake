@@ -75,7 +75,12 @@ def mouth(add):
     add("body", "dark plastic", loft([ring((x, y, z), (0, 0.055, 0), (0, 0, 0.055), 2, 14) for x, y, z in ((2.02, 0.66, 0.285), (1.93, 0.64, 0.285))]))
 
 
-def headlamps(add, panels, frame):
+# Each lens as its place on the lamp's plane and its radius, and the line of light.
+LENSES = ((-0.118, 0.004, 0.0270), (-0.048, 0.006, 0.0255), (0.016, 0.008, 0.0225))
+LIGHT = [(-0.155, -0.036), (-0.090, -0.0385), (0.000, -0.0385), (0.080, -0.0310), (0.150, -0.0150), (0.190, -0.0010)]
+
+
+def headlamps(add, panels, frame, lenses=LENSES, line=LIGHT):
     """Three lenses in a row, each in a frame of metal, and a line of light below them, behind a cover that carries on the
     skin."""
     from mathutils.bvhtree import BVHTree
@@ -92,12 +97,11 @@ def headlamps(add, panels, frame):
         return (start - 0.1 * out if found is None else np.array(found)) - depth * out
 
     ahead = unit(out + 0.75 * np.array([1.0, 0, 0]))
-    for a, b, radius in ((-0.118, 0.004, 0.0270), (-0.048, 0.006, 0.0255), (0.016, 0.008, 0.0225)):
+    for a, b, radius in lenses:
         place = below(a, b, 0.036)
         add("body", "alloy", aimed(bezel(radius, 0.0040, 0.015, 18, True), place, ahead))
         add("body", "alloy", aimed(lathe([(radius, 0.013), (0.66 * radius, 0.004)], 18, 60), place, ahead))
         add("body", "lamp", aimed(lathe([(0.70 * radius, 0.002), (0.70 * radius, 0.007), (0.60 * radius, 0.011), (0.34 * radius, 0.0145), (0.0, 0.016)], 14, 50), place, ahead))
-    line = [(-0.155, -0.036), (-0.090, -0.0385), (0.000, -0.0385), (0.080, -0.0310), (0.150, -0.0150), (0.190, -0.0010)]
     add("body", "lamp", bar([below(a, b, 0.015) for a, b in line], 0.0046, 8, 14))
     rows = [[below(a, b + inside, depth) for a, b in line] for inside, depth in ((-0.004, 0.0230), (0.004, 0.0205), (0.012, 0.0290), (0.012, 0.0440))]
     add("body", "dark plastic", facing(grid(rows), out))
@@ -218,8 +222,8 @@ def wing(add, ground):
         add("body", "steel", creased(plate_, 30))
 
 
-def mirrors(add, ground):
-    x, y, z = 0.500, 0.950, 0.934
+def mirrors(add, ground, place=(0.500, 0.950, 0.934)):
+    x, y, z = place
     sizes = [(-0.028, 0.97), (-0.022, 1.0), (0.006, 0.97), (0.032, 0.80), (0.050, 0.52), (0.058, 0.20)]
     line = lambda along, size: ring((x + along, y, z), (0, 0.076 * size, 0), (0, 0.004 * size, 0.040 * size), 3.2, 22)
     skin = grid([line(*own) for own in sizes] + [np.repeat([(x + 0.0595, y, z)], 22, axis=0)], closed=True)

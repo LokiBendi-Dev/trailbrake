@@ -1,10 +1,10 @@
 # The cars' models
 
-`roadster.glb` and `gt3.glb` are the shapes of Trailbrake's cars. Claude made them for this project, with the scripts `roadster.py` and `gt3.py`, which build everything from numbers. Nothing in them was taken from another model, a scan, a photograph or a generator, and they have no textures.
+`roadster.glb`, `gt3.glb` and `touring.glb` are the shapes of Trailbrake's cars. Claude made them for this project, with the scripts `roadster.py`, `gt3.py` and `touring.py`, which build everything from numbers. Nothing in them was taken from another model, a scan, a photograph or a generator, and they have no textures.
 
 **Licence:** the [MIT License](../../LICENSE), as the rest of Trailbrake.
 
-Both are our own inventions: a small open two-seater with a hoop behind each seat, and a racing coupé with a V8 in front, wide arches and a wing. They have no badge, and they should stay free of anything that recalls a real make, such as a known grille, lamp or outline.
+All are our own inventions: a small open two-seater with a hoop behind each seat, a racing coupé with a V8 in front, wide arches and a wing, and a long hatchback with five doors, made into a racing car. They have no badge, and they should stay free of anything that recalls a real make, such as a known grille, lamp or outline.
 
 ## What exists
 
@@ -19,6 +19,11 @@ Both are our own inventions: a small open two-seater with a hoop behind each sea
 - **Outside:** a closed roof with a window on each side, one in front, one behind and two small ones; a splitter, two small wings on each corner of the nose, louvres over the front wheels, a skirt, a wing on two struts, a diffuser with fins, two pipes and a lamp for rain; slim lamps, and wheels with a single nut.
 - **Inside:** a bare tub with a roll cage, one racing seat with belts, a dashboard with a display, a console with switches, and a steering wheel with grips and buttons, flat at the top. The driver is the roadster's.
 
+**The touring car,** where it differs from the GT3 car:
+
+- **Outside:** four doors with handles and a hatch, arches that swell softly out of the flanks, one wide dark stripe with a thin one on each side, two outlets in the bonnet, a small scoop on the roof, tail lamps that go round the corners, a wing on the roof's edge, and one pipe on the right.
+- **Inside:** a tub that goes on over the rear wheels to the hatch, with a roll cage of its own. Dashboard, display, console, seat and steering wheel are the GT3 car's.
+
 ## Running it
 
 It needs Blender, and was made with 5.3.0. It opens no window. From the repository's root:
@@ -26,6 +31,7 @@ It needs Blender, and was made with 5.3.0. It opens no window. From the reposito
 ```
 blender --background --factory-startup --python assets/cars/roadster.py --
 blender --background --factory-startup --python assets/cars/gt3.py --
+blender --background --factory-startup --python assets/cars/touring.py --
 blender --background --factory-startup -t 6 --python assets/cars/roadster.py -- --out /tmp/car.glb --pictures target/m1
 ```
 
@@ -42,7 +48,7 @@ The same Blender gives the same bytes each time on the same computer. Another ve
 
 | File in `modelling/` | What is in it |
 |---|---|
-| `file.py` | What both scripts share: the materials, the parts, the file and the options |
+| `file.py` | What all scripts share: the materials, the parts, the file and the options |
 | `dimensions.py` | Reads the car's file in `content/cars`, and states the few numbers from the game's code with their source |
 | `surface.py` | Subdivision, cuts along drawn lines, thinning, rolled edges |
 | `shapes.py` | Bars, turned bodies, lofts, bezels, seams, bolts |
@@ -51,6 +57,7 @@ The same Blender gives the same bytes each time on the same computer. Another ve
 | `fittings.py`, `wheels.py` | Everything else outside |
 | `cabin.py`, `seats.py`, `steering.py`, `driver.py` | The inside |
 | `gt3_body.py`, `gt3_fittings.py`, `gt3_wheels.py`, `gt3_cabin.py` | The same for the GT3 car, as far as it has its own |
+| `touring_body.py`, `touring_fittings.py`, `touring_cabin.py` | The same for the touring car |
 | `shade.py` | The soft shade |
 | `fit.py` | The checks |
 | `pictures.py` | The pictures |
@@ -88,7 +95,7 @@ Wheels and calipers are those of the **left** side. The game mirrors them for th
 | Material | Where |
 |---|---|
 | `paint` | Skin, mirrors, and the dashboard before the passenger |
-| `stripe` | Two stripes along the car |
+| `stripe` | Stripes along the car |
 | `dark plastic` | Underbody, wells, insides of openings, mirror arms, tub |
 | `alloy` | Rims, hoops, exhausts |
 | `rubber`, `brake disc`, `caliper` | Wheels |

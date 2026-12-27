@@ -57,9 +57,9 @@ def tub(add):
         add("cabin", "lining", cabin.facing(grid(part), (0, 0, 2)))
 
 
-def doors(add):
+def doors(add, wall=WALL):
     """A thin sheet with a raised frame, a loop to close the door, and a lever to open it."""
-    y = WALL - 0.004
+    y = wall - 0.004
     line = rounded([(-0.43, 0.330), (0.47, 0.330), (0.47, 0.770), (-0.43, 0.790)], 0.07, 0.03)
     sheet = slab(line, 0.0, 0.010, 0.004)
     # From (along, up, thick) to the car: it is thick towards the middle.
@@ -79,10 +79,10 @@ def near_edge(y):
     return 0.392 + 0.030 * smooth((np.abs(y) - 0.45) / 0.20)
 
 
-def dashboard(car, add):
+def dashboard(car, add, half=0.648):
     # The windscreen's foot, less what keeps the edge below the glass.
     ahead = lambda y: 0.850 - 0.125 * (np.abs(y) / 0.6) ** 2.2
-    ys = 0.648 * np.sin(np.linspace(-0.5 * np.pi, 0.5 * np.pi, 25))
+    ys = half * np.sin(np.linspace(-0.5 * np.pi, 0.5 * np.pi, 25))
     rows = []
     for y in ys:
         back = near_edge(y)

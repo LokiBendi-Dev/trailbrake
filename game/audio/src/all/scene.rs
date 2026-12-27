@@ -23,6 +23,8 @@ const FRICTION_BY_SPEED: f64 = 0.21;
 /// A car that holds more than this in m/s^2 in a slow turn stands on slicks, so it is a racing car, with a wing
 /// or without. The body that the game makes up goes by the same, in the view's `coupe.rs`.
 const SLICKS: f64 = 10.8;
+/// A racing car with so few cylinders or fewer has a turbo.
+const FEW_CYLINDERS: usize = 4;
 
 /// What the sound needs to know of the car for good, in ranges that are safe to divide by.
 #[derive(Clone, Copy)]
@@ -33,6 +35,7 @@ pub struct Facts {
     pub cylinders: usize,
     /// It has an open exhaust and gears with straight teeth.
     pub is_racing: bool,
+    pub has_turbo: bool,
     /// Of the front and the rear wheels.
     radius: [f64; 2],
     load: [f64; 2],
@@ -46,12 +49,15 @@ impl Facts {
     pub fn new(car: &CarInfo) -> Facts {
         let safe = |x: f64, low: f64, high: f64| clamp(clamp_finite(x, low, high), low, high);
         let speed_limit = safe(car.speed_limit, 100.0, FASTEST_ENGINE);
+        let cylinders = (car.cylinders as usize).clamp(1, MOST_CYLINDERS);
+        let is_racing = car.turning_grip > SLICKS;
         Facts {
             idle_speed: safe(car.idle_speed, 20.0, 0.8 * speed_limit),
             speed_limit,
             peak_torque: safe(car.peak_torque, 1.0, 1e5),
-            cylinders: (car.cylinders as usize).clamp(1, MOST_CYLINDERS),
-            is_racing: car.turning_grip > SLICKS,
+            cylinders,
+            is_racing,
+            has_turbo: is_racing && cylinders <= FEW_CYLINDERS,
             radius: [safe(car.front.wheel_radius, 0.05, 2.0), safe(car.rear.wheel_radius, 0.05, 2.0)],
             load: [safe(car.front.load_at_rest, 100.0, 1e5), safe(car.rear.load_at_rest, 100.0, 1e5)],
             driven: car.driven_wheels(),

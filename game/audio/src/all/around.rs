@@ -5,11 +5,11 @@ use super::tools::{part, wave, Chance, Filter, Lag, Ramp, CHUNK};
 use math::{clamp, smooth_step};
 use std::f64::consts::PI;
 
-/// Of the ring gear on the rear axle, which meshes with the pinion.
+/// Of the ring gear on the driven axle, which meshes with the pinion.
 const TEETH: f64 = 41.0;
 /// Of the gear at the gearbox's entrance, which turns with the engine. One hears it only if its teeth are straight.
 const FIRST_TEETH: f64 = 19.0;
-/// How loud straight teeth are: those of the rear axle, and those at the entrance.
+/// How loud straight teeth are: those of the driven axle, and those at the entrance.
 const STRAIGHT: (f64, f64) = (0.034, 0.018);
 
 pub struct Around {
