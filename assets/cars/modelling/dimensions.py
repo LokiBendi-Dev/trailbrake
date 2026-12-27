@@ -18,7 +18,7 @@ STEERING_WHEEL_LEAN = 0.38
 
 
 def read(path):
-    """The sections of a car file. A value is a number, a list of numbers, or a list of pairs."""
+    """The sections of a car file. A value is a word, a number, a list of numbers, or a list of pairs."""
     sections, own = {}, None
     with open(path, encoding="utf-8") as file:
         for line in file:
@@ -29,6 +29,9 @@ def read(path):
                 own = sections.setdefault(line.strip("[]"), {})
                 continue
             name, value = (part.strip() for part in line.split("=", 1))
+            if value.isalpha():
+                own[name] = value
+                continue
             parts = [[float(n) for n in part.split(":")] for part in value.split(",")]
             parts = [part[0] if len(part) == 1 else tuple(part) for part in parts]
             own[name] = parts[0] if len(parts) == 1 else parts
@@ -46,8 +49,8 @@ def along(table, x):
 
 # Of a closed car, whose driver sits further back: how far from the roadster's driver, with seat, steering wheel and
 # instruments.
-CLOSED = ("gt3",)
-MOVED = {"roadster": (0.0, 0.0, 0.0), "gt3": (-0.13, 0.02, -0.05)}
+CLOSED = ("gt3", "touring")
+MOVED = {"roadster": (0.0, 0.0, 0.0), "gt3": (-0.13, 0.02, -0.05), "touring": (-0.46, 0.04, -0.02)}
 
 
 def car(name):

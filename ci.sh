@@ -88,7 +88,7 @@ step() {
         tests) tools/rbuild test --test_tag_filters=-gpu //... ;;
         input) last input bazel-bin/game/input/lab/lab ;;
         model)
-            for car in roadster gt3; do last "model-$car" bazel-bin/game/model/lab/lab "content/cars/$car.model" "content/cars/$car.car"; done
+            for car in roadster gt3 touring; do last "model-$car" bazel-bin/game/model/lab/lab "content/cars/$car.model" "content/cars/$car.car"; done
             ;;
         # Window, devices and sound of the backend, and then its steering wheels.
         platform) last platform backend/tests/platform.sh plain ;;

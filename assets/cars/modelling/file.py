@@ -8,7 +8,7 @@ import bpy
 import numpy as np
 
 from . import dimensions, fit, pictures, shade, steering
-from .surface import joined
+from .surface import Mesh, joined
 
 # Colour, roughness and metal of each material. The game has its own; these are for whoever opens the file.
 MATERIALS = {
@@ -49,7 +49,9 @@ class Parts:
 
     def add(self, part, material, mesh, is_mirrored=True):
         assert material in MATERIALS, material
-        mesh = mesh.compacted()
+        # Blender doesn't take a triangle that has a corner twice.
+        a, b, c = mesh.triangles.T
+        mesh = Mesh(mesh.points, mesh.triangles[(a != b) & (b != c) & (c != a)], mesh.normals).compacted()
         self.meshes.setdefault(part, []).append((material, mesh.both_sides() if is_mirrored else mesh))
 
     def put(self, part, place, turn=None):

@@ -90,13 +90,13 @@ PIECES = 15
 AHEAD = 0.066
 
 
-def house(level):
+def house(level, lines=HOUSE, pieces=PIECES, ahead=AHEAD):
     """The left half of the roof's skin, down to its foot below the body's."""
-    across = len(HOUSE)
-    share = np.linspace(0, 1, PIECES + 1)
+    across = len(lines)
+    share = np.linspace(0, 1, pieces + 1)
     places = {}
-    for j, line in enumerate(HOUSE):
-        line = (np.array(line) + (AHEAD, 0, 0))[::-1]
+    for j, line in enumerate(lines):
+        line = (np.array(line) + (ahead, 0, 0))[::-1]
         # Every line has as many places, and each has its own share of the way.
         at = np.linspace(0, 1, len(line))
         curves = [spline(at, line[:, i]) for i in range(3)]
@@ -104,7 +104,7 @@ def house(level):
             places[i, j] = np.array([curve(s) for curve in curves])
     index, wanted = {}, []
     for side in (1, -1):
-        for i in range(PIECES + 1):
+        for i in range(pieces + 1):
             for j in range(across):
                 key = (i, j, side if j else 1)
                 if key not in index:
@@ -113,14 +113,14 @@ def house(level):
     quads = []
     for side in (1, -1):
         at = lambda i, j: index[i, j, side if j else 1]
-        for i in range(PIECES):
+        for i in range(pieces):
             for j in range(across - 1):
                 four = [at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1)]
                 quads.append(four if side > 0 else four[::-1])
     wanted, quads = np.array(wanted), np.array(quads)
     points = wanted.copy()
     # The edge over the side windows is a little crisp.
-    sharp = {(index[i, 3, side], index[i + 1, 3, side]): 1.0 for side in (1, -1) for i in range(PIECES)}
+    sharp = {(index[i, 3, side], index[i + 1, 3, side]): 1.0 for side in (1, -1) for i in range(pieces)}
     for _ in range(4):
         reached, _ = surface.catmull_clark(points, quads, sharp, 3)
         points += 0.9 * (wanted - reached[: len(wanted)])
@@ -248,13 +248,14 @@ def build(car, add, level=4, share=1.0):
 STRIPES = ((0.235, 0.375), (0.395, 0.410))
 
 
-def painted(add, mesh):
-    """The upper side has two stripes on each half, from the mouth over bonnet, roof and boot to the tail's panel."""
+def painted(add, mesh, stripes=STRIPES, lowest=(0.80, 0.50)):
+    """The upper side has two stripes on each half, from the mouth over bonnet, roof and boot to the tail's panel. They end
+    so high behind and in front."""
     x, y, z = mesh.points[mesh.triangles].mean(axis=1).T
-    is_top = z > np.where(x > 0, 0.50, 0.80)
+    is_top = z > np.where(x > 0, lowest[1], lowest[0])
     rest = [Mesh(mesh.points, mesh.triangles[~is_top], mesh.normals)]
     top, dark = Mesh(mesh.points, mesh.triangles[is_top], mesh.normals), []
-    for low, high in STRIPES:
+    for low, high in stripes:
         beyond, near = surface.divided(top, top.points[:, 1] - low)
         rest.append(near)
         top, stripe = surface.divided(beyond, beyond.points[:, 1] - high)
@@ -266,18 +267,22 @@ def painted(add, mesh):
             add("body", material, joined(parts))
 
 
-def roof(add, ground, level, share):
+# How many triangles the roof and its windows may have.
+ROOF = {"body": 1150, "windscreen": 50, "side window": 18, "quarter window": 14, "rear window": 30}
+
+
+def roof(add, ground, level, share, whole=None, outlines=None, most=ROOF, painted=painted):
     """Paint round the windows, glass in them, and a lining inside. Returns the whole skin."""
-    whole = house(level)
+    whole = whole or house(level)
     panels = Panels(whole)
-    outlines = windows()
+    outlines = outlines or windows()
     for name, outline in outlines.items():
         panels.take("body", name, outline, 0.002, 0.003)
     # What is buried in the body needs no triangles.
     lowest = lambda mesh: clip(mesh, np.array([z - (ground.height(x, y) or 0.0) for x, y, z in mesh.points]) + 0.016)
     for name in panels.pieces:
         panels.pieces[name] = lowest(panels.pieces[name])
-    panels.thin({"body": 1150 * share, "windscreen": 50, "side window": 18, "quarter window": 14, "rear window": 30}, 0.0007)
+    panels.thin({**most, "body": most["body"] * share}, 0.0007)
     mesh = panels.pieces["body"]
     painted(add, mesh)
     add("cabin", "lining", deeper(mesh, THICK).flipped())
