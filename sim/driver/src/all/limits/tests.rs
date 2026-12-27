@@ -32,6 +32,7 @@ fn rubber() -> MagicFormula {
 fn plain(tyre: &MagicFormula, height: f64) -> Whole<'_> {
     let axle = || Axle { tyre, load: 4905.0, downforce: 0.0, radius: 0.3, track: 1.5, shifted: 0.0 };
     Whole {
+        is_front_driven: false,
         mass: 1000.0,
         height,
         wheelbase: 2.5,
@@ -42,6 +43,7 @@ fn plain(tyre: &MagicFormula, height: f64) -> Whole<'_> {
         brake_torque: 1e6,
         locking: 0.0,
         locking_by_push: 0.0,
+        lever: 0.3,
         turning_mass: 0.0,
     }
 }
@@ -68,4 +70,22 @@ fn the_limits_of_a_simple_car() {
     }
     // A brake that is too weak to lock a wheel is the limit itself: 300 / 0.3 / 1000.
     assert_near(Whole { brake_torque: 300.0, ..plain(&tyre, 0.5) }.brake(10.0), 1.0, 1e-9);
+}
+
+/// The same car, pulled by its front wheels.
+#[test]
+fn the_limits_of_a_car_that_is_driven_in_front() {
+    let tyre = rubber();
+    let car = Whole { is_front_driven: true, ..plain(&tyre, 0.5) };
+    // The front axle pulls 1000 a with 4905 - 200 a.
+    assert_near(car.push(30.0), 4.0875, 0.001);
+    // Each front wheel pushes the way that the turn needs, with 500 a in all, since what it pulls makes up for its drag.
+    assert_near(car.turn(30.0), 9.81, 0.001);
+    assert_near(car.brake(30.0), 8.175, 0.001);
+    // Rolling, the differential holds the outer wheel back with 100 N. With the outer wheel loaded by half as much more, a
+    // push of 1000 N is 500 N to its side, times the lever. More than 100 N and 0.1 N for each N of push it can't lock.
+    let car = Whole { locking: 100.0, locking_by_push: 0.1, front: Axle { shifted: 245.25, ..car.front }, ..plain(&tyre, 0.5) };
+    assert_near(car.pulled(4905.0, 5.0, 0.0), 100.0, 1e-9);
+    assert_near(car.pulled(4905.0, 5.0, 1000.0), -50.0, 1e-9);
+    assert_near(car.pulled(4905.0, 5.0, 5000.0), -600.0, 1e-9);
 }

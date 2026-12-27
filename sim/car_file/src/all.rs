@@ -1,7 +1,8 @@
 //! The car's data file, in the format of `tb_text`.
 //!
 //! Its sections and their names are the fields of `Car` and of its parts. `[setup]` and the sections after it say what a
-//! player may change, and a car may lack them. It may lack `[power_steering]` too, and then has none.
+//! player may change, and a car may lack them. It may lack `[power_steering]` too, and then has none. Without
+//! `drive` in `[powertrain]`, the engine turns the rear wheels.
 
 use aids::{AidsParams, Slips};
 use chassis::{AxleParams, ChassisParams};
@@ -57,10 +58,12 @@ fn read_garage(text: &str) -> Result<Garage, TextError> {
 }
 
 fn car(file: &mut Reader<'_>) -> Car {
+    let chassis = chassis(file);
+    let powertrain = powertrain(file, &chassis);
     Car {
-        chassis: chassis(file),
+        chassis,
         body: body(file),
-        powertrain: powertrain(file),
+        powertrain,
         front_tyre: tyre(file, "front_tyre"),
         rear_tyre: tyre(file, "rear_tyre"),
         rubber: rubber(file),
@@ -154,8 +157,13 @@ fn body(file: &mut Reader<'_>) -> BodyParams {
     }
 }
 
-fn powertrain(file: &mut Reader<'_>) -> PowertrainParams {
+/// Which wheels the engine turns, by name. Without the field it's the rear ones.
+const DRIVE: [&str; 2] = ["rear", "front"];
+
+fn powertrain(file: &mut Reader<'_>, chassis: &ChassisParams) -> PowertrainParams {
     let section = "powertrain";
+    let is_front_driven = file.choice_or(section, "drive", &DRIVE, 0) == 1;
+    let radii = chassis.rear.tyre_radius / chassis.front.tyre_radius;
     PowertrainParams {
         torque: file.table(section, "torque"),
         engine_braking: file.table(section, "engine_braking"),
@@ -172,6 +180,8 @@ fn powertrain(file: &mut Reader<'_>) -> PowertrainParams {
         differential_preload: file.number(section, "differential_preload"),
         differential_ramp: file.number(section, "differential_ramp"),
         differential_coast_ramp: file.number(section, "differential_coast_ramp"),
+        is_front_driven,
+        free_ratio: if is_front_driven { radii } else { 1.0 },
         brake_torque: file.number(section, "brake_torque"),
         brake_bias: file.number(section, "brake_bias"),
         wheel_inertia: file.number(section, "wheel_inertia"),

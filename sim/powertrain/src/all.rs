@@ -1,6 +1,7 @@
 //! Everything that rotates: engine, clutch, gearbox, limited-slip differential, brakes and wheel spin.
 //!
-//! Wheels are in the order front left, front right, rear left, rear right. The rear ones are driven.
+//! Wheels are in the order front left, front right, rear left, rear right. The engine turns the rear ones, or the front
+//! ones of a car that `is_front_driven`. The others are the free ones.
 
 mod driveline;
 mod engine;
@@ -36,6 +37,11 @@ pub struct PowertrainParams {
     pub differential_ramp: f64,
     /// The rise for an input that turns the wheels backwards: engine braking, or driving in reverse.
     pub differential_coast_ramp: f64,
+    /// Whether the engine turns the front wheels, and not the rear ones.
+    pub is_front_driven: bool,
+    /// How far a driven wheel turns while a free one turns once and both roll. A car with driven rear wheels has 1 here
+    /// also if its wheels aren't equal, as its gearbox takes them for that.
+    pub free_ratio: f64,
     /// Greatest brake torque of all four wheels together, and the front axle's share.
     pub brake_torque: f64,
     pub brake_bias: f64,
@@ -95,6 +101,26 @@ impl PowertrainParams {
         is_within(self.brake_torque, 0.0, 1e5)
             && is_within(self.brake_bias, 0.0, 1.0)
             && is_within(self.wheel_inertia, 0.1, 50.0)
+            && is_within(self.free_ratio, 0.5, 2.0)
+    }
+
+    /// The left wheel of the axle that the engine turns. The right one comes after it.
+    fn driven(&self) -> usize {
+        if self.is_front_driven { 0 } else { 2 }
+    }
+
+    /// The left wheel of the other axle.
+    fn free(&self) -> usize {
+        if self.is_front_driven { 2 } else { 0 }
+    }
+
+    /// The part of the brakes' torque that the driven axle gets, and the free one's.
+    fn brake_shares(&self) -> (f64, f64) {
+        if self.is_front_driven {
+            (self.brake_bias, 1.0 - self.brake_bias)
+        } else {
+            (1.0 - self.brake_bias, self.brake_bias)
+        }
     }
 }
 

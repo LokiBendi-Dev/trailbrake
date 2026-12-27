@@ -1,7 +1,7 @@
 //! Traction control: how far the throttle may open before the driven wheels spin.
 
 use super::reference::{slip_of, GroundSpeed};
-use super::{target, turning_share, AidsParams, AidsState, Build, Sensors};
+use super::{firmness, is_right_outer, target, turning_share, AidsParams, AidsState, Build, Sensors};
 use math::clamp;
 use tb_types::Aids;
 
@@ -16,6 +16,9 @@ const TAIL_OUT: f64 = 0.07;
 const LEAST_TAIL: f64 = 0.3;
 const OPENS: f64 = 5.0;
 const CLOSES: f64 = 40.0;
+/// In a turn, the inner front wheel hardly holds anything, and the differential makes it turn faster than the road in any
+/// case. Going by it would keep the outer one from pulling. So its slip only counts by this share there.
+const INNER: f64 = 0.4;
 
 pub(super) fn advance(
     params: &AidsParams,
@@ -27,9 +30,16 @@ pub(super) fn advance(
     dt: f64,
 ) -> f64 {
     let way = if sensors.gear < 0 { -1.0 } else { 1.0 };
-    let left = way * slip_of(sensors.wheel_spin[2] * build.radius[1], ground.wheels[2]);
-    let right = way * slip_of(sensors.wheel_spin[3] * build.radius[1], ground.wheels[3]);
-    let slip = left.max(right);
+    let axle = if build.is_front_driven { 0 } else { 1 };
+    let left = way * slip_of(sensors.wheel_spin[2 * axle] * build.radius[axle], ground.wheels[2 * axle]);
+    let right = way * slip_of(sensors.wheel_spin[2 * axle + 1] * build.radius[axle], ground.wheels[2 * axle + 1]);
+    let slip = if build.is_front_driven {
+        let (outer, inner) = if is_right_outer(state) { (right, left) } else { (left, right) };
+        let share = 1.0 - (1.0 - INNER) * firmness(build, state);
+        outer.max(share * inner)
+    } else {
+        left.max(right)
+    };
     let change = (slip - state.drive_slip) / dt;
     state.drive_slip = slip;
     if !settings.has_traction_control || !(sensors.throttle > 0.0) || sensors.gear == 0 {
@@ -38,7 +48,9 @@ pub(super) fn advance(
     let least = LEAST_SPEED + 3.0 * state.looseness;
     // The body points further into the turn than it goes.
     let slides = -state.left * math::sign(sensors.yaw_rate) / state.forward.abs().max(5.0);
-    let goal = clamp(1.0 - slides / TAIL_OUT, LEAST_TAIL, 1.0)
+    // Less throttle wouldn't bring back the tail of a car that is pulled by its front wheels.
+    let tail = if build.is_front_driven { 1.0 } else { clamp(1.0 - slides / TAIL_OUT, LEAST_TAIL, 1.0) };
+    let goal = tail
         * target(&params.traction_control, (1.45 * turning_share(build, state)).min(1.0))
         .max(least / state.forward.abs().max(2.0));
     let rate = clamp(BY_SLIP * (goal - slip) - BY_CHANGE * change * clamp(2.5 * slip / goal - 1.5, 0.0, 1.0), -CLOSES, OPENS);

@@ -31,6 +31,8 @@ pub struct Facts {
     /// Of the front and the rear wheels.
     radius: [f64; 2],
     load: [f64; 2],
+    /// The driven wheels, with which the gears turn.
+    driven: [usize; 2],
 }
 
 pub const MOST_CYLINDERS: usize = 12;
@@ -46,6 +48,7 @@ impl Facts {
             cylinders: (car.cylinders as usize).clamp(1, MOST_CYLINDERS),
             radius: [safe(car.front.wheel_radius, 0.05, 2.0), safe(car.rear.wheel_radius, 0.05, 2.0)],
             load: [safe(car.front.load_at_rest, 100.0, 1e5), safe(car.rear.load_at_rest, 100.0, 1e5)],
+            driven: car.driven_wheels(),
         }
     }
 }
@@ -91,7 +94,8 @@ impl Scene {
         let engine_speed = clamp_finite(snapshot.engine_speed, 0.0, FASTEST_ENGINE);
         let torque = clamp_finite(snapshot.engine_torque / facts.peak_torque, -1.0, 1.0);
         let friction = FRICTION + FRICTION_BY_SPEED * engine_speed / facts.speed_limit;
-        let spin = 0.5 * (clamp_finite(snapshot.wheels[2].spin, -1000.0, 1000.0) + clamp_finite(snapshot.wheels[3].spin, -1000.0, 1000.0));
+        let [left, right] = facts.driven;
+        let spin = 0.5 * (clamp_finite(snapshot.wheels[left].spin, -1000.0, 1000.0) + clamp_finite(snapshot.wheels[right].spin, -1000.0, 1000.0));
         let mut tyres = [Tyre::default(); 4];
         for i in 0..4 {
             tyres[i] = Tyre::of(&snapshot.wheels[i], speed, facts.radius[i / 2], facts.load[i / 2]);

@@ -211,6 +211,8 @@ fn car() -> Car {
         differential_preload: 60.0,
         differential_ramp: 0.35,
         differential_coast_ramp: 0.2,
+        is_front_driven: false,
+        free_ratio: 1.0,
         brake_torque: 4200.0,
         brake_bias: 0.68,
         wheel_inertia: 0.9,
@@ -1300,4 +1302,34 @@ fn a_slide_that_ends_does_not_throw_the_car_back() {
             }
         }
     }
+}
+
+/// Its wheels aren't equal, so a radius of the wrong axle would show.
+#[test]
+fn a_car_can_be_driven_by_its_front_wheels() {
+    let rear = car();
+    let mut car = rear.clone();
+    (car.chassis.front.tyre_radius, car.chassis.rear.tyre_radius) = (0.29, 0.34);
+    (car.powertrain.is_front_driven, car.powertrain.free_ratio) = (true, 0.34 / 0.29);
+    assert!(info(&car).is_front_driven && !info(&rear).is_front_driven);
+    let mut state = initial(&car);
+    let full = ControlInput { throttle: 1.0, ..REST };
+    drive(&car, &FLAT, &mut state, &full, 1500);
+    let [a, b, c, d] = state.powertrain.wheel_spin;
+    let speed = state.chassis.velocity.x;
+    // The front wheels pull, and the rear ones only roll along.
+    assert!(speed > 4.0 && near(c * 0.34, speed, 0.03 * speed) && near(d * 0.34, speed, 0.03 * speed));
+    assert!(a * 0.29 > 1.02 * speed && b * 0.29 > 1.02 * speed);
+    assert!(state.aids.drive_torque > 500.0);
+    // At this speed, the driven wheels turn the engine too fast for the gear below only by their own radius.
+    let ratio = car.powertrain.gear_ratios[0] * car.powertrain.final_ratio;
+    let mut fast = rolling_at(785.0 / ratio * 0.32);
+    fast.powertrain.wheel_spin = [0.0; 4];
+    (fast.powertrain.gear, fast.powertrain.next_gear) = (2, 2);
+    let mut other = fast;
+    step(&car, &FLAT, &mut fast, &ControlInput { shift_down: 1, ..REST }).unwrap();
+    assert!(fast.powertrain.next_gear == 2);
+    (car.powertrain.is_front_driven, car.powertrain.free_ratio) = (false, 1.0);
+    step(&car, &FLAT, &mut other, &ControlInput { shift_down: 1, ..REST }).unwrap();
+    assert!(other.powertrain.next_gear == 1);
 }
