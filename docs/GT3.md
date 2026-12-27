@@ -216,6 +216,15 @@ On 2026-12-27, while the owner slept, by their wish to go on with what is recomm
 4. **The model is made on this PC,** not on the Mac as decision 4 said, with Blender 5.3.0 as well. The owner agreed to that before the night. Always make it here, since the bytes differ between computers.
 5. **A racing car is told by its grip,** and not by a new line in its file, which every best lap and server would have to know.
 
+**Point 1 is a question for the owner,** since it lets one group of three go beyond a limit. The numbers of all groups, for the seeds 101, 201 and 501:
+
+| Car | Hardest contact, 5 m/s allowed | Longest time off the road, 1 s allowed |
+|---|---|---|
+| Roadster | 4.55, 4.48 and 3.08 m/s | **1.73**, 0.00 and **1.70 s** |
+| GT3 | 3.22, **5.99** and 4.54 m/s | 0.40, 0.00 and 0.00 s |
+
+So one limit is kept only because the middle one counts: the GT3's hardest contact, 5.99 m/s with seed 201. If every group had to keep the limits, `check_races` would fail for both cars.
+
 ### Open: a limit that the races break
 
 With the roadster, an opponent is off the road for longer than the 1 s that is allowed, so **`tools/check_races` fails**. That is right, and the limit and the seeds stay as they are. With the GT3, all nine limits hold.
