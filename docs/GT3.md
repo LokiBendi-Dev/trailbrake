@@ -239,12 +239,22 @@ Three sets of drivers, each over the same 150 races with the roadster. The three
 
 - **The fault is older than step 4.** The drivers from before it break the same limit in the same races, 114 and 541, and all their numbers are the same.
 - **The third row was tried and is out** (`b269836`, taken back in `2a6c5bb`). A way whose next bend came too soon for the brakes cost more. That kept everybody on the road in these races, but broke two other limits.
-- **The cause is in the ABS,** in `sim/aids/src/all/reference.rs`, and not in the drivers. It was measured in race 523 of the third row, before the bend at 2100 m:
+- **What breaks the limit is in the ABS,** in `sim/aids/src/all/reference.rs`. It was measured in detail in race 523 of the third row, before the bend at 2100 m:
   1. In 1.8 s of hard braking, the control unit's idea of the car's speed falls 1.2 m/s too low.
   2. The driver lets go of the brake for a moment. The control unit takes the gap for a slope, and learns one of -2.35 m/s², some 14°, where it had 0.08.
   3. The driver brakes again. With that slope, the speed seems up to 3.5 m/s higher than it is, so wheels that roll seem to lock, and ABS opens the brakes. With the pedal all the way down, the car's braking falls from 11 to 1.4 m/s² within 1.4 s.
-- **Races 114 and 507 lose their brakes at the same place** in the same way, but the control unit's speed wasn't measured there.
+- **The two races that break the limit, 114 and 541, have the same fault at the same place:** a learnt slope of -2.17 and -2.5 m/s², a speed up to 3.5 and 3.9 m/s too high, and hardly any braking left with the pedal all the way down.
 - **A person gets it too.** In the simulation, the roadster brakes from 230 km/h with the pedal all the way down for 1.8 s, lets go for 0.1 s and brakes again. From there, at 147 km/h, it needs 86.6 m down to 10 km/h, and 72.2 m without the fault. From 150 km/h it is 24.1 m instead of 18.7 m. The GT3 loses less: 6 m from 101 km/h if the pedal was down by 70% and let go for 0.1 s, and nothing if it was all the way down.
-- **To decide:** mending the ABS changes how both cars brake, and with that their practised lines and recordings. So it isn't part of this step.
+- **A trial with a mended ABS** learned a slope only once the brake had been open for 0.2 s, and drove the same 150 races with the drivers of step 4. It isn't in the game:
+
+  | Seed | Longest time off the road | Hardest contact |
+  |---|---|---|
+  | 101 | 0 s | 3.20 m/s |
+  | 201 | 0 s | 4.79 m/s |
+  | 501 | 0 s | **7.70 m/s** |
+
+  The middle one of the three would keep all limits, but the coordinator of the night had asked for every group to do so. So it wasn't built.
+- **A second fault is in the drivers.** The contact at 7.70 m/s, in race 506, had good brakes, at 10 to 12 m/s² all the time. The driver took a way for which the car was some 4 m/s too quick, and ran into the one ahead. The third row above was meant for that. The two changes haven't been tried together.
+- **To decide:** whether to mend the ABS, and then the drivers. For the ABS, lap times differ by 0.002 s at most, and both practised lines stay the same to the last byte. But the reference drives change, so best times begin again and older recordings can't be played. `RULES` and the setups weren't checked.
 
 None are open besides these.
