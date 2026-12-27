@@ -12,7 +12,7 @@ mod tests;
 
 use math::{clamp, is_within, Lut};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct PowertrainParams {
     /// Full-throttle torque in N m at the crankshaft, by engine speed in rad/s.
     pub torque: Lut,

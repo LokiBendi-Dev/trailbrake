@@ -16,7 +16,7 @@ mod setup;
 #[cfg(test)]
 mod tests;
 
-pub use setup::{parse_setup, with_setup, write_setup, Balance, Garage, Range, ReadSetup, Setup, Stop, Value, VALUES};
+pub use setup::{is_same_but_for_setup, parse_setup, with_setup, write_setup, Balance, Garage, Range, ReadSetup, Setup, Stop, Value, VALUES};
 
 /// Fails on a missing, unknown, repeated or malformed field, and if the car isn't valid. It takes any text without
 /// panicking.

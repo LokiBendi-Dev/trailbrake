@@ -5,10 +5,10 @@ load("//tools/shards:shards.bzl", "rattle_sharded_test")
 rattle_library(
     name = "racecraft",
     test_deps = [
-        "//sim/car_file",
         "//sim/elementary",
     ],
     deps = [
+        "//sim/car_file",
         "//sim/driver",
         "//sim/math",
         "//sim/race",

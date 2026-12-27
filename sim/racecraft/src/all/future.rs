@@ -14,6 +14,12 @@ pub(super) const STEP: f64 = 0.2;
 const DRIFTS: f64 = 1.0;
 /// Whoever brakes goes on with that for so long, in s.
 const BRAKES: f64 = 1.0;
+/// Whoever goes towards the line at a crawl, or by more than so many m across for each m along the road, comes back from
+/// beside the road. They go on with that for so long, in s, but not beyond the line.
+const STEEP: f64 = 0.3;
+const CROSSES: f64 = 3.0;
+/// Whoever slows down by at least so much, in m/s^2, before a bend goes on with that until they are as slow as the bend asks.
+const FOR_A_BEND: f64 = 3.0;
 /// A car that slides across the road gets at least so much slower, in m/s^2.
 const SLIDES: f64 = 5.0;
 /// The time in which it comes back to the line, in s, and a speed in m/s below which it doesn't.
@@ -52,14 +58,21 @@ impl Future {
         let mut future = Future { is_guess: true, wide, ..Future::standing(tick, sight.offset) };
         // Whoever slides does so until they stand.
         let (slows, brakes) = if sight.slides { (sight.slows.max(SLIDES), f64::MAX) } else { (sight.slows, BRAKES) };
+        // Others brake earlier than the best driver, whose `caps` are still high there.
+        let stop = if slows > FOR_A_BEND { 0.5 * sight.speed * sight.speed / slows } else { 0.0 };
+        let stops = (stop / circuit.spacing()) as usize;
+        let near = circuit.station(sight.distance);
+        let bend = (0..stops).fold(f64::MAX, |least, k| least.min(caps[(near + k) % caps.len()]));
         let (mut way, mut speed) = (0.0, sight.speed);
         let line = |way: f64| circuit.targets[0][circuit.station(sight.distance + way)];
         let beside = sight.offset - line(0.0);
         // One that stands, crawls or slides doesn't follow the line.
         let is_moving = sight.speed > CRAWLS && !sight.slides;
         let aside = if is_moving { sight.aside - (line(0.5 * speed) - line(0.0)) * 2.0 } else { sight.aside };
+        let is_steep = sight.speed.abs() <= CRAWLS || sight.aside.abs() > STEEP * sight.speed.abs();
+        let crosses = is_steep && !sight.slides && sight.aside * beside < 0.0;
         for step in 1..STEPS + 1 {
-            if (step - 1) as f64 * STEP < brakes && speed > 0.0 {
+            if ((step - 1) as f64 * STEP < brakes || speed > bend) && speed > 0.0 {
                 speed = (speed - slows * STEP).max(0.0);
             }
             speed = speed.min(caps[circuit.station(sight.distance + way)].max(0.0));
@@ -67,9 +80,15 @@ impl Future {
             future.way[step] = way;
             let time = step as f64 * STEP;
             let drifted = time.min(DRIFTS) * (1.0 - 0.5 * time.min(DRIFTS) / DRIFTS);
-            let turned = if is_moving { line(way) + beside * (1.0 - time / COMES_BACK) } else { sight.offset };
             let (right, left) = circuit.room(circuit.station(sight.distance + way));
-            future.offset[step] = clamp(turned + aside * drifted, right.min(sight.offset), left.max(sight.offset));
+            let (right, left) = (right.min(sight.offset), left.max(sight.offset));
+            future.offset[step] = if crosses {
+                let there = sight.offset + sight.aside * time.min(CROSSES);
+                clamp(there, sight.offset.min(line(way)), sight.offset.max(line(way)))
+            } else {
+                let turned = if is_moving { line(way) + beside * (1.0 - time / COMES_BACK) } else { sight.offset };
+                clamp(turned + aside * drifted, right, left)
+            };
         }
         future
     }

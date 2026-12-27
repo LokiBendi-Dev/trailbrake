@@ -19,6 +19,8 @@ const SOON: f64 = 0.8;
 const SIDE_GAP: f64 = 0.3;
 const SIDE_TIME: f64 = 2.0;
 const FREE_TIME: f64 = 2.0;
+/// So many s before it gets to a stranger, it stays on the side of them on which it is.
+const KEEPS_ITS_SIDE: f64 = 2.5;
 /// The sideways acceleration of a move in m/s^2, for the roadster, and more by `Form::vigour`: into a bend, a GT3 car has
 /// left the braking zone before a slow move is over, beside a car that still brakes. Then a move's least and greatest time
 /// in s.
@@ -34,12 +36,12 @@ const WINDOW: (f64, f64) = (120.0, 400.0);
 /// The marks that a driver needs behind the car.
 const BEHIND: usize = 3;
 /// What counts besides the way that is made, in m: getting past a car, staying off the line for each m, and changing
-/// one's mind, which costs that much again while a move is under way. The last two are for the roadster, and as many times
-/// more as `Form::vigour` says.
+/// one's mind, which costs much more while a move is under way: a car that swerves to and fro is slow, and nobody beside
+/// it knows where it goes. The last two are for the roadster, and as many times more as `Form::vigour` says.
 const PAST: f64 = 6.0;
 const OFF_LINE: f64 = 0.4;
 const CHANGE: f64 = 2.5;
-const CHANGE_MOVING: f64 = 5.0;
+const CHANGE_MOVING: f64 = 15.0;
 /// Getting past counts for a car that is less than so many m ahead.
 const NEXT: f64 = 45.0;
 /// Whoever is about to be lapped leaves the line to the other one. Each m that it is off the line, over the next s and up to
@@ -64,6 +66,11 @@ const GUARD_ROOM: (f64, f64) = (60.0, 220.0);
 const SPEED_WORTH: f64 = 1.2;
 /// A way into the place of another car costs so much for each step, and more the earlier that is.
 const CLASH: f64 = 40.0;
+/// Where a stranger will be is only guessed. That counts in full up to the first of these times, in s, and no more from the
+/// second one on.
+const CLASH_GUESSED: (f64, f64) = (1.5, 4.0);
+/// So many s ahead, `pilot::look` lets a stranger turn in who is ahead.
+const TURNS_IN: [f64; 4] = [0.6, 1.2, 1.8, 2.4];
 /// What a car that comes across leaves behind it, in m, and for each m/s that the other one is quicker.
 const CUT_GAP: f64 = 2.0;
 const CUT_TIME: f64 = 0.6;
@@ -149,7 +156,18 @@ pub(super) fn sides(circuit: &Circuit, own: &Situation) -> (f64, f64) {
         let aside = rival.offset - own.offset;
         let soon = rival.gap + (rival.speed - own.speed) * SOON;
         let is_beside = rival.gap.abs().min(soon.abs()) < length + 1.0 || rival.gap * soon < 0.0;
-        if !is_beside || aside.abs() < 0.7 * width {
+        // A stranger who is ahead may turn in at any time, so it never comes nearer to them, and doesn't cross over behind
+        // them any more. It has to be free to get out of the way of one who comes towards it.
+        let is_near = rival.gap - length < KEEPS_ITS_SIDE * (own.speed - rival.speed);
+        let is_soon_beside = is_near && aside.abs() > width && rival.speed >= 0.0;
+        let keeps_away = rival.future.is_guess && rival.gap > 0.0 && (is_beside || is_soon_beside);
+        if !(is_beside || keeps_away) || aside.abs() < 0.7 * width {
+            continue;
+        }
+        if keeps_away {
+            (low, high) = if aside > 0.0 { (low, high.min(own.offset.max(right))) } else { (low.max(own.offset.min(left)), high) };
+        }
+        if !is_beside {
             continue;
         }
         let middle = own.offset + 0.5 * aside;
@@ -331,6 +349,16 @@ impl Desk {
                 let (gap, aside) = (its - made, (its_offset - offset).abs());
                 let apart = if is_moving || rival.future.is_moving { APART_MOVING } else { APART };
                 if aside > width + apart + rival.future.wide {
+                    // `pilot::look` will brake for a stranger who turns in, so there is no way past them here.
+                    let turns_in = |&soon: &f64| {
+                        let (its, its_offset, _) = rival.after(time + soon);
+                        let there = made + speed * soon;
+                        let offset = way.offsets[(near + (there / spacing) as usize) % count];
+                        its - there < length + 1.0 && (its_offset - offset).abs() < width + 0.2 + rival.future.wide
+                    };
+                    if rival.future.is_guess && gap > 0.6 * length && TURNS_IN.iter().any(turns_in) {
+                        wanted = wanted.min(form.follow(gap, its_speed, speed, true));
+                    }
                     continue;
                 }
                 if gap.abs() < length + 0.3 {
@@ -339,7 +367,13 @@ impl Desk {
                         wanted = wanted.min(form.follow(gap, its_speed, speed, rival.future.is_guess));
                         cost += 1.0;
                     } else {
-                        cost += CLASH * (1.0 - 0.5 * time / (STEPS as f64 * STEP));
+                        let (full, none) = CLASH_GUESSED;
+                        cost += CLASH
+                            * if rival.future.is_guess {
+                                clamp((none - time) / (none - full), 0.0, 1.0)
+                            } else {
+                                1.0 - 0.5 * time / (STEPS as f64 * STEP)
+                            };
                     }
                 } else if gap > 0.0 {
                     let most = form.follow(gap, its_speed, speed, rival.future.is_guess);

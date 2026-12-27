@@ -34,7 +34,7 @@ pub struct Work {
 }
 
 /// What the tyres are made of. All four are of one kind.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Rubber {
     /// At these temperatures and without wear, a tyre has just the grip of its formula. Tests hold tyres here.
     pub reference: Tread,
