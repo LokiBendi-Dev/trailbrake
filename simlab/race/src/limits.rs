@@ -559,12 +559,12 @@ mod tests {
     fn only_the_two_greatest_numbers_are_judged_by_group() {
         let hit = Contact { behind: 3, ahead: STRANGER, at: 900.0, speed: 3.0, is_from_behind: true, was_beside: false, last: 0 };
         let found = Findings { contacts: vec![hit], worst_off: 0.5, time: 60.0, ..Findings::default() };
-        let limits = judged(&found, 1);
+        let limits = judged(&found, 1, 550.0);
         let greatest: Vec<f64> = limits.iter().filter(|limit| limit.is_greatest).map(|limit| limit.found).collect();
         assert!(greatest == [3.0, 0.5]);
         assert!(limits.iter().any(|limit| limit.most == 0.0 && limit.found == 1.0 && !limit.is_greatest));
         let mut two = found.clone();
         two.add(found);
-        assert!(judged(&two, 2).iter().any(|limit| limit.most == 0.0 && limit.found == 2.0));
+        assert!(judged(&two, 2, 550.0).iter().any(|limit| limit.most == 0.0 && limit.found == 2.0));
     }
 }
