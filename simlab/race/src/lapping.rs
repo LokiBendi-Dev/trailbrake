@@ -108,7 +108,7 @@ fn race(ring: &Ring, seed: u64) -> Result<Found, String> {
     // For each piece of the leader's way: when it began, and whether somebody was ahead there.
     let mut times: Vec<(u64, bool)> = Vec::new();
     // Where the leader was last further than `FREE` s behind each car.
-    let mut begins = [0.0; SLOW.end];
+    let mut begins = vec![0.0; SLOW.end];
     let is_done = |found: &Found, metres: f64| {
         found.passes.len() == SLOW.len() && found.passes.iter().all(|pass| pass.to.is_some_and(|to| metres > to + 1_000.0))
     };
