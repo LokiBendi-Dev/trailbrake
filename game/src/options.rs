@@ -1,7 +1,7 @@
 //! The command line.
 
 use crate::cars::Cars;
-use crate::racing::line_of;
+use crate::racing::is_practised;
 use crate::script::Script;
 use session::NewTyres;
 use settings::{Setting, Values};
@@ -312,9 +312,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         options.track = track.or(DEFAULT_TRACK.map(|file| format!("{content}/tracks/{file}")));
     }
     let on = options.track.as_deref();
-    options.garage = Cars::new(&options.cars, car, compared, |car| {
-        on.is_some_and(|track| std::path::Path::new(&line_of(track, car)).is_file())
-    });
+    options.garage = Cars::new(&options.cars, car, compared, |car| on.is_some_and(|track| is_practised(track, car)));
     options.race = opponents.map(|count| RaceOptions {
         opponents: count,
         laps,

@@ -15,8 +15,6 @@ pub struct ServerFile {
 }
 
 const SECTION: &str = "server";
-/// Those that come with the game, since each player needs the same one. The first is the usual one.
-const CARS: [&str; 2] = ["roadster", "gt3"];
 /// A day.
 const MOST_MINUTES: f64 = 1440.0;
 /// Of a code, in characters. A shorter one could be found by trying.
@@ -44,8 +42,6 @@ pub fn parse(text: &str) -> Result<ServerFile, TextError> {
 
         let has_opponents = reader.choice_or(SECTION, "opponents", &["yes", "no"], 1) == 0;
 
-        let car = String::from(CARS[reader.choice_or(SECTION, "car", &CARS, 0)]);
-
         let given = reader.words_if(SECTION, "name").unwrap_or(String::from("Trailbrake server"));
         let name = clean_name(&given, MOST_TEXT);
         if name != given || name.is_empty() {
@@ -56,6 +52,11 @@ pub fn parse(text: &str) -> Result<ServerFile, TextError> {
         if track.is_empty() || track.contains(['/', '\\']) {
             let line = reader.line_of(SECTION, "track");
             reader.refuse(line, String::from("`track` needs the name of a file in content/tracks"));
+        }
+        let car = reader.words_if(SECTION, "car").unwrap_or(String::from("roadster"));
+        if car.is_empty() || car.contains(['/', '\\', '.']) {
+            let line = reader.line_of(SECTION, "car");
+            reader.refuse(line, String::from("`car` needs the name of a file in content/cars, without its ending"));
         }
         // One that is empty or can't be typed is a mistake. If it counted as none, anybody could come.
         let caster_code = reader.words_if(SECTION, "caster_code");
@@ -95,22 +96,13 @@ mod tests {
         assert_eq!((shipped.host.most_casters, shipped.host.caster_code), (2, None));
     }
 
-    /// Whoever adds a car to the game finds this list by it, since the names also have to be those of its files.
-    #[test]
-    fn it_can_have_each_car_of_the_game() {
-        let of_game: Vec<&str> = ::settings::CARS.iter().map(|car| car.file).collect();
-        assert_eq!(of_game, CARS);
-        for car in CARS {
-            assert_eq!(parse(&format!("[server]\ncar = {car}")).unwrap().car, car);
-        }
-    }
-
     #[test]
     fn values_are_read() {
         let text = "[server]\nname = Anna's evening\nport = 5000\nmost_players = 3\npractice_minutes = 0\ncontact = no\n\
-                    track = test-oval.track";
+                    track = test-oval.track\ncar = gt3";
         let file = parse(text).unwrap();
         assert_eq!((file.port, file.track.as_str(), file.host.name.as_str()), (5000, "test-oval.track", "Anna's evening"));
+        assert_eq!(file.car, "gt3");
         assert_eq!((file.host.most_players, file.host.practice_minutes, file.host.has_contact), (3, 0, false));
         let opponents = |text: &str| parse(text).unwrap().host.opponents;
         assert_eq!(opponents("[server]\nopponents = yes"), Some(70.0));
@@ -126,7 +118,7 @@ mod tests {
             "port = 0", "port = 65536", "port = 1.5", "port = x", "most_players = 0", "most_players = 13",
             "most_per_address = 0", "practice_minutes = -1", "race_laps = 0", "race_laps = 1e9", "contact = perhaps",
             "opponents = 5", "strength = 101", "strength = -1", "strength = 1.5",
-            "name =", "name = K\u{e4}the", "track = ../secret", "track =", "car = lorry", "car = gt3.car", "car =", "password = x",
+            "name =", "name = K\u{e4}the", "track = ../secret", "track =", "car = ../secret", "car = gt3.car", "car =", "password = x",
             "most_casters = 5", "most_casters = -1", "caster_code =", "caster_code = seven77", "caster_code = K\u{e4}the 2026",
             "caster_code = short#but not after this", "caster_code = this one is longer than 32 signs, by one",
         ] {

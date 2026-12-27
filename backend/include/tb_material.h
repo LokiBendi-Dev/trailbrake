@@ -1,4 +1,4 @@
-// What a surface is made of: bits 0 to 7 of TbVertex.surface. The shaders include this too, so it has nothing but
+// What a surface is made of: bits 0 to 7 of TbVertex.surface, and what lies over it, in bits 16 to 23. The shaders include this too, so it has nothing but
 // numbers in it. shaders/light.glsl says what each one looks like.
 #ifndef TB_MATERIAL_H
 #define TB_MATERIAL_H
@@ -19,7 +19,9 @@
 #define TB_MATERIAL_LEAVES 13
 #define TB_MATERIAL_STEEL 14 // with a dull coat
 #define TB_MATERIAL_SKY 15 // the sky in the direction where it is, whatever its colour
-#define TB_MATERIAL_COUNT 16
+#define TB_MATERIAL_DIRT 16
+#define TB_MATERIAL_NET 17 // a fence of wire, for TB_DRAW_GLASS. `place` is where on the fence a point is, in m
+#define TB_MATERIAL_COUNT 18
 
 // The kinds of tb_images_set.
 #define TB_IMAGES_COLOUR 0 // of surfaces
@@ -32,5 +34,6 @@
 #define TB_LAYER_CONCRETE 1
 #define TB_LAYER_GRAVEL 2
 #define TB_LAYER_GRASS 3
+#define TB_LAYER_DIRT 4
 
 #endif

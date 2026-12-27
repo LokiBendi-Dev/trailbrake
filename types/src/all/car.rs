@@ -153,6 +153,8 @@ pub enum Fault {
 pub struct CarInfo {
     pub front: AxleInfo,
     pub rear: AxleInfo,
+    /// Whether the engine turns the front wheels, and not the rear ones.
+    pub is_front_driven: bool,
     /// Of the body's centre of mass above level ground in m, when the car stands on it.
     pub mass_height: f64,
     /// Of the car's outline in m.
@@ -192,6 +194,16 @@ impl CarInfo {
     /// Of a wheel by its number. Anything above 1 counts as a rear one.
     pub fn axle_of(&self, wheel: usize) -> &AxleInfo {
         if wheel < 2 { &self.front } else { &self.rear }
+    }
+
+    /// The axle that the engine turns.
+    pub fn driven_axle(&self) -> &AxleInfo {
+        if self.is_front_driven { &self.front } else { &self.rear }
+    }
+
+    /// The left and the right wheel that the engine turns.
+    pub fn driven_wheels(&self) -> [usize; 2] {
+        if self.is_front_driven { [0, 1] } else { [2, 3] }
     }
 
     /// The most lateral acceleration in m/s^2 that it holds at this speed in m/s.

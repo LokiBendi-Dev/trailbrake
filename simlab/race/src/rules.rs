@@ -1,5 +1,6 @@
 //! Whether opponents and rules are as they were, by races on the oval of `simlab/physics`. Its car and its track are
-//! nobody's to improve, so only a change of the code changes them.
+//! nobody's to improve, so only a change of the code changes them. One race is with a car that has more grip, a wing and
+//! long gears, since some numbers of `racecraft` grow with the car and are nothing special for the usual one.
 
 use std::sync::Arc;
 
@@ -16,23 +17,47 @@ const TRACK: &str = "simlab/physics/reference.track";
 const SOURCE: &str = "sim/racecraft/src/all/rules.rs";
 const LINE: &str = "pub const RULES: u64 = ";
 
-fn oval() -> Result<Ring, String> {
-    let (track_text, car_text) = (read(TRACK)?, read(CAR)?);
+/// What the quicker car has instead.
+const QUICKER: [(&str, &str); 7] = [
+    ("downforce_front = 0.05", "downforce_front = 0.8"),
+    ("downforce_rear = 0.10", "downforce_rear = 1.2"),
+    ("final_ratio = 4.1", "final_ratio = 2.9"),
+    ("grip_forward = 1.15", "grip_forward = 1.5"),
+    ("grip_left = 1.10", "grip_left = 1.4"),
+    ("grip_forward = 1.17", "grip_forward = 1.55"),
+    ("grip_left = 1.13", "grip_left = 1.45"),
+];
+
+fn quicker(text: &str) -> Result<String, String> {
+    let mut text = String::from(text);
+    for (line, other) in QUICKER {
+        if text.matches(line).count() != 1 {
+            return Err(format!("{CAR} hasn't `{line}` once"));
+        }
+        text = text.replace(line, other);
+    }
+    Ok(text)
+}
+
+fn oval(is_quicker: bool) -> Result<Ring, String> {
+    let (track_text, mut car_text) = (read(TRACK)?, read(CAR)?);
+    if is_quicker {
+        car_text = quicker(&car_text)?;
+    }
     let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
     let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
     Ok(Ring { files: files(&track_text, &car_text, FileHash(0))?, circuit: Circuit::unpractised(Arc::new(track), &car) })
 }
 
 /// Seven opponents and two people. The first one begins in the middle, turns into the cars beside it on the way to the
-/// first bend, runs into the wall, is put back twice and stands in the way for a while, and leaves. The second one begins last, and stays where it ends
-/// up until the others are home. So there are queues, blows, places to look for and a finish.
+/// first bend, runs into the wall, is put back twice and stands in the way for a while, and leaves. The second one begins
+/// last, and stays where it ends up until the others are home. So there are queues, blows, places to look for and a finish.
 fn races() -> Result<Vec<Driven>, String> {
-    let ring = oval()?;
+    let (usual, quicker) = (oval(false)?, oval(true)?);
     std::thread::scope(|scope| {
-        let ring = &ring;
-        let races: Vec<_> = [(1, Tyres::Warm), (2, Tyres::Cold)]
+        let races: Vec<_> = [(&usual, 1, Tyres::Warm), (&usual, 2, Tyres::Cold), (&quicker, 3, Tyres::Warm)]
             .into_iter()
-            .map(|(seed, tyres)| scope.spawn(move || race(ring, seed, tyres)))
+            .map(|(ring, seed, tyres)| scope.spawn(move || race(ring, seed, tyres)))
             .collect();
         races.into_iter().map(|race| race.join().unwrap_or(Err(String::from("a race panicked")))).collect()
     })
