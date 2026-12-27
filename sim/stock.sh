@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 crates=(elementary:sim/elementary math:sim/math tb_types:types tb_text:text tyre:sim/tyre aids:sim/aids
     powertrain:sim/powertrain chassis:sim/chassis sim:sim/sim car_file:sim/car_file track:sim/track timing:sim/timing codec:sim/codec
     fields:sim/fields replay:sim/replay trace:sim/trace garage:simlab/garage telemetry:simlab/telemetry driver:sim/driver
-    race:sim/race racecraft:sim/racecraft tape:sim/race/tape
+    stewards:sim/stewards race:sim/race racecraft:sim/racecraft tape:sim/race/tape
     wire:net/wire guest:net/guest host:net/host link:net/link drives:simlab/physics/drives
     wheel_limit:game/wheel/limit wheel:game/wheel)
 

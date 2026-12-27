@@ -29,6 +29,7 @@ gt3           6 1000 build
 laps          4  500 build
 conditions    5  300 build
 opponents     4  500 build
+judge         2  500 build
 races         2  500 build
 tests         2 4000 build
 input         1  300 build
@@ -123,6 +124,8 @@ step() {
         races) last races bazel-bin/simlab/race/races check ;;
         # How well the opponents race. After a change to them, run it without --few.
         opponents) tools/check_races bazel-bin/simlab/race/races --few ;;
+        # How well the judge of races judges. After a change to it or to the drivers, run it without --few.
+        judge) last judge bazel-bin/simlab/race/races judge --few ;;
         server) server/check.sh bazel-bin/server/server bazel-bin/server/crowd/crowd target/server ;;
         # Setups of the car.
         setups) last setups tools/check_setups ;;

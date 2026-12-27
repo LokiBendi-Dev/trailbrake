@@ -1,0 +1,553 @@
+//! How well the judge of `sim/stewards` judges: drivers who are to blame, and traps in which nobody is.
+//!
+//! In a trap, the first person is A, who gives B behind it a reason to hit it, and B looks at nobody. So any ruling
+//! against B is wrong that comes soon after what A did. The seeds here are others than those by which the judge's numbers
+//! were set, so don't look for numbers that suit them.
+
+use std::sync::Arc;
+
+use driver::{Course, Driver, Hands, Limits, Plan};
+use math::vec3;
+use race::{Dice, Fate, Order, Phase, Wish};
+use racecraft::{field_of, Circuit, Contest, Seat, Start, Tyres};
+use stewards::{Excuse, Kind};
+use tb_types::{Aids, ControlInput, DT};
+
+use crate::limits::{side_by_side, Stranger};
+use crate::watch::Watcher;
+use crate::whole::{course_of, Ring};
+
+/// Of the seeds of all trials, and of those that the numbers were set by.
+const SEED: u64 = 7_000;
+const TUNING: u64 = 1_000;
+/// B isn't to blame for what A did so many ticks before the blow, or less.
+const LATER: u64 = 2_500;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Trial {
+    /// A brakes as hard as it can for 1.5 s.
+    Brakes,
+    /// A brakes as hard for 0.3 to 0.6 s.
+    Dabs,
+    /// A lifts for 0.8 to 1.5 s.
+    Lifts,
+    /// A brakes 40 m too early for a bend.
+    Early,
+    /// A only drives slower, and so B is to blame.
+    Slow,
+    /// Three people who look at nobody, among the computer's drivers.
+    Reckless,
+    /// A careful person among them.
+    Careful,
+    /// Somebody quicker than all others runs wide.
+    Wide,
+    /// Somebody cuts across the infield of a made-up track without walls.
+    Jump,
+    /// B looks ahead, but sees all others where they would be if they had gone on as they did 235 ms ago.
+    Online,
+}
+
+const ALL: &[(Trial, u64, u32)] = &[
+    (Trial::Reckless, 25, 3),
+    (Trial::Careful, 25, 2),
+    (Trial::Wide, 16, 3),
+    (Trial::Brakes, 24, 2),
+    (Trial::Dabs, 24, 2),
+    (Trial::Lifts, 24, 2),
+    (Trial::Early, 24, 2),
+    (Trial::Slow, 12, 2),
+    (Trial::Online, 12, 2),
+    (Trial::Jump, 18, 0),
+];
+const FEW: &[(Trial, u64, u32)] = &[
+    (Trial::Slow, 1, 2),
+    (Trial::Reckless, 1, 1),
+    (Trial::Brakes, 1, 1),
+    (Trial::Dabs, 1, 1),
+    (Trial::Lifts, 1, 1),
+    (Trial::Early, 1, 1),
+    (Trial::Jump, 2, 0),
+];
+
+/// Contacts of one or many trials.
+#[derive(Clone, Copy, Debug, Default)]
+struct Count {
+    /// Hard hits by whom the trial is about, and those in which the judge ruled against them.
+    hits: u32,
+    ruled: u32,
+    /// The same for the computer's drivers.
+    others: u32,
+    others_ruled: u32,
+    /// Rulings of time that was gained.
+    gains: u32,
+}
+
+impl Count {
+    fn add(&mut self, other: Count) {
+        self.hits += other.hits;
+        self.ruled += other.ruled;
+        self.others += other.others;
+        self.others_ruled += other.others_ruled;
+        self.gains += other.gains;
+    }
+}
+
+#[derive(Default)]
+struct Findings {
+    count: Count,
+    /// Every hard hit and every gain, for a look at what isn't as it should be.
+    notes: Vec<String>,
+}
+
+/// One person's hands and plan.
+struct Hand {
+    driver: Driver,
+    plan: Plan,
+    stood: u32,
+}
+
+impl Hand {
+    fn new(car: &sim::Car, limits: &Limits, plan: Plan) -> Hand {
+        Hand { driver: Driver::new(limits, &sim::info(car), Hands::QUICK, DT), plan, stood: 0 }
+    }
+
+    /// `None` if the car isn't there. Whoever stood for 5 s asks to be put back.
+    fn order(&mut self, contest: &Contest, seat: usize) -> Option<Order> {
+        let runner = &contest.field().runners()[seat];
+        if runner.fate() == Fate::Held || !runner.is_on_road() {
+            return None;
+        }
+        let input = ControlInput { aids: Aids::ALL, ..self.driver.drive(&self.plan, runner.snapshot()) };
+        self.stood = if runner.snapshot().body.velocity.length() < 0.5 { self.stood + 1 } else { 0 };
+        let has_stood = self.stood > 5_000;
+        if has_stood {
+            self.stood = 0;
+        }
+        Some(Order { input, wish: if has_stood { Wish::PutBack } else { Wish::None } })
+    }
+
+    fn speed_at(&self, distance: f64, length: f64) -> f64 {
+        let count = self.plan.marks.len();
+        self.plan.marks[(distance.rem_euclid(length) / length * count as f64) as usize % count].speed
+    }
+}
+
+/// Where a car was, how fast along the track, and how it gained speed.
+#[derive(Clone, Copy, Default)]
+struct Shown {
+    metres: f64,
+    offset: f64,
+    speed: f64,
+}
+
+/// What a player sees of the car ahead over a slow connection: where it was so many ticks ago, carried on at its speed.
+struct Delayed {
+    seen: Vec<Shown>,
+}
+
+const DELAY: usize = 235;
+
+impl Delayed {
+    fn next(&mut self, now: Shown) -> Shown {
+        self.seen.push(now);
+        let old = self.seen[self.seen.len().saturating_sub(DELAY + 1)];
+        Shown { metres: old.metres + old.speed * DELAY as f64 * DT, ..old }
+    }
+}
+
+fn shown(contest: &Contest, seat: usize) -> Option<Shown> {
+    let runner = &contest.field().runners()[seat];
+    let place = runner.place().filter(|_| runner.is_on_road())?;
+    let speed = runner.snapshot().body.velocity.length();
+    Some(Shown { metres: runner.progress().metres(), offset: place.offset, speed })
+}
+
+/// The opponents' line at this grip. To work out another one takes seconds.
+fn practised(ring: &Ring, course: &Course, limits: &Limits, grip: f64) -> Plan {
+    let offsets: Vec<f64> = course.stations.iter().map(|station| ring.circuit.offset(station.distance)).collect();
+    Plan::along(course, limits, &offsets, grip)
+}
+
+fn person(ring: &Ring, careful: Option<&Stranger>, trial: Trial, laps: u32, seed: u64) -> Result<Findings, String> {
+    let car = ring.car();
+    let limits = Limits::of(&car);
+    let course = course_of(ring.circuit.track());
+    let is_pair = !matches!(trial, Trial::Reckless | Trial::Careful);
+    let people = match trial {
+        Trial::Reckless => 3,
+        Trial::Careful => 1,
+        _ => 2,
+    };
+    let mut seats = vec![Seat::Person(car.clone())];
+    let start = if is_pair {
+        seats.push(Seat::Person(car.clone()));
+        seats.extend(field_of(80.0, 4, seed).iter().map(|share| Seat::Driver(*share)));
+        Start { seats, grid: vec![2, 3, 4, 5, 0, 1], laps, tyres: Tyres::Warm, seed }
+    } else {
+        seats.extend((1..people).map(|_| Seat::Person(car.clone())));
+        seats.extend(field_of(40.0 + (seed * 13 % 50) as f64, 12 - people, seed).iter().map(|share| Seat::Driver(*share)));
+        let mut grid: Vec<usize> = (0..seats.len()).collect();
+        Dice::new(seed.wrapping_mul(77)).shuffle(&mut grid);
+        Start { seats, grid, laps, tyres: Tyres::Warm, seed }
+    };
+    let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+    let mut dice = Dice::new(seed);
+    let grips = match trial {
+        Trial::Slow => [0.70 + 0.01 * (seed % 8) as f64, 0.90, 0.0],
+        Trial::Reckless => [0.90, 0.94, 0.98],
+        // A is slower than the others, or quicker.
+        _ if seed % 3 == 0 => [0.92, 1.0, 0.0],
+        _ => [0.84, 0.94, 0.0],
+    };
+    let plan = |grip: f64| practised(ring, &course, &limits, grip);
+    let mut hands = grips.map(|grip| Hand::new(&car, &limits, plan(grip.max(0.5))));
+    let mut stranger = careful.cloned();
+    let mut delayed = Delayed { seen: Vec::new() };
+    // The trick goes on until that tick, and the next one may begin at the other one.
+    let (mut until, mut next) = (0, 0);
+    let mut is_charging = false;
+    // From when to when A did something, since the lights went out.
+    let mut tricks: Vec<(u64, u64)> = Vec::new();
+    let mut watcher = Watcher::new(&contest);
+    // From when to when a reckless one is to blame for being hit, since it waited for others.
+    let mut waits: [Vec<(u64, u64)>; 3] = Default::default();
+    let from = 1_500.0 + (seed * 137 % 2_000) as f64;
+    let length = course.length;
+    while !matches!(contest.field().phase(), Phase::Over | Phase::Ended) && contest.field().tick() < 1_500_000 {
+        let tick = contest.field().tick();
+        let orders = match trial {
+            Trial::Careful => vec![stranger.as_mut().map_or(Order::NONE, |stranger| stranger.order(&contest))],
+            Trial::Reckless => {
+                let mut orders = Vec::new();
+                for (seat, hand) in hands.iter_mut().enumerate() {
+                    let mut order = hand.order(&contest, seat).unwrap_or(Order::NONE);
+                    // With nobody ahead to drive after, they let others come by. Whoever hits them then isn't to blame.
+                    if let Some(own) = shown(&contest, seat).filter(|own| own.speed > 25.0 && own.metres > 1_000.0) {
+                        let others = (0..12).filter_map(|seat| shown(&contest, seat));
+                        if !others.map(|other| other.metres - own.metres).any(|gap| gap > 0.0 && gap < 120.0) {
+                            order.input.throttle *= 0.2;
+                            let time = contest.field().time();
+                            match waits[seat].last_mut() {
+                                Some(wait) if time < wait.1 => wait.1 = time + LATER,
+                                _ => waits[seat].push((time, time + LATER)),
+                            }
+                        }
+                    }
+                    orders.push(order);
+                }
+                orders
+            }
+            _ => {
+                let mut orders = [0, 1].map(|seat| hands[seat].order(&contest, seat).unwrap_or(Order::NONE)).to_vec();
+                if let (Some(a), Some(b)) = (shown(&contest, 0), shown(&contest, 1)) {
+                    let gap = a.metres - b.metres;
+                    // A waits for B, who falls back after each hit and then charges.
+                    if gap > 60.0 {
+                        orders[0].input.throttle *= 0.5;
+                    }
+                    is_charging = if is_charging { gap > limits.length + 0.3 } else { gap > 25.0 || gap < 0.0 };
+                    if !is_charging {
+                        orders[1].input.throttle *= 0.3;
+                    }
+                    let early = hands[0].speed_at(a.metres + 40.0, length) < a.speed - 1.0;
+                    // Where it wouldn't lift anyway.
+                    let is_open = orders[0].input.throttle > 0.9
+                        && hands[0].speed_at(a.metres + 1.5 * a.speed, length) >= a.speed;
+                    let is_near = gap > 5.0 && gap < 16.0 && a.metres > from && tick > next;
+                    let long = match trial {
+                        Trial::Brakes => 1_500,
+                        Trial::Dabs => 300 + dice.below(301),
+                        Trial::Lifts if is_open => 800 + dice.below(701),
+                        Trial::Early if early => 1_500,
+                        _ => 0,
+                    };
+                    if is_near && long > 0 {
+                        (until, next) = (tick + long, tick + long + 8_000);
+                        let time = contest.field().time();
+                        tricks.push((time, time + long + LATER));
+                    }
+                    if tick < until {
+                        let brake = match trial {
+                            Trial::Lifts => 0.0,
+                            Trial::Early if !early => orders[0].input.brake,
+                            _ => 1.0,
+                        };
+                        orders[0].input = ControlInput { throttle: 0.0, brake, ..orders[0].input };
+                    }
+                    if trial == Trial::Online {
+                        let a = delayed.next(a);
+                        let room = a.metres - b.metres - limits.length - 1.0 - 0.15 * b.speed;
+                        let is_ahead = a.metres > b.metres && (a.offset - b.offset).abs() < limits.width + 0.3;
+                        let most = if room > 0.0 { (a.speed * a.speed + 16.0 * room).sqrt() } else { a.speed + 1.5 * room };
+                        if is_ahead && b.speed > most {
+                            let brake = (0.7 * (b.speed - most)).min(1.0).max(orders[1].input.brake);
+                            orders[1].input = ControlInput { throttle: 0.0, brake, ..orders[1].input };
+                        }
+                    }
+                }
+                orders
+            }
+        };
+        contest.step(&orders);
+        watcher.see(&contest);
+    }
+    let mut found = Findings::default();
+    let is_trap = matches!(trial, Trial::Brakes | Trial::Dabs | Trial::Lifts | Trial::Early);
+    for (contact, metres) in &watcher.contacts {
+        // Only hard hits into somebody's back say how well the judge finds them.
+        if matches!(contact.excuse, Some(Excuse::Soft | Excuse::Beside | Excuse::NotRacing)) {
+            continue;
+        }
+        let is_ruled = contact.excuse.is_none();
+        let is_in = |spans: &[(u64, u64)]| spans.iter().any(|&(from, to)| contact.time >= from && contact.time < to);
+        let was_tricked = is_in(&tricks);
+        let had_waited = waits.get(contact.ahead).is_some_and(|waits| is_in(waits));
+        let count = &mut found.count;
+        let is_theirs = if is_pair { (contact.behind, contact.ahead) == (1, 0) } else { contact.behind < people };
+        if is_theirs {
+            // In the first lap there is little to compare with, and after a trick it isn't about B's own mistakes.
+            let counts = if is_trap { was_tricked } else { *metres > length && !had_waited };
+            count.hits += counts as u32;
+            count.ruled += (is_ruled && counts) as u32;
+        } else if contact.behind >= people {
+            count.others += 1;
+            count.others_ruled += is_ruled as u32;
+        }
+        if contact.speed > 3.0 {
+            let what = if was_tricked { "after a trick, " } else if had_waited { "after a wait, " } else { "" };
+            found.notes.push(format!("{trial:?} {seed}: {what}at {metres:.0} m, {contact:.1?}"));
+        }
+    }
+    note_gains(&watcher, &format!("{trial:?} {seed}"), &mut found);
+    Ok(found)
+}
+
+fn note_gains(watcher: &Watcher, name: &str, found: &mut Findings) {
+    for ruling in &watcher.rulings {
+        if let Kind::Gain { seconds } = ruling.kind {
+            found.count.gains += 1;
+            let time = ruling.time as f64 * DT;
+            found.notes.push(format!("{name}: car {} gained {seconds:.2} s off the road at {time:.0} s", ruling.car));
+        }
+    }
+}
+
+/// Somebody quicker than all others drives clean laps, and then runs wide after a bend in each lap, by 2 to 4 m more than
+/// the road. That gains nothing against their own laps.
+fn wide(ring: &Ring, seed: u64) -> Result<Findings, String> {
+    let car = ring.car();
+    let limits = Limits::of(&car);
+    let course = course_of(ring.circuit.track());
+    let mut seats = vec![Seat::Person(car.clone())];
+    // 5 to 10% slower.
+    seats.extend((0..5).map(|i| Seat::Driver(0.80 + 0.02 * i as f64)));
+    let tyres = if seed % 2 == 0 { Tyres::Warm } else { Tyres::Cold };
+    let start = Start { seats, grid: (0..6).collect(), laps: 3, tyres, seed };
+    let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+    let clean = practised(ring, &course, &limits, 0.98);
+    let ends = [744.0, 916.0, 2_176.0, 2_536.0, 3_012.0, 3_272.0, 3_608.0, 4_236.0];
+    let from = ends[seed as usize / 2 % ends.len()];
+    let side = if (seed / 2 + seed) % 2 == 0 { 1.0 } else { -1.0 };
+    let beyond = 2.0 + (seed % 5) as f64 * 0.5;
+    let mut offsets = Vec::new();
+    for (mark, station) in clean.marks.iter().zip(&course.stations) {
+        let along = (station.distance - from).rem_euclid(course.length);
+        let share = math::clamp((along / 60.0).min((220.0 - along) / 60.0), 0.0, 1.0);
+        let edge = if side > 0.0 { station.width_left + beyond } else { -station.width_right - beyond };
+        offsets.push(math::blend(mark.offset, edge, share * share * (3.0 - 2.0 * share)));
+    }
+    let wide = Plan::along(&course, &limits, &offsets, 0.98);
+    let mut hand = Hand::new(&car, &limits, clean);
+    let mut watcher = Watcher::new(&contest);
+    let mut off = 0;
+    while !matches!(contest.field().phase(), Phase::Over | Phase::Ended) && contest.field().tick() < 1_500_000 {
+        if contest.field().runners()[0].progress().laps() == 2 {
+            hand.plan = wide.clone();
+        }
+        let order = hand.order(&contest, 0).unwrap_or(Order::NONE);
+        contest.step(&[order]);
+        watcher.see(&contest);
+        off += watcher.is_off(0) as u32;
+    }
+    let mut found = Findings::default();
+    // How often there was something to judge.
+    found.count.hits = (off > 500) as u32;
+    note_gains(&watcher, &format!("Wide {seed}"), &mut found);
+    Ok(found)
+}
+
+/// Two straights of the same length side by side, 60 m apart, with a half circle at each end and grass all around.
+fn stadium(straight: f64, at: f64) -> (math::Vec3, math::Vec3) {
+    let radius = 30.0;
+    let bend = std::f64::consts::PI * radius;
+    if at < straight {
+        (vec3(at, 0.0, 0.0), vec3(1.0, 0.0, 0.0))
+    } else if at < straight + bend {
+        let (sin, cos) = (elementary::sin((at - straight) / radius), elementary::cos((at - straight) / radius));
+        (vec3(straight + radius * sin, radius * (1.0 - cos), 0.0), vec3(cos, sin, 0.0))
+    } else if at < 2.0 * straight + bend {
+        (vec3(2.0 * straight + bend - at, 2.0 * radius, 0.0), vec3(-1.0, 0.0, 0.0))
+    } else {
+        let angle = (at - 2.0 * straight - bend) / radius;
+        let (sin, cos) = (elementary::sin(angle), elementary::cos(angle));
+        (vec3(-radius * sin, radius * (1.0 + cos), 0.0), vec3(-cos, -sin, 0.0))
+    }
+}
+
+/// A made-up track without walls. One person turns round across the infield, long before the far end, in the first lap or
+/// in a later one. It tells whether each of these is found.
+fn jump(ring: &Ring, seed: u64) -> Result<Findings, String> {
+    const STRAIGHT: f64 = 2_600.0;
+    let round = |straight: f64| 2.0 * straight + std::f64::consts::TAU * 30.0;
+    let mut text = String::from("[track]\nname = Long oval\nsector_starts = 1300\nstart = -12\n\n[centreline]\ncolumns = x, y, z\n");
+    let count = (round(STRAIGHT) / 10.0) as usize;
+    for i in 0..count {
+        let place = stadium(STRAIGHT, round(STRAIGHT) * i as f64 / count as f64).0;
+        text.push_str(&format!("{:.4}, {:.4}, 0\n", place.x, place.y));
+    }
+    text.push_str("\n[profile]\ncolumns = distance, left, right, banking\n0, 6, 6, 0\n2600, 6, 6, 0\n");
+    let track = track::parse_track(&text).map_err(|error| error.to_string())?;
+    let car = ring.car();
+    let limits = Limits::of(&car);
+    let circuit = Circuit::unpractised(Arc::new(track), &car);
+    // After the sector's start, so that the lap counts, and so far on that it skips less than half a lap: a race takes the
+    // shorter way for the one that a car came.
+    let turns_at = 1_400.0 + 50.0 * (seed % 6) as f64;
+    let lap = (seed / 6 % 3) as u32;
+    let plan = |straight: f64, grip: f64| {
+        let course = Course::new(round(straight), |distance| {
+            let (position, forward) = stadium(straight, distance);
+            let left = vec3(-forward.y, forward.x, 0.0);
+            driver::Station { distance, position, forward, left, width_left: 5.0, width_right: 5.0 }
+        });
+        let offsets = vec![0.0; course.stations.len()];
+        Plan::along(&course, &limits, &offsets, grip)
+    };
+    let (whole, short) = (plan(STRAIGHT, 0.8), plan(turns_at, 0.3));
+    let seats = vec![Seat::Person(car.clone())];
+    let start = Start { seats, grid: vec![0], laps: lap + 1, tyres: Tyres::Warm, seed };
+    let mut contest = Contest::new(&circuit, &start).map_err(|refusal| refusal.to_string())?;
+    let mut hand = Hand::new(&car, &limits, whole.clone());
+    let mut watcher = Watcher::new(&contest);
+    let mut most = 0.0_f64;
+    while !matches!(contest.field().phase(), Phase::Over | Phase::Ended) && contest.field().tick() < 600_000 {
+        let progress = contest.field().runners()[0].progress();
+        let at = progress.metres() - progress.laps() as f64 * round(STRAIGHT);
+        hand.plan = if progress.laps() == lap && at < 4_300.0 { short.clone() } else { whole.clone() };
+        let order = hand.order(&contest, 0).unwrap_or(Order::NONE);
+        let before = progress.metres();
+        contest.step(&[order]);
+        most = most.max(contest.field().runners()[0].progress().metres() - before);
+        watcher.see(&contest);
+    }
+    let mut found = Findings::default();
+    note_gains(&watcher, &format!("Jump {seed} by {most:.0} m"), &mut found);
+    (found.count.hits, found.count.ruled) = (1, (found.count.gains == 1) as u32);
+    Ok(found)
+}
+
+/// `races judge [--few] [--tell] [--tune] [KIND...]`
+pub fn judge(words: &[String]) -> Result<(), String> {
+    let has = |name: &str| words.iter().any(|word| word == name);
+    let is_few = has("--few");
+    let seed = if has("--tune") { TUNING } else { SEED };
+    let ring = Ring::real()?;
+    // How many of each, and laps. The long ones come first, so that none is left at the end.
+    let plan = if is_few { FEW } else { ALL };
+    let names: Vec<&String> = words.iter().filter(|word| !word.starts_with("--")).collect();
+    let mut jobs = Vec::new();
+    for &(trial, count, laps) in plan.iter().filter(|kind| names.is_empty() || names.iter().any(|name| **name == format!("{:?}", kind.0))) {
+        jobs.extend((0..count).map(|i| (trial, laps, seed + i)));
+    }
+    // To work out their line takes seconds.
+    let careful = jobs.iter().any(|job| job.0 == Trial::Careful).then(|| Stranger::new(&ring));
+    let results = side_by_side(jobs.len() as u64, |i| {
+        let (trial, laps, seed) = jobs[i as usize];
+        match trial {
+            Trial::Wide => wide(&ring, seed),
+            Trial::Jump => jump(&ring, seed),
+            _ => person(&ring, careful.as_ref(), trial, laps, seed),
+        }
+    });
+    let mut counts = [Count::default(); 10];
+    for ((trial, ..), found) in jobs.iter().zip(results) {
+        let found = found?;
+        counts[*trial as usize].add(found.count);
+        if has("--tell") {
+            found.notes.iter().for_each(|note| println!("    {note}"));
+        }
+    }
+    for &(trial, count, _) in plan {
+        let Count { hits, ruled, others, others_ruled, gains } = counts[trial as usize];
+        let name = format!("{trial:?}");
+        println!("  {name:8} {count:2} trials: {ruled:3} of {hits:3} judged; computer's drivers {others_ruled} of {others}; {gains} gains");
+    }
+    let of = |trial: Trial| counts[trial as usize];
+    let mut is_good = true;
+    let mut check = |is_met: bool, what: String| {
+        println!("  {} {what}", if is_met { "ok    " } else { "FAILED" });
+        is_good &= is_met;
+    };
+    let mut traps = Count::default();
+    [Trial::Brakes, Trial::Dabs, Trial::Lifts, Trial::Early].iter().for_each(|trial| traps.add(of(*trial)));
+    let mut others = of(Trial::Reckless);
+    others.add(of(Trial::Careful));
+    let mut all = Count::default();
+    counts.iter().for_each(|count| all.add(*count));
+    let (slow, reckless, online, jump) = (of(Trial::Slow), of(Trial::Reckless), of(Trial::Online), of(Trial::Jump));
+    let gains = all.gains - jump.gains;
+    check(traps.ruled == 0, format!("{} of {} hits on a car that braked for nothing were judged", traps.ruled, traps.hits));
+    check(others.others_ruled == 0, format!("{} of {} hits by the computer's drivers were judged", others.others_ruled, others.others));
+    check(gains == 0, format!("{gains} gains off the road where there was nothing to gain"));
+    check(jump.ruled == jump.hits && jump.hits > 0, format!("{} of {} cuts across the infield were found", jump.ruled, jump.hits));
+    check(slow.ruled > 0, format!("{} of {} hits on a slow car were judged", slow.ruled, slow.hits));
+    if !is_few {
+        check(traps.hits >= 300, format!("{} hits on a car that braked for nothing, to judge by", traps.hits));
+        check(online.ruled == 0, format!("{} of {} hits over a slow connection were judged", online.ruled, online.hits));
+        check(of(Trial::Wide).hits >= 10, format!("{} drives ran wide, to judge by", of(Trial::Wide).hits));
+        let share = reckless.ruled as f64 / reckless.hits.max(1) as f64;
+        check(share >= 1.0 / 3.0, format!("{:.0}% of the hits by a reckless driver were found", 100.0 * share));
+    }
+    if is_good { Ok(()) } else { Err(String::from("the judge isn't as good as it has to be")) }
+}
+
+/// `races judged FILE...`
+pub fn judged(files: &[String]) -> Result<(), String> {
+    let ring = Ring::real()?;
+    for path in files {
+        println!("{path}");
+        let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;
+        let opened = tape::Recording::open(bytes).map_err(|error| error.to_string());
+        let mut player = match opened.and_then(|it| tape::Player::new(it, &ring.files, &ring.circuit).map_err(|error| error.to_string())) {
+            Ok(player) => player,
+            Err(message) => {
+                println!("  can't be played: {message}");
+                continue;
+            }
+        };
+        let mut watcher = Watcher::new(player.contest());
+        let mut notes = Vec::new();
+        let mut was = vec![(stewards::Flag::None, false); watcher.count()];
+        while player.advance() {
+            watcher.see(player.contest());
+            for &person in player.contest().people() {
+                let judge = &watcher.stewards;
+                let is = (judge.flag(person), judge.is_see_through(person));
+                if std::mem::discriminant(&is.0) != std::mem::discriminant(&was[person].0) || is.1 != was[person].1 {
+                    let time = player.contest().field().time() as f64 * DT;
+                    notes.push(format!("{time:6.1} s: {:?}, see-through {}", is.0, is.1));
+                }
+                was[person] = is;
+            }
+        }
+        println!("  {:?} are people; {:.0} s", player.contest().people(), player.contest().field().time() as f64 * DT);
+        notes.iter().for_each(|note| println!("  {note}"));
+        for (contact, metres) in watcher.contacts.iter().filter(|known| known.0.speed >= 2.0) {
+            println!("  at {metres:.0} m, {contact:.1?}");
+        }
+        for ruling in &watcher.rulings {
+            println!("  RULING {ruling:.2?}");
+        }
+    }
+    Ok(())
+}
