@@ -16,9 +16,9 @@ const STEPS: [f64; 4] = [0.80, 0.85, 0.90, 0.95];
 /// The lamps for the shift, which come on in pairs from both ends to the middle.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ShiftRow {
-    /// So many pairs, of which there is one more than this can say.
+    /// So many pairs are lit, 0 to 4.
     Pairs(usize),
-    /// All of them: it is time.
+    /// All five are: it is time.
     Shift,
 }
 

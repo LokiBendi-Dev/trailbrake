@@ -1791,7 +1791,9 @@ fn the_dash_says_what_the_screen_says() {
     for (i, degrees) in [21.0, 52.0, 83.0, 104.0].into_iter().enumerate() {
         snapshot.wheels[i].tread_temperature = degrees;
     }
-    let mut hud = Hud::new(&car(), WHITE);
+    let mut info = car();
+    info.rear.warm_to = 90.0;
+    let mut hud = Hud::new(&info, WHITE);
     let times = LapTimes { lap: Lap::Timed { ticks: 83_456, sector: 1, is_valid: true }, last: Some(LapTime { ticks: 107_098, is_valid: true }), best: Some(1) };
     for (is_mph, speed, unit) in [(false, "227", "km/h"), (true, "141", "mph")] {
         hud.set_style(&Style { is_mph, has_frame_rate: true, throttle: String::new() });
@@ -1815,12 +1817,16 @@ fn the_dash_says_what_the_screen_says() {
             assert!(one == text && other == text, "{text}: {one} on the screen, {other} in the car");
         }
     }
-    // The strip beside each tyre has the colour of its number on the screen.
+    // The strip beside each tyre has the colour of its number on the screen. A rear tyre may be hotter in this car.
     let signs = hud.dash(&snapshot);
-    for (x, y, colour) in [(24.0, 2.0, BLUE), (86.0, 2.0, INK), (24.0, -14.5, AMBER), (86.0, -14.5, AMBER)] {
+    for (x, y, colour) in [(24.0, 2.0, BLUE), (86.0, 2.0, INK), (24.0, -14.5, INK), (86.0, -14.5, AMBER)] {
         let strip = signs.iter().find(|sign| sign.shape == BAR && sign.x == x && sign.y == y);
         assert!(strip.unwrap().colour == [colour[0], colour[1], colour[2]]);
     }
+    // The gear is dim until it is in.
+    let gear = |snapshot: &Snapshot| hud.dash(snapshot).iter().find(|sign| sign.height == 34.0).map(|sign| sign.colour);
+    assert!(gear(&snapshot) == Some([QUIET[0], QUIET[1], QUIET[2]]));
+    assert!(gear(&Snapshot { gear: 5, ..snapshot }) == Some([INK[0], INK[1], INK[2]]));
     let mut view = running(Lights::None);
     (view.place, view.cars, view.lap, view.laps, view.ahead) = (3, 11, 4, 15, Some(1.26));
     hud.set_race_view(Some(view.clone()));
@@ -1855,10 +1861,11 @@ fn the_dash_knows_no_more_than_there_is() {
         hud.set_laps(laps, None);
         assert!(row(&hud, 2.0) == nothing("-:--.---") && row(&hud, -22.0) == nothing("-") && row(&hud, -46.0) == nothing("-:--.---"));
     }
-    for (is_valid, expected) in [(true, [INK, GREEN]), (false, [QUIET, QUIET])] {
-        hud.set_laps(Some(LapTimes { lap: Lap::Timed { ticks: 7, sector: 0, is_valid }, last: None, best: None }), None);
+    for (is_valid, expected) in [(true, [INK, GREEN, INK]), (false, [QUIET; 3])] {
+        let last = Some(LapTime { ticks: 9, is_valid });
+        hud.set_laps(Some(LapTimes { lap: Lap::Timed { ticks: 7, sector: 0, is_valid }, last, best: None }), None);
         hud.set_race(Race { gap: Some(-500.0), ..Race::NONE });
-        assert!([row(&hud, 2.0).1, row(&hud, -22.0).1] == expected.map(colour));
+        assert!([row(&hud, 2.0).1, row(&hud, -22.0).1, row(&hud, -46.0).1] == expected.map(colour));
     }
 }
 
@@ -1876,8 +1883,13 @@ fn shift_lamps(hud: &Hud, snapshot: &Snapshot) -> (usize, bool) {
         assert!(!is_lit(one) || count == i);
         count += is_lit(one) as usize;
     }
-    let blue = [BLUE[0], BLUE[1], BLUE[2]];
-    (count, lamps.iter().all(|lamp| lamp.colour == blue))
+    let is = |lamp: &Sign, colour: [f32; 4]| lamp.colour == [colour[0], colour[1], colour[2]];
+    let is_blue = lamps.iter().all(|lamp| is(lamp, BLUE));
+    // Before it is time, those that are lit have the colours of their places.
+    for (lamp, colour) in lamps[..count].iter().zip([GREEN, GREEN, RED, RED, BLUE]) {
+        assert!(is_blue || is(lamp, colour));
+    }
+    (count, is_blue)
 }
 
 #[test]
@@ -1961,23 +1973,23 @@ fn a_watched_car_has_its_own_aids() {
         })
     };
     // Those of whoever watches are the opposite each time.
-    hud.set_other(Some(3));
+    hud.set_aids_of(Some(3));
     hud.set_aids(Aids { has_abs: false, has_traction_control: true }, &one);
     assert!(shown(&hud, &one) == [Lamp::Acting, Lamp::Off]);
     // The next car is in the same tick, and its ABS doesn't act.
-    hud.set_other(Some(4));
+    hud.set_aids_of(Some(4));
     hud.set_aids(Aids::NONE, &other);
     assert!(shown(&hud, &other) == [Lamp::Waiting, Lamp::Waiting]);
     // The lamps on the screen say the same, and that a lamp stays lit for a moment is still so for a watched car.
     assert!(hud.lamps.shown(&other) == (Lamp::Waiting, Lamp::Waiting));
-    hud.set_other(Some(3));
+    hud.set_aids_of(Some(3));
     hud.set_aids(Aids::NONE, &one);
-    hud.set_other(Some(3));
+    hud.set_aids_of(Some(3));
     let later = Snapshot { tick: one.tick + 100, ..idle(one) };
     hud.set_aids(Aids::NONE, &later);
     assert!(shown(&hud, &later) == [Lamp::Acting, Lamp::Off]);
     // Back in one's own car, one's own count, also in a pause.
-    hud.set_other(None);
+    hud.set_aids_of(None);
     hud.set_aids(Aids { has_abs: false, has_traction_control: true }, &later);
     assert!(shown(&hud, &later) == [Lamp::Off, Lamp::Waiting]);
 }

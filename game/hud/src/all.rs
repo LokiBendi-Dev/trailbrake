@@ -203,9 +203,11 @@ impl Hud {
         self.laps.is_some() && race::is_shown(&self.race)
     }
 
-    /// Whose car the display is for, until the next call: that of somebody else, by its number, or `None` for the driver's own.
-    /// The aids of somebody else's car are those that it is driven with, and not those of `set_aids`. Call it before that.
-    pub fn set_other(&mut self, number: Option<usize>) {
+    /// Whose aids the lamps show, until the next call: those of somebody else's car, by its number, or `None` for those of
+    /// `set_aids`. Those of somebody else's car are the ones that it is driven with. Call it once a frame, before `set_aids`.
+    /// It changes nothing but the aids, so laps and race have to be that car's, too. A kept lap is no such car, since
+    /// `set_aids` gets its aids.
+    pub fn set_aids_of(&mut self, number: Option<usize>) {
         self.lamps.set_other(number);
     }
 
