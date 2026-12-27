@@ -82,9 +82,9 @@ impl Stage {
     }
 
     pub fn show_track(&mut self) -> Result<(), String> {
-        let Some(Built { mut pieces, trees, looks: Some(looks), .. }) = self.built.take() else { return Ok(()) };
+        let Some(Built { track, mut pieces, trees, looks: Some(looks) }) = self.built.take() else { return Ok(()) };
         let (looks, _) = upload_looks(&mut self.backend, looks)?;
-        let woods = plant(&looks, &self.track, trees, &mut pieces);
+        let woods = plant(&looks, &track, trees, &mut pieces);
         let mut scenery = Vec::new();
         while let Some(piece) = pieces.pop() {
             let mesh = upload(&mut self.backend, &piece.shape)?;

@@ -118,9 +118,11 @@ def difference(before, now):
 
 def draw(game=GAME, shaders=TOP / "bazel-bin/backend/shaders", checks=("--validation",)):
     with tempfile.TemporaryDirectory() as folder:
-        # Every car that has a model. The game puts the name of all but the roadster before those of its pictures.
-        for model in sorted((TOP / "content/cars").glob("*.model")):
-            command = [game, "--looks", folder, "--car", model.with_suffix(".car"), *checks, "--content", TOP / "content", "--shaders", shaders]
+        # Every car that has a model, and then the second track. The game puts the name of all but the roadster and the
+        # first track before those of their pictures.
+        cars = [("--car", model.with_suffix(".car")) for model in sorted((TOP / "content/cars").glob("*.model"))]
+        for what in [*cars, ("--track", TOP / "content/tracks/rabenkamm.track")]:
+            command = [game, "--looks", folder, *what, *checks, "--content", TOP / "content", "--shaders", shaders]
             done = subprocess.run(command, capture_output=True, text=True, timeout=120)
             if done.returncode != 0 or "validation errors: 0\n" not in done.stdout or "vulkan error" in done.stderr:
                 sys.exit(f"FAILED looks: the game ended with {done.returncode}\n{done.stdout}{done.stderr}")

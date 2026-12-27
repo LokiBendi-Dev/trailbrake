@@ -8,7 +8,7 @@ fn ribs_are_drawn_in_blocks_with_dark_valleys() {
     for track in [ribbed_oval(), ribbed_pins("0.008, 0.45")] {
         let (length, lay) = (track.info().length, track.parts().lay);
         // Trees and stands take light from the kerbs too.
-        let canopy = canopy::Canopy::new(&track.parts(), &trees(&track));
+        let canopy = canopy::Canopy::new(&track.parts(), &trees(&track, &Scene::default()));
         let (pieces, colours) = only_ribs(&track);
         let mut blocks = [0, 0];
         let mut darkest: f64 = 1.0;
