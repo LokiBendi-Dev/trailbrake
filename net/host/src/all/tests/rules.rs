@@ -131,12 +131,14 @@ fn a_stalled_player_is_see_through() {
     assert!(field(&net).is_see_through(1) && solid(&net) <= 0.5 && stalls(&net) == [1]);
     net.seats[1].is_mute = false;
     net.run_until(10 * SECOND, |net| !field(net).is_see_through(1));
-    // Being put back isn't a stall, though the first input takes 300 ms on a long way.
+    // On a way that gets longer at once, all inputs are late until the game's clock has moved.
     net.seats[1].weather = Weather { delay: 150_000, ..CALM };
     net.run(5 * SECOND);
+    assert!(stalls(&net) == [1, 2]);
+    // Being put back isn't a stall, though the first input takes 300 ms there.
     net.seats[1].guest.put_back();
     net.run(5 * SECOND);
-    assert!(stalls(&net) == [1] && net.drives(1));
+    assert!(stalls(&net) == [1, 2] && net.drives(1));
 }
 
 /// Whoever does it often has nothing of it, if the server's owner wants that.
@@ -155,87 +157,5 @@ fn from_the_third_stall_on_the_car_is_off_the_road() {
             net.run(3 * SECOND);
             assert!(net.went(1) > 0.002);
         }
-    }
-}
-
-/// How often a connection fails, and for how long.
-#[derive(Clone, Copy)]
-struct Outages {
-    name: &'static str,
-    /// In ms, on average from the end of one to the next.
-    apart: f64,
-    /// In ms.
-    length: fn(share: f64) -> f64,
-    /// Packets come that much later instead of getting lost.
-    is_slow: bool,
-}
-
-const FEW: usize = 4;
-
-/// How often honest players with bad connections stall, for `Settings::drops_stalled`. It measures and checks nothing.
-#[test]
-#[ignore]
-fn measure_honest_stalls() {
-    let bad = [
-        Outages { name: "busy Wi-Fi: 20 to 100 ms, every 5 s", apart: 5e3, length: |share| 20.0 + 80.0 * share, is_slow: false },
-        Outages { name: "bad Wi-Fi: 100 ms on average, every 10 s", apart: 1e4, length: |share| -100.0 * share.ln(), is_slow: false },
-        Outages { name: "mobile: 50 to 300 ms, every 30 s", apart: 3e4, length: |share| 50.0 + 250.0 * share, is_slow: false },
-        Outages { name: "mobile, moving: 200 ms on average, every 20 s", apart: 2e4, length: |share| -200.0 * share.ln(), is_slow: false },
-        Outages { name: "full line: 50 to 400 ms later, every 20 s", apart: 2e4, length: |share| 50.0 + 350.0 * share, is_slow: true },
-        Outages { name: "always 200 ms, every 10 s", apart: 1e4, length: |_| 200.0, is_slow: false },
-        Outages { name: "always 250 ms, every 10 s", apart: 1e4, length: |_| 250.0, is_slow: false },
-        Outages { name: "always 300 ms, every 10 s", apart: 1e4, length: |_| 300.0, is_slow: false },
-        Outages { name: "always 350 ms, every 10 s", apart: 1e4, length: |_| 350.0, is_slow: false },
-        Outages { name: "5% of all packets lost", apart: 1e9, length: |_| 0.0, is_slow: false },
-    ];
-    // One of them by its number, so that several programs can work side by side.
-    let only = std::env::var("ONLY").ok().and_then(|word| word.parse::<usize>().ok());
-    for (_, outages) in bad.into_iter().enumerate().filter(|(i, _)| only.is_none_or(|only| only == *i)) {
-        let (mut minutes, mut count, mut races, mut dropped, mut fails) = (0.0, 0, 0, 0, 0);
-        for seed in 1..=5 {
-            let mut net = Net::new(Settings { race_laps: 5, has_contact: false, ..three_laps() });
-            net.random = Random(seed * 7919);
-            let weather = if outages.apart > 1e6 { Weather { lost: 50, ..ROUGH } } else { ROUGH };
-            for i in 0..FEW {
-                net.join(&format!("P{i}"), weather);
-                net.run(500);
-            }
-            net.seats.iter_mut().for_each(|seat| seat.guest.set_ready(true));
-            net.run_until(100 * SECOND, |net| net.host.phase() == Phase::Race && net.host.tick() > net.host.go_at() + 3_000);
-            let began = net.host.tick();
-            let share = |net: &mut Net| (1 + net.random.below(1_000_000)) as f64 / 1e6;
-            let mut next: Vec<(f64, f64)> = (0..FEW).map(|_| (-outages.apart * share(&mut net).ln(), 0.0)).collect();
-            while net.host.phase() == Phase::Race && net.host.tick() < began + 200 * SECOND {
-                let time = (net.host.tick() - began) as f64;
-                for i in 0..FEW {
-                    if time >= next[i].0 && next[i].1 <= next[i].0 {
-                        next[i].1 = time + (outages.length)(share(&mut net));
-                        fails += 1;
-                    }
-                    let is_out = time >= next[i].0 && time < next[i].1;
-                    if time >= next[i].0 && !is_out {
-                        next[i] = (time - outages.apart * share(&mut net).ln(), 0.0);
-                    }
-                    if outages.is_slow {
-                        // All that is sent meanwhile comes together at the end.
-                        let more = if is_out { ((next[i].1 - time) * 1e3) as u64 } else { 0 };
-                        net.seats[i].weather = Weather { delay: weather.delay + more, ..weather };
-                    } else {
-                        net.seats[i].is_cut = is_out;
-                    }
-                }
-                net.pass();
-            }
-            minutes += FEW as f64 * (net.host.tick() - began) as f64 / 6e4;
-            for i in 0..FEW {
-                let own = net.notes.iter().filter(|note| matches!(note, Note::Stall { name, .. } if *name == format!("P{i}"))).count();
-                (count, races, dropped) = (count + own, races + 1, dropped + (own > 2) as u32);
-            }
-        }
-        println!(
-            "{:<46} {fails:4} outages, {count:3} stalls in {minutes:.0} min: {:.2} in 10 min; {dropped} of {races} players over two in a race",
-            outages.name,
-            count as f64 / minutes * 10.0
-        );
     }
 }

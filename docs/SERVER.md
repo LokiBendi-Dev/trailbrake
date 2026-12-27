@@ -80,7 +80,7 @@ Somebody can broadcast the race, for a stream or for friends. They join with "Jo
 
 It goes to the screen: who joined and left, laps, results, and once a minute how busy the server was. **It holds the names and the internet addresses of your players.** Keep it only as long as you need it.
 
-With rules, there is also a line for each longer stretch that a player drove off the road in a race. It says how far into the race that was, on which lap and from where to where in metres from the line, how long it took, what time it was compared with, and whether the player was told. So you can look afterwards at what the judge said. Another line says when nothing came from a player for a while.
+With rules, there is also a line for each longer stretch that a player drove off the road in a race. It says how far into the race that was, on which lap and from where to where in metres from the line, how long it took, what time it was compared with, and whether the player was told. So you can look afterwards at what the judge said. Another line says when a player's inputs stayed out or came too late for a quarter of a second, and how often that was so in this race.
 
 If the server says at the start that the judge has no reference lap, the file with the practised line is missing for this car on this track. Then it compares only with what others drove cleanly in the same race, and says nothing where nobody has yet.
 

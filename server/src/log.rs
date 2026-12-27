@@ -102,7 +102,7 @@ fn words_of(note: &Note) -> String {
         }
         Note::Fault { name, tick } => format!("the physics gave up on the car of {name} at tick {tick}"),
         Note::OffRoad { name, account, lap } => off_road(name, account, *lap),
-        Note::Stall { name, count } => format!("nothing comes from {name}, and nobody steers the car: {count} times in this race"),
+        Note::Stall { name, count } => format!("no input of {name} came in time for a while, so nobody steers the car: stall {count} in this race"),
         Note::Phase(phase) => String::from(match phase {
             Phase::Empty => "nobody is here",
             Phase::Practice => "practice begins",

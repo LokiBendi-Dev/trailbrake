@@ -422,7 +422,19 @@ What changed since the plan:
 
 **What counts as a stall:** after 250 ms without an input, nobody steers the car, and it becomes see-through. That is one stall, however long it lasts. After the start and after being put back, the first input may take 2 s before that counts, since it has to go there and back first.
 
-STALLS
+**How often an honest player stalls,** with four players on the made-up net for 67 minutes on each connection, in races of 3 minutes and 20 seconds. All of them also have 25 to 45 ms each way, and 2% of packets lost. An outage stops everything in both directions.
+
+| Connection | Stalls in 10 min | Players with more than two in a race |
+|---|---|---|
+| Busy Wi-Fi: 20 to 100 ms, every 5 s | 0 | 0 of 20 |
+| 5% of all packets lost, one by one | 0 | 0 of 20 |
+| Mobile: 50 to 300 ms, every 30 s | 2.0 | 0 of 20 |
+| Bad Wi-Fi: 100 ms on average, some much longer, every 10 s | 3.2 | 1 of 20 |
+| Mobile while moving: 200 ms on average, every 20 s | 7.1 | **7 of 20** |
+| A line that somebody else fills: packets 50 to 400 ms late, every 20 s | 9.0 | **11 of 20** |
+
+These connections are made up, and nobody has measured the players' real ones. The server's log counts stalls from now on, so an evening shows it. **An outage of up to 200 ms never counts,** one of 250 ms does in 1 of 70, and one of 300 ms always does. **If the way to the server gets longer by 50 ms or more at once,** that is one stall as well, although nothing is lost: all inputs are late until the game's clock runs further ahead.
+
 
 ## 5. Tests
 
@@ -435,7 +447,7 @@ STALLS
 | `races judge --few` in `ci.sh`: 10 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps. The two that 4c added are 2 s of work. |
 | `races judge`, by hand: all 232 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | `races clean`, by hand: whole races, whose clean stretches are judged as if they had been off the road | A reference or a limit that blames clean drivers, after a change of cars, drivers or numbers | 1 to 2 minutes for 8 races |
-| Six tests in `net/host` with real guests on the made-up net, where one packet in five gets lost | A ruling or a flag that doesn't arrive or goes to somebody else, a car that others don't see through, `rules = off` that is ignored, a reference that is missing, stalls that are counted wrongly | TIMES `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
+| Six tests in `net/host` with real guests on the made-up net, where one packet in five gets lost | A ruling or a flag that doesn't arrive or goes to somebody else, a car that others don't see through, `rules = off` that is ignored, a reference that is missing, stalls that are counted wrongly | About 30 s of work in all, spread over the 12 parts of that test, so a few seconds more in `ci.sh`. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
 | Tests in `game/session` with a made-up board | A ruling that is told again with each board, or to somebody who has joined since | None that one could measure |
 | `game/check.sh rules`, with `--fast`: goes backwards, is lapped, cuts across over the grass, and plays the recording back | A flag, "Off the track" or a ruling that doesn't reach the driver, and a recording that leaves the rules out | 27 s, beside three other parts. So about 7 s more in all. |
 
