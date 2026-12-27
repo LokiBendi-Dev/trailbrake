@@ -2,10 +2,10 @@
 //! same ones.
 
 use crate::bodywork::{Body, CarShapes};
-use crate::files::{Built, Making, NewCar, NewWoods};
+use crate::files::{Built, Making, NewCar};
 use crate::loading;
 use crate::options::Options;
-use crate::painter::{graphics, upload, upload_looks, Painter, Seen, Watch};
+use crate::painter::{graphics, plant, upload, upload_looks, Painter, Seen, Watch};
 use crate::play::scene_of;
 use crate::sound;
 use hud::Race;
@@ -14,7 +14,6 @@ use sim::Car;
 use tb_backend::{Backend, Config, Error, Stats};
 use tb_types::{Aids, CarInfo, Graphics, LapTimes, Phase, Quality, Snapshot};
 use timing::Details;
-use scenery::{ImageFile, Piece};
 use track::Track;
 use view::{Ghost, Placed, Shot};
 
@@ -27,9 +26,7 @@ pub struct Stage {
     pub body: Body,
     pub track: Track,
     /// What `show_track` still has to upload.
-    pieces: Vec<Piece>,
-    images: Vec<ImageFile>,
-    woods: Option<NewWoods>,
+    built: Option<Built>,
     pub size: (u32, u32),
     /// Another car in the picture.
     pub ghost: Option<Ghost>,
@@ -77,18 +74,19 @@ impl Stage {
         let NewCar { car, info, shapes, .. } = car;
         let body = shapes.body.clone();
         let painter = Painter::new(&mut backend, &info, shapes)?;
-        let Built { track, pieces, images, woods } = making.take()?;
-        let track = track.track;
+        let built = making.take()?;
+        let track = built.track.track.clone();
         let rgba = vec![0u8; width as usize * height as usize * 4];
         let (ghost, others, shot) = (None, Vec::new(), None);
-        Ok(Stage { backend, painter, car, info, body, track, pieces, images, woods, size, ghost, others, shot, usual, rgba })
+        Ok(Stage { backend, painter, car, info, body, track, built: Some(built), size, ghost, others, shot, usual, rgba })
     }
 
     pub fn show_track(&mut self) -> Result<(), String> {
-        let images = std::mem::take(&mut self.images);
-        let (woods, _) = upload_looks(&mut self.backend, &self.track, images, self.woods.take(), &mut self.pieces)?;
+        let Some(Built { mut pieces, trees, looks: Some(looks), .. }) = self.built.take() else { return Ok(()) };
+        let (looks, _) = upload_looks(&mut self.backend, looks)?;
+        let woods = plant(&looks, &self.track, trees, &mut pieces);
         let mut scenery = Vec::new();
-        while let Some(piece) = self.pieces.pop() {
+        while let Some(piece) = pieces.pop() {
             let mesh = upload(&mut self.backend, &piece.shape)?;
             scenery.push(Placed { mesh, origin: piece.origin, radius: piece.radius, casts: piece.casts, flags: piece.flags });
         }

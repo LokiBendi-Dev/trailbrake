@@ -1,6 +1,6 @@
 # A second track
 
-Status: a plan, reviewed by several models in the night to 2026-12-27. Being built on branch `second-track-1`: of step 1, the tool, the layout and the track's file are done. Section 8 has what was decided that night, for the owner to confirm.
+Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 are done, and "As built in step 2" in section 4 has what the menu does. Section 8 has what was decided that night, for the owner to confirm.
 
 ## Overview
 
@@ -9,8 +9,8 @@ A second track that is everything the Falkenbruchring isn't: hilly, flowing and 
 ![The proposed layout, its height profile and the space kept for pits](track-2.svg)
 
 1. **The physics can do it already.** A rough version with 67 m of height was driven for this plan, by the computer's driver. The roadster laps it cleanly in 1:57.2 and the GT3 car in 1:34.1, about 1.5 s more than on the Falkenbruchring. The layout as built is a little longer, and they lap it cleanly in 1:59.8 and 1:36.1.
-2. **Most of the work is that the game knows one track.** It is loaded once at the start, no menu offers another, and the tools and checks name the Falkenbruchring.
-3. **Races need one repair for certain:** the first place on the grid is always on the left, and here it belongs on the right.
+2. **Most of the work is that the game knows one track.** It was loaded once at the start, no menu offered another, and the tools and checks name the Falkenbruchring. Step 2 brought the menu.
+3. **Races needed one repair for certain:** the first place on the grid was always on the left, and here it belongs on the right. Step 3 repaired it.
 4. **There is room for pits** beside the start straight, on land that is nearly level, with an entry and an exit. They aren't planned here.
 5. **The owner can drive it after the first step,** before any menu is built. That is on purpose, since so far only the computer has driven it.
 
@@ -151,7 +151,7 @@ Into Köhlerkehre the car brakes too late for its cold tyres, is 3 m off its lin
 
 ### What the trials found
 
-**The first place on the grid is always on the left** (`sim/race/src/all/race.rs`, `begin`, and the painted boxes in `game/scenery/src/all/furniture.rs`). In a lap that goes to the left, the racing line starts on the right. So the first car has to cross over in front of the second one, and `races starts` and `races rude` fail. The mirrored Falkenbruchring fails in the same way, so it isn't the hills. With the first place on the right, both tracks pass.
+**The first place on the grid was always on the left** before step 3 (`sim/race/src/all/race.rs`, `begin`, and the painted boxes in `game/scenery/src/all/furniture.rs`). In a lap that goes to the left, the racing line starts on the right. So the first car has to cross over in front of the second one, and `races starts` and `races rude` fail. The mirrored Falkenbruchring fails in the same way, so it isn't the hills. With the first place on the right, both tracks pass.
 
 **Following downhill is a suspicion, and not a finding.** An opponent takes its brakes to be as good downhill as on the level (`Form` in `sim/racecraft`). On the version before, 2 of 16 trials behind a car that brakes as hard as it can ended in a hit, both in descents of 7 to 9%. On the last version none of 16 did, and none without hills. Behind a car that weaves, one trial of 8 with each car ended in a hit at 3 to 4 m/s, and 2 are allowed.
 
@@ -209,7 +209,7 @@ What one sees is as for the car, whose pattern is in `main`:
 - **"Race" is greyed out,** with the reason, where there is no practised line for this track and car.
 - **The new row moves those below it,** so the scripts in `game/check/parts` that go through the start screen by keys or mouse change with it, `cars.sh` and `settings.sh` first.
 
-**Changing it begins the game anew in the same window.** `play.rs` builds all that depends on the track in one place, and `Game::end` puts all of it away: laps, setup, settings and recordings are saved as on quitting. So nothing of the old track can stay behind, and there is no list of parts to swap. What stays is short: the window with its graphics and sound, the gamepads, which the system announces only once, the images of surfaces and trees, and a test's script. With the new trees, `loading.rs` uploads those images together with the track, so step 2 first takes the two apart.
+**Changing it begins the game anew in the same window.** `play.rs` builds all that depends on the track in one place, and `Game::leave` puts all of it away: laps, setup, settings and recordings are saved as on quitting. So nothing of the old track can stay behind, and there is no list of parts to swap. What stays is short: the window with its graphics and sound, the gamepads, which the system announces only once, the images of surfaces and trees, and a test's script. With the new trees, `loading.rs` uploaded those images together with the track, so step 2 first took the two apart.
 
 | State | What happens | Goes on to |
 |---|---|---|
@@ -220,11 +220,23 @@ What one sees is as for the car, whose pattern is in `main`:
 
 - **A closed window** ends the game in every state, and what the player changed is saved.
 - **At the start,** a track of the settings that can't be read gives way to the Falkenbruchring with a message, as a car does.
-- **How long it takes** has to be measured. Building the scenery took 0.7 s before the new trees.
+- **How long it takes:** 0.8 to 1 s from the key to the new track, on the owner's PC with other work going on. The start screen gives way to the bar for only 0.25 to 0.4 s of that.
+
+**As built in step 2:**
+
+- **The code:** `game/src/tracks.rs` numbers the tracks of a run and holds the one that is on its way. In `play.rs`, a `Round` is what a game begins with, and `Next` leads from one track to the next.
+- **Laps, ghosts and best times** are kept for each track and car, as before. A lap that ended just before the change is saved before the old game goes. The new track shows its own best, and the ghost is that one.
+- **The setup** belongs to the car. The car keeps the one that it had last, on every track.
+- **The car stays.** If only the roadster has a practised line on the new track, the opponents drive that one. If there is no line at all, "Race" is greyed out with the reason, and one drives alone. The Rabenkamm has none until step 4, so there are no races on it yet.
+- **"Drive" waits also on the pages of the settings.** P there used to begin a drive in the old car while another was on its way. If the track can't be had, no drive begins by itself.
+- **On a server** nothing is new. One that has another track refuses the player as before, until step 5.
+- **A track of `--track` is offered too,** under the name of its file. It never gets into the settings.
+- **The row isn't there** if there is only one track to choose, so players see nothing of it until the Rabenkamm is ready.
+- **Eleven changes back and forth** went well, and the memory didn't grow. The graphics card has room for 4096 meshes and each track takes 700 to 1000, so without giving them back, the fifth would have failed.
 
 ### Races
 
-- **The grid's side stands in the track file:** `pole = right` under `[track]`, and left without it. The grid and the painted boxes both go by it. It can't come from the practised line, since a server without opponents has none, and each car has another. The Falkenbruchring's file stays as it is.
+- **The grid's side stands in the track file:** `pole = right` under `[track]`, and left without it. The grid and the painted boxes both go by it. It can't come from the practised line, since a server without opponents has none, and each car has another. The Falkenbruchring's file stays as it is. Done in step 3.
 - **A line for each track and car:** `rabenkamm.roadster.line` and `rabenkamm.gt3.line`, named as GT3 step 4 does. The touring car adds one for each track. They are made only once the owner accepts the layout.
 - **Following downhill gets a test first:** one car behind another, the same speed and gap, on the level and at 9% down. Only if the slope alone makes it fail do the brakes get the slope, in `Form` and in `Desk::judge`, so that following and choosing a way reckon alike. That would change races on both tracks and end older recordings of races, so it would belong in one release with the opponents' changes of GT3 step 4.
 - **`races`, `net` and `crowd` take a track,** and what they expect of it is written beside each other for both, with the reason.
@@ -249,7 +261,7 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 | 1. The track | nothing | `tools/track` for several layouts, with the new checks. `rabenkamm.track` with run-off, kerbs, walls, trees, stands and boards that show in time before Absturz. The straight before Schmiede. The land around at the right height. Places for `--measure`, and the cost of cold tyres for each track. | The Falkenbruchring's file is the same to the byte. The Rabenkamm meets its targets, and going straight on, no car hits a wall harder than section 1 allows. Both cars lap it cleanly, and `lap check` passes for each. No wheel stays on its bump stop in Talsohle, also with the softest setup. Pictures of the ridge, the dip, the pits' exit and from the helicopter show no holes, gaps or steps in the land. |
 | **First test version** | 1 | Started with `--track`, so it needs no menu | The owner has driven both cars there, and the layout is settled. Steps 2 and 3 needn't wait for it. |
 | 2. Choosing it | 1, and the new trees, which change the same files | The list, setting, start screen and the new beginning in the same window | One changes back and forth ten times without meshes or memory growing. A lap finished just before is on its own track afterwards. A missing file, a wrong one and a failed upload end as in the table. |
-| 3. The grid's side | nothing | `pole` in `sim/track`, `types`, `sim/race` and the painted boxes, with proofs and a small track for the test | The first car stands on the right where the file says so, and `races rules check` finds the Falkenbruchring's races unchanged. |
+| 3. The grid's side | nothing | `pole` in `sim/track`, `sim/race` and the painted boxes, with proofs and a small track for the test | The first car stands on the right where the file says so, and `races rules check` finds races on its track, whose file says nothing of it, unchanged. The Falkenbruchring's file stays the same to the byte. |
 | 4. Races | 1 to 3, the owner's yes to the layout, and GT3 step 4 | Two lines. `races` and the others take a track. The test downhill, and its repair if it is needed. | `check_races` keeps its limits on both tracks with both cars, `starts` and `rude` included. A recorded race plays back for each. **Second test version.** |
 | 5. Server | 2 and 4, and GT3 step 4 with its new packet | The track's name in the server's answer, and the new beginning that joins | `online.py` joins a server with the other car on the other track, and gets the right words in each of the cases above. |
 | 6. Scenery of its own | 1, and the things beside the track with their `.scene` file | Vines, chapel, banks | The owner accepts pictures and a drive. Images stay within the limits of `TRACK-LOOKS.md`. **Third test version.** Then players get the track. |

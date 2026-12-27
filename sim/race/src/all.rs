@@ -10,8 +10,8 @@
 //! are out, or 60 s after the first of them has finished. The rest then goes on for up to 60 s, until the race has
 //! `Ended` and no more tick runs.
 //!
-//! **In a tick,** these come one after the other: wishes, the cars' step, faults, progress and finishes, putting back,
-//! phase. So a car that faults, or asks to be put back, can't finish in that tick.
+//! **In a tick,** these come one after the other: wishes, who is see-through, the cars' step, faults, progress and
+//! finishes, the judge, putting back, phase, order. So a car that faults, or asks to be put back, can't finish in that tick.
 //!
 //! **Laps.** A lap counts once the car has gone through the starts of all sectors in order, also with its wheels off the
 //! track or after being put back. Who misses one stays at that place in the order until they drive through it. The first
@@ -19,6 +19,10 @@
 //!
 //! **Put back** is a car on the centreline, at rest and with its tyres as worn as they were, never ahead of where it was
 //! last on the road. Until there is a free place it waits off the road, where nobody sees or touches it.
+//!
+//! **The rules** are off unless `Race::with_rules` asks for them. Then the judge of `sim/stewards` watches each tick, and
+//! whoever it calls see-through drives through the others from the next tick on. Without them there is no judge, and the
+//! race is the same to the last bit as if there had never been one.
 //!
 //! Nothing here reads a clock or a file, and equal orders give equal races. `Field::hash` covers all that the next tick
 //! goes by.
@@ -30,6 +34,7 @@ mod field;
 mod order;
 mod progress;
 mod race;
+mod rules;
 #[cfg(test)]
 mod tests;
 
@@ -38,6 +43,7 @@ pub use digest::Digest;
 pub use field::{Fate, Field, Finish, Phase, Runner};
 pub use progress::Progress;
 pub use race::{Entry, Race, Refusal};
+pub use rules::Judged;
 
 use tb_types::ControlInput;
 
@@ -58,6 +64,9 @@ pub enum Wish {
     Away,
     /// Out of the race, for good. A car that has finished keeps its place.
     Leave,
+    /// Nobody steers it just now, as when a player's connection stalls. With the rules on, it is see-through meanwhile.
+    /// Otherwise it is like `None`.
+    Unsteered,
 }
 
 /// For one car and one tick.

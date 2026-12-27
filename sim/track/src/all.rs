@@ -30,6 +30,7 @@ use walls::Walls;
 #[derive(Clone, Debug)]
 pub struct Track {
     info: TrackInfo,
+    pole: usize,
     lay: Lay,
     walls: Walls,
     stands: Vec<Stand>,
@@ -59,6 +60,11 @@ pub fn parse_track(text: &str) -> Result<Track, TextError> {
 impl Track {
     pub fn info(&self) -> &TrackInfo {
         &self.info
+    }
+
+    /// The side on which the first car of a race stands: 0 left, 1 right. The others stand on the two by turns.
+    pub fn pole(&self) -> usize {
+        self.pole
     }
 
     /// `distance` may be any number, since the track is closed. One that isn't finite counts as 0.
@@ -130,7 +136,7 @@ impl Track {
 
     /// What it is made of, for the picture.
     pub fn parts(&self) -> Parts<'_> {
-        Parts { lay: &self.lay, walls: &self.walls, stands: &self.stands, forests: &self.forests }
+        Parts { pole: self.pole, lay: &self.lay, walls: &self.walls, stands: &self.stands, forests: &self.forests }
     }
 }
 

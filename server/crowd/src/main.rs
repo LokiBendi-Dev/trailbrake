@@ -1,11 +1,12 @@
 //! Scripted players for a real server, over real UDP.
 //!
-//!     crowd ADDRESS PLAYERS SECONDS [ready] [flood N] [light] [casters N] [code CODE]
+//!     crowd ADDRESS PLAYERS SECONDS [ready] [flood N] [light] [casters N] [code CODE] [car NAME]
 //!
 //! Each player has a thread and a socket of its own, as in the game, and the AI driver at a pace of its own. `ready`
 //! presses "Ready", so that races begin. `flood` sends N bad packets a second besides: damaged ones, ones that are well
 //! formed and wrong, and rubbish. `light` leaves out the work for the other cars in all but two players, to spare the
-//! computer. `casters` broadcast besides, with this code if the server wants one. Run it at the top of the repository, against a server of the same build.
+//! computer. `casters` broadcast besides, with this code if the server wants one. `car` is that of the server, such as gt3,
+//! and the roadster without it. Run it at the top of the repository, against a server of the same build.
 //!
 //! It exits with 1 unless everybody was online to the end, drove, and was where the server had them, and each caster saw
 //! all of them.
@@ -22,7 +23,7 @@ use driver::{Course, Limits, Origin, PractisedLine, Station};
 use player::{Report, World};
 use track::Centre;
 
-const USAGE: &str = "usage: crowd ADDRESS PLAYERS SECONDS [ready] [flood N] [light] [casters N] [code CODE]";
+const USAGE: &str = "usage: crowd ADDRESS PLAYERS SECONDS [ready] [flood N] [light] [casters N] [code CODE] [car NAME]";
 
 struct Wishes {
     address: String,
@@ -33,6 +34,8 @@ struct Wishes {
     is_light: bool,
     casters: usize,
     code: String,
+    /// Its file's name without the ending.
+    car: String,
 }
 
 fn main() -> ExitCode {
@@ -61,6 +64,7 @@ fn wishes(words: &[String]) -> Option<Wishes> {
         is_light: false,
         casters: 0,
         code: String::new(),
+        car: String::from("roadster"),
     };
     let mut i = 3;
     while i < words.len() {
@@ -79,6 +83,10 @@ fn wishes(words: &[String]) -> Option<Wishes> {
                 i += 1;
                 wishes.code = words.get(i)?.clone();
             }
+            "car" => {
+                i += 1;
+                wishes.car = words.get(i)?.clone();
+            }
             _ => return None,
         }
         i += 1;
@@ -86,29 +94,29 @@ fn wishes(words: &[String]) -> Option<Wishes> {
     Some(wishes)
 }
 
-fn world() -> Result<World, String> {
+fn world(name: &str) -> Result<World, String> {
     let read = |path: &str| match std::fs::read_to_string(path) {
         // As the server and the game read them, also after Git for Windows has had them.
         Ok(text) => Ok(text.replace('\r', "")),
         Err(error) => Err(format!("{path}: {error}")),
     };
-    let (car, track) = (read(garage::CAR_FILE)?, read("content/tracks/falkenbruch.track")?);
+    let (car, track) = (read(&format!("content/cars/{name}.car"))?, read("content/tracks/falkenbruch.track")?);
     let content = wire::content_of(&car, &track);
     let origin = Origin::of(&track, &car);
-    let limits = Limits::of(&garage::load("", &car)?);
+    let limits = Limits::of(&garage::load(name, &car)?);
     let garage = car_file::parse_garage(&car).map_err(|error| error.to_string())?;
     let track = track::parse_track(&track).map_err(|error| error.to_string())?;
     let course = Course::new(track.info().length, |distance| {
         let Centre { position, forward, left, width_left, width_right, .. } = track.centre(distance);
         Station { distance, position, forward, left, width_left, width_right }
     });
-    let line = PractisedLine::read(&read("content/tracks/falkenbruch.line")?, &origin, &course, limits.width)
+    let line = PractisedLine::read(&read(&format!("content/tracks/falkenbruch.{name}.line"))?, &origin, &course, limits.width)
         .map_err(|error| error.to_string())?;
-    Ok(World { content, garage, track: Arc::new(track), course, limits, line })
+    Ok(World { car: String::from(name), content, garage, track: Arc::new(track), course, limits, line })
 }
 
 fn run(wishes: &Wishes) -> Result<bool, String> {
-    let world = Arc::new(world()?);
+    let world = Arc::new(world(&wishes.car)?);
     let place = link::place_of(&wishes.address, link::USUAL_PORT)?;
     let mut threads = Vec::new();
     for number in 0..wishes.players {

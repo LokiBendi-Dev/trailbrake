@@ -11,6 +11,7 @@ rattle_library(
     deps = [
         "//sim/math",
         "//sim/sim",
+        "//sim/stewards",
         "//sim/track",
         "//sim/tyre",
         "//types:tb_types",

@@ -12,7 +12,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-from .dimensions import EYES, ROOT, along
+from .dimensions import ROOT, along
 
 SIZE = (1600, 900)
 # In the game's axes, from the ground: where the camera is, what it looks at, and its field of view in degrees.
@@ -41,13 +41,21 @@ CLOSE = {
     "passenger": ((0.75, 0.75, 1.75), (-0.20, -0.25, 0.45), 48),
     "driver": ((1.35, 1.45, 1.55), (0.0, 0.33, 0.70), 34),
     "hands": ((0.95, 0.75, 1.25), (0.25, 0.33, 0.70), 30),
-    # The cockpit camera of the game, which looks down by 0.085 for each metre ahead and sees 56 degrees from top to
-    # bottom, and closer looks from the same place. The driver isn't there.
-    "eye": (EYES, (EYES[0] + 1.0, EYES[1], EYES[2] - 0.085), 86.8),
-    "eye-dials": (EYES, (0.50, 0.33, 0.80), 30),
-    "eye-left": (EYES, (0.45, 0.62, 0.72), 50),
-    "eye-right": (EYES, (0.45, -0.25, 0.70), 50),
 }
+
+
+def from_the_eye(eyes):
+    """The cockpit camera of the game, which looks down by 0.085 for each metre ahead and sees 56 degrees from top to
+    bottom, and closer looks from the same place. The driver isn't there."""
+    x, y, z = eyes
+    return {
+        "eye": (eyes, (x + 1.0, y, z - 0.085), 86.8),
+        "eye-dials": (eyes, (x + 0.67, y, z - 0.29), 30),
+        "eye-left": (eyes, (x + 0.62, y + 0.29, z - 0.37), 50),
+        "eye-right": (eyes, (x + 0.62, y - 0.58, z - 0.39), 50),
+    }
+
+
 GREY = {
     "paint": ((0.43, 0.43, 0.43), 0.36, 0.0),
     "dark plastic": ((0.025, 0.025, 0.027), 0.55, 0.0),
@@ -141,14 +149,16 @@ def draw(path, car, folder, samples, views=None, size=100, look="grey"):
     scene.camera = camera
     drawn = []
     for name in views or VIEWS:
-        eye, target, field = {**VIEWS, **CLOSE}[name]
+        eye, target, field = {**VIEWS, **CLOSE, **from_the_eye(car.eyes)}[name]
         camera.location = place(*eye)
         way = place(*target) - place(*eye)
         camera.rotation_euler = way.to_track_quat("-Z", "Y" if name != "top" else "X").to_euler()
         if name == "top":
             # The nose to the left, as from the side.
             camera.rotation_euler = (0, 0, -0.5 * math.pi)
-        camera.data.angle = math.radians(field)
+        # The fields are for the roadster, and a longer car needs more.
+        is_whole = name in VIEWS and car.body.nose - car.body.tail > 4.3
+        camera.data.angle = math.radians(field * (1.2 if is_whole else 1.0))
         scene.objects["driver"].hide_render = name.startswith("eye")
         scene.render.filepath = os.path.join(folder, name + ".png")
         bpy.ops.render.render(write_still=True)

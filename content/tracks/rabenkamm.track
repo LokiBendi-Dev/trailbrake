@@ -25,6 +25,8 @@ name = Rabenkamm
 sector_starts = 1414.4, 3255.5
 # The car begins this far before the line.
 start = -250
+# The first car of a race stands on the outside of the first corner.
+pole = right
 
 [centreline]
 # 959 points, 4.9976 m apart all the way, and 4792.673 m once round. In Schmiede, with a radius of 24 m,

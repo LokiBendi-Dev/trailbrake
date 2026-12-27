@@ -19,7 +19,9 @@ const SOON: f64 = 0.8;
 const SIDE_GAP: f64 = 0.3;
 const SIDE_TIME: f64 = 2.0;
 const FREE_TIME: f64 = 2.0;
-/// The sideways acceleration of a move in m/s^2, and its least and greatest time in s.
+/// The sideways acceleration of a move in m/s^2, for the roadster, and more by `Form::vigour`: into a bend, a GT3 car has
+/// left the braking zone before a slow move is over, beside a car that still brakes. Then a move's least and greatest time
+/// in s.
 const MOVE_PUSH: f64 = 2.5;
 const MOVE_TIMES: (f64, f64) = (1.3, 3.5);
 /// For each m across, a slow car goes at least so many m forward.
@@ -32,7 +34,8 @@ const WINDOW: (f64, f64) = (120.0, 400.0);
 /// The marks that a driver needs behind the car.
 const BEHIND: usize = 3;
 /// What counts besides the way that is made, in m: getting past a car, staying off the line for each m, and changing
-/// one's mind, which costs that much again while a move is under way.
+/// one's mind, which costs that much again while a move is under way. The last two are for the roadster, and as many times
+/// more as `Form::vigour` says.
 const PAST: f64 = 6.0;
 const OFF_LINE: f64 = 0.4;
 const CHANGE: f64 = 2.5;
@@ -78,7 +81,7 @@ impl Way {
         let middle = (near + (speed / spacing) as usize) % count;
         let to = &circuit.targets[target];
         let across = (to[middle] - from.offsets[middle]).abs();
-        let time = clamp((5.8 * across / MOVE_PUSH).sqrt(), MOVE_TIMES.0, MOVE_TIMES.1);
+        let time = clamp((5.8 * across / (MOVE_PUSH * circuit.form.vigour)).sqrt(), MOVE_TIMES.0, MOVE_TIMES.1);
         let length = (speed * time).max(STEEPEST * across);
         self.offsets.copy_from_slice(&from.offsets);
         for k in lag..count * 3 / 4 {
@@ -352,7 +355,7 @@ impl Desk {
         let worth = |target: usize| if way.guard.is_some_and(|(lane, _)| lane == target) { GUARD } else { 0.0 };
         let (mut most, mut future) = self.judge(book, own, way);
         most += worth(way.target);
-        let change = if way.left > 0.0 { CHANGE + CHANGE_MOVING } else { CHANGE };
+        let change = circuit.form.vigour * if way.left > 0.0 { CHANGE + CHANGE_MOVING } else { CHANGE };
         let mut has_changed = false;
         for target in 0..TARGETS {
             // Without anybody near, there is only the way back to the line.

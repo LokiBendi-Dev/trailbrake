@@ -123,7 +123,7 @@ pub(super) fn start(track: &Parts, pieces: &mut Vec<Piece>) {
         if line.frame_at(front - 4.0).curvature.abs() > 0.001 || -front > 0.4 * line.length {
             break;
         }
-        let side = number % 2;
+        let side = (number + track.pole) % 2;
         let width = line.pieces[line.split(front).0].width[side].value(0.0);
         let middle = SIGNS[side] * 0.5 * width;
         // The bar in front, and a short line back from each of its ends.

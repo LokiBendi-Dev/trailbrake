@@ -68,6 +68,10 @@ pub struct Settings {
 pub struct World {
     /// Of the program.
     pub version: String,
+    /// What everybody drives: the file's name without its ending.
+    pub car: String,
+    /// The track's, in the same way.
+    pub track_name: String,
     /// By `wire::content_of`.
     pub content: u64,
     pub garage: Garage,

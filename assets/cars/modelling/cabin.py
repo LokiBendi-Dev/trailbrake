@@ -307,7 +307,7 @@ def tunnel(add):
     add("cabin", "instrument", aimed(lathe([(0.028, 0.002), (0.0, 0.002)], 20, 40), tray, (0, 0, 1)), False)
 
 
-def pedals(add):
+def pedals(add, has_passenger=True):
     """Three plates with holes for the grip's sake, on arms that hang from above, a rest for the left foot, and mats."""
     for y, wide, high, low in ((SEAT + 0.075, 0.030, 0.034, 0.300), (SEAT - 0.010, 0.036, 0.034, 0.300), (SEAT - 0.100, 0.024, 0.062, 0.275)):
         middle = np.array([0.678, y, low])
@@ -319,10 +319,10 @@ def pedals(add):
             line = [middle + up * step + way * 0.0072 + np.array([0, side * (wide - 0.007), 0]) for side in (-1, 1)]
             add("cabin", "dark plastic", bar(line, 0.0026, 4), False)
         add("cabin", "steel", bar([middle, middle + (0.030, 0, 0.060), middle + (0.050, 0, 0.26)], 0.008, 6), False)
-    for y in (SEAT + 0.165, -SEAT):
+    for y in (SEAT + 0.165, -SEAT)[: 1 + has_passenger]:
         half = 0.030 if y > 0 else 0.15
         corners = [(0.640, y - half, 0.176), (0.640, y + half, 0.176), (0.745, y + half, 0.300), (0.745, y - half, 0.300)]
         add("cabin", "steel", facing(Mesh(corners, [(0, 1, 2), (0, 2, 3)]), (0, y, 0.9)), False)
-    for y in (-SEAT, SEAT):
+    for y in (-SEAT, SEAT)[1 - has_passenger :]:
         mat = creased(slab(rounded([(0.14, -0.19), (0.60, -0.19), (0.60, 0.19), (0.14, 0.19)], 0.03, 0.03), 0.0, 0.008, 0.003), 30)
         add("cabin", "cloth", mat.moved((0, y, FLOOR)), False)

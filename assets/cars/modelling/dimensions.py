@@ -5,10 +5,9 @@ import os
 from types import SimpleNamespace
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-CAR_FILE = os.path.join(ROOT, "content", "cars", "roadster.car")
 GRAVITY = 9.81
 
-# game/view/src/all/cabin.rs, from the car's centre of mass and the ground.
+# The roadster's. game/view/src/all/cabin.rs, from the car's centre of mass and the ground.
 EYES = (-0.17, 0.33, 1.09)
 HEAD = (-0.27, 0.33, 1.03)
 SEAT = 0.33
@@ -16,11 +15,9 @@ SEAT = 0.33
 STEERING_WHEEL = (1.245 - 0.60 - 0.33, 0.33, 0.695)
 STEERING_WHEEL_RADIUS = 0.165
 STEERING_WHEEL_LEAN = 0.38
-# game/view/src/all/camera.rs, onboard(): the camera above the bonnet, whose x is from the front axle.
-BONNET_CAMERA = (1.245 - 0.42, 0.0, 1.00)
 
 
-def read(path=CAR_FILE):
+def read(path):
     """The sections of a car file. A value is a number, a list of numbers, or a list of pairs."""
     sections, own = {}, None
     with open(path, encoding="utf-8") as file:
@@ -47,13 +44,22 @@ def along(table, x):
     return table[-1][1]
 
 
-def car():
+# Of a closed car, whose driver sits further back: how far from the roadster's driver, with seat, steering wheel and
+# instruments.
+CLOSED = ("gt3",)
+MOVED = {"roadster": (0.0, 0.0, 0.0), "gt3": (-0.13, 0.02, -0.05)}
+
+
+def car(name):
     """What the shape needs. Heights are above the ground when the car stands on it, and x is from the centre of mass."""
-    file = read()
+    file = read(os.path.join(ROOT, "content", "cars", f"{name}.car"))
     chassis, body, front, rear = file["chassis"], file["body"], file["front_axle"], file["rear_axle"]
     wheelbase = front["position"] - rear["position"]
 
-    def axle(own, other):
+    # How far the arches stay outside of the tyre's circle. A wide tyre that leans needs more.
+    clear = {"front": 0.030, "rear": 0.018} if name in CLOSED else {"front": 0.015, "rear": 0.010}
+
+    def axle(own, other, end):
         # sim/chassis/src/all/geometry.rs, hub(): the tyre sinks under what it carries.
         load = 0.5 * chassis["sprung_mass"] * abs(other["position"]) / wheelbase * GRAVITY + own["unsprung_mass"] * GRAVITY
         sink = load / own["tyre_stiffness"]
@@ -66,11 +72,21 @@ def car():
             bump=own["bump_travel"],
             camber=own["camber"],
             toe=own["toe"],
+            clear=clear[end],
         )
 
+    moved = MOVED[name]
+    place = lambda own: tuple(a + b for a, b in zip(own, moved))
     return SimpleNamespace(
-        front=axle(front, rear),
-        rear=axle(rear, front),
+        name=name,
+        is_closed=name in CLOSED,
+        moved=moved,
+        eyes=place(EYES),
+        steering_wheel=place(STEERING_WHEEL),
+        # game/view/src/all/camera.rs, onboard(): 0.42 m behind the front axle.
+        bonnet_camera=(front["position"] - 0.42, 0.0, 1.00),
+        front=axle(front, rear, "front"),
+        rear=axle(rear, front, "rear"),
         wheelbase=wheelbase,
         mass_height=chassis["mass_height"],
         lock=chassis["steering_lock"],

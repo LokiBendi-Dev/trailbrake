@@ -149,7 +149,7 @@ class Fit(unittest.TestCase):
     """Each check fails for a car with one mistake, and no other does."""
 
     def fails(self, car, *faults):
-        _, own = convert.convert(car.file(), CAR)
+        _, own = convert.convert(car.file(), CAR, getattr(car, "is_closed", False))
         for fault in own.faults:
             self.assertTrue(any(fault.startswith(start) for start in faults), fault)
         for start in faults:
@@ -232,6 +232,41 @@ class Fit(unittest.TestCase):
         # A windscreen and the driver's own body hide nothing.
         self.fails(self.with_box("glass", "glass", (0.5, 0.51), (0, 0.5), (0.7, 1.1)))
         self.fails(self.with_box("driver", "visor", (-0.14, -0.13), (0.3, 0.36), (1.0, 1.1)))
+
+    def closed(self, *boxes):
+        """The same car with a painted roof in place of its hoops, and more boxes."""
+        car = Car()
+        car.is_closed = True
+        hoops = next(i for i, own in enumerate(car.boxes["body"]) if own[0] == "alloy")
+        car.boxes["body"][hoops] = ("paint", *car.boxes["body"][hoops][1:])
+        car.boxes["body"] += boxes
+        return car
+
+    def test_a_closed_car(self):
+        self.fails(self.closed())
+        # A wing at the tail is no roof, and what isn't painted doesn't count as one.
+        self.fails(self.closed(("paint", (-1.74, -1.70), (-0.6, 0.6), (1.20, 1.30)), ("alloy", (-0.9, -0.62), (0.0, 0.1), (1.1, 1.2))))
+        self.fails(self.closed(("paint", (-0.7, -0.62), (0.0, 0.1), (1.2, 1.28))), "roof, top")
+        self.fails(self.closed(("paint", (-0.9, -0.62), (0.0, 0.1), (1.1, 1.2))), "roof, place")
+        self.fails(self.closed(("paint", (-0.7, -0.62), (0.5, 0.57), (1.1, 1.2))), "roof, left")
+        # The name says which rules a car gets, so paint on its hoops doesn't free the roadster from its own.
+        car = self.closed()
+        car.is_closed = False
+        self.fails(car, "the car is open")
+        self.fails(self.closed(("alloy", (-0.7, -0.62), (0.0, 0.1), (1.2, 1.6))), "all of it")
+
+    def test_the_view_past_pillars(self):
+        # The eye is at -0.17, 0.33 and 1.09. A pillar 1 m ahead and 0.6 m to the right of it, 4 and then 9 degrees wide.
+        self.fails(self.closed(("alloy", (0.83, 0.84), (-0.35, -0.27), (0.7, 1.3))))
+        self.fails(self.closed(("alloy", (0.83, 0.84), (-0.42, -0.20), (0.7, 1.3))), "the horizon is hidden")
+        # So may a mirror be that ends below the horizon, but not one that is 17 degrees wide.
+        self.fails(self.closed(("alloy", (0.83, 0.84), (-0.42, -0.20), (0.7, 1.05))))
+        self.fails(self.closed(("alloy", (0.83, 0.84), (-0.55, -0.12), (0.7, 1.05))), "the road is hidden")
+        self.fails(self.closed(("alloy", (0.83, 0.84), (0.36, 0.38), (0.7, 1.05))), "the road is free")
+        # The roof's front edge, 5 degrees above the horizon.
+        self.fails(self.closed(("alloy", (0.83, 0.84), (0.2, 0.5), (1.18, 1.19))), "within 10 degrees of straight ahead, the roof")
+        # A bar 2 degrees above it that begins beside the middle.
+        self.fails(self.closed(("alloy", (0.83, 0.84), (0.38, 1.1), (1.12, 1.13))), "within 10 degrees of straight ahead, the roof")
 
     def test_windings_and_counts(self):
         car = Car()

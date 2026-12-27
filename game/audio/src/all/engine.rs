@@ -29,6 +29,9 @@ const HEAT: f64 = 3.4;
 /// The pressure in the intake behind a closed throttle, and what an open one adds.
 const VACUUM: f64 = 0.70;
 const FILLING: f64 = 0.27;
+/// How much louder a racing car's engine is, and how much stronger what bursts in its exhaust.
+const RACING: f64 = 1.3;
+const RACING_POPS: f64 = 1.6;
 /// How much a cylinder differs from the others, for as long as the engine lives: in strength, and in when it fires.
 const STRENGTH: [f64; MOST_CYLINDERS] = [1.0, 0.91, 1.07, 0.96, 1.02, 0.95, 1.04, 0.98, 0.96, 1.03, 0.94, 1.01];
 const LATENESS: [f64; MOST_CYLINDERS] = [0.0, 0.0016, -0.0012, 0.0008, -0.0006, 0.0013, -0.0015, 0.0004, 0.0011, -0.0009, 0.0006, -0.0003];
@@ -120,7 +123,7 @@ impl Engine {
             unburnt: 0.0,
             last_gas: 0.0,
             popping: (1.0, 0.0, 0.0),
-            exhaust: Exhaust::new(facts.cylinders, rate),
+            exhaust: Exhaust::new(facts.cylinders, facts.is_racing, rate),
             intake: Intake::new(facts.cylinders, rate),
             block: [Filter::new(820.0, 2.5, rate), Filter::new(1750.0, 3.0, rate), Filter::new(3300.0, 2.0, rate)],
             hiss: Filter::new(1500.0, 0.5, rate),
@@ -152,7 +155,7 @@ impl Engine {
         let cut = if self.limiter.is_cut { 0.5 } else { 0.0 };
         self.work = Work {
             pops: (overrun * (1.5 + 45.0 * self.unburnt) + 24.0 * cut) / self.rate,
-            pop: 0.08 + 0.22 * self.unburnt.max(cut),
+            pop: (0.08 + 0.22 * self.unburnt.max(cut)) * if self.facts.is_racing { RACING_POPS } else { 1.0 },
             unevenness: 0.025 + 0.13 * idling + 0.08 * (1.0 - eased(4.0 * gas)),
             is_fired: !is_stalled,
         };
@@ -166,7 +169,8 @@ impl Engine {
         let straining = 2.0 * smooth_step(0.55, 1.0, share) * felt;
         // A lone shot into quiet pipes is louder than one of many, so the limiter's have to be softer.
         let softened = 1.0 - 0.15 * self.stutter.next(if is_limited { 1.0 } else { 0.0 });
-        self.loudness.aim((1.0 + 1.6 * idling) * (1.0 + straining) * softened);
+        let racing = if self.facts.is_racing { RACING } else { 1.0 };
+        self.loudness.aim((1.0 + 1.6 * idling) * (1.0 + straining) * softened * racing);
         // The throttle stays open while the limiter cuts the fuel.
         self.intake.control(self.throttle.next(if is_limited { 1.0 } else { scene.gas }));
         self.starter.control(scene, is_stalled, self.rate);

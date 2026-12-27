@@ -1,7 +1,7 @@
 //! From the files and what the player wants to a race that can begin.
 //!
-//! The opponents always drive the standard car, since that is the one whose line was practised, and the player drives their
-//! own with its setup.
+//! The opponents drive the player's car if there is a practised line for it on this track, and else the roadster, as
+//! `Cars::rivals_of` says. The player's own has their setup besides.
 
 use crate::files;
 use crate::worn::Worn;
@@ -13,9 +13,6 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tape::{CircuitFiles, Header, Place};
 use track::Track;
-
-/// In the content's folder for cars.
-const OPPONENTS_CAR: &str = "roadster.car";
 
 /// What a race is like.
 pub struct RaceOptions {
@@ -34,10 +31,24 @@ pub enum GridPlace {
     Front,
 }
 
-/// The track with all that the opponents need of it. All races of a game use the same one.
+/// The track with all that the opponents need of it, for one car. All races of a game with that car use the same one.
 pub struct Ring {
     circuit: Circuit,
     files: CircuitFiles,
+}
+
+/// The path of a car's practised line, which is beside the track.
+pub fn line_of(track: &str, car: &str) -> String {
+    format!("{}.{}.line", track.strip_suffix(".track").unwrap_or(track), files::stem(car))
+}
+
+/// Whether the opponents can drive this car on this track: there is a line for it, and it was practised with these very
+/// files. A car that only has the name of another one has none.
+pub fn is_practised(track: &str, car: &str) -> bool {
+    let Ok(line) = read(&line_of(track, car)) else { return false };
+    let (Ok(track), Ok(car)) = (read(track), read(car)) else { return false };
+    let of = Origin::of(&track, &car);
+    [format!("track = {:016x}", of.track), format!("car = {:016x}", of.car)].iter().all(|told| line.lines().any(|line| line == told))
 }
 
 /// It has all the memory that it needs, and no tick has run.
@@ -47,18 +58,12 @@ pub struct Prepared {
     pub header: Header,
 }
 
-/// The path of the opponents' car.
-pub fn opponents_car(cars: &str) -> String {
-    format!("{cars}/{OPPONENTS_CAR}")
-}
-
 impl Ring {
-    /// `path` is the track's file, and its line is beside it.
-    pub fn read(track: Arc<Track>, path: &str, cars: &str) -> Result<Ring, String> {
-        let line_path = format!("{}.line", path.strip_suffix(".track").unwrap_or(path));
+    /// `path` is the track's file, and the car's line on it is beside it. `car_path` is the opponents' car.
+    pub fn read(track: Arc<Track>, path: &str, car_path: &str) -> Result<Ring, String> {
+        let line_path = line_of(path, car_path);
         let (track_text, line) = (read(path)?, read(&line_path)?);
-        let car_path = opponents_car(cars);
-        let car_text = read(&car_path)?;
+        let car_text = read(car_path)?;
         let car = car_file::parse_car(&car_text).map_err(|error| format!("{car_path}: {error}"))?;
         let circuit = Circuit::read(track, &car, &line, &Origin::of(&track_text, &car_text))
             .map_err(|error| format!("{line_path}: {error}"))?;

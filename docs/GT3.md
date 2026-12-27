@@ -1,6 +1,6 @@
 # A GT3 car
 
-Status: the owner made the decisions in section 8 on 2026-12-26. Nothing is built yet.
+Status: the owner made the decisions in section 8 on 2026-12-26. Steps 1 to 5 are built, and one limit of the races is open, in section 8.
 
 ## Overview
 
@@ -116,7 +116,7 @@ What the trials showed:
 - **A list in the code** has file, name and one sentence for each car. A name in `roadster.car` would change the number of the file, and with it the best times.
 - **`--car FILE`** still beats it, for one run.
 
-**As built in step 3:** the list is `game/settings/src/all/cars.rs`, and `game/src/cars.rs` numbers these cars and those of `--car` and `--compare`. Whoever chooses "Drive" or another page while the car is on its way gets there once it has come, with its last setup, so no drive begins in the wrong car. If a car can't be read, the setting goes back. Until step 4, opponents and servers have the roadster.
+**As built in step 3:** the list is `game/settings/src/all/cars.rs`, and `game/src/cars.rs` numbers these cars and those of `--car` and `--compare`. Whoever chooses "Drive" or another page while the car is on its way gets there once it has come, with its last setup, so no drive begins in the wrong car. If a car can't be read, the setting goes back.
 
 **The body that is made up** has a roof, windows and a wing if the car's grip grows with its speed as only a wing's does (`game/view/src/all/coupe.rs`), and is as long and wide as `CarInfo` says.
 
@@ -134,6 +134,12 @@ What the trials showed:
 - **The refusal names the server's car,** and the game then changes to it and asks again. So nobody has to know it before. This changes the packet, which costs nothing, since all need the same version anyway.
 - `tools/server/pack` takes both cars and their lines.
 
+**As built in step 4:**
+
+- **The opponents drive the player's car if the track has a line that was practised with it,** and else the roadster, so a car from `--car` and one that nobody has practised with yet can race too. If the track has no line for the roadster either, "Race" says why there is none. "Multiplayer" is always open, since the game changes to the server's car anyway.
+- **What depends on the car in `racecraft`:** a car that brakes twice as hard gains and loses twice as many metres by each way through the next seconds. So changing one's mind costs more metres (`Form::vigour`: how much harder than the roadster it brakes at 60 m/s, 1.78 for the GT3), and a driver looks as many times further ahead. A move to the side goes with as many times the push, since a GT3 car has left the braking zone before a slow move is over: without that, the hardest contact was at 6.0 m/s, and 5 are allowed. At the start, the throttle stays down until past the car's own first shift. For the roadster all of them are what they were, to the last bit. `races rules` now has a race with a quicker car as well, since it noticed none of them before.
+- **The names of the server's car and track are in its answer to the first packet,** together with the checksum. The game only goes by the car's so far. A game with another car becomes a drive alone for a moment, reads the car, and asks once more. It does so once for each attempt to join, so a server that names another car each time can't keep it busy.
+
 ### Model and sound
 
 - **By a script in Blender,** as for the roadster. Fittings, wheels, seats, driver and shade can be used again. New are the skin, roof with glass all round, wing, splitter, roll cage, racing seat and the steering wheel.
@@ -141,6 +147,14 @@ What the trials showed:
 - **The cockpit camera** gets a roof and pillars around it, so shadows and glass there need a look of their own.
 - **Until then** the made-up body gets a wing and a roof line, so that opponents look like something.
 - **Sound:** a V8 with a louder exhaust and gears that whine. The engine model fires evenly, so the burble of a big American V8 is out.
+
+**As built in step 5:**
+
+- **`assets/cars/gt3.py`** builds the car from numbers, as `roadster.py` does, and both share `modelling/file.py`. Pedals, driver and the ways to draw, cut and roll the skin are the roadster's. It takes about a minute, and [assets/cars/README.md](../assets/cars/README.md) lists what is on the car.
+- **What a closed car has to let its driver see:** the roadster's limits compare with an open cockpit, so this car has its own. A pillar may hide 6° of the horizon on each side, and pillar and mirror together 14° of the road. Nothing nearer than about 13 m is judged, which is 4.5° below the horizon. Within 10° of straight ahead, the roof begins at least 8° above it.
+- **`tools/model/convert.py`** makes the models of all cars that have a `.glb`, and takes a car's name for one of them.
+- **The sound of a racing car** goes to every car that holds more than 12 m/s² in a slow turn, since such a car stands on slicks: a catalyst and a silencer that let the rasp out, stronger bangs on lifting, and gears with straight teeth. The roadster's sound is the same to the last bit.
+- **`tools/looks`** draws every car that has a model. Those of the GT3 are eight views of the car, with `gt3_` before their names.
 
 ## 5. Steps
 
@@ -192,4 +206,56 @@ Made after the first test drive, on 2026-12-26, when the owner accepted steps 1 
 7. **A looser limit for the roadster's random setups:** braking by key without ABS may take 47 m there. One of them needs 45.6 m, which is 16% more than a good trigger. A stronger key brake would lock a wheel of the GT3 on gravel.
 8. **`check_races` depends on its seed:** the full run breaks one limit with seed 101, as it did before this car with 201 and 501. Step 4 lets it judge several seeds together.
 
-None are open.
+### Decided overnight, for the owner to confirm
+
+On 2026-12-27, while the owner slept, by their wish to go on with what is recommended:
+
+1. **Several seeds together (decision 8):** `check_races` drives 50 races from each of the seeds 101, 201 and 501, 150 in all, with each car. Rates and what may never happen are judged over all 150. The hardest contact and the longest time off the road are the greatest of all races, which grow with their number, so of these the middle one of the three groups counts, and no group may be over twice the limit. So the numbers stay, but one group of three may now go beyond two of them.
+2. **After a visit to a server with another car, that car stays chosen,** as if the player had chosen it on the start screen. Its setup is the one that they had last for it.
+3. **A car without a practised line races against roadsters,** as a car from `--car` did before, instead of not at all.
+4. **The model is made on this PC,** not on the Mac as decision 4 said, with Blender 5.3.0 as well. The owner agreed to that before the night. Always make it here, since the bytes differ between computers.
+5. **A racing car is told by its grip,** and not by a new line in its file, which every best lap and server would have to know.
+
+**Point 1 is a question for the owner,** since it lets one group of three go beyond a limit. The numbers of all groups, for the seeds 101, 201 and 501:
+
+| Car | Hardest contact, 5 m/s allowed | Longest time off the road, 1 s allowed |
+|---|---|---|
+| Roadster | 4.55, 4.48 and 3.08 m/s | **1.73**, 0.00 and **1.70 s** |
+| GT3 | 3.22, **5.99** and 4.54 m/s | 0.40, 0.00 and 0.00 s |
+
+So one limit is kept only because the middle one counts: the GT3's hardest contact, 5.99 m/s with seed 201. If every group had to keep the limits, `check_races` would fail for both cars.
+
+### Open: a limit that the races break
+
+With the roadster, an opponent is off the road for longer than the 1 s that is allowed, so **`tools/check_races` fails**. That is right, and the limit and the seeds stay as they are. With the GT3, all nine limits hold.
+
+Three sets of drivers, each over the same 150 races with the roadster. The three numbers are for the seeds 101, 201 and 501, and the middle one counts:
+
+| Drivers | Longest time off the road, 1 s allowed | Hardest contact, 5 m/s allowed | Stranger hit from behind, never allowed |
+|---|---|---|---|
+| Before step 4 (`94b427e`) | **1.73, 0.00 and 1.70 s** | 4.55, 4.48 and 3.08 m/s | 0 times |
+| Of step 4 | **1.73, 0.00 and 1.70 s** | 4.55, 4.48 and 3.08 m/s | 0 times |
+| With a cost for ways that come too late | 0, 0 and 0 s | **4.82, 5.76 and 6.14 m/s** | **2 times** |
+
+- **The fault is older than step 4.** The drivers from before it break the same limit in the same races, 114 and 541, and all their numbers are the same.
+- **The third row was tried and is out** (`b269836`, taken back in `2a6c5bb`). A way whose next bend came too soon for the brakes cost more. That kept everybody on the road in these races, but broke two other limits.
+- **What breaks the limit is in the ABS,** in `sim/aids/src/all/reference.rs`. It was measured in detail in race 523 of the third row, before the bend at 2100 m:
+  1. In 1.8 s of hard braking, the control unit's idea of the car's speed falls 1.2 m/s too low.
+  2. The driver lets go of the brake for a moment. The control unit takes the gap for a slope, and learns one of -2.35 m/s², some 14°, where it had 0.08.
+  3. The driver brakes again. With that slope, the speed seems up to 3.5 m/s higher than it is, so wheels that roll seem to lock, and ABS opens the brakes. With the pedal all the way down, the car's braking falls from 11 to 1.4 m/s² within 1.4 s.
+- **The two races that break the limit, 114 and 541, have the same fault at the same place:** a learnt slope of -2.17 and -2.5 m/s², a speed up to 3.5 and 3.9 m/s too high, and hardly any braking left with the pedal all the way down.
+- **A person gets it too.** In the simulation, the roadster brakes from 230 km/h with the pedal all the way down for 1.8 s, lets go for 0.1 s and brakes again. From there, at 147 km/h, it needs 86.6 m down to 10 km/h, and 72.2 m without the fault. From 150 km/h it is 24.1 m instead of 18.7 m. The GT3 loses less: 6 m from 101 km/h if the pedal was down by 70% and let go for 0.1 s, and nothing if it was all the way down.
+- **A trial with a mended ABS** learned a slope only once the brake had been open for 0.2 s, and drove 250 races with each car and the drivers of step 4. The seeds 701 and 801 are fresh, and nobody has driven them without the trial. It isn't in the game:
+
+  | Hardest contact, for the seeds | 101 | 201 | 501 | 701 | 801 |
+  |---|---|---|---|---|---|
+  | Roadster, in m/s | 3.20 | 4.79 | **7.70** | 4.75 | 4.00 |
+  | GT3, in m/s | 2.31 | **5.27** | **5.25** | 4.89 | 4.51 |
+
+  Nobody was off the road in any of the 500 races, and the stranger was never hit from behind. All other limits held in every group.
+- **What `check_races` would have said of it,** with its three seeds: the roadster passes, since the middle one is 4.79 m/s and none is over 10. So its rule lets one hit from behind at 7.70 m/s through. The GT3 fails, since its middle one is 5.25 m/s, where it was 4.54 m/s before. So mending the ABS alone puts everybody on the road again, but not every limit right. The coordinator of the night had asked for every group to keep the limits, so it wasn't built.
+- **The whole trial is one condition,** in `advance` of `sim/aids/src/all/reference.rs`. Before `state.slope` learns from wheels that roll freely, `if !is_braked && error.abs() < 2.0` becomes `if !is_braked && is_freed && error.abs() < 2.0`. A test for it: full brakes for 1.8 s, the pedal let go for 0.1 s, and full brakes again. The stop from there may take no more road than one that begins at that speed.
+- **A second fault is in the drivers.** The contact at 7.70 m/s, in race 506, had good brakes, at 10 to 12 m/s² all the time. The driver took a way for which the car was some 4 m/s too quick, and ran into the one ahead. The third row above was meant for that. The two changes haven't been tried together.
+- **To decide:** whether to mend the ABS, and then the drivers. For the ABS, lap times differ by 0.002 s at most, and both practised lines stay the same to the last byte. But the reference drives change, so best times begin again and older recordings can't be played. `RULES` and the setups weren't checked. Recommended: both, one after the other, each on its own branch, and judged over seeds that nothing was tuned on.
+
+None are open besides these.

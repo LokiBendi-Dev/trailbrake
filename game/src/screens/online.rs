@@ -25,6 +25,11 @@ const GRAPHICS: Id = 11;
 /// Until the driver has a place there, and again when the connection has ended.
 pub(super) fn connecting(game: &Game) -> Page {
     let address = game.wish().map_or(String::new(), |wish| wish.address.clone());
+    if let Some(car) = game.changes_for_server() {
+        let text = format!("Everybody drives the {car} there, so your car changes to it.");
+        let items = vec![Item::button(CANCEL, "Cancel")];
+        return Page { subtitle: address, text, place: Place::Centre, back: Some(String::from("Cancel")), ..side("Connecting", items) };
+    }
     let connection = game.online().map_or(&Connection::LookingUp, |now| &now.connection);
     let (title, text, items) = match connection {
         Connection::Over(end) => (
