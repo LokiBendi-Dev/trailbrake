@@ -57,14 +57,17 @@ pub(super) fn walls(track: &Parts, stations: &Stations, from: usize, to: usize, 
                 let outer = on_ground(track, stations.frame(station), sign * (wall.offset_at(past).0 + further)).0;
                 vec3(outer.x, outer.y, ground.z + if share < 0.0 { -FOOT } else { wall.height_at(past) * share })
             };
-            let shade = 1.0 + 0.10 * (chance((middle / 6.0) as i64, side as i64, 7) - 0.5);
+            let shade = 1.0 + 0.10 * (chance((middle / 24.0) as i64, side as i64, 7) - 0.5);
             let mut face = |a: (f64, f64), b: (f64, f64), finish: Finish| {
                 let low = (corner(i, ends.0, a.0, a.1), corner(i + 1, ends.1, a.0, a.1));
                 let high = (corner(i, ends.0, b.0, b.1), corner(i + 1, ends.1, b.0, b.1));
+                // How far along, for the joints of its blocks, and how dirty: only the foot is.
+                let dirt = |share: f64| if share < 0.0 { 1.0 } else { 0.0 };
+                let [near, far] = [ends.0, ends.1].map(|distance| (([distance, dirt(a.1)]), ([distance, dirt(b.1)])));
                 if side == 0 {
-                    builder.face(&[low.0, low.1, high.1, high.0], finish);
+                    builder.face_at(&[low.0, low.1, high.1, high.0], &[near.0, far.0, far.1, near.1], finish);
                 } else {
-                    builder.face(&[low.1, low.0, high.0, high.1], finish);
+                    builder.face_at(&[low.1, low.0, high.0, high.1], &[far.0, near.0, near.1, far.1], finish);
                 }
             };
             face((0.0, -1.0), (0.0, 0.70), CONCRETE.times(shade));

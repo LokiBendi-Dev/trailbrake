@@ -426,6 +426,26 @@ static void test_materials(void) {
     }
     DRAW(TB_MATERIAL_GLOW);
     image_expect_light(&image, 32, 32, 0.5f, 0.3f, 0.1f, 1);
+    // Without grain, dirt over grass leaves it as it is, or hides it, and rubber darkens asphalt by up to 55%.
+    CHECK_CODE(TB_OK, tb_gfx_graphics_set(TB_QUALITY_LOW, 100));
+    const struct {
+        uint32_t material, over, share;
+        float expected[3];
+    } covered[] = {
+        {TB_MATERIAL_GRASS, TB_MATERIAL_DIRT, 0, {0.306f, 0.186f, 0.066f}},
+        {TB_MATERIAL_GRASS, TB_MATERIAL_DIRT, 255, {0.097f, 0.074f, 0.049f}},
+        {TB_MATERIAL_PLAIN, TB_MATERIAL_DIRT, 255, {0.097f, 0.074f, 0.049f}},
+        {TB_MATERIAL_ASPHALT, TB_MATERIAL_RUBBER, 0, {0.312f, 0.192f, 0.072f}},
+    };
+    for (size_t i = 0; i < sizeof covered / sizeof *covered; i++) {
+        int32_t plate = covered_create(colour, covered[i].material, covered[i].over, covered[i].share);
+        TbDraw one = draw_at(plate, (float[]){1, 9, 9}, (float[]){4, 0, 0}, WHITE);
+        CHECK_CODE(TB_OK, draw(&(TbScene){&camera, &one, 1, NULL, 0, NULL, 0, NULL, NULL, 0}, &image));
+        const float *expected = covered[i].expected;
+        image_expect_light(&image, 32, 32, expected[0], expected[1], expected[2], 2);
+        CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(plate));
+    }
+    CHECK_CODE(TB_OK, tb_gfx_graphics_set(0, 0));
     DRAW(TB_MATERIAL_SKY);
     image_expect_light(&image, 32, 32, 0.6f, 0.6f, 0.6f, 1);
 
@@ -691,8 +711,8 @@ static void test_images(void) {
     TbCamera camera = camera_create(64, 64);
     Image image = image_create(64, 64);
     const float at[3] = {0.5f, 0, 0}, half[3] = {0.5f, 0.5f, 0.5f};
-    // A linear 0.1022, which is 0.511 of what leaves a colour as it is, and half as much again from the wide one.
-    const float darker = 0.5f * 0.511f * (0.5f + 0.5f * 0.511f);
+    // A linear 0.1022, which is 0.511 of what leaves a colour as it is, and three quarters as much again from the wide one.
+    const float darker = 0.5f * 0.511f * (0.25f + 0.75f * 0.511f);
     int32_t plate = plate_create(half, TB_MATERIAL_ASPHALT), dark = plate_create((float[]){darker, darker, darker}, TB_MATERIAL_ASPHALT);
     int32_t plain = plate_create(half, TB_MATERIAL_PLAIN);
     TbDraw draws[] = {draw_at(plate, ONE, at, WHITE), draw_at(dark, ONE, at, WHITE), draw_at(plain, ONE, at, WHITE)};
@@ -795,6 +815,18 @@ static void test_leaves(const char *out_dir) {
     EXPECT_AT(358, 180, shade);
     EXPECT_AT(372, 180, sunny);
     EXPECT_AT(380, 180, sunny);
+    // The less of a pixel it may cover, the more of the wall one sees through it, and never the leaf where the wall is.
+    uint32_t last = 0;
+    for (int i = 0; i <= 4; i++) {
+        draws[0].tint[3] = (float)i / 4;
+        CHECK_CODE(TB_OK, draw(&scene, &image));
+        uint32_t sum = 0;
+        for (uint32_t at = 0; at < 256; at++) sum += level_at(&image, 222 + at % 16, 172 + at / 16);
+        CHECK(i == 0 || sum + 256 * 5 < last);
+        last = sum;
+        if (i == 0) EXPECT_AT(225, 180, sunny);
+        EXPECT_AT(275, 210, sunny);
+    }
     CHECK_CODE(TB_OK, tb_gfx_images_set(TB_IMAGES_SHEET, 0, 0, NULL, 0));
     free(image.rgba);
     CHECK_CODE(TB_OK, tb_gfx_mesh_destroy(grey));

@@ -38,6 +38,7 @@ fn car() -> CarInfo {
     CarInfo {
         front: axle(1.245, 2304.0),
         rear: axle(-1.105, 2601.0),
+        is_front_driven: false,
         mass_height: 0.47,
         length: 3.96,
         width: 1.74,
