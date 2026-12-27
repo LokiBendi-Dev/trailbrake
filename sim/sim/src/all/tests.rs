@@ -248,6 +248,7 @@ fn rubber() -> Rubber {
 const AIDS: AidsParams = AidsParams {
     abs: Slips { slip: 0.1, slip_turning: 0.05 },
     traction_control: Slips { slip: 0.14, slip_turning: 0.085 },
+    first_apart: aids::FIRST_APART,
 };
 
 /// What the car needs for them. They work if the input says so.

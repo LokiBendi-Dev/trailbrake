@@ -128,6 +128,7 @@ fn car() -> Car {
         aids: AidsParams {
             abs: Slips { slip: 0.1, slip_turning: 0.05 },
             traction_control: Slips { slip: 0.14, slip_turning: 0.085 },
+            first_apart: 0.15,
         },
         rubber: Rubber {
             reference: Tread { surface: 45.0, core: 55.0, wear: 0.0 },

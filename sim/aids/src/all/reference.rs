@@ -108,7 +108,10 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         let is_open = sensors.brake.min(state.caps.brakes[free + wheel]) < 0.05;
         state.freed[wheel] = if is_open { state.freed[wheel] + dt } else { 0.0 };
     }
-    let is_freed = state.freed[0] > SPINS_UP || state.freed[1] > SPINS_UP;
+    let is_told = |wheel: usize| {
+        state.freed[wheel] > SPINS_UP && (!build.is_front_driven || rolls_on_road(build, state, sensors, free + wheel, push * way))
+    };
+    let is_freed = is_told(0) || is_told(1);
     let is_braked = sensors.brake > 0.02;
     let is_driven = sensors.throttle > 0.02;
     let best = if is_braked {
@@ -168,6 +171,18 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         wheels[wheel] = (state.forward - sensors.yaw_rate * side) * poses[wheel].cos + across * poses[wheel].sin;
     }
     GroundSpeed { wheels, gain: push, sin: front.sin, cos: front.cos }
+}
+
+/// Whether the road slows this wheel down with the car, whose acceleration along its way is `push`. A light tail bounces,
+/// and in the air a wheel keeps the speed that it had, or loses it to what is left of its brake.
+fn rolls_on_road(build: &Build, state: &AidsState, sensors: &Sensors, wheel: usize, push: f64) -> bool {
+    let axle = wheel / 2;
+    let way = if state.forward < 0.0 { -1.0 } else { 1.0 };
+    // Half of the torque that it takes.
+    let slowing = -0.5 * build.wheel_inertia * push / build.radius[axle];
+    let turning = state.turning[wheel] * way;
+    let braked = build.brake_torque[axle] * sensors.brake.min(state.caps.brakes[wheel]);
+    braked - turning > slowing && turning.abs() > slowing
 }
 
 /// Positive for a wheel that turns faster than the road.

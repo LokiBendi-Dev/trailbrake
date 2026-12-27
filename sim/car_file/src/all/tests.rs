@@ -309,6 +309,14 @@ fn a_car_may_be_driven_by_its_front_wheels() {
 }
 
 #[test]
+fn a_car_may_keep_its_front_brakes_closer_together() {
+    assert!(read_car(VALID).unwrap().aids.first_apart == 0.15);
+    let with = |share: &str| read_car(&VALID.replace("[abs]", &format!("[abs]\nfirst_apart = {share}")));
+    assert!(with("0.05").unwrap().aids.first_apart == 0.05);
+    assert!(with("1.5").is_err() && with("-0.1").is_err());
+}
+
+#[test]
 fn a_car_may_have_power_steering() {
     assert!(read_car(VALID).unwrap().chassis.steering_feel == 1.0);
     let with = |feel: &str| read_car(&format!("{VALID}\n[power_steering]\nfeel = {feel}\n"));

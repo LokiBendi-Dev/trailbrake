@@ -4,8 +4,11 @@ use super::*;
 
 const DT: f64 = 0.001;
 
-const PARAMS: AidsParams =
-    AidsParams { abs: Slips { slip: 0.1, slip_turning: 0.05 }, traction_control: Slips { slip: 0.14, slip_turning: 0.085 } };
+const PARAMS: AidsParams = AidsParams {
+    abs: Slips { slip: 0.1, slip_turning: 0.05 },
+    traction_control: Slips { slip: 0.14, slip_turning: 0.085 },
+    first_apart: FIRST_APART,
+};
 
 const BUILD: Build = Build {
     ahead: [1.2, -1.2],
@@ -197,6 +200,9 @@ fn slips_out_of_range_are_refused() {
         assert!(!AidsParams { abs: Slips { slip, slip_turning: 0.05 }, ..PARAMS }.is_valid());
         assert!(!AidsParams { traction_control: Slips { slip: 0.1, slip_turning: slip }, ..PARAMS }.is_valid());
     }
+    for first_apart in [-0.1, 1.1, f64::NAN] {
+        assert!(!AidsParams { first_apart, ..PARAMS }.is_valid());
+    }
     // A turn never leaves more than a straight line.
     assert!(!AidsParams { abs: Slips { slip: 0.1, slip_turning: 0.11 }, ..PARAMS }.is_valid());
 }
@@ -347,6 +353,52 @@ fn a_freed_wheel_puts_the_speed_and_the_slope_right() {
         run(&mut state, Aids::NONE, &sensors, 1);
     }
     assert!(near(state.forward, speed, 0.2) && near(state.slope, 1.0, 0.2));
+}
+
+/// The light tail of a front-driven car jumps while ABS has let go of its brakes. Its wheels left the road with 15% of slip.
+#[test]
+fn a_freed_wheel_tells_nothing_until_it_rolls() {
+    let build = Build { is_front_driven: true, ..BUILD };
+    // What the road does to it, in N m: nothing in the air, and it spins up slowly when it has just come down.
+    for (road, brake) in [(None, 0.0), (None, 0.02), (Some(0.0), 0.0), (Some(0.0), 0.04), (Some(20.0), 0.0)] {
+        let mut state = initial();
+        run(&mut state, Aids::NONE, &rolling(30.0), 1);
+        // A wheel that rolls has to put this right.
+        state.forward += if road.is_some() { 0.0 } else { 1.0 };
+        let (mut speed, mut spin) = (30.0, 85.0);
+        for _ in 0..300 {
+            speed -= 10.0 * DT;
+            spin += (road.unwrap_or(0.0) - build.brake_torque[1] * brake) / build.wheel_inertia * DT;
+            let front = 0.8 * speed / 0.3;
+            let rear = if road.is_some() { spin } else { speed / 0.3 };
+            state.push_forward = -10.0;
+            state.caps.brakes = [1.0, 1.0, brake, brake];
+            let sensors = Sensors { wheel_spin: [front, front, rear, rear], brake: 1.0, ..rolling(speed) };
+            step(&PARAMS, &build, &mut state, Aids::NONE, &sensors, DT);
+        }
+        assert!(near(state.forward, speed, 0.1));
+    }
+}
+
+/// With one side on grass, the front brakes part from where the car's data says.
+#[test]
+fn the_front_brakes_begin_as_far_apart_as_the_car_says() {
+    let wheel_spin = [0.95 * 100.0, 0.5 * 100.0, 95.0, 95.0];
+    let apart = |first_apart: f64| {
+        let params = AidsParams { first_apart, ..PARAMS };
+        let mut state = initial();
+        let abs = Aids { has_abs: true, ..Aids::NONE };
+        for _ in 0..100 {
+            step(&params, &BUILD, &mut state, abs, &rolling(30.0), DT);
+        }
+        let mut caps = Caps::OPEN;
+        for _ in 0..40 {
+            caps = step(&params, &BUILD, &mut state, abs, &Sensors { wheel_spin, brake: 1.0, ..rolling(30.0) }, DT);
+        }
+        caps.brakes[0] - caps.brakes[1]
+    };
+    let (little, more) = (apart(0.05), apart(0.15));
+    assert!(near(more - little, 0.1, 0.01) && little > 0.05 && little < 0.1);
 }
 
 /// How loose it takes the ground to be when the car is slowed by so much more, in m/s^2, than by its tyres.

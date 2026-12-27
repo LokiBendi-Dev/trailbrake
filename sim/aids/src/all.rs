@@ -31,11 +31,17 @@ impl Slips {
 pub struct AidsParams {
     pub abs: Slips,
     pub traction_control: Slips,
+    /// How far apart the front brakes may be when they begin to differ, as a share of the whole brake. With one side on
+    /// grass, less of it turns the car less and brakes it later.
+    pub first_apart: f64,
 }
+
+/// For a car that doesn't say.
+pub const FIRST_APART: f64 = 0.15;
 
 impl AidsParams {
     pub fn is_valid(&self) -> bool {
-        self.abs.is_valid() && self.traction_control.is_valid()
+        self.abs.is_valid() && self.traction_control.is_valid() && math::is_within(self.first_apart, 0.0, 1.0)
     }
 }
 

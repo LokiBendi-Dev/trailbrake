@@ -2,7 +2,8 @@
 //!
 //! Its sections and their names are the fields of `Car` and of its parts. `[setup]` and the sections after it say what a
 //! player may change, and a car may lack them. It may lack `[power_steering]` too, and then has none. Without
-//! `drive` in `[powertrain]`, the engine turns the rear wheels.
+//! `drive` in `[powertrain]`, the engine turns the rear wheels, and without `first_apart` in `[abs]`, that is
+//! `aids::FIRST_APART`.
 
 use aids::{AidsParams, Slips};
 use chassis::{AxleParams, ChassisParams};
@@ -67,7 +68,11 @@ fn car(file: &mut Reader<'_>) -> Car {
         front_tyre: tyre(file, "front_tyre"),
         rear_tyre: tyre(file, "rear_tyre"),
         rubber: rubber(file),
-        aids: AidsParams { abs: slips(file, "abs"), traction_control: slips(file, "traction_control") },
+        aids: AidsParams {
+            abs: slips(file, "abs"),
+            traction_control: slips(file, "traction_control"),
+            first_apart: file.number_or("abs", "first_apart", aids::FIRST_APART, 0.0, 1.0),
+        },
         held: None,
     }
 }

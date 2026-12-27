@@ -27,10 +27,9 @@ const CLOSES: f64 = 40.0;
 const LOOSE: (f64, f64) = (0.9, 1.9);
 const LOOKS: f64 = 0.10;
 
-/// How far apart the front brakes may be when they begin to differ, how quickly they may part in 1/s, and how much that
-/// goes back for each rad/s by which they turn the car.
+/// The front brakes differ from here on. How quickly they may part in 1/s, and how much that goes back for each rad/s by
+/// which they turn the car.
 const BEGINS_APART: f64 = 0.03;
-const FIRST_APART: f64 = 0.15;
 const PARTS: f64 = 0.6;
 const TURNS_BACK: f64 = 10.0;
 /// By how much a car's nose runs wide of its front wheels, in s^2/m.
@@ -115,7 +114,7 @@ pub(super) fn advance(
         state.apart = clamp(state.apart + dt * (PARTS - TURNS_BACK * turned), 0.0, 1.0);
         caps[further] = caps[further].min(less + state.apart);
     } else {
-        state.apart = FIRST_APART;
+        state.apart = params.first_apart;
     }
     if settings.has_abs && state.probing > 0.0 {
         return [1.0, 1.0, 0.0, 0.0];
