@@ -20,16 +20,18 @@ BULKHEAD = -0.98
 
 
 def build(car, add, house):
+    """Returns the display's markers, as `display`."""
     tub(add)
     doors(add)
     dashboard(car, add)
-    display(car, add)
+    markers = display(car, add)
     console(add)
     cage(add, house)
     # The driver's seat is lower than the floor allows the pedals to be.
     cabin.pedals(lambda part, material, mesh, is_mirrored=True: add(part, material, mesh.moved((car.moved[0], car.moved[1], FLOOR - cabin.FLOOR)), is_mirrored), False)
     seat(car, add)
     extras(add)
+    return markers
 
 
 def panel(corners, to, across=1, down=1):
@@ -107,38 +109,32 @@ def dashboard(car, add, half=0.648):
     add("cabin", "dark plastic", creased(loft([ring(middle + axis * far, (0, half, 0), lean() @ np.array([0, 0, high]), 3, 14) for far, half, high in ((0.110, 0.036, 0.034), (0.118, 0.042, 0.040), (0.260, 0.046, 0.044))]), 50), False)
 
 
+# Half the width and height of the display's glass.
+GLASS = (0.094, 0.050)
+
+
 def display(car, add):
-    """A box with one screen: a row of lamps for the shift, a bar for the engine's speed, and fields. They have no numbers,
-    since the game shows those itself."""
+    """A box with one dark glass before the driver, on which the game shows its signs. Returns the place and the turn of the
+    glass as {name: (place, turn)}: its middle, and its upper corner on the driver's right. Their x points out of it to the
+    driver, y to the driver's right and z up."""
     place = np.array([0.395, SEAT, 0.808]) + (0, car.moved[1], 0)
     out = unit(np.array(car.eyes) - place)
     side = unit(np.cross((0, 0, 1), out))
     up = np.cross(out, side)
     turn = np.stack([side, up, out], axis=1)
-    at = lambda mesh, high=0.0: mesh.turned(turn).moved(place + high * out)
+    at = lambda mesh: mesh.turned(turn).moved(place)
+    wide, high = GLASS
+    middle = 0.001
     box = rounded([(-0.105, -0.058), (0.105, -0.058), (0.105, 0.058), (-0.105, 0.058)], 0.010, 0.006)
     add("cabin", "dark plastic", at(creased(slab(box, -0.030, 0.004, 0.0025), 30)), False)
-    add("cabin", "instrument", at(creased(slab(rounded([(-0.094, -0.049), (0.094, -0.049), (0.094, 0.034), (-0.094, 0.034)], 0.004, 0.01), 0.003, 0.0052, 0.0006), 30)), False)
+    glass = rounded([(x, middle + y) for x, y in ((-wide, -high), (wide, -high), (wide, high), (-wide, high))], 0.004, 0.01)
+    add("cabin", "instrument", at(creased(slab(glass, 0.003, 0.0052, 0.0006), 30)), False)
     # Its foot.
     add("cabin", "dark plastic", loft([ring(place - 0.02 * out + (ahead, 0, z), (0.012, 0, 0), (0, 0.045, 0), 4, 8) for ahead, z in ((0.0, -0.045), (0.020, -0.075))]), False)
-
-    def field(material, low, high, bottom, top, over=0.0055):
-        corners = [(low, bottom, over), (high, bottom, over), (high, top, over), (low, top, over)]
-        add("cabin", material, at(Mesh(corners, [(0, 1, 2), (0, 2, 3)])), False)
-
-    for i in range(10):
-        lamp = dome(0.0040, 0.0025, 8, 2).turned([[1, 0, 0], [0, 0, 1], [0, 1, 0]]).flipped_winding()
-        # From the outer ends to the middle, all of them dark but the outer two.
-        add("cabin", "marking" if i in (0, 9) else "steel", at(lamp.moved((-0.0765 + 0.017 * i, 0.0450, 0.004))), False)
-    # The driver's left is +y, and so is `side`'s other end.
-    for i in range(16):
-        low = 0.086 - 0.0108 * i
-        field("belt" if i > 13 else "marking", low - 0.0090, low, 0.0185, 0.0285)
-    field("marking", -0.014, 0.014, -0.026, 0.010)
-    field("instrument", -0.0105, 0.0105, -0.0225, 0.0065, 0.0065)
-    for low, high, bottom, top, material in ((0.034, 0.084, 0.000, 0.010, "marking"), (0.034, 0.066, -0.016, -0.007, "mark"), (0.034, 0.075, -0.031, -0.022, "marking"),
-                                             (-0.084, -0.034, 0.000, 0.010, "marking"), (-0.084, -0.050, -0.016, -0.007, "belt"), (-0.084, -0.042, -0.031, -0.022, "marking"), (-0.084, 0.084, -0.044, -0.0415, "mark")):
-        field(material, low, high, bottom, top)
+    # The signs lie 0.4 mm above the glass, or the two would flicker.
+    centre = place + middle * up + 0.0056 * out
+    turn = np.stack([out, side, up], axis=1)
+    return {"display": (centre, turn), "display_corner": (centre + wide * side + high * up, turn)}
 
 
 def console(add):

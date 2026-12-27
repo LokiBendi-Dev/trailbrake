@@ -17,7 +17,7 @@ All are our own inventions: a small open two-seater with a hoop behind each seat
 **The GT3 car,** where it differs:
 
 - **Outside:** a closed roof with a window on each side, one in front, one behind and two small ones; a splitter, two small wings on each corner of the nose, louvres over the front wheels, a skirt, a wing on two struts, a diffuser with fins, two pipes and a lamp for rain; slim lamps, and wheels with a single nut.
-- **Inside:** a bare tub with a roll cage, one racing seat with belts, a dashboard with a display, a console with switches, and a steering wheel with grips and buttons, flat at the top. The driver is the roadster's.
+- **Inside:** a bare tub with a roll cage, one racing seat with belts, a dashboard with a display, whose signs the game draws, a console with switches, and a steering wheel with grips and buttons, flat at the top. The driver is the roadster's.
 
 **The touring car,** where it differs from the GT3 car:
 
@@ -59,6 +59,7 @@ The same Blender gives the same bytes each time on the same computer with the sa
 | `gt3_body.py`, `gt3_fittings.py`, `gt3_wheels.py`, `gt3_cabin.py` | The same for the GT3 car, as far as it has its own |
 | `touring_body.py`, `touring_fittings.py`, `touring_cabin.py` | The same for the touring car |
 | `shade.py` | The soft shade |
+| `paint.py` | The zones of the paint, and the lines that divide them |
 | `fit.py` | The checks |
 | `wiper.py` | The wiper of the two cars with a roof |
 | `pictures.py` | The pictures |
@@ -88,6 +89,10 @@ The skin is one Catmull-Clark surface with creases. It is cut into panels, and e
 | `driver_eye` | empty | The driver's eye, `EYES` in `cabin.rs` |
 | `bonnet_camera` | empty | The camera above the bonnet, from `camera.rs` |
 | `steering_axis` | empty | The steering wheel's centre. Its own z is the axis, forwards and down, and its own y is the wheel's top. |
+| `display` | empty | The middle of the display's glass. Its own z points out of it to the driver, x to the driver's right and y up. |
+| `display_corner` | empty | The upper right corner of the glass, which gives its size. Only its place counts. |
+
+The last two are either both there or both missing, as in the roadster, which has round instruments instead.
 
 Wheels and calipers are those of the **left** side. The game mirrors them for the right one, and reverses the winding. They stand upright: toe, camber and steering come from the simulation.
 
@@ -95,16 +100,23 @@ Wheels and calipers are those of the **left** side. The game mirrors them for th
 
 | Material | Where |
 |---|---|
-| `paint` | Skin, mirrors, and the dashboard before the passenger |
-| `stripe` | Stripes along the car |
+| `paint` | Zone 0: what is left of the skin, and the stripe on the driver's helmet |
+| `stripe` | Zone 1: the stripes along the car |
+| `paint middle` | Zone 2: between the stripes |
+| `paint low` | Zone 3: a band along the skin's lower edge |
+| `paint nose`, `paint tail` | Zones 4 and 5: the ends of the flanks, cut at a slant |
+| `paint flash` | Zone 6: a slanted band before the tail |
+| `paint roof` | Zone 7: the roof beside the stripes, the mirrors, and the roadster's dashboard before the passenger |
 | `dark plastic` | Underbody, wells, insides of openings, mirror arms, tub |
 | `alloy` | Rims, hoops, exhausts |
 | `rubber`, `brake disc`, `caliper` | Wheels |
 | `glass` | Windscreen and lamp covers, each as one sheet. The game shows a sheet from both sides, and counts the reflection of both faces. |
-| `lamp`, `brake lamp`, `mirror` | Headlamps, brake lamps, mirrors |
+| `lamp`, `brake lamp`, `mirror` | Headlamps, which the game lets shine; brake lamps; mirrors |
 | `cloth`, `leather`, `lining`, `belt`, `thread` | Seats, linings, dashboard, steering wheel, gloves; mats; belts; seams |
 | `steel`, `instrument`, `marking`, `mark` | Pedals, bolts and buckles; dials and their plate; the marks on them; the mark at the top of the steering wheel |
 | `suit`, `helmet`, `visor` | Driver |
+
+The game gives each zone of the paint a colour of its own, so every car needs all eight. Edges between zones are cuts through the triangles, along planes that `paint.py` sets from the axles. Each car thins out its panels by what the cuts add, so that it has as many triangles as without them.
 
 **Shade:** `COLOR_0` is how much of the sky a vertex sees past the rest of the car, 0 to 1, the same in red, green and blue. The game multiplies the light of the sky and reflections by it, but not the sun. `shade.py` sends 220 rays from each vertex, always in the same directions. Dark corners get back a little of the light from their walls. The road isn't in it. A wheel is shaded only by itself, since it spins, and the steering wheel gets the mean of eight positions. The driver shades the cabin, also when the cockpit camera hides them.
 

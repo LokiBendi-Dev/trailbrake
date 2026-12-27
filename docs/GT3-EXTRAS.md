@@ -68,14 +68,14 @@ All in a copy outside the repository, with the game's own `--looks` and `--measu
 
 **The shining lamps need no change of the format.** `tools/model/convert.py` turns the material `lamp` into a white `Glow`, which the format has already.
 
-- **Zones go by their number, no longer by their colour.** Else two zones of the same colour would become one. All other paint is zone 0, such as the mirrors, the roadster's dashboard and the stripe on the driver's helmet.
-- **The zones:** rest, stripes, the middle between them, a low band, nose, tail, a slanted band before the rear wheel, and the roof. `painted()` cuts them along planes, as it does for the stripes today. It is the GT3 car's, and the touring car calls it with its own numbers. The roadster has the same few lines in `body.py`.
-- **In the Blender scripts,** `display()` loses its painted fields and lamps. Two empty nodes, in its middle and at its upper right corner, give its place and size, since the reader takes no size from a node itself. The touring car moves its whole cabin, so these nodes have to move along. Else its display would float ahead of the dashboard.
+- **Zones go by their number, no longer by their colour.** Else two zones of the same colour would become one. The mirrors and the roadster's dashboard belong to the roof's zone, or the roadster, which has no roof, would have an empty one. The stripe on the driver's helmet is zone 0.
+- **The zones:** rest, stripes, the middle between them, a low band, nose, tail, a slanted band before the rear wheel, and the roof. `modelling/paint.py` cuts them along planes for all three cars, each with its own numbers. Before, the GT3 car and the roadster had code of their own for the stripes.
+- **In the Blender scripts,** `display()` loses its painted fields and lamps. Two empty nodes, in its middle and at its upper right corner, give its place and size, since the reader takes no size from a node itself. The glass is 188 x 100 mm. The touring car moves its whole cabin, so these nodes have to move along. Else its display would float ahead of the dashboard.
 - **A display is optional, all else isn't.** Today the reader demands each node that it knows. It gets a second list for those that may be missing, either both or none. `convert.py` refuses an empty zone, a display with axes that aren't at right angles, and one without a size.
 - **The game reads only version 3,** as it reads only version 2 today. Models come with the game. With an older one the car gets the made-up body and a line that says why, as now. That body has only the main colour.
 - **Both programs named `fit.py`** know the skin by the names `paint` and `stripe`. They have to learn the zones, or they measure the wrong shape, as in the trial.
 - **Each body has as many triangles after the cuts as before:** 43,974 for the GT3 car, 44,876 for the touring car and 37,642 for the roadster. The limit of 45,000 stays.
-- **The roadster's script stops with a fault already today,** also without any cuts: its check for holes finds 60 rays, and 51 are allowed. So its file can't be made anew before that is repaired. Step 1 does it first, and leaves the check as it is.
+- **The roadster's script stopped with a fault,** also without any cuts: its check for holes found 60 rays, and 51 are allowed. The gaps were as old as the car, and showed only when the racing cars' check moved its rays off round numbers. Behind the rear wheel one saw the diffuser from above, and beside the dashboard its pad from below. Step 1 closed both, which leaves 39 rays, and the check is as it was.
 - **Each car's cuts are fitted to its own stripes.** With the GT3 car's planes, the middle between the stripes was nearly empty on the touring car.
 - **The owner sees pictures of the cuts before the models are committed,** since each new set of models adds about 7 MB to the repository's history, compressed. Only the cuts are final then. Colours and patterns are in the code, and can change at any time.
 
@@ -194,8 +194,10 @@ So 13 liveries are enough for 12 cars, and no two are alike. In a race that one 
 | Package | |
 |---|---|
 | `game/model` | The zones by number, and the display's place or none |
-| `game/view` | `Part::Livery(zone)`; a colour for each zone in `Look`, for the own car, the others, the ghost and a kept lap; `Sign` and an empty `Viewer::set_dash`; `Viewer::has_display`, true only while one looks out of a car that has one |
-| `painter.rs`, `game.rs` | One place each for the signs and for the table of liveries, filled with what is there today |
+| `game/view` | `Part::Livery(zone)`; a colour for each zone in `Look`, for the own car, the others, the ghost and a kept lap |
+| `painter.rs`, `game.rs` | One place that hands on the liveries, filled with what is there today |
+
+`Sign`, `Viewer::set_dash` and `Viewer::has_display` come with step 3, since the same agent does both.
 
 - **Side by side:** steps 1 and 2 can start at once. After both, steps 3 and 4 can run beside each other. Each adds a line to the table of settings, and whoever merges second puts the two together. Step 5 needs step 4.
 - **Step 1 begins with the GT3 car alone.** Once its zones, its display and its lamps are right in the game, the other two follow, and all three are committed once.

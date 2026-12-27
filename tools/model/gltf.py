@@ -10,6 +10,8 @@ import struct
 PARTS = ("body", "cabin", "driver", "glass", "brake_lamps", "steering_wheel",
          "tyre_front", "rim_front", "caliper_front", "tyre_rear", "rim_rear", "caliper_rear")
 PLACES = ("driver_eye", "bonnet_camera", "steering_axis")
+# A car has both of these or none.
+DISPLAY = ("display", "display_corner")
 
 # The keys that each kind of thing may have.
 KEYS = {
@@ -270,7 +272,7 @@ def read(data, materials):
     while waiting:
         node, outer, origin = waiting.pop(0)
         name = node.get("name")
-        refuse_if(name not in PARTS + PLACES, f"node `{name}` isn't in the contract")
+        refuse_if(name not in PARTS + PLACES + DISPLAY, f"node `{name}` isn't in the contract")
         refuse_if(name in found, f"node `{name}` is there twice")
         columns, place = transform(node, f"node `{name}`")
         columns, place = [apply(outer, column) for column in columns], plus(apply(outer, place), origin)
@@ -287,5 +289,6 @@ def read(data, materials):
         found[name] = Node(to_game(own_place if name in PARTS else place), axes, pieces)
     for name in PARTS + PLACES:
         refuse_if(name not in found, f"node `{name}` is missing")
+    refuse_if((DISPLAY[0] in found) != (DISPLAY[1] in found), f"only one of the nodes `{DISPLAY[0]}` and `{DISPLAY[1]}` is there")
     refuse_if(len(found) != len(nodes), "a node isn't in the scene")
     return found

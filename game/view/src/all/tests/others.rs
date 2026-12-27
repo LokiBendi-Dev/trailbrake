@@ -11,7 +11,7 @@ const BLUE: [f32; 3] = [0.1, 0.2, 0.5];
 /// A viewer that shows the others in shapes of their own, and the player's car at x = 0.
 pub(super) fn stage() -> (Viewer, Snapshot) {
     let mut viewer = on_scenery();
-    let CarShapes { pieces, places, livery } = meshes_of(&car());
+    let CarShapes { pieces, places } = meshes_of(&car());
     let other = |(part, mesh): (Part, Mesh)| match part {
         Part::Body => (part, OTHER_BODY),
         Part::Glass => (part, OTHER_GLASS),
@@ -20,13 +20,13 @@ pub(super) fn stage() -> (Viewer, Snapshot) {
     let mut pieces: Vec<(Part, Mesh)> = pieces.into_iter().map(other).collect();
     // The generated car has it in its body.
     pieces.push((Part::Cabin, CABIN));
-    viewer.set_other_shapes(CarShapes { pieces, places, livery });
+    viewer.set_other_shapes(CarShapes { pieces, places });
     (viewer, moved(&at_rest(), vec3(0.0, 0.0, 7.0)))
 }
 
 pub(super) fn at(own: &Snapshot, x: f64, y: f64) -> Other {
     let latest = Snapshot { epoch: 70, ..moved(own, vec3(x, y, 0.0)) };
-    Other { previous: latest, latest, solid: 1.0, livery: BLUE }
+    Other { previous: latest, latest, solid: 1.0, livery: plain(BLUE) }
 }
 
 pub(super) fn count(picture: &Picture, mesh: Mesh) -> usize {
@@ -193,7 +193,7 @@ fn the_nearest_cars_have_dark_places_below_them() {
 fn each_has_its_own_colour() {
     let (mut viewer, own) = stage();
     let red = [0.6, 0.0, 0.1];
-    viewer.set_others([at(&own, 20.0, 0.0), Other { livery: red, ..at(&own, 30.0, 0.0) }]);
+    viewer.set_others([at(&own, 20.0, 0.0), Other { livery: plain(red), ..at(&own, 30.0, 0.0) }]);
     let picture = look(&mut viewer, &own, FRAME);
     let tints = |mesh: Mesh| -> Vec<[f32; 4]> {
         picture.draws.iter().filter(|draw| draw.mesh == mesh).map(|draw| draw.tint).collect()
@@ -212,13 +212,13 @@ fn each_has_its_own_colour() {
 #[test]
 fn the_car_in_the_middle_may_be_somebody_elses() {
     let (mut viewer, own) = stage();
-    let mut tint = |livery: Option<[f32; 3]>| {
+    let mut tint = |livery: Livery| {
         viewer.set_livery(livery);
         let picture = look(&mut viewer, &own, FRAME);
         picture.draws.iter().find(|draw| draw.mesh == LIVERY).map(|draw| draw.tint)
     };
-    assert!(tint(Some(BLUE)) == Some([BLUE[0], BLUE[1], BLUE[2], 1.0]));
-    assert!(tint(None) == Some([0.78, 0.245, 0.007, 1.0]));
+    assert!(tint(plain(BLUE)) == Some([BLUE[0], BLUE[1], BLUE[2], 1.0]));
+    assert!(tint(usual()) == Some([0.78, 0.245, 0.007, 1.0]));
 }
 
 /// The graphics card draws a row of the same mesh at once.
@@ -259,18 +259,18 @@ fn far_cars_have_fewer_parts() {
 fn a_split_car_is_whole() {
     let triangles = |shape: &Shape| shape.indices.len() / 3;
     let old = super::super::body::shape(&car());
-    let split = generated(&car());
-    let (body, livery) = (shape_of(&car(), Part::Body), shape_of(&car(), Part::Livery));
+    let paint = super::super::body::livery();
+    let (body, livery) = (shape_of(&car(), Part::Body), shape_of(&car(), Part::Livery(0)));
     assert!(triangles(&body) + triangles(&livery) == triangles(&old) && triangles(&livery) > 100);
     assert!(body.vertices.len() + livery.vertices.len() == old.vertices.len());
     assert!(livery.vertices.iter().all(|vertex| vertex.colour == [1.0; 3]));
-    assert!(body.vertices.iter().all(|vertex| vertex.colour != split.livery));
+    assert!(body.vertices.iter().all(|vertex| vertex.colour != paint));
     // Every corner of the old shape is in one of the new ones, at the same place.
     let mut of_body = body.indices.iter().map(|index| body.vertices[*index as usize]);
     let mut of_livery = livery.indices.iter().map(|index| livery.vertices[*index as usize]);
     for index in &old.indices {
         let was = old.vertices[*index as usize];
-        let is = if was.colour == split.livery { of_livery.next() } else { of_body.next() }.unwrap();
+        let is = if was.colour == paint { of_livery.next() } else { of_body.next() }.unwrap();
         assert!((is.position, is.packed_normal, is.surface) == (was.position, was.packed_normal, was.surface));
     }
 }

@@ -1,7 +1,7 @@
 //! From how the race is to what the display shows of it.
 
 use crate::nearby;
-use crate::paint::livery;
+use crate::paint;
 use hud::{Dot, Lights, RaceView, LAMPS};
 use math::clamp;
 use moment::Gaps;
@@ -70,7 +70,7 @@ impl Standings {
             is_see_through: race.rules.is_see_through,
             dots: others
                 .iter()
-                .map(|other| Dot { place: other.latest.body.position, colour: livery(other.number) })
+                .map(|other| Dot { place: other.latest.body.position, colour: paint::colour(other.number) })
                 .collect(),
         }
     }
@@ -218,7 +218,7 @@ mod tests {
     fn a_car_beside_the_players_is_on_its_side() {
         let sides = |own: &Snapshot, other: OtherCar| {
             let view = Standings::new().look(&race(0), own, &[other], LENGTH, &info());
-            assert!(view.dots.len() == 1 && view.dots[0].colour == livery(4));
+            assert!(view.dots.len() == 1 && view.dots[0].colour == paint::colour(4));
             (view.is_beside_left, view.is_beside_right)
         };
         let own = at(0, 10.0, 0.0);

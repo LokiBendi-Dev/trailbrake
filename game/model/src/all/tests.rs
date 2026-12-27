@@ -7,8 +7,9 @@ use tb_types::{AxleInfo, CarInfo, Vertex};
 
 use super::*;
 
-/// Bytes before the table, and in it for each part and each piece.
-const TABLE: usize = 14 + 88;
+/// Bytes before the table, and in it for each part and each piece. The box car has a display.
+const DISPLAY: usize = 14 + 88;
+const TABLE: usize = DISPLAY + 1 + 44;
 const PART: usize = 2;
 const PIECE: usize = 21;
 
@@ -24,12 +25,13 @@ fn box_car() -> Vec<u8> {
     digits.chunks_exact(2).map(|pair| pair[0] * 16 + pair[1]).collect()
 }
 
-fn all_of(parts: &Parts<Shape>) -> [&Shape; 12] {
-    let Parts { body, cabin, driver, glass, brake_lamps, steering_wheel, front, rear } = parts;
-    [
+fn all_of(model: &Model) -> Vec<&Shape> {
+    let Parts { body, cabin, driver, glass, brake_lamps, steering_wheel, front, rear } = &model.parts;
+    let parts = [
         body, cabin, driver, glass, brake_lamps, steering_wheel, &front.tyre, &front.rim, &front.caliper, &rear.tyre, &rear.rim,
         &rear.caliper,
-    ]
+    ];
+    parts.into_iter().chain(&model.paint.zones).chain([&model.paint.driver]).collect()
 }
 
 /// From where to where the triangles of this finish reach.
@@ -60,7 +62,7 @@ fn near(a: Vec3, b: Vec3) -> bool {
     (a - b).length() < 1e-5
 }
 
-const LAMP: [f32; 3] = [0.55, 0.60, 0.66];
+const LAMP: [f32; 3] = [2.4, 2.5, 2.6];
 const MIRROR: [f32; 3] = [0.75, 0.78, 0.80];
 const CLOTH: [f32; 3] = [0.085, 0.080, 0.080];
 const ALLOY: [f32; 3] = [0.42, 0.43, 0.46];
@@ -72,15 +74,57 @@ fn marks_on_the_body_arrive() {
     let model = read_model(&box_car()).unwrap();
     let body = &model.parts.body;
     // The nose's lamp and the left side's mirror.
-    assert_reach(body, Material::Paint, LAMP, [[2.10, 2.12], [0.10, 0.20], [-0.17, -0.12]]);
+    assert_reach(body, Material::Glow, LAMP, [[2.10, 2.12], [0.10, 0.20], [-0.17, -0.12]]);
     assert_reach(body, Material::Metal, MIRROR, [[0.20, 0.30], [0.86, 0.88], [-0.07, -0.02]]);
     for colour in [LAMP, MIRROR] {
         assert!(body.vertices.iter().filter(|v| v.colour == colour).count() == 24);
     }
     // The roof.
     assert_reach(body, Material::Plastic, [0.030, 0.030, 0.034], [[-0.70, -0.66], [0.30, 0.40], [0.76, 0.78]]);
-    assert_reach(body, Material::Paint, [0.016, 0.016, 0.018], [[-1.80, -1.70], [-0.10, 0.10], [0.25, 0.255]]);
-    assert_reach(body, Material::Paint, [0.78, 0.245, 0.007], [[-1.845, 2.115], [-0.87, 0.87], [-0.35, 0.25]]);
+}
+
+const WHITE: [f32; 3] = [1.0; 3];
+
+#[test]
+fn each_zone_of_the_paint_arrives() {
+    let model = read_model(&box_car()).unwrap();
+    for (shape, wanted) in model.paint.zones.iter().zip([
+        [[1.00, 1.25], [-0.87, 0.87], [0.205, 0.23]],
+        [[-1.80, -1.70], [-0.10, 0.10], [0.25, 0.255]],
+        [[-1.60, -1.50], [-0.10, 0.10], [0.08, 0.09]],
+        [[-0.75, 0.85], [-0.87, 0.87], [-0.35, 0.08]],
+        [[0.85, 2.115], [-0.40, 0.40], [-0.35, -0.02]],
+        [[-1.845, -1.60], [-0.87, 0.87], [-0.35, 0.25]],
+        [[-1.60, -0.75], [-0.55, 0.55], [-0.35, 0.08]],
+        // On the cabin.
+        [[0.60, 0.61], [-0.30, -0.10], [0.09, 0.13]],
+    ]) {
+        assert!(shape.vertices.len() == 24 && shape.indices.len() == 36);
+        assert_reach(shape, Material::Paint, WHITE, wanted);
+    }
+    assert_reach(&model.paint.driver, Material::Paint, WHITE, [[-0.30, -0.25], [0.32, 0.34], [0.71, 0.715]]);
+    for shape in [&model.parts.body, &model.parts.cabin, &model.parts.driver] {
+        assert!(shape.vertices.iter().all(|vertex| vertex.colour != WHITE));
+    }
+}
+
+#[test]
+fn the_display_arrives() {
+    let bytes = box_car();
+    let display = read_model(&bytes).unwrap().places.display.unwrap();
+    assert!(near(display.middle, vec3(0.45, 0.33, 0.30)) && near(display.right, vec3(0.0, -1.0, 0.0)) && near(display.up, vec3(0.0, 0.0, 1.0)));
+    assert!((display.half[0] - 0.09).abs() < 1e-6 && (display.half[1] - 0.05).abs() < 1e-6);
+    let mut none = with(DISPLAY, &[0]);
+    none.drain(DISPLAY + 1..TABLE);
+    assert!(read_model(&none).unwrap().places.display.is_none());
+    assert_refused(&with(DISPLAY, &[2]), "the display is there 2 times");
+    let right = DISPLAY + 1 + 12;
+    assert_refused(&with(right, &0.5f32.to_le_bytes()), "the display has a direction of length");
+    let up: Vec<u8> = bytes[right + 12..right + 24].to_vec();
+    assert_refused(&with(right, &up), "no right angles");
+    for half in [0f32, -0.05] {
+        assert_refused(&with(TABLE - 4, &half.to_le_bytes()), "the display has no size");
+    }
 }
 
 /// The cabin's node is turned by a quarter, and the steering wheel is inside it and leans.
@@ -124,7 +168,7 @@ fn wheels_arrive_at_all_four_corners() {
 #[test]
 fn triangles_wind_counterclockwise() {
     let model = read_model(&box_car()).unwrap();
-    for shape in all_of(&model.parts) {
+    for shape in all_of(&model) {
         for shape in [shape.clone(), mirrored(shape)] {
             assert!(!shape.indices.is_empty() && shape.indices.len() % 3 == 0);
             for triangle in shape.indices.chunks_exact(3) {
@@ -165,24 +209,18 @@ fn every_material_has_its_number() {
         Material::Metal,
         Material::Glass,
         Material::Steel,
-        // The livery.
-        Material::Paint,
     ];
-    // The body's first piece is the livery, whose colour the second one gets too.
-    let (first, second) = (TABLE + PART, TABLE + PART + PIECE);
+    // The body's first piece that isn't paint.
     let mut bytes = box_car();
-    assert!(bytes[first] == 8 && bytes[second] != 8);
-    let vertex = u32_at(&bytes, first + 13) as usize;
+    let at = pieces_of(&bytes, 0).into_iter().find(|at| bytes[*at] < 8).unwrap();
     for number in 0..=255u8 {
-        if number == 8 {
-            bytes.copy_within(first + 1..first + 13, second + 1);
-        }
-        bytes[second] = number;
+        bytes[at] = number;
         match known.get(number as usize) {
             Some(material) => {
                 let model = read_model(&bytes).unwrap();
-                assert!(model.parts.body.vertices[vertex].surface & 255 == *material as u32);
+                assert!(model.parts.body.vertices[0].surface & 255 == *material as u32);
             }
+            None if number < 16 => assert_refused(&bytes, "that isn't white"),
             None => assert_refused(&bytes, "`body` has an unknown material"),
         }
     }
@@ -213,6 +251,12 @@ fn table_start(bytes: &[u8], part: usize) -> usize {
         start += PART + PIECE * bytes[start + 1] as usize;
     }
     start
+}
+
+/// Where the pieces of a part start in the table.
+fn pieces_of(bytes: &[u8], part: usize) -> Vec<usize> {
+    let start = table_start(bytes, part);
+    (0..bytes[start + 1] as usize).map(|piece| start + PART + PIECE * piece).collect()
 }
 
 fn second_part(bytes: &[u8]) -> usize {
@@ -282,6 +326,8 @@ fn wrong_numbers_are_refused() {
             (66, "the bonnet camera"),
             (78, "the steering wheel"),
             (90, "the steering axis"),
+            (DISPLAY + 1, "the display"),
+            (TABLE - 4, "the display"),
             (TABLE + PART + 1, "body"),
             (start, "body"),
             (start + 8, "body"),
@@ -339,7 +385,7 @@ impl Random {
 
 /// What a reader may promise of any model that it gives.
 fn assert_sound(model: &Model) {
-    for shape in all_of(&model.parts) {
+    for shape in all_of(model) {
         assert!(shape.indices.iter().all(|index| (*index as usize) < shape.vertices.len()));
         for vertex in &shape.vertices {
             assert!(vertex.position.iter().chain(&vertex.colour).all(|x| x.abs() <= 10.0));
@@ -380,35 +426,39 @@ fn changed_bytes_never_panic() {
     assert!(good > 1000 && bad > 1000);
 }
 
-/// The view finds the paint to change by its colour.
+/// Only body, cabin and driver have paint, no zone of it is empty, and something else is there too.
 #[test]
-fn only_the_livery_has_its_colour() {
+fn paint_in_the_wrong_place_is_refused() {
     let good = box_car();
-    assert!(read_model(&good).unwrap().livery == [0.78, 0.245, 0.007]);
-    let mut others = Vec::new();
-    let mut liveries = Vec::new();
-    for part in 0..PARTS.len() {
-        let start = table_start(&good, part);
-        for piece in 0..good[start + 1] as usize {
-            let at = start + PART + PIECE * piece;
-            if good[at] == 8 { liveries.push(at) } else { others.push(at) }
+    for part in 1..PARTS.len() {
+        for at in pieces_of(&good, part) {
+            for zone in 0..ZONES as u8 {
+                let mut bytes = with(at, &[8 + zone]);
+                for channel in 0..3 {
+                    bytes[at + 1 + 4 * channel..at + 5 + 4 * channel].copy_from_slice(&1f32.to_le_bytes());
+                }
+                let is_right = part == 1 || part == 2 && zone == 0;
+                match read_model(&bytes) {
+                    // The roof's zone is only in the cabin.
+                    Err(error) if is_right => assert!(error == "the paint has nothing in zone 7", "{error}"),
+                    Err(error) => assert!(error == format!("`{}` has paint of zone {zone}", PARTS[part]), "{error}"),
+                    Ok(_) => assert!(is_right),
+                }
+            }
         }
     }
-    assert!(!liveries.is_empty() && others.len() > 10);
-    for at in &others {
-        assert_refused(&with(*at, &[8]), "the livery has two colours");
-        let mut same = good.clone();
-        same.copy_within(liveries[0] + 1..liveries[0] + 13, at + 1);
-        // The same colour as metal or cloth is another finish.
-        assert!(good[*at] == 2 || read_model(&same).is_ok());
-        same[*at] = 2;
-        assert_refused(&same, "something else has the livery's colour");
+    let mut paint = good.clone();
+    for at in pieces_of(&good, 0) {
+        // Each zone of the body in turn, as something else.
+        if good[at] >= 8 {
+            assert_refused(&with(at, &[2]), &format!("nothing in zone {}", good[at] - 8));
+        }
+        paint[at] = 8;
+        for channel in 0..3 {
+            paint[at + 1 + 4 * channel..at + 5 + 4 * channel].copy_from_slice(&1f32.to_le_bytes());
+        }
     }
-    let mut none = good.clone();
-    for at in &liveries {
-        none[*at] = 2;
-    }
-    assert_refused(&none, "the model has no livery");
+    assert_refused(&paint, "`body` is nothing but paint");
 }
 
 /// Pieces that are lost, doubled or moved, so that all behind them is at the wrong place.

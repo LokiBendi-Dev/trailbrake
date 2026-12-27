@@ -7,6 +7,7 @@ import numpy as np
 
 from . import surface
 from .body import SEAM, Arch, Form, Panels, deeper
+from .paint import Zones
 from .surface import FROM_ABOVE, FROM_AHEAD, FROM_THE_SIDE, Mesh, Outline, clip, joined, rounded, rounded_edge, smooth, spline
 
 # --- The skin below the windows -------------------------------------------------------------------------------------
@@ -221,57 +222,40 @@ def build(car, add, level=4, share=1.0):
     panels.take("door", "handle", outlines["handle"], 0.0, 0.0025)
     panels.take("bonnet", "bonnet vent", outlines["bonnet vent"], 0.0, 0.0035)
     panels.thin({name: most * share for name, most in {"body": 2600, "bonnet": 660, "boot": 260, "door": 480, "lamp": 46, "tail panel": 90}.items()}, 0.0006)
+    zones = Zones(car, STRIPES, STRIPES_END, 0.40, 0.60)
     for name in PANELS:
         mesh = panels.pieces[name]
-        painted(add, mesh)
+        zones.add(add, mesh)
         for line_name, line in panels.borders(name):
             if line_name == "bottom":
-                painted(add, surface.roll(mesh, line, rounded_edge(0.008, 0.03)))
+                zones.add(add, surface.roll(mesh, line, rounded_edge(0.008, 0.03)))
             elif "arch" in line_name:
-                painted(add, surface.roll(mesh, line, rounded_edge(0.006, 0.028), down=(0, -1, 0)))
+                zones.add(add, surface.roll(mesh, line, rounded_edge(0.006, 0.028), down=(0, -1, 0)))
             elif line_name in WALLS:
                 radius = {"cockpit": 0.006, "handle": 0.0025}.get(line_name, 0.0035)
-                painted(add, surface.roll(mesh, line, rounded_edge(radius)))
+                zones.add(add, surface.roll(mesh, line, rounded_edge(radius)))
                 add("body", "dark plastic", surface.roll(mesh, line, [(radius, radius, 90), (radius, WALLS[line_name], 90)]))
             else:
-                painted(add, surface.roll(mesh, line, rounded_edge(0.0035)))
+                zones.add(add, surface.roll(mesh, line, rounded_edge(0.0035)))
                 add("body", "dark plastic", surface.roll(mesh, line, [(0.0035, 0.0035, 60), (0.0035 + 0.6 * SEAM, 0.010, 30)]))
     for name, most in (("mouth", 60), ("upper slot", 30), ("corner", 24), ("tail panel", 90), ("tail slot", 24), ("diffuser", 60), ("gill", 30), ("scoop", 24), ("lamp", 40), ("handle", 16), ("bonnet vent", 40), ("fender vent", 30)):
         add("body", "dark plastic", deeper(surface.thin(panels.beyond[name], int(most * share)), WALLS[name] - 0.002))
     behind = panels.beyond["door"]
     behind = clip(behind, 0.05 - outlines["cockpit"].at(behind))
     add("body", "dark plastic", deeper(surface.thin(behind, int(60 * share)), 0.012))
-    return panels, ground, lamp_frame, surface.Ground(roof(add, ground, level, share))
+    return panels, ground, lamp_frame, surface.Ground(roof(add, ground, level, share, zones))
 
 
-# From the car's middle to both edges of the left stripes: a wide one, and a thin one beside it.
-STRIPES = ((0.235, 0.375), (0.395, 0.410))
-
-
-def painted(add, mesh, stripes=STRIPES, lowest=(0.80, 0.50)):
-    """The upper side has two stripes on each half, from the mouth over bonnet, roof and boot to the tail's panel. They end
-    so high behind and in front."""
-    x, y, z = mesh.points[mesh.triangles].mean(axis=1).T
-    is_top = z > np.where(x > 0, lowest[1], lowest[0])
-    rest = [Mesh(mesh.points, mesh.triangles[~is_top], mesh.normals)]
-    top, dark = Mesh(mesh.points, mesh.triangles[is_top], mesh.normals), []
-    for low, high in stripes:
-        beyond, near = surface.divided(top, top.points[:, 1] - low)
-        rest.append(near)
-        top, stripe = surface.divided(beyond, beyond.points[:, 1] - high)
-        dark.append(stripe)
-    rest.append(top)
-    for material, parts in (("stripe", dark), ("paint", rest)):
-        parts = [part for part in parts if len(part.triangles)]
-        if parts:
-            add("body", material, joined(parts))
+# From the car's middle to both edges of the left stripes: a wide one, and a thin one beside it. They go from the mouth over
+# bonnet, roof and boot to the tail's panel, and end so high behind and in front.
+STRIPES, STRIPES_END = ((0.235, 0.375), (0.395, 0.410)), (0.80, 0.50)
 
 
 # How many triangles the roof and its windows may have.
 ROOF = {"body": 1150, "windscreen": 50, "side window": 18, "quarter window": 14, "rear window": 30}
 
 
-def roof(add, ground, level, share, whole=None, outlines=None, most=ROOF, painted=painted):
+def roof(add, ground, level, share, zones, whole=None, outlines=None, most=ROOF):
     """Paint round the windows, glass in them, and a lining inside. Returns the whole skin."""
     whole = whole or house(level)
     panels = Panels(whole)
@@ -284,12 +268,12 @@ def roof(add, ground, level, share, whole=None, outlines=None, most=ROOF, painte
         panels.pieces[name] = lowest(panels.pieces[name])
     panels.thin({**most, "body": most["body"] * share}, 0.0007)
     mesh = panels.pieces["body"]
-    painted(add, mesh)
+    zones.add(add, mesh, True)
     add("cabin", "lining", deeper(mesh, THICK).flipped())
     for name, line in panels.borders("body"):
         if name == "bottom":
             continue
-        painted(add, surface.roll(mesh, line, rounded_edge(0.003)))
+        zones.add(add, surface.roll(mesh, line, rounded_edge(0.003)), True)
         add("body", "dark plastic", surface.roll(mesh, line, [(0.003, 0.003, 90), (0.003, THICK, 90)]))
         # Back to the lining's edge, for whoever sits inside.
         add("cabin", "lining", surface.roll(mesh, line, [(0.003, THICK, 180), (-0.002, THICK, 180)]))

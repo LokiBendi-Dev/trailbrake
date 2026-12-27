@@ -430,7 +430,7 @@ fn run(car: &Car, words: &[String], width: u32, height: u32) -> Result<(), Error
         println!("{part:?}: {} triangles", shape.indices.len() / 3);
         pieces.push((*part, upload(shape)?));
     }
-    let car_meshes = CarShapes { pieces, places: shapes.places, livery: shapes.livery };
+    let car_meshes = CarShapes { pieces, places: shapes.places };
     let world = view::world().try_map(|shape| upload(&shape))?;
     let Some(road) = HillRoad::new() else {
         println!("the road isn't a curve");

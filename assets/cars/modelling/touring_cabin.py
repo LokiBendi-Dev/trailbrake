@@ -22,6 +22,7 @@ TUBE = gt3_cabin.TUBE
 
 
 def build(car, add, house):
+    """Returns the display's markers, as `gt3_cabin.display`."""
     tub(add)
     cage(add, house)
 
@@ -31,15 +32,17 @@ def build(car, add, house):
         return there, lambda part, material, mesh, is_mirrored=True: add(part, material, mesh.moved(by), is_mirrored)
 
     # The bonnet is higher here, and so is the dashboard behind it.
-    there, put = moved(FROM_GT3 + (0, 0, 0.030))
+    higher = FROM_GT3 + (0, 0, 0.030)
+    there, put = moved(higher)
     gt3_cabin.dashboard(there, put, 0.722)
-    gt3_cabin.display(there, put)
+    markers = {name: (place + higher, turn) for name, (place, turn) in gt3_cabin.display(there, put).items()}
     there, put = moved(FROM_GT3)
     gt3_cabin.doors(put, WALL)
     gt3_cabin.console(put)
     gt3_cabin.seat(there, put)
     gt3_cabin.extras(put)
     cabin.pedals(lambda part, material, mesh, is_mirrored=True: add(part, material, mesh.moved((car.moved[0], car.moved[1], FLOOR - cabin.FLOOR)), is_mirrored), False)
+    return markers
 
 
 def tub(add):

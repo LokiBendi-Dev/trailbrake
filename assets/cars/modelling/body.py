@@ -6,6 +6,7 @@ Lengths are in m, x from the centre of mass and z from the ground.
 import numpy as np
 
 from . import surface
+from .paint import Zones
 from .surface import FROM_ABOVE, FROM_AHEAD, FROM_THE_SIDE, Mesh, Outline, clip, joined, rounded, rounded_edge, smooth, spline
 
 # --- The skin -------------------------------------------------------------------------------------------------------
@@ -253,7 +254,9 @@ def lamp_line(whole):
 
 # --- Panels ---------------------------------------------------------------------------------------------------------
 
-STRIPE = (0.050, 0.170)  # From the car's middle to both edges of the left stripe.
+# From the car's middle to both edges of the left stripe, from the mouth over bonnet and boot down to the tail's panel. The
+# skin below these heights stays plain, behind and in front.
+STRIPES, STRIPES_END = ((0.050, 0.170),), (0.60, 0.30)
 SEAM, ROUND = 0.0045, 0.0035  # The width of a shut line, and the radius of the edges beside it.
 
 
@@ -322,18 +325,8 @@ def build(car, add, level=4, share=1.0):
     walls = {"mouth": 0.09, "slot": 0.05, "rear slot": 0.05, "sill": 0.012, "tail panel": 0.014, "diffuser": 0.05, "intake": 0.045, "lamp": 0.045, "cockpit": 0.05,
              "handle": 0.017, "gill": 0.045, "bonnet vent": 0.036}
 
-    def paint(mesh):
-        """With two stripes from the mouth over bonnet and boot down to the tail's panel."""
-        x, y, z = mesh.points[mesh.triangles].mean(axis=1).T
-        # The skin below the mouth and below the panel stays plain.
-        is_top = z > np.where(x > 0, 0.30, 0.60)
-        top, below = (Mesh(mesh.points, mesh.triangles[which], mesh.normals) for which in (is_top, ~is_top))
-        beside, middle = surface.divided(top, top.points[:, 1] - STRIPE[0])
-        outside, stripe = surface.divided(beside, beside.points[:, 1] - STRIPE[1])
-        for material, part in (("stripe", stripe), ("paint", joined([below, middle, outside]))):
-            if len(part.triangles):
-                add("body", material, part)
-
+    zones = Zones(car, STRIPES, STRIPES_END, 0.335, 0.50)
+    paint = lambda mesh: zones.add(add, mesh)
     for name in ("body", "bonnet", "boot", "door"):
         paint(panels.pieces[name])
         mesh = panels.pieces[name]

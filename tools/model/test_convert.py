@@ -70,7 +70,9 @@ class Contract(unittest.TestCase):
         self.refused_json("node `wing` isn't in the contract", lambda j: j["nodes"][0].update(name="wing"))
         self.refused_json("node `body` is there twice", lambda j: j["nodes"][1].update(name="body"))
         self.refused_json("node `body` is there twice", lambda j: j["scenes"][0]["nodes"].append(0))
-        self.refused_json("node `bonnet_camera` is missing", lambda j: (j["nodes"].pop(), j["scenes"][0]["nodes"].pop()))
+        car = Car()
+        del car.nodes["bonnet_camera"]
+        self.refused("node `bonnet_camera` is missing", car.file())
         self.refused_json("isn't in the scene", lambda j: j["nodes"].append({"name": "body"}))
         self.refused_json("has a mesh, or lacks it", lambda j: j["nodes"][0].pop("mesh"))
         self.refused_json("has a mesh, or lacks it", lambda j: j["nodes"][-1].update(mesh=0))
@@ -101,6 +103,44 @@ class Contract(unittest.TestCase):
         car = Car()
         car.boxes["cabin"].append(("glass", (0, 0.1), (0, 0.1), (0.2, 0.3)))
         self.refused("`cabin` has the material `glass`", car.file())
+
+    def test_the_zones_of_the_paint(self):
+        for part, zone in (("steering_wheel", "paint"), ("driver", "stripe")):
+            car = Car()
+            car.boxes[part].append((zone, (0, 0.1), (0, 0.1), (0.2, 0.3)))
+            self.refused(f"`{part}` has paint of the zone `{zone}`", car.file())
+        for zone in fit.ZONES:
+            car = Car()
+            for part in ("body", "cabin"):
+                car.boxes[part] = [("alloy" if own[0] == zone else own[0], *own[1:]) for own in car.boxes[part]]
+            self.refused(f"nothing has paint of the zone `{zone}`", car.file())
+
+    def test_the_display(self):
+        for name in ("display", "display_corner"):
+            car = Car()
+            del car.nodes[name]
+            self.refused("only one of the nodes", car.file())
+        for name, why, change in (
+            ("display", "aren't at right angles", {"translation": None, "rotation": None, "matrix": [-1, 0, 0, 0, 0.1, 1, 0, 0, 0, 0, -1, 0, 0.33, 0.30, 0.45, 1]}),
+            ("display", "looks away from the driver", {"rotation": [0, 0, 0, 1]}),
+            ("display_corner", "isn't in its plane", {"translation": [0.24, 0.35, 0.451]}),
+            ("display_corner", "has no size", {"translation": [0.33, 0.35, 0.45]}),
+            ("display_corner", "isn't the upper right one", {"translation": [0.42, 0.35, 0.45]}),
+        ):
+            car = Car()
+            car.nodes[name] = {key: value for key, value in {**car.nodes[name], **change}.items() if value is not None}
+            self.refused(why, car.file())
+
+    def test_a_car_without_a_display(self):
+        car = Car()
+        whole = convert.convert(car.file(), CAR)[0]
+        del car.nodes["display"], car.nodes["display_corner"]
+        data, own = convert.convert(car.file(), CAR)
+        self.assertEqual(own.faults, [])
+        # The flag follows the head and 22 numbers, and the display is 11 more.
+        flag = 14 + 4 * 22
+        self.assertEqual((whole[flag], data[flag]), (1, 0))
+        self.assertEqual(data[flag + 1 :], whole[flag + 1 + 4 * 11 :])
 
     def test_numbers(self):
         def wrong_kind(j):

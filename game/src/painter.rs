@@ -291,7 +291,7 @@ impl Painter {
         };
         look.viewer.set_others(seen.others.iter().map(other));
         look.viewer.set_rim(seen.rim);
-        look.viewer.set_livery(seen.livery);
+        look.viewer.set_livery(seen.livery.unwrap_or_else(view::usual));
         // A lap's last tick is already at the beginning of the next one.
         let post = previous.place.filter(|_| look.is_beside).and_then(|place| post_for(&self.posts, place.distance));
         let beside = post.map(|post| Shot::Beside { eye: post.eye, other: None });
@@ -354,7 +354,7 @@ pub struct Seen<'a> {
     pub force: Option<Force>,
     pub rim: Option<f64>,
     /// The paint of the car itself, if it is somebody else's.
-    pub livery: Option<[f32; 3]>,
+    pub livery: Option<view::Livery>,
     pub has_display: bool,
     /// `None` unless somebody watches a race.
     pub watch: Option<Watch>,
@@ -514,7 +514,7 @@ fn upload_car(
     shapes: view::CarShapes<Shape>,
     failing: Option<u64>,
 ) -> Result<view::CarShapes<Mesh>, Error> {
-    let mut meshes = view::CarShapes { pieces: Vec::new(), places: shapes.places, livery: shapes.livery };
+    let mut meshes = view::CarShapes { pieces: Vec::new(), places: shapes.places };
     for (part, shape) in &shapes.pieces {
         let made = if failing == Some(meshes.pieces.len() as u64) { Err(Error::Limit) } else { create(backend, shape) };
         match made {

@@ -42,7 +42,7 @@ use pose::Pose;
 use others::Standing;
 use shadows::Shadows;
 use site::{Footing, Site};
-pub use car::{generated, lit, split, CarShapes, Part, Places, FRONT, REAR};
+pub use car::{generated, lit, plain, usual, CarShapes, Livery, Part, Places, FRONT, REAR, ZONES};
 pub use others::Other;
 pub use shot::{in_window, Shot};
 pub use woods::{Kind, Tree, Woods, DISTANCES};
@@ -144,7 +144,7 @@ pub struct Viewer {
     /// The car itself isn't in the picture.
     is_absent: bool,
     rim: Option<f64>,
-    livery: Option<[f32; 3]>,
+    livery: Livery,
     car: CarInfo,
     shapes: CarShapes<Mesh>,
     world: World<Mesh>,
@@ -178,7 +178,7 @@ impl Viewer {
             shot: None,
             is_absent: false,
             rim: None,
-            livery: None,
+            livery: usual(),
             car: car.clone(),
             other_shapes: shapes.clone(),
             shapes,
@@ -279,8 +279,8 @@ impl Viewer {
         self.rim = rim.filter(|rim| rim.is_finite());
     }
 
-    /// The paint of the car itself, in linear light. `None` is its own.
-    pub fn set_livery(&mut self, livery: Option<[f32; 3]>) {
+    /// Of the car itself, and of its ghost.
+    pub fn set_livery(&mut self, livery: Livery) {
         self.livery = livery;
     }
 
@@ -427,8 +427,7 @@ impl Viewer {
         // From their own eyes, only the driver's shadow shows.
         let flags = shadows.of_player();
         let driver = if self.is_inside() { flags | Draw::UNSEEN } else { flags };
-        let livery = self.livery.unwrap_or(self.shapes.livery);
-        let look = Look { flags, small: flags, driver, tint: WHITE, livery, is_far: false, rim: self.rim };
+        let look = Look { flags, small: flags, driver, tint: WHITE, livery: self.livery, is_far: false, rim: self.rim };
         if !self.is_absent {
             car::draws(&mut draws, &self.shapes, &[Drawn { pose, latest, look }], eye.position);
         }
@@ -474,8 +473,7 @@ impl Viewer {
             if *solid > 0.0 {
                 let place = pose_between(car, car, 1.0);
                 let tint = [1.0, 1.0, 1.0, clamp(*solid, 0.0, 1.0) as f32];
-                let livery = self.shapes.livery;
-                let look = Look { flags: Draw::GHOST, small: Draw::GHOST, driver: Draw::GHOST, tint, livery, is_far: false, rim: None };
+                let look = Look { flags: Draw::GHOST, small: Draw::GHOST, driver: Draw::GHOST, tint, livery: self.livery, is_far: false, rim: None };
                 car::draws(&mut ghost, &self.shapes, &[Drawn { pose: &place, latest: car, look }], eye);
                 is_nearer = (place.body.position - eye).length() < own;
             }
