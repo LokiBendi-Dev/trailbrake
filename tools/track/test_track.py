@@ -10,13 +10,17 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import check
-import layout
 import track
 from circuit import Circuit
 from geometry import FREE, LEFT, RIGHT, Centreline, Corner, Heights, LayoutError, Straight
 from lap import GRIP_USED, Car, Lap, racing_line, read_car
 
-CAR = Car(read_car(track.CAR))
+CAR = Car(read_car(track.car_file("roadster")))
+layout, hills = track.load("falkenbruch"), track.load("rabenkamm")
+
+
+# m from the line, m to the left, and the height there by `sim/track`.
+GROUND = [(-440, 35, -2.22), (-440, 65, -5.90), (-320, 80, -4.40), (-20, 20, -0.03), (160, 50, 1.31), (220, 65, 2.90)]
 
 
 def square(ease):
@@ -56,6 +60,12 @@ class Geometry(unittest.TestCase):
         self.assertAlmostEqual(heights.at(25)[1], 0, 9)
 
 
+    def test_the_ground_beside_the_road(self):
+        circuit = Circuit(hills)
+        for s, offset, height in GROUND:
+            self.assertAlmostEqual(circuit.lie.height(s, offset), height, delta=0.05, msg=(s, offset))
+
+
 class Speed(unittest.TestCase):
     def test_the_car(self):
         # By the car's file it does 68.4 m/s: there, the engine gives the drag, the rolling
@@ -93,21 +103,22 @@ class Mistakes(unittest.TestCase):
     """Each changes one thing in the real layout, and looks for the error that this has to give."""
 
     def setUp(self):
-        self.saved = {name: getattr(layout, name) for name in ("ELEMENTS", "walls", "heights", "trees")}
+        self.saved = [(of, name, getattr(of, name)) for of in (layout, hills) for name in ("ELEMENTS", "walls", "heights", "trees", "stands")]
+        self.walls = layout.walls
         layout.ELEMENTS = copy.deepcopy(layout.ELEMENTS)
 
     def tearDown(self):
-        for name, value in self.saved.items():
-            setattr(layout, name, value)
+        for of, name, value in self.saved:
+            setattr(of, name, value)
 
-    def errors(self):
-        return "\n".join(check.layout_errors(Circuit()))
+    def errors(self, of=layout):
+        return "\n".join(check.layout_errors(Circuit(of)))
 
     def corner(self, number):
         return next(e for e in layout.ELEMENTS if isinstance(e, Corner) and e.number == number)
 
     def left_walls(self, change):
-        walls = self.saved["walls"]
+        walls = self.walls
         layout.walls = lambda at: {**walls(at), LEFT: [(s, change(offset)) for s, offset in walls(at)[LEFT]]}
 
     def test_the_layout_itself(self):
@@ -115,7 +126,7 @@ class Mistakes(unittest.TestCase):
 
     def test_stretches_on_each_other(self):
         # Dachsbau's centreline is 138 m from the long stretch's, and its wall is 32 m out.
-        walls = self.saved["walls"]
+        walls = self.walls
         for offset, is_wrong in ((104.0, False), (110.0, True)):
             far = lambda at: [(at.middle(5, -20), 14.0), (at.middle(5), offset), (at.before(6, 330), offset), (at.before(6, 300), 14.0)]
             layout.walls = lambda at: {**walls(at), RIGHT: sorted(walls(at)[RIGHT] + far(at))}
@@ -124,7 +135,7 @@ class Mistakes(unittest.TestCase):
     def test_too_much_banking(self):
         self.corner(2).features["bank"] = 9
         errors = self.errors()
-        self.assertRegex(errors, "one banked corner")
+        self.assertRegex(errors, "Weiher is banked by 9")
         self.assertRegex(errors, "banking changes too fast")
 
     def test_a_wall_in_the_gravel(self):
@@ -138,27 +149,47 @@ class Mistakes(unittest.TestCase):
         self.assertRegex(errors, "another stretch is as near")
 
     def test_trees_on_the_track(self):
-        trees = self.saved["trees"]
+        trees = layout.trees
         layout.trees = lambda at: trees(at) + [(at.after(13, 0), at.before(14, 0), RIGHT, 25.0, 170.0, 0.02)]
         self.assertRegex(self.errors(), "forest .* stands on the stretch")
 
     def test_a_hill(self):
-        heights = self.saved["heights"]
+        heights = layout.heights
         layout.heights = lambda at: [(s, 5 * z) for s, z in heights(at)]
         errors = self.errors()
         self.assertRegex(errors, "the height varies")
         self.assertRegex(errors, "the steepest slope")
 
+    def test_the_layout_in_the_hills(self):
+        self.assertEqual(self.errors(hills), "")
+
+    def test_what_only_hills_can_do(self):
+        heights = hills.heights
+        # The ridge 12 m higher, for a sharper crest, and so is Hang, for a steep bank down to the valley.
+        hills.heights = lambda at: [(s, z + 12 * (z in (44.0, 3.0))) for s, z in heights(at)]
+        errors = self.errors(hills)
+        self.assertRegex(errors, "the crest at .* has a radius of")
+        self.assertRegex(errors, "the ground at .* has a slope of")
+
+    def test_no_room_for_pits(self):
+        heights, stands = hills.heights, hills.stands
+        # A hump in the start straight beside the garages, and a stand where the paddock would be.
+        hills.heights = lambda at: sorted([*heights(at), (100.0, 4.0)])
+        hills.stands = lambda at: [*stands(at), (20.0, 80.0, LEFT, 45.0, 10.0, 8.0)]
+        errors = self.errors(hills)
+        self.assertRegex(errors, "the pits at .* above or below the road")
+        self.assertRegex(errors, "a stand at .* is in the room for pits")
+
     def test_no_run_off(self):
         self.left_walls(lambda offset: 14.0)
-        circuit = Circuit()
-        lap = track.estimate(circuit, CAR)
-        errors = "\n".join(check.driving_errors(circuit, lap, check.run_off(circuit, lap), 1000))
-        self.assertRegex(errors, "a car hits the wall after")
+        circuit = Circuit(layout)
+        lap = track.estimate(circuit, CAR, track.lines(circuit))
+        errors = "\n".join(check.crash_errors(circuit, check.run_off(circuit, lap), "roadster"))
+        self.assertRegex(errors, "the roadster hits the wall after")
 
     def test_each_apex_has_its_kerb(self):
-        circuit = Circuit()
-        lap = track.estimate(circuit, CAR)
+        circuit = Circuit(layout)
+        lap = track.estimate(circuit, CAR, track.lines(circuit))
         for corner in circuit.corners:
             inside = [i for i, s in enumerate(circuit.stations) if corner.start <= s <= corner.end]
             i = max(inside, key=lambda i: lap.offsets[i] * corner.side)
@@ -169,12 +200,12 @@ class Mistakes(unittest.TestCase):
         # On every exit, and inside the medium corners. Two kerbs of the same shape may have become one.
         inside = {"Weiher", "Försterei", "Holzplatz", "Stadiontor", "Kanzel", "Heimkehr"}
         ribbed = 0
-        for row in Circuit().kerbs:
+        for row in Circuit(layout).kerbs:
             names = [part.rsplit(", ", 1) for part in row[7].split(" and ")]
             has_ribs = any(place == "exit" or (place == "apex" and name in inside) for name, place in names)
             self.assertEqual(row[5:7], (0.008, 0.45) if has_ribs else (0.0, 0.0), row[7])
             ribbed += has_ribs
-        self.assertEqual((len(Circuit().kerbs), ribbed), (37, 18))
+        self.assertEqual((len(Circuit(layout).kerbs), ribbed), (37, 18))
 
 
 if __name__ == "__main__":

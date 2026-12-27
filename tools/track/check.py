@@ -3,32 +3,23 @@ import math
 import re
 from collections import defaultdict
 
-import layout
+import parts
 from circuit import ROOM_FOR_WALLS, SIDES, nearest_corner
 from geometry import LEFT, RIGHT
 from lap import GRAVITY, KMH
 
-# From docs/TRACK.md.
-LENGTH = (4000, 4600)
-CORNERS = (14, 17)
-WIDTH = (12, 15)
-LONGEST_STRETCH = (900, 1300)
-HAIRPIN_SPEED = (55, 65)
-BANKED = (5, 7)
+# A designer's rules for all tracks. What a layout wants for itself is in its `TARGETS`.
 BANK = (0.9, 3.0)
-HEIGHT_RANGE = 5.0
-# A designer's rules.
-SLOPE = 0.025
 # The slope of an edge against the centreline, as the surface leans over: more feels like a ramp.
 EDGE_SLOPE = 0.012
-# How much of a car's weight a crest may take away at the lap's speed.
-LIGHTNESS = 0.10
 # Change of lateral acceleration along the centreline in m/s^3: more is a jerk that no driver can follow.
 JERK = 25.0
 # An inside edge, wall or run-off may use this much of the centreline's radius. At 1, the lines across the track meet.
 INSIDE = 0.85
-# A car that goes straight on hits the wall with at most this speed across it in km/h. A tyre barrier takes that.
-IMPACT = 60.0
+# The most speed across a wall in km/h with which each car hits it that goes straight on. A tyre barrier takes 60. No
+# run-off of a sensible size keeps the GT3 car to that, so it gets what it does at the worst place of the Falkenbruchring,
+# which has been driven and accepted: into Köhlerkehre from 250 km/h. Don't raise it for another track.
+IMPACT = {"roadster": 60.0, "gt3": 167.4}
 # What a car loses that slides, by the kind of ground, in g: asphalt, kerb, grass, gravel.
 SLIDING = {0: 0.70, 1: 0.60, 2: 0.35, 3: 0.60}
 # How far a smooth curve through the file's points may be from the design in m.
@@ -42,27 +33,30 @@ def layout_errors(circuit):
         if not ok:
             errors.append(message)
 
-    line, length = circuit.line, circuit.length
-    expect(line.gap < 1e-6 and abs(line.turned + 360) < 1e-9, f"the lap doesn't close: {line.gap} m, {line.turned} degrees")
-    expect(LENGTH[0] <= length <= LENGTH[1], f"the length is {length:.0f} m")
-    expect(CORNERS[0] <= layout.CORNER_COUNT <= CORNERS[1], f"there are {layout.CORNER_COUNT} corners")
+    line, length, layout, targets = circuit.line, circuit.length, circuit.layout, circuit.targets
+    expect(line.gap < 1e-6 and abs(line.turned - 360 * targets.turns) < 1e-9, f"the lap doesn't close: {line.gap} m, {line.turned} degrees")
+    expect(targets.length[0] <= length <= targets.length[1], f"the length is {length:.0f} m")
+    expect(targets.corners[0] <= layout.CORNER_COUNT <= targets.corners[1], f"there are {layout.CORNER_COUNT} corners")
     expect(layout.CORNER_COUNT == sum(len(c.arcs) for c in circuit.corners), "the corners are counted wrongly")
     heights = [circuit.heights.at(s) for s in circuit.stations]
     span = max(h[0] for h in heights) - min(h[0] for h in heights)
-    expect(span <= HEIGHT_RANGE, f"the height varies by {span:.1f} m")
+    expect(targets.height_range[0] <= span <= targets.height_range[1], f"the height varies by {span:.1f} m")
     steepest = max(abs(h[1]) for h in heights)
-    expect(steepest <= SLOPE, f"the steepest slope is {100 * steepest:.1f}%")
-    banked = [c for c in circuit.corners if c.features["bank"] > BANK[1]]
-    expect(len(banked) == 1 and BANKED[0] <= banked[0].features["bank"] <= BANKED[1], "there has to be one banked corner")
+    expect(steepest <= targets.slope, f"the steepest slope is {100 * steepest:.1f}%")
+    sharpest = {what: max(range(len(heights)), key=lambda i: sign * heights[i][2]) for what, sign in (("crest", -1), ("dip", 1))}
+    for what, i in sharpest.items():
+        radius, least = 1 / max(1e-9, abs(heights[i][2])), getattr(targets, what)
+        expect(least is None or radius >= least, f"the {what} at {circuit.stations[i]:.0f} m has a radius of {radius:.0f} m")
     for corner in circuit.corners:
-        expect(corner in banked or BANK[0] <= corner.features["bank"], f"{corner.name} is too flat")
+        low, high = targets.banked.get(corner.name, BANK)
+        expect(low <= corner.features["bank"] <= high, f"{corner.name} is banked by {corner.features['bank']} degrees")
         fastest = max(1 / radius / ease for ease, (radius, _) in zip(corner.eases, corner.arcs))
         expect(fastest < 0.01, f"{corner.name}: an easing curve is too short")
     step = 1.0
     for i in range(int(length)):
         s = i * step
         width, lean = circuit.profile.at(s)
-        expect(WIDTH[0] <= width <= WIDTH[1], f"the track is {width:.1f} m wide at {s:.0f} m")
+        expect(targets.width[0] <= width <= targets.width[1], f"the track is {width:.1f} m wide at {s:.0f} m")
         rate = abs(circuit.profile.at(s + 1)[1] - lean) * 0.5 * width
         expect(rate <= EDGE_SLOPE, f"the banking changes too fast at {s:.0f} m: the edge rises by {100 * rate:.1f}%")
         curvature = line.at(s)[3]
@@ -76,7 +70,7 @@ def layout_errors(circuit):
             for what, offset in (("wall", circuit.wall_at(s, side)), ("run-off", circuit.ground_end(s, side))):
                 expect(inside * offset < INSIDE, f"the {what} at {s:.0f} m reaches past the corner's centre")
             wall, ground = circuit.wall_at(s, side), circuit.ground_end(s, side)
-            is_pit = any(layers is layout.PIT_LANE for a, b, its, layers in circuit.ground if its == side and circuit.is_within(s, a, b))
+            is_pit = any(layers is parts.PIT_LANE for a, b, its, layers in circuit.ground if its == side and circuit.is_within(s, a, b))
             expect(is_pit or wall >= ground + 0.5, f"the run-off at {s:.0f} m, side {side}, ends {ground:.1f} m out, and the wall is at {wall}")
             count = sum(1 for a, b, its, _ in circuit.ground if its == side and circuit.is_within(s, a, b))
             expect(count <= 1, f"two kinds of run-off lie on each other at {s:.0f} m, side {side}")
@@ -87,6 +81,8 @@ def layout_errors(circuit):
             expect(edge + 0.5 <= INSIDE * room[side], f"the track at {s:.0f} m, side {side}, has only {room[side]:.1f} m of room")
     _check_ranges(circuit, expect)
     _check_overlap(circuit, expect)
+    _check_ground(circuit, expect)
+    _check_pits(circuit, expect)
     return _first_of_each(errors)
 
 
@@ -109,11 +105,11 @@ def _check_ranges(circuit, expect):
     expect(len(sectors) == 2 and 0 < sectors[0] < sectors[1] < circuit.length, "the sectors aren't in order")
     for s in [0.0, *sectors]:
         expect(abs(line.at(s)[3]) < 1e-9, f"the boundary at {s:.0f} m isn't on a straight")
-    expect(-400 <= layout.START < 0 and abs(line.at(layout.START)[3]) < 1e-9, "the car has to start before the line")
+    expect(-400 <= circuit.layout.START < 0 and abs(line.at(circuit.layout.START)[3]) < 1e-9, "the car has to start before the line")
     for start, end, side, width, height, ribs, pitch, what in circuit.kerbs:
         expect(0.8 <= width <= 1.5 and 0.025 <= height <= 0.050, f"the kerb {what} is {width} m by {height} m")
         # ABS stops later than locked wheels do on ribs of 10 mm: docs/M2-KERBS.md.
-        expect((ribs, pitch) in (layout.RIBS, layout.SMOOTH) and ribs < 0.010, f"the kerb {what} has ribs of {ribs} m")
+        expect((ribs, pitch) in (parts.RIBS, parts.SMOOTH) and ribs < 0.010, f"the kerb {what} has ribs of {ribs} m")
     for rows, what in ((circuit.stands, "stand"), (circuit.trees, "forest")):
         for start, end, side, offset, depth, _ in rows:
             for i in range(0, int((end - start) % circuit.length), 5):
@@ -175,27 +171,61 @@ def _check_overlap(circuit, expect):
                         expect(all(math.dist(p, (x, y)) > 5 for p in near), f"trees grow in the grandstand at {s:.0f} m, side {side}")
 
 
+def _check_ground(circuit, expect):
+    steepest = circuit.targets.ground_slope
+    if steepest is None:
+        return
+    for s in circuit.stations:
+        for side in SIDES:
+            first, wall = circuit.half_width(s) + 1, circuit.wall_at(s, side)
+            for k in range(int((wall - first) / 3) + 1):
+                slope = circuit.lie.slope(s, side * (first + 3 * k))
+                expect(slope <= steepest, f"the ground at {s:.0f} m, {first + 3 * k:.0f} m out on side {side}, has a slope of {100 * slope:.0f}%")
+
+
+def _check_pits(circuit, expect):
+    """Whether the room for pits is there, about as high as the road, and empty."""
+    pits = circuit.targets.pits
+    if pits is None:
+        return
+    rooms = circuit.rooms()
+    for start, end, near, far, most in pits.strips(circuit.at):
+        for i, s in enumerate(circuit.stations):
+            if not circuit.is_within(s, start % circuit.length, end % circuit.length):
+                continue
+            expect(far <= INSIDE * rooms[i][pits.side], f"the pits at {s:.0f} m reach {far} m out, and another stretch is near from {rooms[i][pits.side]:.0f} m on")
+            uneven = max(abs(circuit.lie.height(s, pits.side * offset) - circuit.height(s)) for offset in (near, 0.5 * (near + far), far))
+            expect(uneven <= most, f"the pits at {s:.0f} m are {uneven:.1f} m above or below the road")
+            for rows, what in ((circuit.stands, "stand"), (circuit.trees, "forest")):
+                for a, b, side, offset, *_ in rows:
+                    expect(side != pits.side or not circuit.is_within(s, a, b) or offset >= far, f"a {what} at {s:.0f} m is in the room for pits")
+
+
 def run_off(circuit, lap):
     """Where a car ends up that goes straight on, from each station: rows of station, distance to the wall, speed and
     speed across the wall there in m/s, or None if it stops before."""
     rows = []
     n = len(lap.stations)
+    lie = circuit.lie
     for i in range(n):
         (x, y), (nx, ny) = lap.places[i], lap.places[(i + 1) % n]
         size = math.hypot(nx - x, ny - y)
         ahead = ((nx - x) / size, (ny - y) / size)
         speed, s, travelled, result = lap.speed[i], lap.stations[i], 0.0, None
         while travelled < 400:
-            speed = math.sqrt(max(0.0, speed * speed - 2 * GRAVITY * SLIDING[circuit.surface_at(s, _across(circuit, s, x, y))]))
-            if speed < 1:
-                break
+            before, offset = s, _across(circuit, s, x, y)
+            slowing = SLIDING[circuit.surface_at(s, offset)]
             x, y, travelled = x + ahead[0], y + ahead[1], travelled + 1
             for _ in range(3):
                 px, py, angle, curvature = circuit.line.at(s)
                 along = (x - px) * math.cos(angle) + (y - py) * math.sin(angle)
                 offset = _across(circuit, s, x, y)
                 s += along / max(0.1, 1 - curvature * offset)
-            offset = _across(circuit, s, x, y)
+            height, offset = lie.height(before, offset), _across(circuit, s, x, y)
+            # Uphill, the car's weight slows it as well, and downhill it drives it on.
+            speed = math.sqrt(max(0.0, speed * speed - 2 * GRAVITY * (slowing + lie.height(s, offset) - height)))
+            if speed < 1:
+                break
             wall = circuit.wall_at(s, LEFT if offset > 0 else RIGHT)
             if wall is not None and abs(offset) >= wall:
                 # The wall's own direction, which isn't the track's where it comes closer.
@@ -213,28 +243,33 @@ def _across(circuit, s, x, y):
     return (y - py) * math.cos(angle) - (x - px) * math.sin(angle)
 
 
-def driving_errors(circuit, lap, crashes, longest):
-    """What depends on how fast the car is."""
+def crash_errors(circuit, crashes, name):
     errors = []
+    for s, crash in crashes:
+        if crash and crash[2] * KMH > IMPACT[name]:
+            corner = nearest_corner(circuit, s)
+            errors.append(f"straight on from {s:.0f} m near {corner.name}, the {name} hits the wall after {crash[0]:.0f} m with {crash[2] * KMH:.0f} km/h across it")
+    return _first_of_each(errors)
+
+
+def driving_errors(circuit, lap, longest):
+    """What depends on how fast the car is."""
+    errors, targets = [], circuit.targets
     n = len(lap.stations)
     for i, s in enumerate(lap.stations):
         bend = circuit.heights.at(s)[2]
         lightness = -bend * lap.speed[i] ** 2 / GRAVITY
-        if lightness > LIGHTNESS:
+        if lightness > targets.lightness:
             errors.append(f"the crest at {s:.0f} m takes {100 * lightness:.0f}% of the weight away")
         change = abs(circuit.line.at(s + 5)[3] - circuit.line.at(s)[3]) / 5 * lap.speed[i] ** 3
         if change > JERK:
             errors.append(f"the curvature at {s:.0f} m changes too fast for {lap.speed[i] * KMH:.0f} km/h: {change:.0f} m/s^3")
-    for s, crash in crashes:
-        if crash and crash[2] * KMH > IMPACT:
-            corner = nearest_corner(circuit, s)
-            errors.append(f"straight on from {s:.0f} m near {corner.name}, a car hits the wall after {crash[0]:.0f} m with {crash[2] * KMH:.0f} km/h across it")
-    if not LONGEST_STRETCH[0] <= longest <= LONGEST_STRETCH[1]:
+    if not targets.longest_stretch[0] <= longest <= targets.longest_stretch[1]:
         errors.append(f"the longest flat-out stretch is {longest:.0f} m")
     slowest = min(range(n), key=lambda i: lap.speed[i])
     corner = nearest_corner(circuit, lap.stations[slowest])
     speed = lap.speed[slowest] * KMH
-    if not (HAIRPIN_SPEED[0] <= speed <= HAIRPIN_SPEED[1] and lap.gear[slowest] == 2):
+    if not (targets.hairpin_speed[0] <= speed <= targets.hairpin_speed[1] and lap.gear[slowest] == 2):
         errors.append(f"the slowest place is {corner.name} with {speed:.0f} km/h in gear {lap.gear[slowest]}")
     for i, s in enumerate(lap.stations):
         # The line has to stay where the asphalt or a kerb is.
