@@ -1,0 +1,135 @@
+//! Which trees are drawn, and in which shape.
+
+use super::world::on_scenery;
+use super::*;
+
+const NEAR: Mesh = Mesh(60);
+const MIDDLE: Mesh = Mesh(61);
+const FAR: Mesh = Mesh(62);
+const BUSH: Mesh = Mesh(70);
+
+/// A tree of 12 m and a bush of 1 m.
+fn woods(trees: &[(usize, Vec3)]) -> Woods {
+    let kinds = vec![
+        Kind { meshes: [Some(NEAR), Some(MIDDLE), Some(FAR)], height: 12.0, reach: 3.0 },
+        Kind { meshes: [Some(BUSH), Some(Mesh(71)), None], height: 1.0, reach: 1.0 },
+    ];
+    let tree = |&(kind, foot): &(usize, Vec3)| Tree { kind, foot, turn: 0.4, size: 1.0, tint: [0.9, 1.0, 1.1] };
+    Woods { kinds, trees: trees.iter().map(tree).collect() }
+}
+
+fn leaves(picture: &Picture) -> Vec<Draw> {
+    picture.draws.iter().filter(|draw| draw.flags & Draw::LEAVES != 0).copied().collect()
+}
+
+/// What is drawn of one thing, so far ahead of the car.
+fn seen(viewer: &mut Viewer, kind: usize, ahead: f64) -> Vec<Draw> {
+    viewer.set_woods(woods(&[(kind, vec3(ahead, 0.0, 0.0))]));
+    leaves(&look(viewer, &at_rest(), FRAME))
+}
+
+fn maps() -> u32 {
+    Draw::MAPS.iter().sum()
+}
+
+#[test]
+fn no_tree_jumps() {
+    let mut viewer = on_scenery();
+    let solid = |draws: &[Draw], mesh: Mesh| draws.iter().find(|draw| draw.mesh == mesh).map_or(0.0, |draw| draw.tint[3]);
+    let mut before = seen(&mut viewer, 0, 10.0);
+    assert!(before.len() == 1 && before[0].mesh == NEAR);
+    let mut ahead = 10.0;
+    while ahead < 600.0 {
+        ahead *= 1.004;
+        let now = seen(&mut viewer, 0, ahead);
+        // One of them is always whole, or the sky would show through the tree.
+        assert!(now.iter().any(|draw| draw.tint[3] == 1.0));
+        for mesh in [NEAR, MIDDLE, FAR] {
+            assert!((solid(&now, mesh) - solid(&before, mesh)).abs() < 0.08);
+        }
+        // Two shadows of one tree would be twice as much work.
+        let casting = now.iter().filter(|draw| draw.flags & maps() != 0).count();
+        assert!(casting == 1 || casting == 0 && ahead > 100.0);
+        // They stand in the same place.
+        assert!(now.iter().all(|draw| draw.transform == now[0].transform));
+        before = now;
+    }
+    assert!(before.len() == 1 && before[0].mesh == FAR);
+}
+
+#[test]
+fn small_things_end_early() {
+    let mut viewer = on_scenery();
+    assert!(seen(&mut viewer, 1, 5.0)[0].mesh == BUSH);
+    assert!(!seen(&mut viewer, 1, 50.0).is_empty());
+    assert!(seen(&mut viewer, 1, 200.0).is_empty());
+    // It goes slowly, and its shadow in the middle of that.
+    let (mut whole, mut faint) = (0, 0);
+    for i in 0..140 {
+        for draw in seen(&mut viewer, 1, 50.0 + 0.5 * i as f64) {
+            whole += (draw.tint[3] >= 0.5 && draw.flags & maps() != 0) as u32;
+            faint += (draw.tint[3] < 0.5) as u32;
+            assert!(draw.tint[3] >= 0.5 || draw.flags & maps() == 0);
+        }
+    }
+    assert!(whole > 10 && faint > 5, "{whole} {faint}");
+    // A kind that isn't there is left out.
+    assert!(seen(&mut viewer, 2, 5.0).is_empty());
+}
+
+#[test]
+fn a_tree_behind_the_camera_is_there_for_its_shadow() {
+    let mut viewer = on_scenery();
+    assert!(seen(&mut viewer, 0, 20.0).iter().all(|draw| draw.flags & maps() != 0 && draw.flags & Draw::UNSEEN == 0));
+    let behind = seen(&mut viewer, 0, -15.0);
+    assert!(behind.len() == 1 && behind[0].flags & maps() != 0 && behind[0].flags & Draw::UNSEEN != 0);
+    assert!(seen(&mut viewer, 0, -900.0).is_empty());
+    // Also where one shape changes into the next, which a shadow doesn't show.
+    for i in 0..40 {
+        let behind = seen(&mut viewer, 0, -25.0 - 0.5 * i as f64);
+        assert!(behind.len() == 1 && behind[0].tint[3] == 1.0 && behind[0].flags & maps() != 0);
+    }
+}
+
+/// Such a camera has its shadows around the car, where hundreds of trees may stand beside the picture.
+#[test]
+fn a_long_lens_makes_only_what_it_sees_finer() {
+    let mut viewer = on_scenery();
+    viewer.set_shot(Some(Shot::Still { eye: vec3(-90.0, 0.0, 3.0), target: vec3(0.0, 0.0, 1.0), field: 2.0 }));
+    viewer.set_woods(woods(&[(0, vec3(10.0, 0.0, 0.0)), (0, vec3(0.0, 45.0, 0.0))]));
+    let found = leaves(&look(&mut viewer, &at_rest(), FRAME));
+    // The one in the picture is there once more for its shadow.
+    assert!(found.len() == 3);
+    assert!(found[0].mesh == NEAR && found[0].flags == Draw::LEAVES);
+    assert!(found[1..].iter().all(|draw| draw.mesh == MIDDLE && draw.flags & Draw::UNSEEN != 0 && draw.flags & maps() != 0));
+}
+
+#[test]
+fn the_nearest_trees_come_first() {
+    let mut viewer = on_scenery();
+    let places = [24.0, 12.0, 300.0, 18.0, 250.0].map(|x| (0, vec3(x, 0.0, 0.0)));
+    viewer.set_woods(woods(&places));
+    let picture = look(&mut viewer, &at_rest(), FRAME);
+    let found: Vec<(Mesh, f64)> = leaves(&picture).iter().map(|draw| (draw.mesh, place_of(draw).x)).collect();
+    assert!(found.len() == 5);
+    assert!(found.windows(2).all(|pair| pair[0].1 < pair[1].1));
+    // Equal ones are in a row, since the backend draws those at once.
+    assert!(found.iter().map(|(mesh, _)| *mesh).collect::<Vec<Mesh>>() == [NEAR, NEAR, NEAR, FAR, FAR]);
+    // One that isn't seen would break up such a row.
+    viewer.set_woods(woods(&[22.0, -14.0, 26.0, -18.0].map(|x| (0, vec3(x, 0.0, 0.0)))));
+    let picture = look(&mut viewer, &at_rest(), FRAME);
+    let unseen = leaves(&picture).iter().map(|draw| draw.flags & Draw::UNSEEN != 0).collect::<Vec<bool>>();
+    assert!(unseen == [false, false, true, true]);
+}
+
+#[test]
+fn trees_behind_are_in_the_mirror() {
+    let mut viewer = on_scenery();
+    viewer.set_mirror(Some([700, 30, 480, 120]));
+    viewer.set_woods(woods(&[(0, vec3(-30.0, 0.0, 0.0)), (0, vec3(30.0, 0.0, 0.0))]));
+    let picture = look(&mut viewer, &at_rest(), FRAME);
+    let mirrored: Vec<&Draw> = picture.mirror_draws.iter().filter(|draw| draw.flags & Draw::LEAVES != 0).collect();
+    // The mirror is small, so a simpler shape is enough. The picture itself has cast the shadows.
+    assert!(mirrored.len() == 1 && mirrored[0].mesh == MIDDLE && mirrored[0].flags == Draw::LEAVES);
+    assert!(place_of(mirrored[0]).x < 0.0);
+}

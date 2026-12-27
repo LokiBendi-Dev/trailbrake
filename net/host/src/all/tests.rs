@@ -40,6 +40,8 @@ fn world() -> World {
         let (car, track) = (include_str!("tests/roadster.car"), include_str!("tests/reference.track"));
         World {
             version: String::from("test"),
+            car: String::from("roadster"),
+            track_name: String::from("reference"),
             content: wire::content_of(car, track),
             garage: car_file::parse_garage(car).unwrap(),
             track: Arc::new(track::parse_track(track).unwrap()),

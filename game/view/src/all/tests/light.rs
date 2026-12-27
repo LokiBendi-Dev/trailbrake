@@ -111,7 +111,7 @@ fn what_is_out_of_sight_still_throws_its_shadow() {
     let car = car();
     let flags_of = |origin: Vec3, radius: f64, casts: bool| {
         let mut viewer = viewer_of(&car);
-        viewer.set_scenery(vec![Placed { mesh: Mesh(100), origin, radius, casts }]);
+        viewer.set_scenery(vec![Placed { mesh: Mesh(100), origin, radius, casts, flags: 0 }]);
         draw_of(&look(&mut viewer, &at_rest(), FRAME), Mesh(100)).map(|draw| draw.flags)
     };
     // The camera is at x = -5.1 and looks along x, and the sun is behind it on the left.

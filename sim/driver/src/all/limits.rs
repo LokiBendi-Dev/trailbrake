@@ -217,6 +217,8 @@ impl Axle<'_> {
 
 /// The car as a point with loads on its axles.
 struct Whole<'a> {
+    /// Whether the engine turns the front wheels, and not the rear ones.
+    is_front_driven: bool,
     mass: f64,
     height: f64,
     wheelbase: f64,
@@ -225,9 +227,11 @@ struct Whole<'a> {
     drag: f64,
     brake_bias: f64,
     brake_torque: f64,
-    /// How much the differential turns the car back with, as a force on each axle in N: at rest, and by the rear tyres' push.
+    /// How much the differential turns the car back with, as a force on each axle in N: at rest, and by the driven tyres' push.
     locking: f64,
     locking_by_push: f64,
+    /// The same for each N by which one driven wheel pushes more than the other.
+    lever: f64,
     /// Of all wheels, as mass.
     turning_mass: f64,
 }
@@ -261,10 +265,14 @@ impl<'a> Whole<'a> {
         let front_axle = axle(front, &car.front_tyre, load_front, body_front, stiff_front, chassis.downforce_front);
         let rear_axle = axle(rear, &car.rear_tyre, load_rear, body_rear, stiff_rear, chassis.downforce_rear);
         let parts = &car.powertrain;
-        let locking_lever = 0.5 * rear.track / wheelbase;
+        let (driven, driven_track) =
+            if parts.is_front_driven { (&front_axle, front.track) } else { (&rear_axle, rear.track) };
+        let locking_lever = 0.5 * driven_track / wheelbase;
         Whole {
-            locking: parts.differential_preload / rear_axle.radius * locking_lever,
+            is_front_driven: parts.is_front_driven,
+            locking: parts.differential_preload / driven.radius * locking_lever,
             locking_by_push: parts.differential_ramp / parts.efficiency * locking_lever,
+            lever: locking_lever,
             mass,
             height,
             wheelbase,
@@ -291,7 +299,7 @@ impl<'a> Whole<'a> {
     }
 
     /// How much of its grip the axle uses that uses more, with these accelerations to the side and along the car in m/s^2.
-    /// The brakes work on all wheels and the engine on the rear ones. Whatever slows the car presses its front down and
+    /// The brakes work on all wheels and the engine on the driven ones. Whatever slows the car presses its front down and
     /// lifts its rear, and the differential holds against the turn.
     fn used(&self, speed: f64, sideways: f64, forwards: f64) -> f64 {
         let pressure = speed * speed;
@@ -302,16 +310,35 @@ impl<'a> Whole<'a> {
         let (front_side, rear_side) = (self.front.load / GRAVITY * sideways, self.rear.load / GRAVITY * sideways);
         let (sin, cos) = elementary::sin_cos(FRONT_SLIP);
         // Only what the engine pushes with loads the differential fully.
-        let push = if force < 0.0 { 0.0 } else { force + front_side * sin + self.mass * sideways * NOSE_IN };
+        let push = if force < 0.0 {
+            0.0
+        } else if self.is_front_driven {
+            // The front wheels pull it the way that they point, which is into the bend.
+            force + front_side * sin
+        } else {
+            force + front_side * sin + self.mass * sideways * NOSE_IN
+        };
         let is_turning = if sideways > 0.0 { 1.0 } else { 0.0 };
-        let locking = is_turning * (self.locking + self.locking_by_push * push);
+        let locking = is_turning
+            * if self.is_front_driven { self.pulled(front_load, sideways, push) } else { self.locking + self.locking_by_push * push };
         let braked = (-force).max(0.0);
         // The outer front wheel's force points back more than the inner one's, which also holds against the turn.
         let back = 2.0 * self.front.shifted * sideways * self.front.tyre.grip_left * sin;
         let held = locking + back * 0.5 * self.front.track / self.wheelbase;
-        let front = self.front.used(front_load, sideways, braked * self.brake_bias, 0.0, (front_side + held) / cos);
+        let (pull, push) = if self.is_front_driven { (push, 0.0) } else { (0.0, push) };
+        let front = self.front.used(front_load, sideways, braked * self.brake_bias, pull, (front_side + held - pull * sin).max(0.0) / cos);
         let braked = braked * (1.0 - self.brake_bias);
         front.max(self.rear.used(rear_load, sideways, braked, push, (rear_side - held).max(0.0)))
+    }
+
+    /// What driven front wheels turn the car back with, or below 0 into the bend. As they roll, the differential holds the
+    /// outer one back. Under power the inner one, with its smaller load, begins to spin, and what it can't push goes to
+    /// the outer one, as far as the differential locks.
+    fn pulled(&self, load: f64, sideways: f64, push: f64) -> f64 {
+        let half = (0.5 * load).max(1.0);
+        let moved = (self.front.shifted * sideways).min(half);
+        let outer_more = push * moved / half * self.lever;
+        (self.locking - outer_more).max(-self.locking - self.locking_by_push * push)
     }
 
     /// The greatest number up to 2 g for which `used` stays below 1.
@@ -357,7 +384,7 @@ impl<'a> Whole<'a> {
 
     /// `ratio` is the engine's speed by that of the wheels, and `up` the engine's speed at which to shift up.
     fn gear(&self, parts: &PowertrainParams, ratio: f64, up: f64) -> Gear {
-        let radius = self.rear.radius;
+        let radius = if self.is_front_driven { self.front.radius } else { self.rear.radius };
         let lever = ratio / radius;
         let (mut open, mut closed) = (Vec::with_capacity(ROWS), Vec::with_capacity(ROWS));
         for i in 0..ROWS {

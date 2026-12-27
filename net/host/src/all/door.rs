@@ -141,6 +141,8 @@ impl Host {
             number,
             version: self.world.version.clone(),
             content: self.world.content,
+            car: self.world.car.clone(),
+            track: self.world.track_name.clone(),
             name: self.settings.name.clone(),
             players: self.player_count() as u8,
             most_players: self.settings.most_players as u8,

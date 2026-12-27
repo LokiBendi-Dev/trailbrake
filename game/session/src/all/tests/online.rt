@@ -29,6 +29,8 @@ fn hosts_world() -> host::World {
     host::World {
         version: String::from("v"),
         content: wire::content_of(CAR, TRACK),
+        car: String::from("roadster"),
+        track_name: String::from("reference"),
         garage: car_file::parse_garage(CAR).unwrap(),
         track: Arc::new(track::parse_track(TRACK).unwrap()),
         circuit: None,
@@ -37,7 +39,13 @@ fn hosts_world() -> host::World {
 
 fn joining(name: &str, version: &str) -> (Request, World) {
     let host::World { content, garage, track, .. } = hosts_world();
-    let request = Request { name: String::from(name), version: String::from(version), content, role: Role::Driver([None; 8]) };
+    let request = Request {
+        name: String::from(name),
+        version: String::from(version),
+        content,
+        car: String::from("roadster"),
+        role: Role::Driver([None; 8]),
+    };
     (request, World { garage, track })
 }
 
@@ -234,7 +242,8 @@ impl Fake {
         let packets = online.take_packets();
         let Some(ToServer::Hello { number, .. }) = ToServer::read(&packets[0].1) else { panic!("no hello") };
         let (version, name) = (String::from("v"), String::new());
-        let proof = Proof { number, version, content, name, players: 0, most_players: 12, proof: 1 };
+        let (car, track) = (String::from("roadster"), String::from("reference"));
+        let proof = Proof { number, version, content, car, track, name, players: 0, most_players: 12, proof: 1 };
         online.hear(1000, 0, &ToPlayer::Proof(proof).write());
         online.hear(2000, 0, &ToPlayer::Accepted { number, connection: 9, place: Some(0), tick: 1000 }.write());
         Fake { online, version: 0, now: 2000 }

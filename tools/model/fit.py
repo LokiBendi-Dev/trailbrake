@@ -25,6 +25,14 @@ VIEW = (
 VIEW_STEP = 2
 WIDEST = 48
 
+# What is above the roof, such as an aerial, reaches at most so much higher in m.
+AERIAL = 0.10
+
+# In a closed car, only a pillar may hide the horizon, and it may be so many degrees wide. Together with the mirror it may
+# hide so much of the road, which is free from so many degrees below the horizon elsewhere. What is lower than that isn't
+# judged. Within `AHEAD` degrees of straight ahead, the roof begins so many degrees above it at least. assets/cars/modelling/fit.py has the same numbers.
+PILLAR, MIRROR, ROAD, SKY, AHEAD = 6, 14, -4.5, 8.0, 10
+
 
 class Fit:
     def __init__(self):
@@ -115,17 +123,21 @@ def lowest(points, axis, what):
     return -highest([tuple(-v for v in p) for p in points], axis, what)
 
 
-def check(nodes, car):
-    """Everything, on the nodes that `gltf.read` gives."""
+def check(nodes, car, is_closed):
+    """Everything, on the nodes that `gltf.read` gives. A closed car has a painted roof and other rules for the view."""
     fit = Fit()
     counts(nodes, fit)
     windings(nodes, fit)
     wheels(nodes, car, fit)
-    outline(nodes, car, fit)
+    skin = triangles(nodes["body"], car.mass_height, ("paint", "stripe"))
+    # Nothing that is painted reaches as high on an open car, whose hoops are bare. At the tail is a wing.
+    has_roof = highest([p for t in skin for p in t if p[0] > car.body.tail + 0.8], 2, "a skin") > car.body.roof - 0.1
+    fit.say(has_roof == is_closed, f"the car is {'closed' if is_closed else 'open'}, and its paint {'reaches' if has_roof else 'ends below'} the roof")
+    outline(nodes, car, skin, is_closed, fit)
     for name, axle in (("front", car.front), ("rear", car.rear)):
         arches(nodes, car, name, axle, fit)
     driver(nodes, fit)
-    view(nodes, car, fit)
+    view(nodes, car, is_closed, fit)
     return fit
 
 
@@ -173,8 +185,8 @@ def size(tyre):
     return math.sqrt(max(p[0] * p[0] + p[2] * p[2] for p in points)), highest(points, 1, "a tyre") - lowest(points, 1, "a tyre")
 
 
-def outline(nodes, car, fit):
-    """Against the box of [body], which hits walls: from the floor to the deck, with the hoops as its roof."""
+def outline(nodes, car, skin, is_closed, fit):
+    """Against the box of [body], which hits walls: from the floor to the deck, and its roof, which may be hoops."""
     own, slack = car.body, 0.030
     body = triangles(nodes["body"], car.mass_height)
     points = corners(body)
@@ -185,18 +197,23 @@ def outline(nodes, car, fit):
     fit.near("left side below the deck", highest(low, 1, "a left side"), 0.5 * own.width, 0.5 * slack)
     fit.near("right side below the deck", -lowest(low, 1, "a right side"), 0.5 * own.width, 0.5 * slack)
     under = points + corners(triangles(nodes["cabin"], car.mass_height)) + corners(triangles(nodes["driver"], car.mass_height))
+    top = highest(under, 2, "a top")
+    fit.say(top <= own.roof + AERIAL, f"all of it is below {own.roof + AERIAL:.2f} m: {top:.3f} m")
     fit.near("floor", lowest(under, 2, "a floor"), own.floor, slack)
     # The file has one height for the deck, and a skin curves. So this measures where the car meets a wall: over the front
     # wheels, and at the tail.
-    skin = triangles(nodes["body"], car.mass_height, ("paint", "stripe"))
     front = car.front.place[0]
     fit.near("deck over the front wheels", highest(corners(skin, (0, front - 0.05, 1), (0, front + 0.05, -1)), 2, "a deck"), own.deck, slack)
     fit.near("deck at the tail", highest(corners(skin, (0, own.tail + 0.08, -1)), 2, "a deck at the tail"), own.deck, slack)
-    hoops = corners(body, (2, own.roof - 0.19, 1))
-    fit.near("hoops, top", highest(hoops, 2, "hoops"), own.roof, slack)
-    fit.near("hoops, place along the car", 0.5 * (highest(hoops, 0, "hoops") + lowest(hoops, 0, "hoops")), own.roof_position, slack)
-    fit.near("hoops, left end", highest(hoops, 1, "hoops"), 0.5 * own.roof_width, 0.5 * slack)
-    fit.near("hoops, right end", -lowest(hoops, 1, "hoops"), 0.5 * own.roof_width, 0.5 * slack)
+    if is_closed:
+        # Only what is painted, and nothing at the tail, since a wing reaches as high.
+        what, high = "roof", corners(skin, (2, own.roof - 0.19, 1), (0, own.tail + 0.8, 1))
+    else:
+        what, high = "hoops", corners(body, (2, own.roof - 0.19, 1))
+    fit.near(f"{what}, top", highest(high, 2, what), own.roof, slack)
+    fit.near(f"{what}, place along the car", 0.5 * (highest(high, 0, what) + lowest(high, 0, what)), own.roof_position, slack)
+    fit.near(f"{what}, left end", highest(high, 1, what), 0.5 * own.roof_width, 0.5 * slack)
+    fit.near(f"{what}, right end", -lowest(high, 1, what), 0.5 * own.roof_width, 0.5 * slack)
 
 
 def turn(angle):
@@ -317,12 +334,15 @@ def driver(nodes, fit):
     fit.say(wheel[0] > eye[0] and axis[0] > 0.5 and axis[2] <= 0, "the steering wheel is before the driver, and its axis points forwards and down")
 
 
-def view(nodes, car, fit):
+def view(nodes, car, is_closed, fit):
     eye = plus(nodes["driver_eye"].place, (0.0, 0.0, car.mass_height))
     solid = [t for name in ("body", "cabin", "steering_wheel", "brake_lamps") for t in triangles(nodes[name], car.mass_height)]
     solid = [tuple(minus(p, eye) for p in t) for t in solid]
     near = math.sqrt(min(from_origin(t) for t in solid))
     fit.say(near >= 0.15, f"nothing solid within 15 cm of the driver's eye: {100 * near:.1f} cm")
+    if is_closed:
+        past_pillars(solid, fit)
+        return
     worst, at = -9.0, 0
     for i, limit in enumerate(VIEW):
         degrees = VIEW_STEP * i - WIDEST
@@ -333,26 +353,49 @@ def view(nodes, car, fit):
     fit.say(worst <= 0, f"the road is as free as from the car before: at worst {-worst:.3f} m lower for each metre away, {at:+d} degrees to the left")
 
 
+def past_pillars(solid, fit):
+    """What the driver of a closed car sees through the windows. `solid` is around the eye."""
+    spans = {}
+    for degrees in range(-WIDEST, WIDEST + 1):
+        cos, sin = turn(degrees * math.pi / 180)
+        spans[degrees] = [span for span in (slopes(t, cos, sin) for t in solid) if span]
+    tangent = lambda degrees: turn(degrees * math.pi / 180)[1] / turn(degrees * math.pi / 180)[0]
+    for what, low, most in (("horizon", -0.5, PILLAR), ("road", ROAD, MIRROR)):
+        hides = [d for d, own in spans.items() if any(high >= tangent(low) and least <= 0 for least, high in own)]
+        for name, own in (("right", [d for d in hides if d < 0]), ("left", [d for d in hides if d > 0])):
+            where = f", from {own[0]:+d} to {own[-1]:+d}" if own else ""
+            fit.say(len(own) <= most, f"the {what} is hidden over {len(own)} degrees on the {name}, at most {most}{where}")
+        fit.say(all(abs(d) > AHEAD for d in hides), f"the {what} is free within {AHEAD} degrees of straight ahead")
+    roof = min((least for d in range(-AHEAD, AHEAD + 1) for least, high in spans[d] if high > 0), default=9.0)
+    fit.say(roof >= tangent(SKY), f"within {AHEAD} degrees of straight ahead, the roof begins {roof:.3f} m higher for each metre away, at least {tangent(SKY):.3f}")
+
+
 def hidden(triangle, cos, sin):
     """How high a triangle reaches in this direction from the eye, as height by distance. What is all above the horizon hides
     no road and counts as nothing, as does what isn't in this direction."""
+    own = slopes(triangle, cos, sin)
+    # 2 degrees above the horizon are enough to know.
+    return min(own[1], 0.035) if own and own[0] <= 0.035 else -9.0
+
+
+def slopes(triangle, cos, sin):
+    """From where to where a triangle reaches in this direction, or `None` if it isn't there."""
     away = [p[0] * cos + p[1] * sin for p in triangle]
     if max(away) <= 0:
-        return -9.0
+        return None
     beside = [p[1] * cos - p[0] * sin for p in triangle]
     if min(beside) > 0 or max(beside) < 0:
-        return -9.0
-    slopes = []
+        return None
+    found = []
     for i in range(3):
         k = (i + 1) % 3
         if beside[i] == 0:
-            slopes.append((away[i], triangle[i][2]))
+            found.append((away[i], triangle[i][2]))
         if (beside[i] < 0) != (beside[k] < 0) and beside[i] != beside[k]:
             share = beside[i] / (beside[i] - beside[k])
-            slopes.append((away[i] + share * (away[k] - away[i]), triangle[i][2] + share * (triangle[k][2] - triangle[i][2])))
-    slopes = [z / far for far, z in slopes if far > 0.01]
-    # 2 degrees above the horizon are enough to know.
-    return min(max(slopes), 0.035) if slopes and min(slopes) <= 0.035 else -9.0
+            found.append((away[i] + share * (away[k] - away[i]), triangle[i][2] + share * (triangle[k][2] - triangle[i][2])))
+    found = [z / far for far, z in found if far > 0.01]
+    return (min(found), max(found)) if found else None
 
 
 def from_origin(triangle):

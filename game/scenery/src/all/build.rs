@@ -2,7 +2,23 @@
 
 use super::Piece;
 use math::{UP, Vec3, ZERO, vec3};
-use tb_types::{Finish, Shape, Vertex};
+use tb_types::{Draw, Finish, Material, Shape, Vertex};
+
+/// A finish with what lies on it, for the ground.
+#[derive(Clone, Copy)]
+pub(super) struct Coat {
+    pub finish: Finish,
+    /// `Vertex::place`.
+    pub place: [f64; 2],
+    /// `Vertex::under`. The material has to be the same at all corners of a face.
+    pub over: (Material, f64),
+}
+
+impl Coat {
+    pub fn plain(finish: Finish) -> Coat {
+        Coat { finish, place: [0.0; 2], over: (Material::Plain, 0.0) }
+    }
+}
 
 pub(super) struct Builder {
     points: Vec<Vec3>,
@@ -17,10 +33,28 @@ impl Builder {
     }
 
     pub fn vertex(&mut self, point: Vec3, normal: Vec3, finish: Finish) -> u32 {
+        self.coated(point, normal, Coat::plain(finish))
+    }
+
+    pub fn coated(&mut self, point: Vec3, normal: Vec3, coat: Coat) -> u32 {
         let index = self.points.len() as u32;
         self.points.push(point);
-        self.vertices.push(finish.vertex(ZERO, normal));
+        self.vertices.push(coat.finish.vertex(ZERO, normal).placed(coat.place).under(coat.over.0, coat.over.1));
         index
+    }
+
+    /// For `finish_sheet`: `place` is on this layer of the sheets.
+    pub fn on_sheet(&mut self, point: Vec3, normal: Vec3, finish: Finish, layer: u32, place: [f64; 2]) -> u32 {
+        let index = self.vertex(point, normal, finish);
+        let vertex = &mut self.vertices[index as usize];
+        *vertex = vertex.on_sheet(layer, place);
+        index
+    }
+
+    /// Where a vertex is on its material.
+    pub fn place(&mut self, vertex: u32, place: [f64; 2]) {
+        let vertex = &mut self.vertices[vertex as usize];
+        *vertex = vertex.placed(place);
     }
 
     pub fn triangle(&mut self, a: u32, b: u32, c: u32) {
@@ -56,6 +90,15 @@ impl Builder {
         }
     }
 
+    /// The same, with each corner's place on its material.
+    pub fn face_at(&mut self, corners: &[Vec3], places: &[[f64; 2]], finish: Finish) {
+        let first = self.vertices.len();
+        self.face(corners, finish);
+        for (vertex, &place) in self.vertices[first..].iter_mut().zip(places) {
+            *vertex = vertex.placed(place);
+        }
+    }
+
     /// A box without its bottom, from the middle of the bottom. `ahead` and `left` are half its length and width.
     pub fn block(&mut self, middle: Vec3, ahead: Vec3, left: Vec3, height: f64, finish: Finish) {
         let up = vec3(0.0, 0.0, height);
@@ -67,17 +110,40 @@ impl Builder {
         self.face(&[low[0] + up, low[1] + up, low[2] + up, low[3] + up], finish);
     }
 
+    /// A box from one point to another, `thick` on both sides of the line between them. Its ends are open.
+    pub fn bar(&mut self, from: Vec3, to: Vec3, thick: f64, finish: Finish) {
+        let along = (to - from).normalized_or(UP);
+        let side = if along.z.abs() > 0.9 { vec3(1.0, 0.0, 0.0) } else { UP };
+        let across = side.cross(along).normalized_or(UP) * thick;
+        let up = along.cross(across);
+        let around = [across + up, up - across, ZERO - across - up, across - up];
+        for i in 0..4 {
+            let (a, b) = (around[i], around[(i + 1) % 4]);
+            self.face(&[from + a, to + a, to + b, from + b], finish);
+        }
+    }
+
     /// Adds it to `pieces`, unless it is empty.
     pub fn finish(self, pieces: &mut Vec<Piece>) {
-        self.finish_as(true, pieces);
+        self.finish_as(true, 0, pieces);
     }
 
     /// The same for what lies flat on the ground and throws no shadow.
     pub fn finish_flat(self, pieces: &mut Vec<Piece>) {
-        self.finish_as(false, pieces);
+        self.finish_as(false, 0, pieces);
     }
 
-    fn finish_as(mut self, casts: bool, pieces: &mut Vec<Piece>) {
+    /// The same for what is on a sheet, which has holes.
+    pub fn finish_sheet(self, pieces: &mut Vec<Piece>) {
+        self.finish_as(false, Draw::LEAVES, pieces);
+    }
+
+    /// The same for a net of wire.
+    pub fn finish_net(self, pieces: &mut Vec<Piece>) {
+        self.finish_as(false, Draw::GLASS, pieces);
+    }
+
+    fn finish_as(mut self, casts: bool, flags: u32, pieces: &mut Vec<Piece>) {
         if self.indices.is_empty() {
             return;
         }
@@ -95,7 +161,7 @@ impl Builder {
         }
         // For the rounding to `f32`.
         let radius = radius * (1.0 + 1e-6);
-        pieces.push(Piece { origin, radius, casts, shape: Shape { vertices: self.vertices, indices: self.indices } });
+        pieces.push(Piece { origin, radius, casts, flags, shape: Shape { vertices: self.vertices, indices: self.indices } });
     }
 }
 

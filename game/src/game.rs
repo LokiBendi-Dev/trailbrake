@@ -3,9 +3,8 @@
 
 use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
-use crate::cars::COMMON;
 use crate::captions::{Facts, Sectors};
-use crate::files::{self, stem, Making, NewCar};
+use crate::files::{self, stem, Built, LooksFrom, Making, NewCar};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
@@ -17,6 +16,7 @@ use crate::servers::Servers;
 use crate::screens::{ordinal, Shown};
 use crate::sound::Sound;
 use crate::standings::Standings;
+use crate::tracks::NextTrack;
 use crate::watching::{self, Extent, Places, Sight, Watching};
 use crate::wheel::Wheel;
 use crate::worn::Worn;
@@ -30,9 +30,9 @@ use moment::{Car as Seat, Moment};
 use race::{Fate, Phase as RacePhase};
 use racecraft::Contest;
 use session::{
-    Connection, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, Session, Timing, WheelNow, NOBODY,
+    Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, Session, Timing, WheelNow, NOBODY,
 };
-use settings::{Keeper, Names, Opened, Setting, Settings, Values};
+use settings::{Keeper, Names, Setting, Settings, Values};
 use setups::{Dressed, Outcome, Setups};
 use std::sync::Arc;
 use std::thread;
@@ -68,6 +68,9 @@ struct Which {
     is_chosen: bool,
 }
 
+/// Why there can't be a race.
+pub const NOBODY_PRACTISED: &str = "the computer's drivers haven't practised on this track";
+
 /// The session that takes the place of the present one.
 enum Next {
     /// On the start screen, where it waits.
@@ -78,6 +81,39 @@ enum Next {
     Online(Box<Invitation>),
 }
 
+/// What stays when another track takes the place of the present one.
+pub struct Kept {
+    pub store: Store,
+    pub keeper: Keeper,
+    pub settings: Settings,
+    pub servers: Servers,
+    pub wheel: Wheel,
+}
+
+impl Kept {
+    /// Waits until all files are written.
+    pub fn finish(mut self) {
+        let most = Duration::from_millis(LAST_SAVE_MS);
+        let is_saved = self.keeper.finish(&self.store, &mut self.settings, most);
+        if !self.store.finish(most) || !is_saved {
+            complain("the last changes of the settings or the car's setup weren't saved");
+        }
+    }
+}
+
+/// What a game leaves behind.
+pub struct Left {
+    pub kept: Kept,
+    /// The graphics card still has its cars and its track.
+    pub painter: Painter,
+    /// The present one, as in `Cars`, and the one that the player has chosen last.
+    pub car: usize,
+    pub base: usize,
+    pub timing: Timing,
+    /// Of the recordings.
+    pub paths: Vec<String>,
+}
+
 pub struct Game<'a> {
     pub options: &'a Options,
     /// The number of the session's car, as in `Cars`.
@@ -86,6 +122,8 @@ pub struct Game<'a> {
     base: usize,
     /// Chosen on the start screen, and not on its way yet.
     wanted: Option<usize>,
+    /// Chosen there too. This game ends once it is there.
+    next_track: NextTrack,
     /// Until then, a drive waits for the car's setup.
     recalls_until: Instant,
     pub session: Session,
@@ -111,14 +149,20 @@ pub struct Game<'a> {
     pub servers: Servers,
     /// The last one asked for, to try it again.
     wish: Option<Wish>,
+    /// The car that this server has named, for which the game has changed the player's. It does so once for each wish.
+    changed_for: Option<usize>,
+    /// The game asks the server again as soon as that car is there.
+    rejoins: bool,
     /// The player has nothing against an early race.
     is_ready: bool,
     /// Of the players on the server, by the numbers of their cars.
     players: Vec<(usize, String)>,
     /// The cars besides the session's, from its last reading.
     others: Vec<OtherCar>,
-    /// `None` before the first race.
-    ring: Option<Ring>,
+    /// For each car that the opponents have had, by its number in `Cars`.
+    rings: Vec<(usize, Ring)>,
+    /// The opponents' car, once there was one that isn't the player's.
+    rivals: Option<CarInfo>,
     /// How many races there were.
     races: u64,
     /// Of all sessions before this one.
@@ -187,20 +231,19 @@ pub struct Game<'a> {
 impl<'a> Game<'a> {
     pub fn new(
         options: &'a Options,
-        car: usize,
+        (car, base): (usize, usize),
         session: Session,
         label: Label,
         painter: Painter,
         info: CarInfo,
         laps: Laps,
         writer: Option<Writer>,
-        store: Store,
-        opened: Opened,
         setups: Setups,
-        servers: Servers,
-        wheel: Wheel,
+        kept: Kept,
+        complaint: Option<String>,
     ) -> Game<'a> {
-        let Opened { keeper, settings, complaint } = opened;
+        let Kept { store, keeper, settings, servers, mut wheel } = kept;
+        wheel.change_session(&session);
         let has_track = painter.track().is_some();
         let sound = if options.mute { None } else { Some(Sound::new(&info, volumes(settings.present()))) };
         let rumble = Rumble::new(&info);
@@ -209,8 +252,9 @@ impl<'a> Game<'a> {
         let mut game = Game {
             options,
             car,
-            base: car,
+            base,
             wanted: None,
+            next_track: NextTrack::nothing(),
             recalls_until: Instant::now(),
             session,
             next: None,
@@ -227,10 +271,13 @@ impl<'a> Game<'a> {
             online: None,
             servers,
             wish: None,
+            changed_for: None,
+            rejoins: false,
             is_ready: false,
             players: Vec::new(),
             others: Vec::new(),
-            ring: None,
+            rings: Vec::new(),
+            rivals: None,
             races: 0,
             timing: Timing::NONE,
             label,
@@ -293,14 +340,13 @@ impl<'a> Game<'a> {
         self.notice.show(self.painter.hud(), message, LONG);
     }
 
-    /// Ends the session, and gives its timing and the paths of the recordings.
-    pub fn end(mut self) -> (Timing, Vec<String>) {
-        let most = Duration::from_millis(LAST_SAVE_MS);
+    /// Ends the session, and saves all that is to be saved.
+    pub fn leave(mut self) -> Left {
         // A page that is still open closes now. The next game gives the car what is chosen there.
         self.setups.close(&self.store);
         self.wheel.save(&self.store, true);
-        let is_saved = self.keeper.finish(&self.store, &mut self.settings, most);
-        let Game { session, mut notes, writer, mut old_writers, mut laps, store, timing, .. } = self;
+        let Game { session, mut notes, writer, mut old_writers, mut laps, timing, painter, car, base, .. } = self;
+        let Game { store, keeper, settings, servers, wheel, .. } = self;
         let timing = timing.and(session.stop(&mut notes));
         log_laps(&notes);
         // The last notes may end a lap, so the laps come before the store ends.
@@ -315,12 +361,10 @@ impl<'a> Game<'a> {
         } else if laps.is_saving() {
             complain("the last laps weren't saved");
         }
-        if !store.finish(most) || !is_saved {
-            complain("the last changes of the settings or the car's setup weren't saved");
-        }
         // The session has dropped its tape, so the last recording is complete.
         old_writers.extend(writer);
-        (timing, old_writers.into_iter().flat_map(|writer| writer.finish()).collect())
+        let paths = old_writers.into_iter().flat_map(|writer| writer.finish()).collect();
+        Left { kept: Kept { store, keeper, settings, servers, wheel }, painter, car, base, timing, paths }
     }
 
     /// How things are now, with all cars.
@@ -468,14 +512,22 @@ impl<'a> Game<'a> {
         self.wish.as_ref()
     }
 
-    /// Asks a server for a place, in the next frame. False if there is no asking, which a notice explains.
+    /// Asks a server for a place, in the next frame. False if there is no asking, which a notice explains. If everybody
+    /// drives another car there, the player's changes to that one, and the game asks again.
     pub fn join(&mut self, wish: Wish) -> bool {
-        // The others see the standard car, and the server drives it.
-        let invitation = if !self.has_common_car() {
-            Err(String::from("only the roadster drives there"))
-        } else {
-            online::invitation(&wish, self.options, self.painter.track(), &self.setups.dressed().setup)
-        };
+        self.changed_for = None;
+        self.ask(wish)
+    }
+
+    fn ask(&mut self, wish: Wish) -> bool {
+        // A car on its way comes first, since the session of a server takes none.
+        self.rejoins = self.is_changing_car();
+        if self.rejoins {
+            (self.wish, self.online) = (Some(wish), None);
+            return true;
+        }
+        let setup = &self.setups.dressed().setup;
+        let invitation = online::invitation(&wish, self.options, self.car, self.painter.track(), setup);
         self.wish = Some(wish);
         match invitation {
             Ok(invitation) => {
@@ -487,6 +539,29 @@ impl<'a> Game<'a> {
                 self.warn(format!("You can't join: {message}"));
                 false
             }
+        }
+    }
+
+    /// The name of the car that the player's changes to, because everybody on the server drives that one.
+    pub fn changes_for_server(&self) -> Option<&str> {
+        self.changed_for.filter(|_| self.rejoins).map(|number| self.options.garage.name(number))
+    }
+
+    /// The server has said what everybody drives there. A drive alone takes the session's place, since only that can get
+    /// another car.
+    fn follow_server(&mut self, car: &str) {
+        let Some(number) = self.options.garage.wanted_by_server(car, self.car, self.changed_for.is_some()) else { return };
+        say(&format!("Everybody drives the {car} there, so the car changes to it"));
+        self.begin_drive();
+        self.choose_car(number);
+        (self.changed_for, self.rejoins) = (Some(number), true);
+    }
+
+    /// Asks the server again once the car has changed. If it couldn't, the server says so again, and that holds then.
+    fn rejoin(&mut self) {
+        let is_due = self.rejoins && self.next.is_none() && !self.is_online && !self.is_changing_car();
+        if let (true, Some(wish)) = (is_due, self.wish.clone()) {
+            self.ask(wish);
         }
     }
 
@@ -516,14 +591,14 @@ impl<'a> Game<'a> {
 
     /// The same for a race of the computer's drivers alone.
     pub fn prepare_show(&mut self) -> bool {
-        // The one in the picture has the player's meshes, but all drive the standard car.
-        let contest = if !self.has_common_car() {
-            Err(String::from("the computer's drivers have only the roadster"))
+        // The one in the picture has the player's meshes, so all have to drive the same car.
+        let contest = if !self.has_rivals_car() {
+            Err(String::from("the computer's drivers haven't practised with this car"))
         } else {
             let (options, new_tyres) = (race_options(self.settings.present()), new_tyres(self.settings.present()));
-            self.read_ring().and_then(|()| {
+            self.read_ring().and_then(|at| {
                 let seed = self.next_seed();
-                self.ring.as_ref().map_or(Err(String::from("there is no track for it")), |ring| ring.prepare_show(&options, new_tyres, seed))
+                self.rings[at].1.prepare_show(&options, new_tyres, seed)
             })
         };
         match contest {
@@ -538,18 +613,23 @@ impl<'a> Game<'a> {
         }
     }
 
-    /// All that the computer's drivers need of the track, before the first race.
-    fn read_ring(&mut self) -> Result<(), String> {
+    /// All that the computer's drivers need of the track, before the first race with this car. It gives the place in `rings`.
+    fn read_ring(&mut self) -> Result<usize, String> {
         let (Some(path), Some(track)) = (&self.options.track, self.painter.track()) else {
             return Err(String::from("there is no track for it"));
         };
         if !matches!(self.reload, Reload::Idle) {
             return Err(String::from("the car's file is still being read"));
         }
-        if self.ring.is_none() {
-            self.ring = Some(Ring::read(Arc::new(track.clone()), path, &self.options.cars)?);
+        let Some(number) = self.options.garage.rivals_of(self.car) else {
+            return Err(String::from(NOBODY_PRACTISED));
+        };
+        if let Some(at) = self.rings.iter().position(|(car, _)| *car == number) {
+            return Ok(at);
         }
-        Ok(())
+        let ring = Ring::read(Arc::new(track.clone()), path, self.options.garage.path(number))?;
+        self.rings.push((number, ring));
+        Ok(self.rings.len() - 1)
     }
 
     fn next_seed(&mut self) -> u64 {
@@ -559,11 +639,10 @@ impl<'a> Game<'a> {
     }
 
     fn prepared(&mut self) -> Result<Prepared, String> {
-        self.read_ring()?;
+        let at = self.read_ring()?;
         let seed = self.next_seed();
-        let Some(ring) = &self.ring else { return Err(String::from("there is no track for it")) };
         let own = Worn::of(&self.setups.dressed())?;
-        ring.prepare(&race_options(self.settings.present()), &own, new_tyres(self.settings.present()), seed, &self.options.name)
+        self.rings[at].1.prepare(&race_options(self.settings.present()), &own, new_tyres(self.settings.present()), seed, &self.options.name)
     }
 
     /// The old session stops completely before the new one starts.
@@ -592,20 +671,21 @@ impl<'a> Game<'a> {
         let (session, writer) = match next {
             Next::Race(prepared) => {
                 let Prepared { contest, header } = *prepared;
-                self.dress_opponents(backend);
+                self.dress_opponents(backend, self.has_rivals_car());
                 let (tape, writer) =
                     recording::start_race(&self.options.recordings, &self.label.track_name, &header);
                 (Session::start_race(contest, tape, self.wheel.way(), true), writer)
             }
             // Nobody could watch its recording, since that holds only what people did.
             Next::Show(contest) => {
-                self.dress_opponents(backend);
+                self.dress_opponents(backend, true);
                 self.players = (0..contest.race().count()).map(|number| (number, racing::name_of(number, NOBODY))).collect();
                 (Session::start_show(*contest, self.wheel.way(), true), None)
             }
             // Nothing of it is recorded, and its laps stay on the server.
+            // Everybody has the server's car there, whoever has practised with it.
             Next::Online(invitation) => {
-                self.dress_opponents(backend);
+                self.dress_opponents(backend, true);
                 (Some(Session::start_online(*invitation, self.wheel.way())), None)
             }
             Next::Drive => {
@@ -630,28 +710,28 @@ impl<'a> Game<'a> {
         self.race = None;
     }
 
-    /// The opponents have the standard car. If the session has another one, that is uploaded before the first race.
-    fn dress_opponents(&mut self, backend: &mut Backend) {
-        let path = racing::opponents_car(&self.options.cars);
-        let mut look = None;
-        let mut heard = None;
-        if !self.painter.has_rivals() && !self.has_common_car() {
+    /// The others look and sound like the player's car, unless they have another one. That is uploaded before the first race
+    /// with such a car.
+    fn dress_opponents(&mut self, backend: &mut Backend, are_like_own: bool) {
+        if !are_like_own && self.rivals.is_none() {
+            let garage = &self.options.garage;
+            let path = garage.rivals_of(self.car).map_or("", |number| garage.path(number));
             // They look like the player's car if this fails.
-            match files::read_car(&path, &self.models) {
+            match files::read_car(path, &self.models) {
                 Ok(NewCar { info, shapes, .. }) => match self.painter.prepare(backend, &info, shapes, None) {
-                    Ok(prepared) => (look, heard) = (Some(prepared), Some(info)),
+                    Ok(look) => {
+                        self.painter.keep_rivals(look);
+                        self.rivals = Some(info);
+                    }
                     Err(error) => complain(&format!("the graphics card doesn't take the opponents' car ({error:?})")),
                 },
                 Err(message) => complain(&message),
             }
         }
-        // The later races keep the first one's.
-        if !self.painter.has_rivals() {
-            if let Some(sound) = &mut self.sound {
-                sound.change_opponents(heard.as_ref().unwrap_or(&self.info));
-            }
+        if let Some(sound) = &mut self.sound {
+            sound.change_opponents(self.rivals.as_ref().filter(|_| !are_like_own).unwrap_or(&self.info));
         }
-        self.painter.show_rivals(look);
+        self.painter.show_rivals(are_like_own);
     }
 
     /// The names of the track and the car, and of its setup if it has one.
@@ -666,9 +746,9 @@ impl<'a> Game<'a> {
         self.car
     }
 
-    /// Whether it is the one that the computer's drivers and the servers have.
-    pub fn has_common_car(&self) -> bool {
-        self.car == COMMON
+    /// Whether the computer's drivers have the same one.
+    pub fn has_rivals_car(&self) -> bool {
+        self.options.garage.rivals_of(self.car) == Some(self.car)
     }
 
     /// The car that the player has chosen, also while it is still on its way.
@@ -692,6 +772,45 @@ impl<'a> Game<'a> {
     pub fn is_changing_car(&self) -> bool {
         let is_on_its_way = self.wanted.is_some() || !matches!(self.reload, Reload::Idle);
         is_on_its_way || (self.setups.is_recalling() && Instant::now() < self.recalls_until)
+    }
+
+    /// The one that the player has chosen, also while it is still on its way. `None` on the plane.
+    pub fn chosen_track(&self) -> Option<usize> {
+        self.next_track.number().or(self.options.track_number())
+    }
+
+    /// Another track, on the start screen. It is read and built beside the game, and the player may choose again meanwhile.
+    pub fn choose_track(&mut self, number: usize) {
+        let options = self.options;
+        let Some(present) = options.track_number() else { return };
+        if number == present {
+            // The settings may still name one that couldn't be read at the start.
+            options.tracks.remember(number, &mut self.settings);
+        }
+        let looks = LooksFrom::Card { has_woods: self.painter.has_woods() };
+        self.next_track.choose(number, present, || files::start_track(options.tracks.path(number), looks));
+    }
+
+    /// Whether the car or the track is another one soon, so that a drive would begin with the wrong one.
+    pub fn is_changing(&self) -> bool {
+        self.next_track.number().is_some() || self.is_changing_car()
+    }
+
+    /// The track that the player has chosen, by its number in `Tracks`, once it can take the place of the present one. A car
+    /// on its way comes first. Without its picture if the track can't be read, and then the present one stays.
+    pub fn take_track(&mut self) -> Option<(usize, Option<Built>)> {
+        if self.is_changing_car() {
+            return None;
+        }
+        let (number, made) = self.next_track.take()?;
+        match made {
+            Ok(built) => Some((number, Some(built))),
+            Err(message) => {
+                complain(&format!("the old track stays: {message}"));
+                self.notice.show(self.painter.hud(), short(&message, self.options.tracks.path(number)), LONG);
+                Some((number, None))
+            }
+        }
     }
 
     pub fn open_setups(&mut self) {
@@ -832,6 +951,7 @@ impl<'a> Game<'a> {
 
     /// The car goes back to the start for a new drive. A race ends for that, and a server is left.
     pub fn begin_drive(&mut self) {
+        self.rejoins = false;
         if self.is_race || self.is_show || self.is_online || self.next.is_some() {
             self.next = Some(Next::Drive);
         } else {
@@ -990,6 +1110,10 @@ impl<'a> Game<'a> {
     /// the old car drives on.
     pub fn go_on_with_reload(&mut self, backend: &mut Backend) -> Result<(), String> {
         self.follow_choice();
+        // Only a drive alone can take another car. The others wait for one that is on its way, so this is never the case.
+        if self.is_race || self.is_show || self.is_online {
+            return Ok(());
+        }
         let is_read = match &self.reload {
             // Without waiting, a file would take a fast drive some of its seconds, and never the same.
             Reload::Reading { making, .. } => making.is_done() || self.options.is_fast,
@@ -1057,6 +1181,7 @@ impl<'a> Game<'a> {
         is_before_drive: bool,
     ) -> Result<(), String> {
         self.notice_online();
+        self.rejoin();
         self.notice_race(reading);
         self.notice_lasting(reading);
         self.notice_jumps(backend, reading)?;
@@ -1117,8 +1242,19 @@ impl<'a> Game<'a> {
         }
         // It is for one race only.
         let is_practice = now.phase() == OnlinePhase::Practice;
+        let named = match &now.connection {
+            Connection::Over(End::Because(guest::Why::OtherCar(car))) => Some(car.clone()),
+            // The car has the name of the server's. If it doesn't come with the game, the one that does may be the same.
+            Connection::Over(End::Because(guest::Why::OtherContent)) if !self.options.garage.is_shipped(self.car) => {
+                Some(String::from(self.options.garage.stem(self.car)))
+            }
+            _ => None,
+        };
         if self.is_ready && !is_practice {
             self.set_ready(false);
+        }
+        if let Some(car) = named {
+            self.follow_server(&car);
         }
     }
 

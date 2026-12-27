@@ -7,7 +7,7 @@
 #                                 the same as the first, and F5 goes on to each of these cars in turn
 #
 # It is a copy with an icon and a window of its own, so later work in the repository doesn't change it, and it can
-# stand beside the real game. It opens no window. The version is in the window's title and in the launcher.
+# stand beside the real game. It also offers the tracks that aren't finished. It opens no window. The version is in the window's title and in the launcher.
 set -euo pipefail
 cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.."
 
@@ -96,7 +96,7 @@ export SDL_APP_ID=trailbrake-test
 # Its settings and recordings are its own, so it can't harm those of the released game.
 data=${XDG_DATA_HOME:-$HOME/.local/share}/trailbrake-test-data
 "$here/empty-workspace"
-"$here/game" --name "Trailbrake Test ($(cat "$here/version"))" --content "$here/content" --shaders "$here/shaders" --data "$data"@COMPARE@ "$@" \
+"$here/game" --name "Trailbrake Test ($(cat "$here/version"))" --content "$here/content" --shaders "$here/shaders" --data "$data" --all-tracks@COMPARE@ "$@" \
     > "$here/log.txt" 2>&1
 status=$?
 if [ "$status" != 0 ]; then

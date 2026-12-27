@@ -1,5 +1,6 @@
 use super::tools::{Chance, Filter, HIGHEST_RATE, LOWEST_RATE};
 use super::others::VOICES;
+use super::scene::{Facts, Scene};
 use super::{example, Other, Others, Pace, Voice, Volumes};
 use math::{vec3, IDENTITY};
 use tb_types::{AidsReport, AxleInfo, Blow, Body, CarInfo, ControlInput, Fault, Ribs, Snapshot, SurfaceKind, Wheel, RPM_PER_RAD_S};
@@ -11,6 +12,7 @@ fn car() -> CarInfo {
     CarInfo {
         front: axle,
         rear: AxleInfo { position: -1.2, ..axle },
+        is_front_driven: false,
         mass_height: 0.45,
         length: 3.96,
         width: 1.74,
@@ -375,6 +377,40 @@ fn a_four_hums_twice_per_turn() {
 }
 
 #[test]
+fn a_racing_car_is_louder_and_brighter_and_its_gears_whine() {
+    let racing = CarInfo { turning_grip: 15.0, cylinders: 8, ..car() };
+    let sound = |car: &CarInfo, engine: f64, around: f64| {
+        let mut voice = Voice::new(car, RATE);
+        voice.set_volumes(Volumes { engine, tyres: 0.0, around });
+        play(&mut voice, Some(&shot(5000.0, 200.0, 1.0, 40.0)), 1.5)[24000..].to_vec()
+    };
+    let engine = sound(&racing, 1.0, 0.0);
+    let turn = 5000.0 / 60.0;
+    // Eight fire four times per turn.
+    for other in [0.5, 1.0, 2.0, 5.0] {
+        assert!(band(&engine, 4.0 * turn) > 5.0 * band(&engine, other * turn), "{other}");
+    }
+    let quiet = sound(&CarInfo { turning_grip: 9.4, ..racing.clone() }, 1.0, 0.0);
+    let louder = power(&engine) / power(&quiet);
+    let brighter = band(&engine, 32.0 * turn) / band(&quiet, 32.0 * turn) / louder;
+    assert!(louder > 1.4 && brighter > 1.2, "{louder} and {brighter}");
+    // The rear axle's teeth at 40 m/s, and those that turn with the engine.
+    let (whine, calm) = (sound(&racing, 0.0, 1.0), sound(&car(), 0.0, 1.0));
+    for teeth in [41.0 * 40.0 / 0.3 / std::f64::consts::TAU, 19.0 * turn] {
+        assert!(band(&whine, teeth) > 5.0 * band(&calm, teeth), "{teeth}");
+    }
+    // What bursts in its exhaust once the driver has lifted gains more than the engine does.
+    let lifted = |car: &CarInfo| {
+        let mut voice = Voice::new(car, RATE);
+        voice.set_volumes(Volumes { engine: 1.0, tyres: 0.0, around: 0.0 });
+        play(&mut voice, Some(&shot(6000.0, 200.0, 1.0, 40.0)), 0.5);
+        play(&mut voice, Some(&shot(6000.0, -40.0, 0.0, 40.0)), 1.0)[9600..].iter().fold(0.0_f32, |most, x| most.max(x.abs()))
+    };
+    let bursts = lifted(&racing) / lifted(&CarInfo { turning_grip: 9.4, ..racing.clone() });
+    assert!(bursts > 1.1 * louder.sqrt() as f32, "{bursts}");
+}
+
+#[test]
 fn load_makes_the_engine_louder_and_brighter() {
     let sound = |torque: f64, throttle: f64| {
         let mut voice = Voice::new(&car(), RATE);
@@ -643,4 +679,15 @@ fn any_others_give_safe_samples() {
     let near = beside(5.0, 3000.0);
     others.play(Some(&beside(0.0, 3000.0)), &[Other { number: 0, snapshot: &near, solid: 1.0 }], &mut samples);
     assert!(samples.iter().all(|x| *x == 0.5));
+}
+
+#[test]
+fn the_gears_whine_with_the_driven_wheels() {
+    let mut made = shot(3000.0, 50.0, 0.3, 10.0);
+    (made.wheels[0].spin, made.wheels[1].spin) = (50.0, 60.0);
+    (made.wheels[2].spin, made.wheels[3].spin) = (20.0, 30.0);
+    for (is_front_driven, spin) in [(true, 55.0), (false, 25.0)] {
+        let facts = Facts::new(&CarInfo { is_front_driven, ..car() });
+        assert!(Scene::of(&made, &facts).wheel_spin == spin);
+    }
 }

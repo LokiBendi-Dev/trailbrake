@@ -1,5 +1,5 @@
 #!/usr/bin/python3 -I
-"""Draws the car and the track from fixed places, and compares the pictures with those in game/looks.
+"""Draws the cars and the track from fixed places, and compares the pictures with those in game/looks.
 
     tools/looks             build the game, draw and compare
     tools/looks --accept    draw, and take these pictures as the new ones to compare with
@@ -118,10 +118,12 @@ def difference(before, now):
 
 def draw(game=GAME, shaders=TOP / "bazel-bin/backend/shaders", checks=("--validation",)):
     with tempfile.TemporaryDirectory() as folder:
-        command = [game, "--looks", folder, *checks, "--content", TOP / "content", "--shaders", shaders]
-        done = subprocess.run(command, capture_output=True, text=True, timeout=120)
-        if done.returncode != 0 or "validation errors: 0\n" not in done.stdout or "vulkan error" in done.stderr:
-            sys.exit(f"FAILED looks: the game ended with {done.returncode}\n{done.stdout}{done.stderr}")
+        # Every car that has a model. The game puts the name of all but the roadster before those of its pictures.
+        for model in sorted((TOP / "content/cars").glob("*.model")):
+            command = [game, "--looks", folder, "--car", model.with_suffix(".car"), *checks, "--content", TOP / "content", "--shaders", shaders]
+            done = subprocess.run(command, capture_output=True, text=True, timeout=120)
+            if done.returncode != 0 or "validation errors: 0\n" not in done.stdout or "vulkan error" in done.stderr:
+                sys.exit(f"FAILED looks: the game ended with {done.returncode}\n{done.stdout}{done.stderr}")
         return {file.stem: Picture.of_ppm(file.read_bytes()) for file in sorted(Path(folder).glob("*.ppm"))}
 
 

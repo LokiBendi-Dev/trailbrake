@@ -4,13 +4,20 @@
 //! Nothing lies in the plane of something else: lines on the asphalt and kerbs are parts of the ground's own mesh, and
 //! the boxes of the grid lie 12 mm above it.
 
+mod barriers;
 mod build;
+mod canopy;
 mod furniture;
 mod ground;
 mod images;
 mod posts;
 mod ribbed;
+mod scene;
+mod shapes;
+mod sheet;
+mod signs;
 mod speed;
+mod stands;
 #[cfg(test)]
 mod tests;
 mod trees;
@@ -20,9 +27,12 @@ use ground::Stations;
 pub use images::{ImageFile, MOST_BYTES, write_images};
 use math::Vec3;
 pub use posts::{Post, post_for};
-use tb_types::Shape;
+pub use scene::{Scene, read_scene};
+pub use shapes::{DISTANCES, TreeShape, read_trees};
+use tb_types::{Draw, Shape};
 use track::Track;
 use track::parts::Parts;
+pub use trees::{KINDS, Tree};
 
 /// A part of the picture, small enough for `f32` and for leaving it out when nobody sees it.
 #[derive(Clone, Debug)]
@@ -33,6 +43,8 @@ pub struct Piece {
     pub radius: f64,
     /// Whether it throws a shadow. The ground doesn't, since the sun reaches all its slopes.
     pub casts: bool,
+    /// `Draw::LEAVES` if it needs a sheet, `Draw::GLASS` if one sees through it, or 0.
+    pub flags: u32,
     pub shape: Shape,
 }
 
@@ -45,22 +57,44 @@ fn board_feet(track: &Track) -> Vec<Vec3> {
     furniture::board_feet(track, &speed::Pace::new(&track.lay.line))
 }
 
-/// Everything that stands still: asphalt with its lines, kerbs, grass, gravel, walls and what is beside the track.
-pub fn pieces(track: &Track) -> Vec<Piece> {
+/// How many layers the file of sheets has: two for the trees, and one for people and boards.
+pub const SHEETS: u32 = 3;
+
+/// For when there are no sheets.
+pub fn leave_out_sheets(pieces: &mut Vec<Piece>) {
+    pieces.retain(|piece| piece.flags & Draw::LEAVES == 0);
+}
+
+/// Everything that stands still but trees: asphalt with its lines, kerbs, grass, gravel, walls and what is beside the track.
+pub fn pieces(track: &Track, scene: &Scene) -> Vec<Piece> {
     let track = &track.parts();
     let mut pieces = Vec::new();
     let stations = Stations::new(track);
     ground_pieces(track, &stations, &mut pieces);
     ground::undercoat(track, &mut pieces);
-    for (from, to) in stations.chunks() {
-        let mut builder = Builder::new();
-        furniture::walls(track, &stations, from, to, &mut builder);
-        builder.finish(&mut pieces);
+    let mut free = [0.0; 2];
+    for chunk in stations.chunks() {
+        barriers::walls(track, scene, &stations, chunk, &mut free, &mut pieces);
     }
     furniture::start(track, &mut pieces);
     furniture::boards(track, &stations.pace, &mut pieces);
-    furniture::stands(track, &mut pieces);
-    trees::forests(track, &mut pieces);
+    stands::stands(track, scene, &mut pieces);
+    signs::boards(track, scene, &mut pieces);
+    signs::marshals(track, scene, &mut pieces);
+    signs::masts(track, scene, &mut pieces);
+    signs::bridges(track, scene, &mut pieces);
+    pieces
+}
+
+/// Where trees and what grows below them are. Their shapes are from `read_trees`, which has to have `KINDS` of them.
+pub fn trees(track: &Track) -> Vec<Tree> {
+    trees::grown(&track.parts())
+}
+
+/// The same trees in plain shapes, for when there is no file with better ones.
+pub fn plain_trees(track: &Track) -> Vec<Piece> {
+    let mut pieces = Vec::new();
+    trees::plain(&track.parts(), &mut pieces);
     pieces
 }
 

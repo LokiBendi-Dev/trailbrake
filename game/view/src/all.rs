@@ -28,6 +28,7 @@ mod sky;
 #[cfg(test)]
 mod tests;
 mod wheel;
+mod woods;
 
 use camera::{Eye, Lens};
 use car::{Drawn, Look};
@@ -44,6 +45,7 @@ use site::{Footing, Site};
 pub use car::{generated, lit, split, CarShapes, Part, Places, FRONT, REAR};
 pub use others::Other;
 pub use shot::Shot;
+pub use woods::{Kind, Tree, Woods, DISTANCES};
 use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Mirror, Plane, Road, Segment, Shape, Snapshot};
 
 /// Towards the sun: (-6, 6, 7) / 11, whose length is 1. It stands 40 degrees high in the afternoon, so that slopes and
@@ -120,6 +122,8 @@ pub struct Placed {
     pub radius: f64,
     /// Whether it throws a shadow. The ground needn't, as long as no slope is steeper than the sun's rays.
     pub casts: bool,
+    /// `Draw::LEAVES` if it needs a sheet, `Draw::GLASS` if one sees through it, or 0.
+    pub flags: u32,
 }
 
 /// What one frame shows apart from the HUD.
@@ -146,6 +150,7 @@ pub struct Viewer {
     world: World<Mesh>,
     landmarks: Vec<Landmark>,
     scenery: Vec<Placed>,
+    woods: Woods,
     /// Of the land around the scenery.
     land_height: f64,
     has_motion: bool,
@@ -179,6 +184,7 @@ impl Viewer {
             world,
             landmarks: landmarks::all(),
             scenery: Vec::new(),
+            woods: Woods::default(),
             land_height: 0.0,
             has_motion: true,
             ghost: None,
@@ -196,6 +202,11 @@ impl Viewer {
     pub fn set_scenery(&mut self, scenery: Vec<Placed>) {
         self.land_height = scenery::land_height(&scenery);
         self.scenery = scenery;
+    }
+
+    /// The trees of the scenery.
+    pub fn set_woods(&mut self, woods: Woods) {
+        self.woods = woods;
     }
 
     /// Whether the driver's head gives way to the acceleration, and kerbs shake the chase camera. They do at first.
@@ -428,6 +439,7 @@ impl Viewer {
             }
         } else {
             scenery::draws(&mut draws, &self.scenery, eye, lens, Some(shadows));
+            woods::draws(&mut draws, &self.woods, eye, lens, Some(shadows));
         }
         self.far_draws(&mut draws, eye.position);
         self.see_through_draws(&mut draws, pose, others, eye.position);

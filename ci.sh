@@ -29,6 +29,7 @@ gt3           6 1000 build
 laps          4  500 build
 conditions    5  300 build
 opponents     4  500 build
+judge         2  500 build
 races         2  500 build
 tests         2 4000 build
 input         1  300 build
@@ -36,7 +37,7 @@ wheel         2  300 build stock
 kerbs         3  300 build stock
 server        2 1000 build
 rules         2  300 build
-same-rules    2  300 stock
+same-rules    4  500 build stock
 wine-rules    2  500 windows
 rig           1  300 build
 handling      1  300 build
@@ -73,7 +74,7 @@ step() {
         # The track file is made from its layout.
         track) tools/track/track.py --check ;;
         track-tests) tools/track/test_track.py ;;
-        # The car's model is made from what Blender wrote, and fits the car file.
+        # Each car's model is made from what Blender wrote, and fits the car file.
         model-tests)
             tools/model/convert.py --check
             tools/model/test_convert.py
@@ -85,7 +86,9 @@ step() {
             ;;
         tests) tools/rbuild test --test_tag_filters=-gpu //... ;;
         input) last input bazel-bin/game/input/lab/lab ;;
-        model) last model bazel-bin/game/model/lab/lab content/cars/roadster.model content/cars/roadster.car ;;
+        model)
+            for car in roadster gt3; do last "model-$car" bazel-bin/game/model/lab/lab "content/cars/$car.model" "content/cars/$car.car"; done
+            ;;
         # Window, devices and sound of the backend, and then its steering wheels.
         platform) last platform backend/tests/platform.sh plain ;;
         platform-asan) last platform-asan backend/tests/platform.sh address ;;
@@ -104,16 +107,22 @@ step() {
         # Whether best laps still count: the drives that tell. If they changed, it says what to do.
         physics) bazel-bin/simlab/physics/physics check ;;
         # The GT3 car gets the same checks as the roadster.
-        gt3) tools/check_car content/cars/gt3.car ;;
+        gt3)
+            tools/check_car content/cars/gt3.car
+            cmp target/gt3/falkenbruch.line content/tracks/falkenbruch.gt3.line || {
+                echo "the GT3's practised line has changed: copy target/gt3/falkenbruch.line to content/tracks/falkenbruch.gt3.line"
+                return 1
+            }
+            ;;
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
             local track=content/tracks/falkenbruch
             last lap-kerbs bazel-bin/simlab/lap/lap $track.track kerbs laps 4 check &
-            last lap bazel-bin/simlab/lap/lap $track.track check line target/falkenbruch.line
+            last lap bazel-bin/simlab/lap/lap $track.track check line target/falkenbruch.roadster.line
             # The opponents drive this line, so it has to be the one of today's track, car and driver.
-            cmp target/falkenbruch.line $track.line || {
-                echo "the practised line has changed: copy target/falkenbruch.line to content/tracks/ and commit it"
+            cmp target/falkenbruch.roadster.line $track.roadster.line || {
+                echo "the practised line has changed: copy target/falkenbruch.roadster.line to content/tracks/ and commit it"
                 return 1
             }
             wait $!
@@ -123,6 +132,8 @@ step() {
         races) last races bazel-bin/simlab/race/races check ;;
         # How well the opponents race. After a change to them, run it without --few.
         opponents) tools/check_races bazel-bin/simlab/race/races --few ;;
+        # How well the judge of races judges. After a change to it or to the drivers, run it without --few.
+        judge) last judge bazel-bin/simlab/race/races judge --few ;;
         server) server/check.sh bazel-bin/server/server bazel-bin/server/crowd/crowd target/server ;;
         # Setups of the car.
         setups) last setups tools/check_setups ;;
@@ -138,7 +149,16 @@ step() {
             $tool/compare.sh bazel-bin/$tool/tool sim/target/replay_tool content/tracks/falkenbruch.track
             sim/trace/tool/compare.sh bazel-bin/sim/trace/tool/tool sim/target/trace_tool
             ;;
-        same-rules) sim/target/races rules check ;;
+        # Races with the rules off, and one with them on.
+        same-rules)
+            bazel-bin/simlab/race/races hashes judged > target/judged.txt & rattle=$!
+            sim/target/races hashes judged > target/judged-stock.txt & judged=$!
+            sim/target/races rules check
+            wait $rattle
+            wait $judged
+            diff target/judged.txt target/judged-stock.txt
+            echo "the same race with its rules from both compilers"
+            ;;
         kerbs)
             last kerbs-live bazel-bin/simlab/kerbs/kerbs check @live & live=$!
             sim/target/kerbs check content/cars/roadster.car > target/kerbs-stock.txt & stock=$!

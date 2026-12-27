@@ -1,6 +1,6 @@
 use super::super::{Motion, Shifter};
 use super::{car, snapshot};
-use tb_types::{RawInput, Snapshot};
+use tb_types::{CarInfo, RawInput, Snapshot};
 
 const TICK: f64 = 0.001;
 /// Of the driven wheels in m, as in `car()`.
@@ -29,6 +29,18 @@ fn shifts_up_when_the_next_gear_pulls_harder() {
     }
     // There is nothing above the top gear.
     assert!(asked(&full(), &rolling(6, 780.0)) == (0, 0));
+}
+
+/// Smaller wheels turn the engine faster, but only those that it drives.
+#[test]
+fn the_driven_wheels_say_how_fast_the_road_turns_the_engine() {
+    let mut car = car();
+    car.front.wheel_radius = 0.7 * RADIUS;
+    let slow = rolling(3, 380.0);
+    for (is_front_driven, expected) in [(false, (0, 1)), (true, (0, 0))] {
+        let mut shifter = Shifter::new(&CarInfo { is_front_driven, ..car.clone() });
+        assert!(shifter.step(&full(), &slow, &Motion::of(&slow), TICK) == expected);
+    }
 }
 
 #[test]

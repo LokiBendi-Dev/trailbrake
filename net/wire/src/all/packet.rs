@@ -114,6 +114,10 @@ pub struct Proof {
     pub version: String,
     /// A checksum of what game and server have to have in common: the physics, the car and the track.
     pub content: u64,
+    /// The car that everybody has there: its file's name without the ending. A game with another one can change to it.
+    pub car: String,
+    /// The track, in the same way. So far it is only told.
+    pub track: String,
     pub name: String,
     pub players: u8,
     pub most_players: u8,
@@ -298,12 +302,14 @@ impl ToPlayer {
     pub fn write(&self) -> Vec<u8> {
         let mut to = Writer::new();
         match self {
-            ToPlayer::Proof(Proof { number, version, content, name, players, most_players, proof }) => {
+            ToPlayer::Proof(Proof { number, version, content, car, track, name, players, most_players, proof }) => {
                 write_magic(&mut to, PROOF);
                 to.write_u64(*number);
                 write_text(&mut to, version, MOST_TEXT);
                 // Up to here it never changes.
                 to.write_u64(*content);
+                write_text(&mut to, car, MOST_TEXT);
+                write_text(&mut to, track, MOST_TEXT);
                 write_text(&mut to, name, MOST_TEXT);
                 to.write_u8(*players);
                 to.write_u8(*most_players);
@@ -374,6 +380,8 @@ impl ToPlayer {
                     number,
                     version,
                     content: 0,
+                    car: String::new(),
+                    track: String::new(),
                     name: String::new(),
                     players: 0,
                     most_players: 0,
@@ -447,6 +455,8 @@ fn read_proof(from: &mut Reader<'_>, number: u64, version: &str) -> Option<Proof
         number,
         version: String::from(version),
         content: from.read_u64()?,
+        car: read_text(from, MOST_TEXT)?,
+        track: read_text(from, MOST_TEXT)?,
         name: read_text(from, MOST_TEXT)?,
         players: from.read_u8()?,
         most_players: from.read_u8()?,

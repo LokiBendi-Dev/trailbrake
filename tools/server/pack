@@ -12,7 +12,7 @@ top=$(cd "$(dirname "$0")/../.." && pwd)
 [ ! -e "$folder" ] || { echo "pack: $folder is there already" >&2; exit 1; }
 mkdir -p "$folder/content/cars" "$folder/content/tracks"
 # Only what the server reads. No game needs these from here.
-cp "$top/content/cars/roadster.car" "$folder/content/cars/"
+cp "$top"/content/cars/*.car "$folder/content/cars/"
 cp "$top"/content/tracks/*.track "$top"/content/tracks/*.line "$folder/content/tracks/"
 echo "$version" > "$folder/version"
 

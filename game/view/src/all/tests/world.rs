@@ -47,7 +47,7 @@ fn standing_on(slope: &Slope, heading: f64) -> Snapshot {
 
 pub(super) fn on_scenery() -> Viewer {
     let mut viewer = viewer_of(&car());
-    viewer.set_scenery(vec![Placed { mesh: Mesh(50), origin: vec3(10.0, 0.0, 7.0), radius: 30.0, casts: false }]);
+    viewer.set_scenery(vec![Placed { mesh: Mesh(50), origin: vec3(10.0, 0.0, 7.0), radius: 30.0, casts: false, flags: 0 }]);
     viewer
 }
 
@@ -76,7 +76,7 @@ fn scenery_replaces_the_plane() {
     let eye = eye_of(&picture, &snapshot);
     let place = draw_of(&picture, Mesh(50)).map_or(ZERO, place_of);
     assert!(are_near(place, vec3(10.0, 0.0, 7.0) - eye, 1e-5));
-    // The land is 3 m below the lowest origin, and the sky is the last solid draw, round the camera.
+    // The land is 3 m below the widest piece, and the sky is the last solid draw, round the camera.
     assert!(near(draw_of(&picture, WORLD.land).map_or(0.0, |land| place_of(land).z), 4.0 - eye.z, 1e-5));
     let last = picture.draws.iter().filter(|draw| draw.flags & Draw::GLASS == 0).last();
     assert!(last.is_some_and(|draw| draw.mesh == WORLD.sky && place_of(draw) == ZERO));
@@ -93,7 +93,7 @@ fn draws_only_pieces_that_can_be_seen() {
     let mut pieces = Vec::new();
     let mut add = |x: f64, y: f64, radius: f64| {
         let mesh = Mesh(100 + pieces.len() as i32);
-        pieces.push(Placed { mesh, origin: vec3(x, y, 0.0), radius, casts: false });
+        pieces.push(Placed { mesh, origin: vec3(x, y, 0.0), radius, casts: false, flags: 0 });
     };
     add(100.0, 0.0, 10.0);
     add(-30.0, 0.0, 10.0);

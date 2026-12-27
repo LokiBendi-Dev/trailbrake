@@ -47,7 +47,7 @@ impl World {
             let Centre { position, forward, left, width_left, width_right, .. } = track.centre(distance);
             Station { distance, position, forward, left, width_left, width_right }
         });
-        let text = read("content/tracks/falkenbruch.line")?;
+        let text = read("content/tracks/falkenbruch.roadster.line")?;
         let line = PractisedLine::read(&text, &Origin::of(&track_text, &car_text), &course, limits.width)
             .map_err(|error| error.to_string())?;
         let track_file = TrackFile::new("falkenbruch.track", track_text.as_bytes());

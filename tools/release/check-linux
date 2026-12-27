@@ -39,7 +39,8 @@ inside() { # NAME SCRIPT: starts it, with its output in NAME.txt
 inside drive 'timeout 200 /game/Trailbrake --mute --script drive --frames 60 --recordings /out/recordings
     cat /tmp/data/trailbrake/log.txt' &
 drive=$!
-inside looks 'cd /game/program; LD_LIBRARY_PATH=.:older timeout 300 ./game --looks /out/looks --shaders shaders --content content' &
+inside looks 'cd /game/program; for model in content/cars/*.model; do
+        LD_LIBRARY_PATH=.:older timeout 300 ./game --looks /out/looks --car "${model%.model}.car" --shaders shaders --content content; done' &
 looks=$!
 inside online 'cd /server; ./trailbrake-server --content content --check
     ./trailbrake-server --content content --settings server.txt & sleep 1
@@ -60,7 +61,7 @@ grep -E '^physics:' "$work/physics.txt"
 printf '#!/bin/sh\ncp "%s"/looks/* "$2"/\necho "validation errors: 0"\n' "$work" > "$work/copy"
 chmod +x "$work/copy"
 tools/looks --of "$work/copy" none > "$work/compared.txt" 2>&1 || true
-[ "$(ls "$work/looks" | wc -l)" -ge 24 ] || fail "pictures are missing"
+[ "$(ls "$work/looks" | wc -l)" -ge 32 ] || fail "pictures are missing"
 grep -qE '^(FAILED looks:|looks: )' "$work/compared.txt" || { cat "$work/compared.txt" >&2; fail "the comparison"; }
 # A line right in the middle of "plane" lands one pixel further left with software graphics.
 bad=$(sed '1,/^FAILED looks:/d' "$work/compared.txt" | grep -vE '^  (plane: off by|the pictures are in) ' || true)

@@ -42,6 +42,7 @@ struct Raw {
     sector_line: usize,
     start: f64,
     start_line: usize,
+    pole: usize,
     points: Vec<Row<3>>,
     profile: Vec<Row<4>>,
     kerbs: Vec<Row<7>>,
@@ -58,6 +59,7 @@ pub(super) fn read_track(text: &str) -> Result<Track, TextError> {
         sector_line: file.line_of("track", "sector_starts"),
         start: file.number("track", "start"),
         start_line: file.line_of("track", "start"),
+        pole: file.choice_or("track", "pole", &["left", "right"], 0),
         points: file.rows("centreline", ["x", "y", "z"]),
         profile: file.rows("profile", ["distance", "left", "right", "banking"]),
         kerbs: optional(file, "kerbs", ["from", "to", "side", "width", "height", "ribs", "pitch"]),
@@ -205,7 +207,7 @@ fn build(raw: &Raw) -> Result<Track, TextError> {
         }
     }
     let info = info(raw, &line)?;
-    Ok(Track { info, lay: Ground { line, land, kerbs, strips, kerbs_at, strips_at }, walls, stands, forests })
+    Ok(Track { info, pole: raw.pole, lay: Ground { line, land, kerbs, strips, kerbs_at, strips_at }, walls, stands, forests })
 }
 
 fn info(raw: &Raw, line: &Line) -> Result<TrackInfo, TextError> {

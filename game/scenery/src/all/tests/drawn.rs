@@ -182,11 +182,41 @@ fn nothing_is_missing_between_two_stretches() {
     check_drawn(&track, vec3(-60.0, -60.0, 0.0), vec3(360.0, 90.0, 0.0), 11);
 }
 
+/// On hillsides, both the strip along the track and the grid have to bend enough.
+#[test]
+fn hillsides_are_drawn_as_they_are() {
+    let track = parse_track(include_str!("rabenkamm.track")).unwrap();
+    let (low, high) = (vec3(-840.0, -250.0, 0.0), vec3(1010.0, 1290.0, 0.0));
+    let map = Map::new(&only_ground(&track), low, high);
+    let off = |point: Vec3| {
+        let ground = track.ground(point, &mut Segment::UNKNOWN.clone()).point.z;
+        let heights = map.heights(point.x, point.y);
+        assert!(!heights.is_empty());
+        heights.iter().map(|height| (height - ground).abs()).fold(0.0, f64::max)
+    };
+    let mut dice = Dice(13);
+    let line = &track.parts().lay.line;
+    for _ in 0..40_000 {
+        // Up to the walls, where wheels get to.
+        let (distance, side) = (dice.between(0.0, line.length), if dice.between(0.0, 1.0) < 0.5 { 0 } else { 1 });
+        let wall = track.parts().walls.at(line.split(distance).0, distance, side, line.length);
+        let end = wall.map_or(20.0, |wall| wall.offset_at(wall.range.past(distance, line.length)).0);
+        assert!(off(beside(&track, distance, track::parts::SIGNS[side] * dice.between(0.0, end))) < LAND);
+    }
+    // Further out only narrow slivers may be wrong.
+    let wrong = (0..60_000).filter(|_| off(vec3(dice.between(low.x, high.x), dice.between(low.y, high.y), 0.0)) > 0.3).count();
+    assert!(wrong < 6);
+}
+
 #[test]
 fn pieces_are_sound() {
     let track = oval();
-    let pieces = super::pieces(&track);
-    let (mut triangles, mut vertices) = (0, 0);
+    let scene = read_scene(super::scene::FULL, track.info().length).unwrap();
+    let pieces = super::pieces(&track, &scene);
+    for flags in [0, Draw::LEAVES, Draw::GLASS] {
+        assert!(pieces.iter().any(|piece| piece.flags == flags));
+    }
+    let (mut triangles, mut vertices, mut mixed) = (0, 0, 0);
     for piece in &pieces {
         let shape = &piece.shape;
         assert!(shape.indices.len() % 3 == 0 && shape.indices.len() / 3 <= 4000 && !shape.indices.is_empty());
@@ -204,6 +234,14 @@ fn pieces_are_sound() {
         // Each triangle turns the way that its normals point. Only the grass in the middle of a bend, where all
         // cross-sections meet, folds over by up to 0.3 m.
         for corners in shape.indices.chunks(3) {
+            // The card takes both materials from one corner, and only these three have a colour of their own.
+            let [one, two, three] = [0, 1, 2].map(|i| shape.vertices[corners[i] as usize].surface);
+            assert!(one & 0xff00ff == two & 0xff00ff && one & 0xff00ff == three & 0xff00ff);
+            if (one | two | three) >> 24 > 0 {
+                let over = one >> 16 & 255;
+                assert!([Material::Rubber, Material::Gravel, Material::Dirt].iter().any(|&known| known as u32 == over));
+                mixed += 1;
+            }
             let at = |i: usize| {
                 let [x, y, z] = shape.vertices[corners[i] as usize].position;
                 vec3(x as f64, y as f64, z as f64)
@@ -214,6 +252,7 @@ fn pieces_are_sound() {
             assert!(!is_turned || across.length() < 1e-4 || (normal.z > 0.99 && across.length() < 1.5));
         }
     }
+    assert!(mixed > 1000);
     assert!(pieces.len() < 400 && triangles < 150_000 && vertices < 400_000);
 }
 
@@ -222,8 +261,8 @@ fn pieces_are_sound() {
 fn walls_and_stands_look_to_the_track() {
     let track = oval();
     let (mut walls, mut seats) = (0, 0);
-    for piece in pieces(&track) {
-        assert!(piece.casts || piece.shape.vertices.iter().all(|vertex| vertex.normal().z > 0.5));
+    for piece in pieces(&track, &Scene::default()) {
+        assert!(piece.casts || piece.flags != 0 || piece.shape.vertices.iter().all(|vertex| vertex.normal().z > 0.5));
         for corners in piece.shape.indices.chunks(3) {
             let mut point = piece.origin;
             for &index in corners {
@@ -246,12 +285,37 @@ fn walls_and_stands_look_to_the_track() {
                     }
                 }
             }
-            // People lean back a little. Trunks, which are of the same material, stand upright.
-            if material == Material::Plain as u32 && normal.z > 0.05 {
+            // People lean back a little. Boards stand upright.
+            if piece.flags == Draw::LEAVES && normal.z > 0.05 {
                 assert!(normal.dot(inward) > 0.0);
                 seats += 1;
             }
         }
     }
     assert!(walls > 200 && seats > 200);
+}
+
+/// The first car's box is on its side, where `sim/race` puts the car, and the next one's is on the other.
+#[test]
+fn the_grid_is_painted_where_cars_stand() {
+    for (text, first) in [(String::from(OVAL), 1.0), (OVAL.replace("[track]\n", "[track]\npole = right\n"), -1.0)] {
+        let track = parse_track(&text).unwrap();
+        let mut pieces = Vec::new();
+        super::super::furniture::start(&track.parts(), &mut pieces);
+        let mut boxes = [0, 0];
+        for piece in pieces.iter().filter(|piece| !piece.casts) {
+            for vertex in &piece.shape.vertices {
+                let [x, y, z] = vertex.position;
+                let place = track.place(piece.origin + vec3(x as f64, y as f64, z as f64), &mut Segment::UNKNOWN.clone()).unwrap();
+                let before = track.info().length - place.distance;
+                // The start's sign hangs nearer to the line.
+                if (before > 5.0 && before < 8.0) || (before > 13.0 && before < 16.0) {
+                    let side = if before < 8.0 { first } else { -first };
+                    assert!(place.offset * side > 1.0);
+                    boxes[(before > 8.0) as usize] += 1;
+                }
+            }
+        }
+        assert!(boxes == [12, 12]);
+    }
 }

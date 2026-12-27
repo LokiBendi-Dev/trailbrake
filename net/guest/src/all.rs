@@ -44,6 +44,8 @@ pub struct Request {
     pub name: String,
     /// Of the program.
     pub version: String,
+    /// The car's file, without its ending.
+    pub car: String,
     /// By `wire::content_of`.
     pub content: u64,
     pub role: Role,
@@ -73,7 +75,9 @@ pub enum Why {
     Refused(Refusal),
     /// The server's version.
     OtherVersion(String),
-    /// The same version, but another car, track or physics.
+    /// The same version, but everybody drives another car there, with this name.
+    OtherCar(String),
+    /// The car has the same name, but it, the track or the physics is another one.
     OtherContent,
 }
 

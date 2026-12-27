@@ -116,6 +116,12 @@ impl Contest {
         Contest { race: self.race.without_contact(), ..self }
     }
 
+    /// The same race with a judge, as `race::Race::with_rules` says. Only before the first tick.
+    pub fn with_rules(self) -> Contest {
+        let race = self.race.with_rules();
+        Contest { field: race.begin(), race, ..self }
+    }
+
     /// A driver of the computer leaves the race for good in the next tick. It means nothing for a person, who leaves by
     /// an order.
     pub fn send_home(&mut self, seat: usize) {

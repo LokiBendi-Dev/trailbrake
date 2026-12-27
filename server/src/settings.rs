@@ -9,6 +9,8 @@ pub struct ServerFile {
     pub port: u16,
     /// A file's name in `content/tracks`.
     pub track: String,
+    /// What everybody drives: a file's name in `content/cars`, without its ending.
+    pub car: String,
     pub host: Settings,
 }
 
@@ -51,6 +53,11 @@ pub fn parse(text: &str) -> Result<ServerFile, TextError> {
             let line = reader.line_of(SECTION, "track");
             reader.refuse(line, String::from("`track` needs the name of a file in content/tracks"));
         }
+        let car = reader.words_if(SECTION, "car").unwrap_or(String::from("roadster"));
+        if car.is_empty() || car.contains(['/', '\\', '.']) {
+            let line = reader.line_of(SECTION, "car");
+            reader.refuse(line, String::from("`car` needs the name of a file in content/cars, without its ending"));
+        }
         // One that is empty or can't be typed is a mistake. If it counted as none, anybody could come.
         let caster_code = reader.words_if(SECTION, "caster_code");
         let is_fine = |code: &String| code.len() >= LEAST_CODE && clean_name(code, MOST_CODE) == *code;
@@ -70,7 +77,7 @@ pub fn parse(text: &str) -> Result<ServerFile, TextError> {
             most_casters,
             caster_code,
         };
-        ServerFile { port, track, host }
+        ServerFile { port, track, car, host }
     })
 }
 
@@ -82,7 +89,7 @@ mod tests {
     fn the_file_that_comes_with_the_server_has_the_usual_values() {
         let shipped = parse(include_str!("server.txt")).unwrap();
         assert_eq!(shipped, parse("").unwrap());
-        assert_eq!((shipped.port, shipped.track.as_str()), (47800, "falkenbruch.track"));
+        assert_eq!((shipped.port, shipped.track.as_str(), shipped.car.as_str()), (47800, "falkenbruch.track", "roadster"));
         assert_eq!((shipped.host.most_players, shipped.host.most_per_address), (12, 4));
         assert_eq!((shipped.host.practice_minutes, shipped.host.race_laps, shipped.host.has_contact), (10, 5, true));
         assert_eq!(shipped.host.opponents, None);
@@ -92,9 +99,10 @@ mod tests {
     #[test]
     fn values_are_read() {
         let text = "[server]\nname = Anna's evening\nport = 5000\nmost_players = 3\npractice_minutes = 0\ncontact = no\n\
-                    track = test-oval.track";
+                    track = test-oval.track\ncar = gt3";
         let file = parse(text).unwrap();
         assert_eq!((file.port, file.track.as_str(), file.host.name.as_str()), (5000, "test-oval.track", "Anna's evening"));
+        assert_eq!(file.car, "gt3");
         assert_eq!((file.host.most_players, file.host.practice_minutes, file.host.has_contact), (3, 0, false));
         let opponents = |text: &str| parse(text).unwrap().host.opponents;
         assert_eq!(opponents("[server]\nopponents = yes"), Some(70.0));
@@ -110,7 +118,7 @@ mod tests {
             "port = 0", "port = 65536", "port = 1.5", "port = x", "most_players = 0", "most_players = 13",
             "most_per_address = 0", "practice_minutes = -1", "race_laps = 0", "race_laps = 1e9", "contact = perhaps",
             "opponents = 5", "strength = 101", "strength = -1", "strength = 1.5",
-            "name =", "name = K\u{e4}the", "track = ../secret", "track =", "password = x",
+            "name =", "name = K\u{e4}the", "track = ../secret", "track =", "car = ../secret", "car = gt3.car", "car =", "password = x",
             "most_casters = 5", "most_casters = -1", "caster_code =", "caster_code = seven77", "caster_code = K\u{e4}the 2026",
             "caster_code = short#but not after this", "caster_code = this one is longer than 32 signs, by one",
         ] {

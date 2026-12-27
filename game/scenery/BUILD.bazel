@@ -8,6 +8,7 @@ rattle_library(
         "//sim/elementary",
         "//sim/math",
         "//sim/track",
+        "//text:tb_text",
         "//types:tb_types",
         "@rattle//library/std",
     ],

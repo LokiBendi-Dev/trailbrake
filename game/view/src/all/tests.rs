@@ -11,6 +11,7 @@ mod light;
 mod mirror;
 mod others;
 mod shots;
+mod woods;
 mod world;
 
 const PI: f64 = std::f64::consts::PI;
@@ -53,6 +54,7 @@ fn car() -> CarInfo {
     CarInfo {
         front: axle(1.2),
         rear: axle(-1.2),
+        is_front_driven: false,
         mass_height: 0.5,
         length: 3.96,
         width: 1.74,
@@ -81,6 +83,7 @@ fn racing_car() -> CarInfo {
     CarInfo {
         front: wide(1.4, 1.70, 0.340, 0.30),
         rear: wide(-1.3, 1.68, 0.355, 0.31),
+        is_front_driven: false,
         mass_height: 0.42,
         length: 4.70,
         width: 2.03,

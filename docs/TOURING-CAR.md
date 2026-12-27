@@ -1,0 +1,273 @@
+# A touring car
+
+Status: a plan, reviewed by four other models on 2026-12-27. Step 1 is built, and no car uses it yet. Section 9 has what was decided overnight, for the owner to confirm.
+
+## Overview
+
+A third car: a small front-wheel-drive racing car with a two-litre turbo engine, of the kind that races in TCR, under a name that anybody may use.
+
+1. **The name is "Touring Car".** TCR is a brand, and its owner's rules name sim racing among the rights it keeps. "Touring car" is an ordinary word. Section 1 has what other games do.
+2. **Front-wheel drive is the work.** The physics drives the rear wheels only. A trial with 74 new lines in 11 files drives the front ones, and the roadster and the GT3 car stayed the same to the last bit. So best times and lines can stay.
+3. **It sits between the two.** A rough touring car laps the Falkenbruchring in 102.2 s. The GT3 car takes 92.7 s and the roadster 115.7 s.
+4. **It feels different from both.** It never slides under power, and runs wide instead. Lifting turns the nose in, and the inner rear wheel leaves the road.
+5. **Steps 1 to 3 need nothing else,** and each can be merged alone. Races wait for step 4 of the [GT3 car](GT3.md), and the model for its step 5.
+
+## 1. The name
+
+Looked up on 2026-12-26 and 27. This is no legal advice, and "nothing found" doesn't prove that nobody has a right.
+
+| Name | What it is | Rights, as far as found | Fit |
+|---|---|---|---|
+| **TCR** | The class that is meant | WSC. Page 1 of its [rules for 2026](https://europe.tcr-series.com/pdf/2026_TCR_Tech_Regulations.pdf) claims the brand, sim racing included, and it [acts against use without a licence](https://www.autosport.com/national/news/the-fundamental-question-behind-the-current-row-over-use-of-tcr-cars-in-the-uk/10683917/). Sure. | Not without a licence |
+| **Touring Car** | The ordinary word for racing cars made from road cars | No owner found. Fairly sure. | **Recommended** |
+| **Tourer** | The same, shorter. A [pack of invented cars](https://www.onlineracedriver.com/2023/01/03/vrc-tourers-pack-released-for-assetto-corsa/) for Assetto Corsa is called Tourers. | No owner found. Fairly sure. | Good, but in English also an open car of the 1920s |
+| **TC** | Short for touring car | No owner found, but [SRO](https://www.sro-motorsports.com/tc-america) and [Creventic](https://www.24hseries.com/classes) have classes called TC. Not sure. | Possible, but says little |
+| TCX, TCA | Classes of SRO | Not found. Not sure. | No: SRO's TCX is a rear-wheel-drive coupé |
+| NGTC | The rules of the British championship | Not found. Not sure. | No: another class |
+| Super Touring | Cars of the 1990s, two litres without a turbo | Not found. Not sure. | No: another car |
+| Gr.4 | A class of Gran Turismo | Sony's own invention | No |
+
+**What the owner most likely remembers is "Touring Car".** iRacing had four such cars before it had the licence, and called their series the [Touring Car Challenge](https://coachdaveacademy.com/tutorials/iracing-guide-turn-touring-car-challenge/). With the licence, in 2024, it became the [TCR Virtual Challenge](https://www.iracing.com/iracing-and-wsc-announce-partnership-to-bring-tcr-to-iracing/). GRID Legends calls the discipline [Touring](https://www.ea.com/games/grid/grid-legends/news/car-list). I found no other free name for this class that several games share.
+
+**The name is in one place:** the `name` in the list of cars, `game/settings/src/all/cars.rs`. Another name is one line there, and no lap is lost, since the file is `touring.car` and its folders are `touring` whatever the name is. Today the title of the drive and the page of a kept lap show the file's name instead, so step 3 makes them ask the list.
+
+Neither the game nor its pages say "TCR", also not as "like TCR". This plan does, to say what is meant.
+
+## 2. Where things stand
+
+Read in the code at 5e594a0. Measured with a rough car file in a copy outside the repository, built without proofs.
+
+### What works without a change
+
+Tyres, chassis, contact, tow, the engine's sound, laps, setups, changing the car, power steering, and grip and size from the car: steps 1 to 3 of the GT3 car did that work. `sim/powertrain/src/all/friction.rs`, which has the differential, knows no axle.
+
+### Where rear-wheel drive is built in
+
+| Where | What | What the front needs |
+|---|---|---|
+| `sim/powertrain/src/all/driveline.rs`, `gearbox.rs` | The rear axle turns with the gearbox, and the front one rolls freely. Speed for shifting comes from the wheels. | The axle from the car, for joints, brake share, free wheels and `drive_torque` |
+| `sim/car_file/src/all.rs` | No key for it | `drive = front` in `[powertrain]`. Without it, the rear. So no existing file changes, and neither does its number. |
+| `sim/aids/src/all/drive.rs`, `reference.rs`, `brakes.rs` | Traction control watches the rear wheels, the car's speed comes from the front ones, and the engine's torque goes off the rear axle | The other axle in each, and section 5 |
+| `sim/sim/src/all/compose.rs` | `road_spin`, which guards the shifts down, has the rear radius. The aids get the torque of the rear wheels. | The driven axle's |
+| `sim/sim/src/all/info.rs` | `STEADY`, the share of the grip that a steady turn gets, fits a car driven at the rear | It stays for now, since it errs to the safe side: 12.2 m/s² by this rule, and 13.2 in the steady turn. The GT3 car has 12.9 and 13.6. Step 2 looks at it again with the final car. |
+| `sim/driver/src/all/limits.rs`, `control.rs` | The computer's driver spends the rear tyres' grip on the throttle, takes the differential's lever and the gears from the rear axle, and shifts by it | The front ones. The trial left out what the locking does under power, which has to come back for the front. |
+| `types/src/all/car.rs`, `game/laps/src/all/head.rs` | `CarInfo` has no driven axle | One more field, which a kept lap may lack |
+| `game/input/src/all/shifter.rs`, `rumble.rs` | Shifts by the rear wheel's radius. Traction control shakes for the rear wheels. | From `CarInfo` |
+| `game/audio/src/all/scene.rs` | The gears whine with the rear wheels, one of which is often in the air here | From `CarInfo` |
+| `sim/chassis/src/all/dynamics.rs` | `rack_force` has no part from the drive | The pull under power, section 5 |
+| `game/setups/src/all/words.rs`, `tools/check_setups` | Help, remedies and limits for a car whose tail comes out under power | Texts of their own, section 5 |
+| `simlab`: `estimate.rs`, `drive.rs`, `speeds.rs`, `tyres.rs`, `bicycle.rs`, `traction.rs`, `bench`, `rig/src/dyno.rs` and `drive.rs`, `kerbs/src/trip.rs`, `ride/src/plane.rs`; `simlab/check/handling.py`; `game/input/lab`; `tools/track/lap.py` | They hold, start or expect driven rear wheels | The driven axle, and other ways to start a slide |
+| `game/view/src/all/coupe.rs` | A made-up body is closed if its grip grows with the square of the speed by more than 0.001 | This car has 0.0007, so it needs a better sign |
+
+The rear axle goes by many names: wheels 2 and 3, `radius[1]`, `rear.wheel_radius`, `rear.tyre_radius`, `rear_radius`, `whole.rear.radius` and `rear_axle.radius`. Step 1 looks at each place with one of them. What means the rear as a place, such as toe or a tail that comes out, stays.
+
+### The rough car, measured
+
+| | Roadster | GT3 | Rough touring car |
+|---|---|---|---|
+| Lap by the computer's driver | 115.7 s | 92.7 s | 102.2 s, never off the track |
+| 0 to 100 km/h | 5.6 s | 3.1 s | 4.5 s with traction control, 5.8 s without |
+| **In a steady bend of 60 m, third gear, no aids:** | | | |
+| Lifting: the bend gets tighter by | 27 to 37% | 21 to 25% | 21 to 26% |
+| Full throttle: the bend changes by | -7 to +15% | -21% | -30%: it runs wide |
+| Full throttle: the tail comes out by | up to 22° | 1° | 0.5° |
+| A quarter of the brakes: the tail comes out by | 13 to 16° | 3 to 4° | 9 to 14° |
+| Inner rear wheel in the air | never | never | nearly always on the brakes, and mostly when lifting |
+
+The bends are taken at 85 and 95% of each car's grip.
+
+What the trials showed:
+
+- **The other two cars don't change.** `simlab hashes` gives the same numbers for both, with and without the change.
+- **The front does all the work.** In the middle of a bend the front tyres use 80 to 100% of their grip and the rear ones 40 to 50%. So the front treads reach 132 °C while the rear ones stay at 59 °C, and laps get slower by up to 1.1 s.
+- **Traction control chokes the car in a tight turn.** With a full stick and full throttle it falls from 60 to 30 km/h within 3 s, which on a keyboard would be every hairpin. The main cause is found. The control unit forgets the car's speed to the side within a second, so in a steady turn it believes that steered wheels turn too fast. Rear wheels never showed it. With that speed taken from the turn itself, the car ends at 48 km/h, and with 15% slip allowed at 55. Below 40 km/h it still loses speed.
+- **The brakes belong further in front.** With 74% there, as first guessed, the car turned round by 57° on half grass. With 84% it is 32°, and the lap is 0.4 s quicker. By hand, the front carries 87% of the weight at 1.5 g.
+- **What the differential does isn't settled.** With the foot down in third gear, the bend opens by 39% with 5% locking, 31% with 35% and 29% with 60%. But a lap takes 0.4 s less with 5% than with 60%. More locking pushes the car wide until the inner front wheel spins, and helps only from there on.
+- **The help for catching a slide has nothing to catch.** 17 of the 23 checks that fail in `game/input/lab` begin with a slide under power, which this car can't do.
+- **Twelve can race.** In five short races they touched once. They change their mind 5.5 times a minute in three of the five, where 4 are allowed, as the GT3 car did.
+- **All in all,** 19 of `simlab`'s checks fail, 23 of 277 in the input lab, 4 of the laps', 2 of the steering wheel's, 2 of the kerbs' and 7 of `handling.py`. Most expect a car that is driven at the rear, or have the GT3 car's limits. Real are traction control in a turn, the treads' heat, a rim that swings by itself in 2 of 24 cases, and stops with one side on grass that go 2.7 m aside, where 1.5 are allowed. Steps 1 and 2 have to cure all four.
+
+## 3. The car
+
+**Our own invention:** a five-door hatchback with wide arches, a splitter and a small wing on the edge of the roof or boot. No badge, and nothing that recalls a real make.
+
+Published figures are from the [Audi RS 3 LMS](https://www.audi.com/en/audi-rs-3-lms-2022-14824/technical-data-audi-rs-3-lms-14828), the [Hyundai Elantra N TCR](https://en.wikipedia.org/wiki/Hyundai_Elantra_N_TCR), the [rules for 2026](https://europe.tcr-series.com/pdf/2026_TCR_Tech_Regulations.pdf) and a [thesis on the Honda Civic TCR](https://webthesis.biblio.polito.it/8786/1/tesi.pdf). They say what is usual. No single car is copied.
+
+| | Starting value | From |
+|---|---|---|
+| Mass | 1305 kg with driver and fuel, 61% on the front axle | 1265 kg with driver and at least 59% (rules), and an estimated 40 kg of fuel |
+| Size | 4.60 m long, 1.95 m wide, wheelbase 2.70 m | 4.65 m and 2.67 m (Audi), 4.71 m and 2.75 m (Hyundai), 1.95 m at most (rules) |
+| Engine | Four cylinders, 2.0 l, turbo, 250 kW and 420 N m, limit 6900 rpm | 250 kW at 6250 rpm and 420 N m at 2500 rpm (Audi). The limit is an estimate. |
+| Gearbox | 6 gears, sequential, a shift takes 50 ms. Ratios 2.85, 2.05, 1.58, 1.27, 1.05 and 0.88, times 3.75. | 6 gears (both). The rest is an estimate. By hand, the power is enough for 256 km/h, and so is sixth. The rough car ended at 235, at the limiter. |
+| Differential | Plates, preload 80 N m, locking 35% under power and 15% off it | Plates with adjustable preload (Audi). The values are estimates. |
+| Tyres | Slicks, 0.65 m high and 0.27 m wide, the same at all four wheels | 27/65-18 (Audi), 0.675 m and 0.28 m at most (rules) |
+| Grip | About 1.45 times the load on the wheel | Estimate: a little less than the GT3 car's |
+| Downforce and drag | 0.52 in front and 0.38 at the rear, drag 0.58, in N/(m/s)² | About 0.88 with 57% in front, and 0.58 (thesis, by computer) |
+| Springs and bars, front and rear | 105 and 140 kN/m, 15 and 75 kN/m | Estimate: stiff at the rear, so that the car turns. With this rear bar the inner wheel lifts from about 1 g, and a stiffer one does nothing more. So the range has to begin well below. |
+| Brakes | 9.5 kN m, 84% in front, to be set from 78% | Discs of 378 and 272 mm (Audi). By hand, and tried. |
+| Power steering | 35% for the hands | Electric (Audi). The value is an estimate. |
+
+At 250 km/h the air presses with 4.3 kN, a third of the weight. For the GT3 car it is 9.2 kN.
+
+**Is 102 s right?** In a [qualifying session at Zandvoort in 2024](https://resultscdn.getraceresults.com/2024/Circuit%20Zandvoort/Voorjaarsraces/Supercar%20Challenge%20pb%20Hankook%20-%20Qualifying%202%20-%20per%20class.pdf) the best TCR car was 10% slower than the best GT3 car. Here that would be 102 s. That is another track with other rules of balance, so it only says that the whole is plausible.
+
+**No figures found** for the tyres' grip, the springs, 0 to 100 km/h and top speed. As for the GT3 car, the file says of each value whether it is a source, a calculation or an estimate. Section 10 has the rest of the rough car.
+
+## 4. In and out
+
+**In:** front-wheel drive with its aids and its pull at the steering wheel; the car; choosing it; time trial, laps and ghost; the eight values of a setup, with a steady and a lively one, and their own help texts; then races against up to 11 opponents in the same car, a server with this car for everybody, a model with a cabin, and its sound.
+
+**Out, for now:** races with several classes, four-wheel drive, a wing as a setup value, downforce that depends on ride height, a lag of the turbo beyond what the torque curve has, pit stops, damage, liveries.
+
+## 5. Design
+
+### Which wheels are driven
+
+- **One value in `PowertrainParams`,** from `drive = front` in the car's file. The driveline, gearbox, aids and computer's driver ask for the driven axle and the free one, and nobody asks for a car's name.
+- **`CarInfo` gets it too,** for shifting, rumble, sound and the setup page. A kept lap without it means the rear.
+- **The other cars stay the same to the last bit.** Each change is a branch for the front, with the old expression left as it is for the rear. Nothing is added that is zero for them, since -0 and 0 are different numbers to `simlab hashes`. The trial adds up all four wheels in `compose.rs`, which happened to show nothing, but is what to avoid.
+- **No new field in `AidsState`,** nor in any other state that is recorded. No older recording could be played any more.
+
+### What the control unit believes
+
+| When | Rear-wheel drive, as today | Front-wheel drive |
+|---|---|---|
+| Off the brakes | The mean of the front wheels | The mean of the rear wheels, and in a turn the outer one, since the inner one is often in the air and keeps the speed that it had |
+| On the brakes only | The fastest wheel, and front ones that ABS has let go | The fastest wheel, and rear ones that ABS has let go |
+| Both pedals | The faster front wheel | The faster rear wheel, and rear ones that ABS has let go |
+| All wheels stand | It opens the rear brakes for a moment | The same |
+| No wheel can be trusted | It counts on with the push that it measures | The same |
+| Speed to the side at the front wheels | From a sum that forgets | From how fast the car turns, times the wheelbase |
+
+- **All of it for the front only,** so the other cars keep their bits.
+- **Traction control in a turn** is judged against a limiter that sees the true slip, as `simlab/src/traction.rs` already has one. Without traction control the car speeds up more, but by spinning its wheels and running wider, so that is no measure. The inner front wheel really turns faster in a tight turn because of the locking. So there the unit listens to the outer one, and the inner one's slip counts by 40%. Going by the inner one, even a limiter that sees the true slip would take a full stick from 60 to 30 km/h.
+- **The aids stay available** as for the other two cars (decision 3), although the class allows no traction control, and ABS only in long races.
+- **ABS with one side on grass:** the front does 84% of the braking, so unequal front brakes turn this car more. How far apart they may be when they begin to differ is 0.15 for all cars today. It becomes an optional value in `[abs]`.
+
+### Pull at the steering wheel
+
+Under power, a front-driven car pulls at the wheel when its two front wheels push unequally, and the locked differential makes them do so in every bend.
+
+- **`offset` in `[power_steering]`:** how far outside its steering axis a wheel is pushed, in m, 0 if missing. The rack gets `offset * (right push - left push) / steering_arm`, where a positive force steers to the left. It has to be in this section, because laps and lines leave it out of the car's number. So it can be tuned later without ending a lap.
+- **The push is the drive shaft's torque by the wheel's radius,** and not the tyre's whole force, or ABS would tug at the wheel too. A car without the key skips the sum.
+- **How much:** by hand, in third gear with full torque the differential holds back 962 N m, which is 3.0 kN between the wheels. With 0.04 m, an estimate, that is 0.9 kN at the rack, where a fast bend has 3.5 kN. It turns round when the inner wheel begins to spin, which is a jump of up to 1.8 kN. So it starts at half of that, and the owner raises it.
+- **It comes in step 2,** once the rim no longer swings by itself. It goes through the power steering and the limiter of the motor like every other force.
+
+### Heat of the tyres
+
+One `[tyre_heat]` serves all four tyres, and stays that way. Fronts that run hot and rears that stay cool are true to such cars. The values are tuned so that the front stays within the full grip on a clean lap at the limit, and overheats when somebody slides it. Only if that can't be had, the section may exist once for each axle.
+
+### Setup
+
+The eight values stay. Their texts, remedies and limits depend on the driven axle:
+
+| | Rear-wheel drive | Front-wheel drive |
+|---|---|---|
+| Rear bar | Stiffer: the tail helps to turn. Softer: earlier on the throttle. | Stiffer: it turns better, and the tail comes round when you lift. Softer: calmer. |
+| Locking on the throttle | More: it runs wide out of corners | Written once it is measured with full throttle out of a slow bend, at the same speed. Section 2 has why both can be true. |
+| "It runs wide when I get on the throttle" | Less locking, then a softer front bar | By the same measurement, then a stiffer rear bar |
+| "The tail comes round on the throttle" | Softer rear bar, then a stiffer front bar | "The tail comes round when I lift": more locking off the throttle, then a softer rear bar |
+| The first of the two limits in `[setup]` | Where a slide under power can still be caught | Where a slide from lifting can still be caught |
+
+- **`tools/check_setups`** has each sentence with the number that it is about. For this car it measures the locking out of a slow bend and the rear bar by lifting, and not in a steady turn at 0.5 g as today.
+- **The limits need numbers of their own.** This car has 39% of a bend's load transfer in front, and the GT3 car's limits are above 46%. With those, `Garage::fit` quietly turned the rough car's "Lively" back into Standard.
+
+### The body that is made up
+
+`coupe.rs` tells a racing car by its downforce, which fails here. Slicks are the better sign: `warm_from` in `CarInfo` is 70 °C for them and 35 for the roadster's tyres. The roof is placed from the centre of mass, which lies 0.38 m further forward here, so it has to be placed from the axles. A roofline of its own comes only with the model.
+
+### Races, server, model and sound
+
+As for the GT3 car, whose steps 4 and 5 make them ready for any car: `falkenbruch.touring.line`, `car = touring` in `server.txt`, `assets/cars/touring.py`, `touring.model`, and a voice with four cylinders, a turbo's whistle and gears that whine.
+
+**Until there is a line for this car,** "Race" and "Multiplayer" are as they are for the GT3 car today: races against roadsters, and no server. If GT3 step 4 comes first and opens both for every car, step 3 greys out whatever has no line file for the car.
+
+### Best times
+
+`PHYSICS` is one number for all cars, and its reference car is driven at the rear. So a later change to front-wheel drive wouldn't end this car's best times, although they would no longer be comparable. Before the first release with this car, the reference drives get one with front-wheel drive, by `physics rounding`, which ends nobody's times. From then on, a change to front-wheel drive ends those of all cars. Until then, this car's laps are test laps.
+
+## 6. Steps
+
+One branch for each step, each on its own useful and safe to merge. After every step `ci.sh` and `game/check.sh` pass, and both older cars have the same `simlab hashes` as in the commit that the branch began from.
+
+| Step | Needs | Work | Done when |
+|---|---|---|---|
+| 1. Front-wheel drive | **Nothing** | First the field in `types`, as a commit of its own, since it proves every package again and others build on it. Then the table in section 2 down to the sound, and what the control unit believes. | `physics check` and `races rules check` say what they said. A lap from before is still a best time and a ghost. All proofs pass. The GT3 car's file with `drive = front` drives, shifts, brakes and turns. Traction control in a turn keeps within 10% of the speed that the true slip allows, also with a full stick. ABS holds with a rear wheel in the air, all wheels locked, half on grass, both pedals and in reverse. A tick takes no longer (`simlab/bench/run.sh`). |
+| 2. The car | Step 1 | `touring.car` with a reason for each value; `simlab`, `handling.py`, the input lab and the rig ask for the driven axle; the pull at the wheel; heat; ABS on half grass; steady and lively setups, their limits and texts | `tools/check_car` passes, and `check_setups --all` once. Each limit that differs says why. Live tyres cost at most 0.2 s a lap, and the front treads stay within their full grip. With one side on grass it goes at most 1.5 m aside. No rim swings by itself with the pull on. "Steady" and "Lively" differ from Standard after `fit`. It can be driven with `--car`. |
+| 3. Choosing, and **first test drive** | Step 2 | Third in the list of cars and its two arrays, the name in the title and on a kept lap's page, the made-up body | It can be chosen, with its own laps, ghost and setups. `game/check/parts/cars.sh` also takes a third car before the second has come, and a file that can't be read: the old car, its setup and its ghost stay together. The owner has driven it and says what to change. Steps 2 and 3 repeat until it feels right. **Then the size is fixed.** |
+| 4. Races and server | Step 3 and **GT3 step 4** | Line, opponents, the server's `car` | `check_races` keeps its limits with this car. `online.py` joins a server that has it. |
+| 5. Model and sound | Step 3 and **GT3 step 5** | `touring.py`, `touring.model`, the voice | First a grey shape to accept, then the whole. `tools/looks` has pictures of it, and the other cars' don't change. |
+| 6. Finish | Steps 4 and 5 | The reference drive with front-wheel drive; `CONVENTIONS.md`, `M4-OPPONENTS.md`, `NEWS.md`, the page on itch.io | Merged. The release and the owner's server need their own go-ahead. |
+
+**A lap between 100 and 104 s is plausible, and not a goal.** Tuning the grip to reach it would only hide another mistake.
+
+**To try in the first test drive:** the slow bend at 2150 m: brake late, lift as you turn in, and wait before the throttle. The fast ones at 200 and 1500 m, once with a lift in the middle. A start with and without traction control. A lap by keyboard. Does it pull itself out of a bend, or does it only run wide? Is it fun, although it never slides under power? With a steering wheel: is the pull under power too much?
+
+### What touches the same files
+
+| Work | Files | What to do |
+|---|---|---|
+| GT3 step 4 | `game/src/racing.rs`, `net`, `server/src/files.rs`, `tools/server/pack`, `tools/check_car`, `simlab/race`, `sim/racecraft`, the line files | Steps 1 to 3 stay out of all of them, but for `check_car`. |
+| GT3 step 5 | `assets/cars`, `tools/looks`, the cockpit camera | Its scripts should take the car as an argument, so that step 5 here adds a file. |
+| The second track | `content/tracks/*.line`, one for each track and car; `simlab/race`; the start screen; `ci.sh`; `tools/looks` | Whoever merges second makes the missing lines: with three cars and two tracks they are six. |
+| Race rules | `sim/race`, `sim/racecraft`, `race_page.rs`, `net/wire` | Only step 4 here touches them, and only by its line and numbers. |
+| `types` | `CarInfo`, by everybody who needs a number of the car | Step 1's first commit is announced and merged early. |
+| `ci.sh`, `simlab/src/estimate.rs`, `garage::expected` | Everybody adds lines | Keep the additions small, and merge often. |
+
+## 7. Tests
+
+What is new, and which mistake it finds:
+
+| Test | Mistake | Kind and time |
+|---|---|---|
+| The GT3 car's file with `drive = front`: the engine turns wheels 0 and 1, the rear ones roll freely, shifting goes by the front | A place that still means the rear wheels. Its wheels are 0.340 and 0.355 m, so a wrong radius shows, which with the other two cars it wouldn't. | Unit tests in each package, no time to speak of |
+| `simlab hashes` of both older cars, before and after | A change to them that nobody wanted. `physics check` and `races rules check` have a reference car of their own and don't see the GT3 car. | By hand at each merge, seconds |
+| The same for this car between Rattle and stock Rust, in the step `same` of `ci.sh` | Other bits on Windows and Mac than on a Linux server | Exists for the roadster, seconds |
+| Full throttle in a turn, against the limiter that sees the true slip | The choking of section 2 | Rows in `simlab traction` and `hills`, under 1 s |
+| Lift in the middle of a bend: the nose turns in, and somebody who reacts after 0.15 s catches it | A car that spins when one lifts, or a filter that countersteers too late | In the input lab, in place of the slide under power, under 2 s |
+| The pull: more push on the right steers left, equal push does nothing, and it turns round when one lifts | A wrong sign, which would make the wheel fight the driver | A unit test |
+| A lap file without the driven axle is read | Lost laps | A unit test |
+
+**Each is tried once with the mistake planted:** the free axle swapped with the driven one, the rear radius with the front wheels, the sign of the pull reversed, a third car in the list with the second one's folder.
+
+**How long the checks take:** `tools/check_car` for a third car took 84 s here, with the PC more than twice as busy as it has threads, and 330 s of computing in all. `ci.sh` runs it beside its other steps, but takes only 3 minutes today, so this can add more than the 10 s that are allowed without asking (decision 5). `simlab all` repeats `threads`, `bench` and `csv` for every car, which are about the program and not the car. Running them for the roadster only makes some room. Step 2 measures both on a quiet PC. `check_setups` with this car runs by hand, when the car changes, as for the GT3 car.
+
+## 8. Risks
+
+- **It may only run wide.** The first test drive decides. What helps, in this order: a softer front or stiffer rear bar, the locking, brakes further back, more grip in front.
+- **Something still means the rear wheels** and no test notices, since the game works. The search in section 2 and the car with two radii are there for that.
+- **The control unit is the hardest part.** A wheel in the air, a locked one and a spinning one look alike to it. If traction control or ABS can't be made good in step 1, the step isn't merged with a weaker check.
+- **The pull at the wheel with a strong motor.** The limiter of [M3](M3-WHEELS.md) holds it like any other force, but nobody has tried a real wheel yet.
+- **Estimates:** grip and springs. The lap time against the GT3 car, from another track, is the only check from outside.
+- **Several build at once.** `types`, `simlab` and `ci.sh` are where they meet.
+- **Going back is easy.** Without its line in the list, the car is gone, and its laps and setups stay in their folder. An older version of the game refuses a file with `drive = front`, and doesn't drive it wrongly.
+
+## 9. Decided overnight, for the owner to confirm
+
+The owner asked for the car, under a free name. For the work on the night of 2026-12-27 they wanted the recommendations to be taken, and can still change each of them:
+
+1. **The name is "Touring Car".** Otherwise: "Tourer" or "TC". It is one line to change.
+2. **The body is a five-door hatchback.** Otherwise: a saloon with four doors, whose boot carries a larger wing.
+3. **ABS and traction control stay available.** Otherwise: neither, as in the real class.
+4. **Steps 1 to 3 are built now, beside the GT3 car's steps 4 and 5,** and stay out of `main` until the owner has driven the car. Otherwise: all of it once the GT3 car is finished.
+5. **`ci.sh` checks this car in full, also if that takes more than 10 s longer.** Step 2 says how long it is. Otherwise: only by hand when the car changes, which finds a mistake in shared code later.
+
+## 10. The rough car's other values
+
+What section 3 doesn't have, so that the measurements can be repeated. What is missing here is as in `gt3.car` at 5e594a0. All are estimates or worked out by hand, and step 2 replaces them.
+
+```
+[chassis]        inertia = 412, 1865, 2002   mass_height = 0.47   steering_lock = 0.61
+                 steering_trail = 0.03   steering_arm = 0.13
+[front_axle]     track = 1.68   bump_travel = 0.06   roll_centre = 0.04   unsprung_mass = 42
+                 bump_damping = 6114   rebound_damping = 9783   brake_slope = 0.04   drive_slope = 0
+[rear_axle]      track = 1.68   bump_travel = 0.06   roll_centre = 0.09   unsprung_mass = 38
+                 bump_damping = 5505   rebound_damping = 8808   brake_slope = 0.12   drive_slope = 0
+                 droop_travel = 0.02, which is wrong: the spring is at rest after 0.015
+[powertrain]     torque = 0 : 120, 104.7 : 200, 209.4 : 360, 261.8 : 420, 418.9 : 420, 575.0 : 410,
+                          654.5 : 382, 712.1 : 345, 750.0 : 300
+                 gear_ratios = 2.85, 2.05, 1.60, 1.31, 1.11, 0.96   engine_inertia = 0.14
+[front_tyre] and [rear_tyre]   grip_forward = 1.4935   grip_left = 1.45   nominal_load = 3200
+                 stiffness_forward = 34   stiffness_left = 24
+[tyre_heat]      surface_capacity = 2200   core_capacity = 15000
+```

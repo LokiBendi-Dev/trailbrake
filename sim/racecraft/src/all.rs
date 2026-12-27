@@ -43,6 +43,11 @@ struct Form {
     gentle: f64,
     /// No car slows down more than this in m/s^2, only one that hits something.
     hardest: f64,
+    /// How much harder than the roadster it can brake at speed, and never below 1. What two ways through the next seconds
+    /// differ by in m grows like this, and so does what a driver sees coming.
+    vigour: f64,
+    /// From the grid, a driver holds the throttle down up to this speed in m/s, which is past the first shift.
+    launched: f64,
 }
 
 /// The first two by the brakes at rest. The roadster has 10.6 m/s^2, so these are 5 and 6.
@@ -50,6 +55,12 @@ const FOLLOWS: f64 = 0.47;
 const GENTLE: f64 = 0.565;
 /// The hardest is what the brakes do at this speed in m/s, where downforce helps them.
 const FAST: f64 = 60.0;
+/// What `Form::vigour` is 1 for, in m/s^2: what the roadster does at that speed.
+const ROADSTER_BRAKES: f64 = 11.0;
+/// A tenth of a second at the start decides who is beside whom at the first bend, so a driver does what a person does.
+/// This is in m/s, and for a car with a longer first gear that many times the speed of the first shift.
+const LAUNCHED: f64 = 20.0;
+const PAST_SHIFT: f64 = 1.2;
 
 /// What a follower keeps from the car ahead in m.
 const FOLLOW_GAP: f64 = 0.9;
@@ -63,12 +74,16 @@ const FOLLOW_TOLD: (f64, f64) = (0.15, 0.7);
 impl Form {
     fn of(limits: &Limits) -> Form {
         let brakes = limits.at(0.0).brake;
+        let hardest = limits.at(FAST).brake;
+        let shift = limits.gears.first().map_or(0.0, |gear| gear.up_speed);
         Form {
             length: limits.length,
             width: limits.width,
             follows: FOLLOWS * brakes,
             gentle: GENTLE * brakes,
-            hardest: limits.at(FAST).brake,
+            hardest,
+            vigour: (hardest / ROADSTER_BRAKES).max(1.0),
+            launched: LAUNCHED.max(PAST_SHIFT * shift),
         }
     }
 

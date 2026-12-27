@@ -39,7 +39,7 @@ pub(super) fn page(game: &Game) -> Page {
             ..Item::button(LAST + i as Id, address)
         }));
     }
-    Page { subtitle: String::from("Everybody drives the roadster"), ..side("Multiplayer", items) }
+    Page { subtitle: String::from("Everybody drives the server's car"), ..side("Multiplayer", items) }
 }
 
 pub(super) fn answer(answer: &Answer, game: &mut Game) -> Step {

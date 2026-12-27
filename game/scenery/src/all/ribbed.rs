@@ -89,7 +89,8 @@ impl Stations {
             // The ribs fade towards the edges, and so does the shade in their valleys.
             let height = track.lay.ribs(&row.at, offset * row.at.level).map_or(0.0, |(height, _)| height);
             let depth = (1.0 - wave(ribs.count(row.past).0).0) * height / ribs.height;
-            builder.vertex(point, normal, shaded(finish, depth))
+            let finish = shaded(finish, depth);
+            builder.vertex(point, normal, finish.seeing(finish.open * self.canopy.open_at(point.x, point.y)))
         };
         let mut grid = Vec::with_capacity(rows.len() * COLUMNS);
         for row in &rows {

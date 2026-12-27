@@ -1,99 +1,28 @@
-//! What stands beside the track: walls, the gantry over the start line, boards before corners, and grandstands.
+//! The gantry over the start line, the boxes of the grid, and boards before corners.
 
 use track::parts::{Frame, SIGNS};
 use super::Piece;
 use track::parts::Parts;
-use track::parts::Stand;
-use super::build::{Builder, chance};
-use super::ground::{START_LINE, Stations, on_ground};
+use super::build::Builder;
+use super::ground::{START_LINE, on_ground};
+use super::sheet;
 use super::speed::Pace;
 use math::{UP, Vec3, vec3};
 use tb_types::{Finish, Material};
 
-const CONCRETE: Finish = Finish::new(Material::Concrete, [0.40, 0.41, 0.42]);
-const BAND: Finish = Finish::new(Material::Concrete, [0.030, 0.135, 0.32]);
-const WHITE: Finish = Finish::new(Material::Steel, [0.80, 0.80, 0.78]);
+pub(super) const CONCRETE: Finish = Finish::new(Material::Concrete, [0.40, 0.41, 0.42]);
+pub(super) const BAND: Finish = Finish::new(Material::Concrete, [0.030, 0.135, 0.32]);
+pub(super) const WHITE: Finish = Finish::new(Material::Steel, [0.80, 0.80, 0.78]);
 /// Of the boxes on the asphalt.
 const LINE: Finish = Finish::new(Material::Line, [0.80, 0.80, 0.78]);
-const DARK: Finish = Finish::new(Material::Steel, [0.025, 0.028, 0.033]);
-const STEEL: Finish = Finish::new(Material::Steel, [0.16, 0.17, 0.18]);
-const ORANGE: Finish = Finish::new(Material::Steel, [0.80, 0.16, 0.012]);
-/// What people wear, among empty seats.
-const CROWD: [Finish; 9] = [
-    cloth([0.62, 0.60, 0.56]),
-    cloth([0.05, 0.07, 0.12]),
-    cloth([0.50, 0.045, 0.035]),
-    cloth([0.035, 0.12, 0.40]),
-    cloth([0.70, 0.42, 0.04]),
-    cloth([0.10, 0.11, 0.12]),
-    cloth([0.30, 0.33, 0.36]),
-    cloth([0.62, 0.60, 0.56]),
-    cloth([0.04, 0.24, 0.16]),
-];
-
-const fn cloth(colour: [f64; 3]) -> Finish {
-    Finish::new(Material::Plain, colour)
-}
-
-/// How thick a wall looks from above. What stops a car is thicker, on the far side.
-const TOP: f64 = 0.45;
+pub(super) const DARK: Finish = Finish::new(Material::Steel, [0.025, 0.028, 0.033]);
+pub(super) const STEEL: Finish = Finish::new(Material::Steel, [0.16, 0.17, 0.18]);
+pub(super) const ORANGE: Finish = Finish::new(Material::Steel, [0.80, 0.16, 0.012]);
 /// Things go this far into the ground, since it isn't level, in m.
-const FOOT: f64 = 0.4;
-
-pub(super) fn walls(track: &Parts, stations: &Stations, from: usize, to: usize, builder: &mut Builder) {
-    let line = &track.lay.line;
-    for i in from..to {
-        let ends = (stations.distance(i), stations.distance(i + 1));
-        let middle = 0.5 * (ends.0 + ends.1);
-        let (segment, _) = line.split(middle);
-        for side in 0..2 {
-            let Some(wall) = track.walls.at(segment, middle, side, line.length) else { continue };
-            let sign = SIGNS[side];
-            // From the wall's start in the middle, so that both ends are on the same wall.
-            let past = wall.range.past(middle, line.length);
-            let corner = |station: usize, distance: f64, further: f64, share: f64| {
-                let past = (past + distance - middle).max(0.0).min(wall.range.reach);
-                let ground = on_ground(track, stations.frame(station), sign * wall.offset_at(past).0).0;
-                let outer = on_ground(track, stations.frame(station), sign * (wall.offset_at(past).0 + further)).0;
-                vec3(outer.x, outer.y, ground.z + if share < 0.0 { -FOOT } else { wall.height_at(past) * share })
-            };
-            let shade = 1.0 + 0.10 * (chance((middle / 6.0) as i64, side as i64, 7) - 0.5);
-            let mut face = |a: (f64, f64), b: (f64, f64), finish: Finish| {
-                let low = (corner(i, ends.0, a.0, a.1), corner(i + 1, ends.1, a.0, a.1));
-                let high = (corner(i, ends.0, b.0, b.1), corner(i + 1, ends.1, b.0, b.1));
-                if side == 0 {
-                    builder.face(&[low.0, low.1, high.1, high.0], finish);
-                } else {
-                    builder.face(&[low.1, low.0, high.0, high.1], finish);
-                }
-            };
-            face((0.0, -1.0), (0.0, 0.70), CONCRETE.times(shade));
-            face((0.0, 0.70), (0.0, 1.0), BAND);
-            face((0.0, 1.0), (TOP, 1.0), CONCRETE.times(shade));
-            face((TOP, 1.0), (TOP, -1.0), CONCRETE.times(shade));
-            // The end faces of a wall that doesn't go on.
-            for (station, distance, is_end) in [(i, ends.0, false), (i + 1, ends.1, true)] {
-                let past = past + distance - middle;
-                let is_open = if is_end {
-                    wall.after.is_none() && past > wall.range.reach - 0.03
-                } else {
-                    wall.before.is_none() && past < 0.03
-                };
-                if is_open && !wall.range.is_whole(line.length) {
-                    let around = [(0.0, -1.0), (TOP, -1.0), (TOP, 1.0), (0.0, 1.0)];
-                    let mut corners = around.map(|(further, share)| corner(station, distance, further, share));
-                    if (side == 0) != is_end {
-                        corners.reverse();
-                    }
-                    builder.face(&corners, ORANGE);
-                }
-            }
-        }
-    }
-}
+pub(super) const FOOT: f64 = 0.4;
 
 /// Three unit vectors to build along the track: ahead, to the left, and up.
-fn axes(at: &Frame) -> (Vec3, Vec3) {
+pub(super) fn axes(at: &Frame) -> (Vec3, Vec3) {
     (vec3(at.ahead_x, at.ahead_y, 0.0), at.left())
 }
 
@@ -113,32 +42,80 @@ fn post_offset(track: &Parts, at: &Frame, side: usize, wanted: f64) -> f64 {
     (edge + wanted).min(wall - 0.9).max(edge + 0.3)
 }
 
+/// A lamp of the start that is off.
+const LAMP: Finish = Finish::new(Material::Plastic, [0.10, 0.008, 0.008]);
+
 /// The gantry over the start line, and the boxes where a race would start.
 pub(super) fn start(track: &Parts, pieces: &mut Vec<Piece>) {
     let line = &track.lay.line;
-    let mut builder = Builder::new();
+    let (mut builder, mut pictures) = (Builder::new(), Builder::new());
     let at = line.frame_at(0.5 * START_LINE);
     let (ahead, left) = axes(&at);
     let feet = [0, 1].map(|side| on_ground(track, &at, SIGNS[side] * post_offset(track, &at, side, 1.8)).0);
-    for foot in feet {
-        builder.block(foot - UP * FOOT, ahead * 0.18, left * 0.18, 7.2 + FOOT, STEEL);
-    }
-    // The beam is a row of blocks, dark and light like a flag.
     let base = feet[0].z.max(feet[1].z) + 5.6;
-    let across = feet[1] - feet[0];
-    const PARTS: usize = 22;
-    for row in 0..2 {
-        for part in 0..PARTS {
-            let middle = feet[0] + across * ((part as f64 + 0.5) / PARTS as f64);
-            let bottom = vec3(middle.x, middle.y, base + 0.7 * row as f64);
-            let half = across * (0.5 / PARTS as f64);
-            let finish = if (part + row) % 2 == 0 { WHITE } else { DARK };
-            builder.block(bottom, ahead * 0.25, vec3(-half.x, -half.y, 0.0), 0.7, finish);
+    let level = feet.map(|foot| vec3(foot.x, foot.y, base));
+    let across = level[1] - level[0];
+    let along = across.normalized_or(left * -1.0);
+    let length = across.length();
+    // Each leg is a ladder, which goes on up to the beam's top.
+    const HALF: f64 = 0.45;
+    const HIGH: f64 = 1.6;
+    for foot in feet {
+        let up = |by: f64, aside: f64| vec3(foot.x, foot.y, foot.z + by) + ahead * aside;
+        let top = base + HIGH - foot.z;
+        for aside in [-HALF, HALF] {
+            builder.bar(up(-FOOT, aside), up(top, aside), 0.09, STEEL.times(1.6));
+        }
+        const RUNGS: usize = 5;
+        for rung in 0..RUNGS {
+            let from = (top - HIGH) * rung as f64 / RUNGS as f64;
+            let to = (top - HIGH) * (rung + 1) as f64 / RUNGS as f64;
+            let way = if rung % 2 == 0 { HALF } else { -HALF };
+            builder.bar(up(from, -way), up(to, way), 0.04, STEEL.times(1.6));
+            builder.bar(up(to, -HALF), up(to, HALF), 0.04, STEEL.times(1.6));
         }
     }
-    let under = [ahead * 0.25 + feet[0], ahead * 0.25 + feet[1], feet[1] - ahead * 0.25, feet[0] - ahead * 0.25];
-    builder.face(&under.map(|point| vec3(point.x, point.y, base)), DARK);
+    // The beam has the track's name in its middle, and dark and light fields like a flag's on both sides of it.
+    let middle = level[0] + across * 0.5;
+    builder.block(middle, ahead * (HALF - 0.02), across * -0.5, HIGH, DARK);
+    builder.face(&[level[0] + ahead * HALF, level[1] + ahead * HALF, level[1] - ahead * HALF, level[0] - ahead * HALF], DARK);
+    let sign = 4.0 * HIGH;
+    let field = 0.5 * HIGH;
+    let columns = (0.5 * (length - sign) / field) as usize;
+    for way in [-1.0, 1.0] {
+        // From the corner on the left of whoever looks at it.
+        let right = along * -way;
+        let face = middle + ahead * (way * HALF);
+        for column in 0..2 * columns {
+            let from = if column < columns {
+                -0.5 * sign - field * (column + 1) as f64
+            } else {
+                0.5 * sign + field * (column - columns) as f64
+            };
+            for row in 0..2 {
+                if (column % columns.max(1) + row) % 2 == 0 {
+                    let low = face + right * from + UP * (field * row as f64);
+                    builder.face(&[low, low + right * field, low + right * field + UP * field, low + UP * field], WHITE);
+                }
+            }
+        }
+        let low = face - right * (0.5 * sign);
+        let corners = [low, low + right * sign, low + right * sign + UP * HIGH, low + UP * HIGH];
+        sheet::show(sheet::board(6), corners, 1.0, 1.0, &mut pictures);
+    }
+    // The start's lights hang below, for the cars before the line. They are off: the display shows the start.
+    let lights = middle - ahead * HALF - UP * 0.62;
+    builder.block(lights, ahead * 0.12, along * -1.6, 0.55, DARK);
+    for number in 0..5 {
+        let lamp = lights - ahead * 0.13 + along * (0.6 * number as f64 - 1.2) + UP * 0.27;
+        let ring = [0, 1, 2, 3, 4, 5, 6, 7].map(|corner| {
+            let (sine, cosine) = elementary::sin_cos(std::f64::consts::TAU * corner as f64 / 8.0);
+            lamp + along * (0.2 * cosine) + UP * (0.2 * sine)
+        });
+        builder.face(&ring, LAMP);
+    }
     builder.finish(pieces);
+    pictures.finish_sheet(pieces);
 
     let mut builder = Builder::new();
     for number in 0..20 {
@@ -146,7 +123,7 @@ pub(super) fn start(track: &Parts, pieces: &mut Vec<Piece>) {
         if line.frame_at(front - 4.0).curvature.abs() > 0.001 || -front > 0.4 * line.length {
             break;
         }
-        let side = number % 2;
+        let side = (number + track.pole) % 2;
         let width = line.pieces[line.split(front).0].width[side].value(0.0);
         let middle = SIGNS[side] * 0.5 * width;
         // The bar in front, and a short line back from each of its ends.
@@ -237,117 +214,3 @@ fn digit(value: usize, foot: Vec3, left: Vec3, builder: &mut Builder) {
     }
 }
 
-/// Rows that meet are one stand, as when it goes on past the start line.
-fn joined(track: &Parts) -> Vec<Stand> {
-    let whole = track.lay.line.length;
-    let mut stands = track.stands.to_vec();
-    let mut i = 0;
-    while i < stands.len() {
-        let stand = stands[i];
-        let end = stand.range.from + stand.range.reach;
-        let mut next = None;
-        for (j, other) in stands.iter().enumerate() {
-            let is_alike = (other.side, other.offset) == (stand.side, stand.offset)
-                && (other.depth, other.height) == (stand.depth, stand.height);
-            let gap = other.range.from - if end >= whole - 1.0 { end - whole } else { end };
-            let is_near = gap > -0.01 && gap < 1.0 && stand.range.reach + gap + other.range.reach <= whole;
-            if j != i && is_alike && is_near {
-                next = Some((j, gap));
-            }
-        }
-        match next {
-            Some((j, gap)) => {
-                stands[i].range.reach += gap + stands[j].range.reach;
-                stands.remove(j);
-                // Those before `i` may go on in it now.
-                i = 0;
-            }
-            None => i += 1,
-        }
-    }
-    stands
-}
-
-/// Steps with people on them, under a roof.
-pub(super) fn stands(track: &Parts, pieces: &mut Vec<Piece>) {
-    /// Along the track, for one group of seats and for one mesh.
-    const SEATS: f64 = 1.1;
-    const PART: usize = 32;
-    let line = &track.lay.line;
-    for (number, stand) in joined(track).iter().enumerate() {
-        let sign = SIGNS[stand.side];
-        let count = (stand.range.reach / SEATS).ceil() as usize;
-        let rows = ((stand.depth / 0.9).round() as usize).max(2).min(16);
-        // The lowest row is above the wall in front.
-        let front = 1.2f64.min(0.4 * stand.height);
-        for first in (0..count).step_by(PART) {
-            let mut builder = Builder::new();
-            // `outward` is from the stand's front, and `up` from the ground there.
-            let point = |i: usize, outward: f64, up: f64| {
-                let at = line.frame_at(stand.range.from + stand.range.reach * i as f64 / count as f64);
-                let foot = on_ground(track, &at, sign * stand.offset).0;
-                let (_, left) = axes(&at);
-                foot + left * (sign * outward) + UP * up
-            };
-            let mut strip = |from: usize, to: usize, a: (f64, f64), b: (f64, f64), finish: Finish| {
-                let (low, high) = ((point(from, a.0, a.1), point(to, a.0, a.1)), (point(from, b.0, b.1), point(to, b.0, b.1)));
-                // The face looks to the track or up on the way from `a` to `b`.
-                if stand.side == 0 {
-                    builder.face(&[low.0, low.1, high.1, high.0], finish);
-                } else {
-                    builder.face(&[low.1, low.0, high.0, high.1], finish);
-                }
-            };
-            let end = (first + PART).min(count);
-            let tread = stand.depth / rows as f64;
-            let rise = (stand.height - front) / rows as f64;
-            // How much of the sky a row sees from under the roof.
-            let open = |row: usize| 0.75 - 0.40 * row as f64 / rows as f64;
-            for i in first..end {
-                for row in 0..rows {
-                    let (out, up) = (row as f64 * tread, front + row as f64 * rise);
-                    let pick = chance(i as i64, row as i64, 20 + number as u64);
-                    let finish = CROWD[((pick * 1.25 * CROWD.len() as f64) as usize).min(CROWD.len() - 1)];
-                    // Those who sit in this row, before the step to the next one.
-                    let finish = finish.times(0.8 + 0.3 * chance(row as i64, i as i64, 40 + number as u64));
-                    strip(i, i + 1, (out + 0.55 * tread, up), (out + 0.75 * tread, up + rise.max(0.75)), finish.seeing(open(row)));
-                }
-            }
-            for i in (first..end).step_by(4) {
-                let next = (i + 4).min(end);
-                strip(i, next, (0.0, -FOOT), (0.0, front), BAND);
-                for row in 0..rows {
-                    let (out, up) = (row as f64 * tread, front + row as f64 * rise);
-                    strip(i, next, (out, up), (out + tread, up), CONCRETE.seeing(0.8 * open(row)));
-                    strip(i, next, (out + tread, up), (out + tread, up + rise), CONCRETE.seeing(0.6 * open(row)));
-                }
-                // The back, then the roof from above, its edge and from below.
-                let top = stand.height + 3.4;
-                strip(i, next, (stand.depth, top), (stand.depth, -FOOT), STEEL);
-                strip(i, next, (0.12 * stand.depth, top + 0.9), (stand.depth + 0.4, top), WHITE);
-                strip(i, next, (0.12 * stand.depth, top + 0.55), (0.12 * stand.depth, top + 0.9), BAND);
-                strip(i, next, (stand.depth + 0.4, top - 0.3), (0.12 * stand.depth, top + 0.55), CONCRETE.seeing(0.6));
-            }
-            // Both ends are closed below the seats, and posts carry the roof.
-            for (i, is_end) in [(first, false), (end, true)] {
-                if (i == 0) || (i == count) {
-                    let (top, inner) = (stand.height + 3.4, stand.depth - tread);
-                    let below = [(0.0, -FOOT), (stand.depth, -FOOT), (stand.depth, stand.height), (inner, stand.height), (0.0, front)];
-                    let above = [(inner, stand.height), (stand.depth, stand.height), (stand.depth, top), (inner, top)];
-                    for outline in [&below[..], &above[..]] {
-                        let mut corners: Vec<Vec3> = outline.iter().map(|&(out, up)| point(i, out, up)).collect();
-                        if (stand.side == 0) != is_end {
-                            corners.reverse();
-                        }
-                        builder.face(&corners, CONCRETE);
-                    }
-                }
-                let at = line.frame_at(stand.range.from + stand.range.reach * i as f64 / count as f64);
-                let (ahead, left) = axes(&at);
-                let out = 0.3 * stand.depth;
-                builder.block(point(i, out, front), ahead * 0.12, left * 0.12, stand.height + 3.9 - front, STEEL);
-            }
-            builder.finish(pieces);
-        }
-    }
-}

@@ -17,7 +17,7 @@ const TICKS: usize = 3000;
 const MOST_SHARE: f64 = 0.5;
 
 pub fn check(world: &World) -> Result<(), String> {
-    say(&format!("version {}, content {:016x}", world.version, world.content));
+    say(&format!("version {}, content {:016x}, {} on {}", world.version, world.content, world.car, world.track_name));
     if !drives::are_as_built() {
         return Err(String::from("this computer drives in another way than the game, so nobody could play here"));
     }
