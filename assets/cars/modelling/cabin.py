@@ -156,11 +156,13 @@ def dashboard(add, edge):
     add("cabin", "leather", knees, False)
     # Its two ends, which show between it and the doors: along every point of its edge, and as far ahead as pad and knees go.
     for i in (0, -1):
-        line = [*pad_rows[i], *knee_rows[i]]
+        # The pad's first point is behind its second one here, so the edge begins with that.
+        line = [*pad_rows[i][1:], *knee_rows[i]]
         # From here one sees all of the edge.
         middle = (0.5 * (line[0][0] + line[-1][0]), ys[i], 0.620)
-        fan = Mesh([middle, *line], [(0, k, k + 1) for k in range(1, len(line))])
-        add("cabin", "leather", facing(fan, (0.5, 15 * ys[i], 0.6)), False)
+        fan = Mesh([middle, *line], [(0, k, k + 1) for k in range(1, len(line))], np.tile((0.0, -1.0, 0.0), (len(line) + 1, 1)))
+        # Seen from the right, the edge goes round against the clock.
+        add("cabin", "leather", fan if ys[i] < 0 else fan.flipped(), False)
     # A thread along the pad's edge.
     line = [(back_edge(y) + 0.0040, y, 0.7050) for y in np.linspace(-0.585, 0.585, 39)]
     add("cabin", "thread", thread(line, (-0.62, 0, 0.78), 0.0024), False)
