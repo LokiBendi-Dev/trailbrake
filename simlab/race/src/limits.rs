@@ -7,7 +7,7 @@ use race::{Dice, Fate, Order, Phase};
 use racecraft::{field_of, Contest, Seat, Start, Tyres};
 use tb_types::{Aids, SurfaceKind, DT};
 
-use crate::whole::{course_of, Ring};
+use crate::whole::{Choice, course_of, Ring};
 
 pub const CARS: usize = 12;
 /// The end of the first bend in m from the line.
@@ -142,7 +142,7 @@ pub fn race(ring: &Ring, laps: u32, seed: u64) -> Result<Findings, String> {
     let mut grid: Vec<usize> = (0..seats.len()).collect();
     Dice::new(seed.wrapping_mul(77)).shuffle(&mut grid);
     let start = Start { seats, grid, laps, tyres: Tyres::Warm, seed };
-    let contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+    let contest = ring.contest(&start)?;
     let mut stranger = Stranger::new(ring);
     follow(ring, contest, |contest| stranger.order(contest), |_| false)
 }
@@ -355,7 +355,7 @@ fn is_run_into(contact: &Contact) -> bool {
 }
 
 /// `races limits RACES LAPS SEED... [trace]`: so many races from each seed.
-pub fn limits(car: &str, words: &[String]) -> Result<(), String> {
+pub fn limits(car: &Choice, words: &[String]) -> Result<(), String> {
     let traces = words.last().is_some_and(|word| word == "trace");
     let words = &words[..words.len() - traces as usize];
     let numbers: Result<Vec<u64>, String> =
@@ -490,7 +490,7 @@ fn judged(all: &Findings, count: u64) -> Vec<Limit> {
 /// `races ticks`: how long the ticks of one race take, with nothing beside it, first with the rules off and then with them
 /// on. Each race runs three times. It is the same each time, so what is slow in only one of them is the computer's other
 /// work, and the second line leaves that out.
-pub fn ticks(car: &str) -> Result<(), String> {
+pub fn ticks(car: &Choice) -> Result<(), String> {
     let ring = Ring::real(car)?;
     let mut found = [(Vec::new(), Vec::new()), (Vec::new(), Vec::new())];
     // By turns, so that a computer that gets slower doesn't count for one of them only.
@@ -530,7 +530,7 @@ fn race_times(ring: &Ring, has_rules: bool) -> Result<Vec<f64>, String> {
     let mut seats = vec![Seat::Person(ring.car())];
     seats.extend(field_of(60.0, CARS - 1, 1).iter().map(|share| Seat::Driver(*share)));
     let start = Start { grid: (0..seats.len()).collect(), seats, laps: 2, tyres: Tyres::Warm, seed: 1 };
-    let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
+    let mut contest = ring.contest(&start)?;
     if has_rules {
         contest = contest.with_rules();
     }

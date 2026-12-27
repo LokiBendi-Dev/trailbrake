@@ -18,6 +18,8 @@ pub(super) const THINKS: u64 = 100;
 /// came the wrong way too late to get out of its way.
 const FAR: f64 = 120.0;
 const FAR_BEHIND: f64 = 25.0;
+/// The same for whoever comes to lap it. That is as far as `COMES` reaches at 80 m/s.
+const FAR_BEHIND_BLUE: f64 = 240.0;
 /// The brake for each m/s that it is too quick. With half as much it hit cars that braked fully, at up to 5 m/s.
 const FOLLOW_GAIN: f64 = 0.7;
 /// Beside another car, it gives way if less than this will be between their sides, in m.
@@ -38,6 +40,21 @@ const STRETCH: f64 = 150.0;
 const VARIATION: f64 = 0.015;
 /// If it isn't as quick as `Form::launched` after so many ticks, somebody is in its way.
 const LAUNCH_TIME: u64 = 5_000;
+/// Who is at least so many laps further laps it, as in `sim/stewards`.
+const LAPS: f64 = 0.5;
+/// Somebody comes to lap it if they are less than so many s behind it and quicker than so many m/s. The
+/// blue flag comes out only 1.5 s before, which is too late to get off the line. This also counts under a yellow one.
+const COMES: (f64, f64) = (3.0, 5.0);
+/// It lifts for them until it is slower than this share of their speed, or of its own plan. So it never slows down more and
+/// more with somebody who stays behind it.
+const LETS_BY: f64 = 0.6;
+/// They have to be quicker than it is by its plan, wherever they are. Less than so many s behind it, where they may be held up,
+/// it is enough if they are as quick as it is now, less so many m/s. It doesn't lift for whoever it has just passed because
+/// they were slow, nor from afar for whoever is only still on a faster stretch.
+const AS_QUICK: (f64, f64) = (1.5, 1.0);
+/// With somebody else less than so many m behind it, it lifts only once the leader is beside it. The other one would run into
+/// it out of its tow.
+const TOWED: f64 = 20.0;
 /// So many ticks after the lights the driver of strength 0 gets away. All of a field of strength 100 are on time.
 const LATEST: f64 = 200.0;
 /// Of its grip, for the time after the finish.
@@ -87,7 +104,7 @@ pub(super) struct Pilot {
     /// Of the grip that practice has found.
     pub(super) share: f64,
     seed: u64,
-    lap: Plan,
+    pub(super) lap: Plan,
     caps: Vec<Vec<f64>>,
     pub(super) way: Way,
     /// For `way`, and good only for some seconds ahead.
@@ -117,6 +134,18 @@ pub(super) struct View<'a> {
     /// Of all cars. Those that aren't on the road have no sight.
     pub(super) sights: &'a [Option<Sight>],
     pub(super) futures: &'a [Future],
+    /// With the rules on, who laps whom counts, by the progress of these.
+    pub(super) lapping: Option<&'a [Runner]>,
+}
+
+impl View<'_> {
+    /// Whether that car still races and is about a lap further, as for the blue flag.
+    fn is_lapped_by(&self, seat: usize) -> bool {
+        let Some(runners) = self.lapping else { return false };
+        let further = runners[seat].progress().metres() - self.runner.progress().metres();
+        let is_racing = |runner: &Runner| runner.fate() == Fate::Racing;
+        is_racing(&runners[seat]) && is_racing(self.runner) && further >= LAPS * self.circuit.track().info().length
+    }
 }
 
 impl Pilot {
@@ -167,7 +196,7 @@ impl Pilot {
             (self.epoch, self.anchor, self.stuck) = (snapshot.epoch, snapshot.body.position, 0);
         }
         let speed = snapshot.body.velocity.length();
-        let nobody = Rival { gap: 0.0, offset: 0.0, speed: 0.0, future: &view.futures[0], age: 0.0 };
+        let nobody = Rival { gap: 0.0, offset: 0.0, speed: 0.0, future: &view.futures[0], age: 0.0, laps: false };
         let mut rivals = [nobody; MOST_CARS];
         let mut seats = [0; MOST_CARS];
         let mut count = 0;
@@ -175,8 +204,10 @@ impl Pilot {
             for (seat, sight) in view.sights.iter().enumerate() {
                 let Some(sight) = sight else { continue };
                 let gap = view.circuit.between(own.distance, sight.distance);
-                if seat != view.seat && gap < FAR * view.circuit.form.vigour && gap > -FAR_BEHIND {
-                    rivals[count] = Rival::of(sight, gap, &view.futures[seat], view.tick);
+                let laps = view.is_lapped_by(seat);
+                let behind = if laps { FAR_BEHIND_BLUE } else { FAR_BEHIND };
+                if seat != view.seat && gap < FAR * view.circuit.form.vigour && gap > -behind {
+                    rivals[count] = Rival { laps, ..Rival::of(sight, gap, &view.futures[seat], view.tick) };
                     seats[count] = seat;
                     count += 1;
                 }
@@ -184,6 +215,10 @@ impl Pilot {
         }
         let rivals = &rivals[..count];
 
+        let lets_by = view.runner.place().is_some_and(|own| {
+            let planned = |ahead: f64| self.lap.marks[view.circuit.station(own.distance + ahead)].speed;
+            lets_by(&view.circuit.form, rivals, own.offset, speed, planned)
+        });
         let mut future = None;
         if let Some(own) = view.runner.place() {
             if is_new {
@@ -201,6 +236,8 @@ impl Pilot {
                     air: view.air,
                     share: self.share_at(view.runner) * if is_home { SLOW } else { 1.0 },
                     rivals,
+                    is_lapped: is_lapped(rivals),
+                    lets_by,
                 };
                 let book = Book { circuit: view.circuit, limits: &self.limits, lap: &self.lap, caps: &self.caps };
                 future = Some(desk.choose(&book, &situation, &mut self.way, &mut self.plan));
@@ -234,7 +271,7 @@ impl Pilot {
         // Backwards, the car ahead is no reason to brake.
         if self.driver.mode() != Mode::Reversing {
             let over = speed - most;
-            if over > -0.3 {
+            if over > -0.3 || lets_by {
                 input.throttle = 0.0;
             }
             if over > 0.0 {
@@ -329,6 +366,28 @@ impl Pilot {
 pub(super) fn delay(share: f64) -> u64 {
     let on_time = MOST_SHARE - SPREAD;
     (LATEST * clamp((on_time - share) / (on_time - LEAST_SHARE), 0.0, 1.0)).round() as u64
+}
+
+/// Whether somebody is about to lap it.
+pub(super) fn is_lapped(rivals: &[Rival]) -> bool {
+    rivals.iter().any(comes)
+}
+
+fn comes(rival: &Rival) -> bool {
+    rival.laps && rival.gap < 0.0 && rival.speed > COMES.1 && -rival.gap < COMES.0 * rival.speed
+}
+
+/// Whether a car at this offset and speed lifts for somebody who laps it. `planned` is the speed by its own plan, so many m
+/// ahead of it or behind.
+pub(super) fn lets_by(form: &Form, rivals: &[Rival], offset: f64, speed: f64, planned: impl Fn(f64) -> f64) -> bool {
+    let is_towing = rivals.iter().any(|rival| !rival.laps && rival.gap < 0.0 && rival.gap > -TOWED);
+    rivals.iter().any(|rival| {
+        let is_beside = rival.laps && rival.gap.abs() < form.length && (rival.offset - offset).abs() > 0.5 * form.width;
+        let is_held_up = rival.gap > -AS_QUICK.0 * rival.speed && rival.speed > speed - AS_QUICK.1;
+        let is_quicker = is_held_up || rival.speed > planned(rival.gap);
+        let is_quick = speed > LETS_BY * rival.speed && speed > LETS_BY * planned(0.0);
+        (is_beside || comes(rival) && !is_towing) && is_quicker && is_quick
+    })
 }
 
 struct Look {

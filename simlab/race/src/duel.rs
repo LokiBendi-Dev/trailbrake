@@ -10,7 +10,7 @@ use tb_types::{Aids, DT};
 
 use crate::attacker::{Attacker, Skill};
 use crate::limits::side_by_side;
-use crate::whole::Ring;
+use crate::whole::{Choice, Ring};
 
 /// How long a duel lasts in s. It ends early if the opponent got past and stayed ahead for `KEPT` m.
 const LASTS: f64 = 90.0;
@@ -467,26 +467,19 @@ fn cases() -> Vec<(Case, u64)> {
 }
 
 /// `races duel [few]`, or `races duel trace KIND SHARE TURN` for one of them, tick by tick.
-pub fn duel(car: &str, words: &[String]) -> Result<(), String> {
-    let ring = Ring::real(car)?;
+pub fn duel(choice: &Choice, words: &[String]) -> Result<(), String> {
+    let ring = Ring::real(choice)?;
     let skill = Skill::practised(&ring);
-    let shares = [1.0, 0.98, 0.96, 0.93, 0.90];
-    let mut alone = Vec::new();
-    for (share, lap) in shares.iter().zip(side_by_side(5, |i| Alone::new(&ring, &skill, shares[i as usize]))) {
-        alone.push((*share, lap?));
-    }
-    let lab = Lab { ring, skill, alone };
     let mut cases = cases();
+    let mut traced = None;
     match words.first().map(|word| word.as_str()) {
         None => {}
         Some("trace") => {
             let find = |(case, _): &&(Case, u64)| {
                 Some(&format!("{:?}", case.other)) == words.get(1) && Some(&format!("{:.2}", case.share)) == words.get(2)
             };
-            let (case, _) = cases.iter().find(find).ok_or("no such duel")?;
-            let turn = words.get(3).and_then(|word| word.parse().ok()).ok_or("see src/main.rs")?;
-            println!("{:?}", lab.duel(*case, turn, true)?);
-            return Ok(());
+            cases = cases.iter().filter(find).copied().collect();
+            traced = Some(words.get(3).and_then(|word| word.parse::<u64>().ok()).ok_or("see src/main.rs")?);
         }
         Some("few") => {
             cases.retain(|(case, _)| matches!((case.other, case.share), (Other::Fair, 0.96) | (Other::Attacks, _)));
@@ -496,6 +489,23 @@ pub fn duel(car: &str, words: &[String]) -> Result<(), String> {
     }
     if cases.is_empty() {
         return Err(String::from("no such duel"));
+    }
+    // The opponent's own share comes first.
+    let mut shares = vec![1.0];
+    for (case, _) in &cases {
+        if !shares.contains(&case.share) {
+            shares.push(case.share);
+        }
+    }
+    let laps = side_by_side(shares.len() as u64, |i| Alone::new(&ring, &skill, shares[i as usize]));
+    let mut alone = Vec::new();
+    for (share, lap) in shares.iter().zip(laps) {
+        alone.push((*share, lap?));
+    }
+    let lab = Lab { ring, skill, alone };
+    if let Some(turn) = traced {
+        println!("{:?}", lab.duel(cases[0].0, turn, true)?);
+        return Ok(());
     }
     let jobs: Vec<(usize, u64)> = (0..cases.len()).flat_map(|i| (0..cases[i].1).map(move |turn| (i, turn))).collect();
     let results = side_by_side(jobs.len() as u64, |i| {
@@ -507,7 +517,11 @@ pub fn duel(car: &str, words: &[String]) -> Result<(), String> {
         let (case, duel) = result?;
         duels[case].push(duel);
     }
-    println!("{car}: an opponent of strength 100 against one other car, from {} close starts, {LASTS} s each", jobs.len());
+    println!(
+        "{}: an opponent of strength 100 against one other car, from {} close starts, {LASTS} s each",
+        choice.car,
+        jobs.len()
+    );
     for ((case, _), duels) in cases.iter().zip(&duels) {
         println!("{}", row(&lab, *case, duels));
     }

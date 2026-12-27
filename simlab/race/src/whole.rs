@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use driver::{Driver, Hands, Limits, Origin, Plan, Style};
 use race::{Fate, Finish, Order, Phase, Wish};
-use racecraft::{field_of, Circuit, Contest, Tyres};
+use racecraft::{field_of, Circuit, Contest, Start, Tyres};
 use replay::{CarFile, FileHash, TrackFile};
 use tape::{CircuitFiles, Header, Place, Player, Recorder, Recording};
 use tb_types::{Aids, DT};
@@ -16,6 +16,15 @@ const TOO_LONG: u64 = 1_800_000;
 pub struct Ring {
     pub files: CircuitFiles,
     pub circuit: Circuit,
+    /// Whether its races have the rules on, if they come from `contest`.
+    pub has_rules: bool,
+}
+
+/// What all races of a command have.
+pub struct Choice {
+    /// Of the car, as in `content/cars`.
+    pub car: String,
+    pub has_rules: bool,
 }
 
 pub fn read(path: &str) -> Result<String, String> {
@@ -25,7 +34,8 @@ pub fn read(path: &str) -> Result<String, String> {
 
 impl Ring {
     /// With the car of this name, which all drive, on the line that was practised with it.
-    pub fn real(name: &str) -> Result<Ring, String> {
+    pub fn real(choice: &Choice) -> Result<Ring, String> {
+        let name = &choice.car;
         let line_path = format!("content/tracks/falkenbruch.{name}.line");
         let (track_text, car_text, line) = (read(TRACK)?, read(&format!("content/cars/{name}.car"))?, read(&line_path)?);
         let files = files(&track_text, &car_text, FileHash::of(line.as_bytes()))?;
@@ -33,7 +43,13 @@ impl Ring {
         let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
         let origin = Origin::of(&track_text, &car_text);
         let circuit = Circuit::read(Arc::new(track), &car, &line, &origin).map_err(|error| format!("{line_path}: {error}"))?;
-        Ok(Ring { files, circuit })
+        Ok(Ring { files, circuit, has_rules: choice.has_rules })
+    }
+
+    /// A race, with the rules on if the ring says so.
+    pub fn contest(&self, start: &Start) -> Result<Contest, String> {
+        let contest = Contest::new(&self.circuit, start).map_err(|refusal| refusal.to_string())?;
+        Ok(if self.has_rules { contest.with_rules() } else { contest })
     }
 
     /// The people's car.
@@ -196,7 +212,7 @@ fn told(driven: &Driven) -> String {
     )
 }
 
-pub fn whole(car: &str, words: &[String]) -> Result<(), String> {
+pub fn whole(car: &Choice, words: &[String]) -> Result<(), String> {
     let number = |i: usize| words.get(i).and_then(|word| word.parse::<u64>().ok()).ok_or("see src/main.rs");
     let ring = Ring::real(car)?;
     let header = header(&ring, number(0)? as usize, number(1)? as u32, number(2)?);
@@ -210,7 +226,7 @@ pub fn whole(car: &str, words: &[String]) -> Result<(), String> {
     }
 }
 
-pub fn play(car: &str, words: &[String]) -> Result<(), String> {
+pub fn play(car: &Choice, words: &[String]) -> Result<(), String> {
     let path = words.first().ok_or("see src/main.rs")?;
     let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;
     let ring = Ring::real(car)?;
@@ -248,7 +264,7 @@ fn explain(ring: &Ring, bytes: Vec<u8>, words: &[String]) -> Result<(), String> 
 }
 
 /// Races of one lap with a reckless person. What has to hold whatever happens in them.
-pub fn check(car: &str) -> Result<(), String> {
+pub fn check(car: &Choice) -> Result<(), String> {
     let ring = Ring::real(car)?;
     let (mut blows, mut returns, mut worst) = (0, 0, 0.0_f64);
     // Side by side, since each takes some seconds.

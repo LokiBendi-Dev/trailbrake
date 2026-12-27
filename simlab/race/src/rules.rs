@@ -47,7 +47,7 @@ fn oval(is_quicker: bool) -> Result<Ring, String> {
     }
     let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
     let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
-    Ok(Ring { files: files(&track_text, &car_text, FileHash(0))?, circuit: Circuit::unpractised(Arc::new(track), &car) })
+    Ok(Ring { files: files(&track_text, &car_text, FileHash(0))?, circuit: Circuit::unpractised(Arc::new(track), &car), has_rules: false })
 }
 
 /// Seven opponents and two people. The first one begins in the middle, turns into the cars beside it on the way to the

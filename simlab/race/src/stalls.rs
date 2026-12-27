@@ -4,7 +4,7 @@ use race::{Dice, Phase, Wish};
 use racecraft::{field_of, Contest, Seat, Start, Tyres};
 
 use crate::limits::{side_by_side, Stranger, CARS, STRANGER};
-use crate::whole::Ring;
+use crate::whole::{Choice, Ring};
 
 /// In ticks: how long it stalls, and how long at least from one stall to the next.
 const STALL: u64 = 300;
@@ -35,7 +35,7 @@ struct Found {
 
 /// `races stalls [COUNT]`: so many races of two laps for each trick, against 11 of the computer's drivers. The stranger of
 /// `races limits` drives the same way in each, but doesn't brake for others while it is see-through.
-pub fn stalls(car: &str, words: &[String]) -> Result<(), String> {
+pub fn stalls(car: &Choice, words: &[String]) -> Result<(), String> {
     let count: u64 = words.first().map_or(Ok(12), |word| word.parse().map_err(|_| String::from("how many races?")))?;
     let ring = Ring::real(car)?;
     let tricks = [
