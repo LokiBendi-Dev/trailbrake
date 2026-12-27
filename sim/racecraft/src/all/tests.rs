@@ -1118,27 +1118,32 @@ fn each_kind_of_car_has_a_reference_lap() {
     heavy.chassis.sprung_mass *= 1.3;
     let mut other = heavy.clone();
     other.powertrain.final_ratio *= 1.05;
-    let kindred = [[car(), dressed.clone()], [heavy.clone(), other.clone()]];
+    // Of one that is alone in the race.
+    let alone = |seat: Seat| {
+        let contest = Contest::new(&oval(), &Start { seats: vec![seat], grid: vec![0], ..start(&[], 1) }).unwrap();
+        contest.reference().times.remove(0)
+    };
+    let own = alone(Seat::Driver(0.8));
+    let [with_dressed, with_heavy, with_other] = [&dressed, &heavy, &other].map(|car| alone(Seat::Person(car.clone())));
     let mut seats: Vec<Seat> = [dressed, heavy, other].map(Seat::Person).to_vec();
     seats.extend([Seat::Empty, Seat::Driver(0.8)]);
     let contest = Contest::new(&oval(), &Start { seats, grid: vec![0, 1, 2, 4], ..start(&[], 1) }).unwrap();
     let Reference { times, kinds } = contest.reference();
     assert!(kinds == [0, 1, 1, 0, 0] && times.len() == 2);
-    for (times, cars) in times.iter().zip(kindred) {
+    // Each of the two is the quicker one somewhere. The opponents' car counts without an opponent, too.
+    let is_quicker = |one: &[f64], other: &[f64]| one.iter().zip(other).any(|(one, other)| one < other);
+    assert!(is_quicker(&with_heavy, &with_other) && is_quicker(&with_other, &with_heavy));
+    assert!(times[1].iter().enumerate().all(|(i, time)| *time == with_heavy[i].min(with_other[i])));
+    assert!(times[0] == with_dressed && is_quicker(&with_dressed, &own) && !is_quicker(&own, &with_dressed));
+    for (times, car) in [own, with_heavy].iter().zip([&contest.circuit.car, contest.race().car(1).unwrap()]) {
         let circuit = &contest.circuit;
-        let plans = cars.map(|car| driver::Plan::along(&circuit.course, &Limits::of(&car), &circuit.line.offsets, 1.0));
-        // Neither is the quicker one everywhere, or this shows less than it should.
-        let mut ahead = [0; 2];
+        let plan = driver::Plan::along(&circuit.course, &Limits::of(car), &circuit.line.offsets, 1.0);
+        assert!((times.iter().sum::<f64>() - plan.time).abs() < 0.01);
         for (piece, time) in times.iter().enumerate() {
-            let at = (piece * 2 + 1) * plans[0].marks.len() / (2 * times.len());
-            let speeds = [0, 1].map(|car| plans[car].marks[at].speed);
-            ahead[(speeds[1] > speeds[0]) as usize] += 1;
-            let way = circuit.course.length / times.len() as f64 * plans[0].marks[at].spacing / circuit.spacing();
-            assert!((time * speeds[0].max(speeds[1]) / way - 1.0).abs() < 0.03, "{piece}: {time} s at {speeds:?} m/s");
+            let middle = &plan.marks[(piece * 2 + 1) * plan.marks.len() / (2 * times.len())];
+            let way = circuit.course.length / times.len() as f64 * middle.spacing / circuit.spacing();
+            assert!((time * middle.speed / way - 1.0).abs() < 0.03, "{piece}: {time} s at {} m/s", middle.speed);
         }
-        assert!(ahead[0] > 0 && ahead[1] > 0, "{ahead:?}");
-        let sum = times.iter().sum::<f64>();
-        assert!(plans.iter().all(|plan| sum < plan.time + 0.01 && sum > plan.time - 1.0));
     }
     assert!(times[1].iter().sum::<f64>() > times[0].iter().sum::<f64>() + 0.5);
 }
