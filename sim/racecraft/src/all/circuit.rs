@@ -65,6 +65,14 @@ impl Circuit {
         self.line.plan(&self.course, limits, share)
     }
 
+    /// The lap of somebody in the opponents' car who keeps so many m to the left of the line at each station, or on it without `beside`, with the
+    /// grip that practice has found on it, also beside it. For people in trials.
+    pub fn plan_beside(&self, share: f64, beside: &[f64]) -> Plan {
+        let mut offsets = self.line.offsets.clone();
+        offsets.iter_mut().zip(beside).for_each(|(offset, more)| *offset += more);
+        PractisedLine { offsets, grips: self.line.grips.clone() }.plan(&self.course, &self.limits, share)
+    }
+
     /// How many stations there are, and how far apart they are in m along the centreline.
     pub(super) fn count(&self) -> usize {
         self.course.stations.len()
