@@ -120,6 +120,10 @@ pub fn slope(car: &Choice) -> Result<(), String> {
         println!("a slope of {:.0}%", 100.0 * slope);
         for (wanted, found) in SPEEDS.iter().zip(side_by_side(SPEEDS.len() as u64, |i| trial(&ring, SPEEDS[i as usize], i))) {
             let Trial { gap, speed, least, hit } = found?;
+            // One that drives more slowly would find nothing.
+            if speed < wanted - 2.0 {
+                return Err(format!("the car behind drove {speed:.1} m/s and not {wanted}"));
+            }
             println!("  braked at {wanted:.0} m/s, {gap:5.1} m ahead of one at {speed:4.1}: {least:5.1} m left, hit at {hit:.1} m/s");
             hits += (hit > 0.0) as u32;
         }

@@ -184,6 +184,7 @@ fn keep(path: &str, practised: &practice::Practised, origin: &Origin) -> Result<
 
 /// Without the folders and the ending.
 fn name_of(path: &str) -> &str {
-    let file = path.rsplit('/').next().unwrap_or(path);
+    // Windows takes both.
+    let file = path.rfind(|c: char| c == '/' || c == '\\').map_or(path, |at| &path[at + 1..]);
     file.split('.').next().unwrap_or(file)
 }

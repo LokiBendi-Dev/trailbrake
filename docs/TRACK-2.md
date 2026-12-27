@@ -296,7 +296,7 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 | Check | Finds | Time |
 |---|---|---|
 | `track.py --check` for each track, in `ci.sh` as now | A crest that throws the car, steep ground, pits without room, a wall too close | 13 s for the whole tool with its drawings, beside other parts |
-| `lap check` on the new track, in `ci.sh laps` | A layout or physics that the cars can't drive | 14 to 20 s for each car, beside the laps that run there already |
+| `lap check` on the new track, by hand until step 4 puts it into `ci.sh laps` | A layout or physics that the cars can't drive | 14 to 20 s for each car, beside the laps that run there already |
 | A test of the grid with `pole = right` | The first place, or its painted box, on the wrong side | none to speak of |
 | `races slope` | Following too closely from high speed, on the level or on a slope | 30 s for each car on a busy PC, by hand |
 | `check_races` on the new track | Opponents that race badly there | Minutes, so only after changes to them, as now. The four races of `ci.sh` stay on the first track. |

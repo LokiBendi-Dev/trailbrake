@@ -126,7 +126,8 @@ fn trial(ring: &Ring, kind: Kind, turn: u64, traces: bool) -> Result<(f64, bool,
     let side = if turn % 2 == 0 { 1.0 } else { -1.0 };
     let place = 800.0 + 330.0 * turn as f64 + 41.0 * round;
     let own = match kind {
-        Kind::WrongWay => plan(&backwards(&course), &limits, 0.7, 30.0 - 1.3 * round, |_| side * 3.0),
+        // Never slower than what counts as met below.
+        Kind::WrongWay => plan(&backwards(&course), &limits, 0.7, (30.0 - 1.3 * round).max(20.9), |_| side * 3.0),
         Kind::Weaves => {
             let turn = std::f64::consts::TAU / (38.0 * 4.0);
             plan(&course, &limits, 0.8, 38.0 - 0.7 * round, |at| 2.0 * elementary::sin(at * turn))

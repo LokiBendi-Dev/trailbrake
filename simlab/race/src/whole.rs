@@ -50,6 +50,13 @@ pub struct Choice {
     pub has_rules: bool,
 }
 
+impl Choice {
+    /// The car and the track.
+    fn parts(&self) -> (&str, &str) {
+        self.car.split_once('@').unwrap_or((&self.car, "falkenbruch"))
+    }
+}
+
 pub fn read(path: &str) -> Result<String, String> {
     // Git may have made the ends of the lines those of Windows.
     std::fs::read_to_string(path).map(|text| text.replace('\r', "")).map_err(|error| format!("{path}: {error}"))
@@ -58,14 +65,13 @@ pub fn read(path: &str) -> Result<String, String> {
 impl Ring {
     /// `choice.car` is `CAR` or `CAR@TRACK`. All drive this car, on the line that was practised with it there.
     pub fn real(choice: &Choice) -> Result<Ring, String> {
-        let (name, place) = choice.car.split_once('@').unwrap_or((&choice.car, "falkenbruch"));
-        let choice = Choice { car: name.to_string(), has_rules: choice.has_rules };
-        Ok(Ring { marks: Marks::of(place)?, ..Ring::on(&format!("content/tracks/{place}.track"), &choice)? })
+        let (_, place) = choice.parts();
+        Ok(Ring { marks: Marks::of(place)?, ..Ring::on(&format!("content/tracks/{place}.track"), choice)? })
     }
 
-    /// With this car on the track of this file, which has the line beside it. Nobody knows its marks.
+    /// With this car on the track of this file, whatever track the choice names. It has the line beside it. Nobody knows its marks.
     pub fn on(path: &str, choice: &Choice) -> Result<Ring, String> {
-        let name = &choice.car;
+        let (name, _) = choice.parts();
         let line_path = format!("{}.{name}.line", path.strip_suffix(".track").unwrap_or(path));
         let (track_text, car_text, line) = (read(path)?, read(&format!("content/cars/{name}.car"))?, read(&line_path)?);
         let files = files(&track_text, &car_text, FileHash::of(line.as_bytes()))?;
@@ -266,11 +272,12 @@ pub fn play(car: &Choice, words: &[String]) -> Result<(), String> {
 /// Writes the calculated line for a track beside it, so that the game can have opponents on a track that nobody practised on.
 pub fn line(car: &Choice, words: &[String]) -> Result<(), String> {
     let path = words.first().ok_or("see src/main.rs")?;
-    let (track_text, car_text) = (read(path)?, read(&format!("content/cars/{}.car", car.car))?);
+    let (name, _) = car.parts();
+    let (track_text, car_text) = (read(path)?, read(&format!("content/cars/{name}.car"))?);
     let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
     let limits = Limits::of(&car_file::parse_car(&car_text).map_err(|error| error.to_string())?);
     let line = PractisedLine::of(&Plan::new(&course_of(&track), &limits, &Style::FAST));
-    let line_path = format!("{}.{}.line", path.strip_suffix(".track").unwrap_or(path), car.car);
+    let line_path = format!("{}.{name}.line", path.strip_suffix(".track").unwrap_or(path));
     std::fs::write(&line_path, line.text(&Origin::of(&track_text, &car_text))).map_err(|error| format!("{line_path}: {error}"))
 }
 
