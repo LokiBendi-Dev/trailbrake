@@ -1,7 +1,7 @@
 //! How the lap goes against another one: the gap at the top in the middle, and below it for a moment the sector that
 //! just ended.
 
-use canvas::{Align, Canvas, Grid};
+use canvas::{Align, Canvas, Colour, Grid};
 use super::gauges::{AMBER, CORNER, DARK, GREEN, INK, LABEL, MARGIN, PANEL, QUIET};
 use canvas::{difference, fixed, short};
 use tb_types::{Lap, LapTimes};
@@ -67,6 +67,21 @@ pub(super) fn gap_text(ticks: f64) -> String {
     if ticks > 0.0 && text != "0.00" { format!("+{text}") } else { text }
 }
 
+/// The gap to the ghost, green ahead of it and amber behind, and grey in a lap that doesn't count.
+pub(super) fn gap(race: &Race, times: &LapTimes) -> Option<(String, Colour)> {
+    let text = gap_text(race.gap?);
+    let colour = if matches!(times.lap, Lap::Timed { is_valid: false, .. }) {
+        QUIET
+    } else if text.starts_with('-') {
+        GREEN
+    } else if text.starts_with('+') {
+        AMBER
+    } else {
+        INK
+    };
+    Some((text, colour))
+}
+
 /// Whether there is anything to draw.
 pub(super) fn is_shown(race: &Race) -> bool {
     race.gap.is_some() || race.sector.is_some()
@@ -75,18 +90,8 @@ pub(super) fn is_shown(race: &Race) -> bool {
 pub(super) fn draw(canvas: &mut Canvas<'_>, race: &Race, times: &LapTimes, scale: f64) {
     let grid = Grid { x: 0.5 * (canvas.window().w - scale * WIDTH), y: scale * MARGIN, scale };
     let middle = grid.across(0.5 * WIDTH);
-    if let Some(gap) = race.gap {
+    if let Some((text, colour)) = gap(race, times) {
         canvas.panel(grid.area(0.0, 0.0, WIDTH, GAP_HEIGHT), scale * CORNER, PANEL);
-        let text = gap_text(gap);
-        let colour = if matches!(times.lap, Lap::Timed { is_valid: false, .. }) {
-            QUIET
-        } else if text.starts_with('-') {
-            GREEN
-        } else if text.starts_with('+') {
-            AMBER
-        } else {
-            INK
-        };
         canvas.text(middle, grid.down(34.0), Align::Centre, scale * GAP, &text, colour);
     }
     let Some(sector) = &race.sector else { return };

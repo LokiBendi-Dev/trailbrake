@@ -1,6 +1,7 @@
 //! Speed, gear, revs, pedals, lap times, a map and messages, as rectangles on the screen.
 //!
-//! Everything here is plain data: a `Snapshot` goes in, and quads come out.
+//! Everything here is plain data: a `Snapshot` goes in, and quads come out. For the display in the car, it is signs: see
+//! `dash.rs`.
 //!
 //! At the bottom right is what the driver does: revs, gear, speed, the aids, brake, throttle and steering. At the
 //! bottom left is what the car does with it: load, slip, temperature and wear of each tyre, and the acceleration. At the top left are the
@@ -11,6 +12,7 @@
 
 mod banner;
 mod corner;
+mod dash;
 mod gauges;
 mod lamps;
 mod laps;
@@ -28,7 +30,7 @@ mod tags;
 mod tests;
 mod tyre;
 
-use canvas::{cleaned, Area, Canvas, Map, Sheet};
+use canvas::{cleaned, Area, Canvas, Map, Sheet, Widths};
 use lamps::Lamps;
 use laps::Finished;
 use math::Vec3;
@@ -37,6 +39,7 @@ use tb_types::{Aids, CarInfo, Lap, LapTimes, Phase, Quad, Snapshot, Texture};
 
 pub use banner::{Banner, BannerKind};
 pub use canvas::{clock, short};
+pub use dash::{Sign, DASH_HEIGHT, DASH_WIDTH};
 pub use race::{Race, Rival, Sector};
 pub use race_view::{Dot, Lights, RaceView, LAMPS};
 pub use radar::{Nearby, Radar};
@@ -56,6 +59,7 @@ pub struct Style {
 pub struct Hud {
     letters: Texture,
     sheet: Sheet,
+    widths: Widths,
     revs: Revs,
     car: CarInfo,
     laps: Option<LapTimes>,
@@ -111,6 +115,7 @@ impl Hud {
         Hud {
             letters,
             sheet: Sheet::new(),
+            widths: Widths::new(),
             revs: Revs::of(car),
             car: car.clone(),
             laps: None,
@@ -196,6 +201,12 @@ impl Hud {
     /// Whether the gap to the ghost is shown, unless there is a race.
     fn has_gap(&self) -> bool {
         self.laps.is_some() && race::is_shown(&self.race)
+    }
+
+    /// Whose car the display is for, until the next call: that of somebody else, by its number, or `None` for the driver's own.
+    /// The aids of somebody else's car are those that it is driven with, and not those of `set_aids`. Call it before that.
+    pub fn set_other(&mut self, number: Option<usize>) {
+        self.lamps.set_other(number);
     }
 
     /// What the driver has switched on, which is nothing in a new display. It isn't taken from the snapshot, since that
@@ -306,6 +317,12 @@ impl Hud {
             }
         }
         canvas.into_quads()
+    }
+
+    /// What the display in the car shows, in no more than `DASH_WIDTH` by `DASH_HEIGHT` mm. It has the same values as the one
+    /// on the screen, and goes by the same calls. Those of one shape follow each other, and none is over another.
+    pub fn dash(&self, snapshot: &Snapshot) -> Vec<Sign> {
+        dash::signs(self, snapshot)
     }
 
     /// The names above other cars alone, for whoever watches a race and has no other display of a driver's.
