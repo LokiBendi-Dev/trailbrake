@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, as messages. No server has them yet. See "What step 1 found" and the three after it in section 4, and "What step 4c found" and "After step 4c" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, as messages. Step 5 is built too, on a branch, and brings them to servers. See "What step 1 found" and the four after it in section 4, and "What step 4c found" and "After step 4c" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
 
 ## Overview
 
@@ -244,15 +244,15 @@ Anybody can join, and there are no accounts. Seconds don't impress somebody who 
 
 ### Server and packets
 
+As built in step 5. What changed since the plan is in "What step 5 found".
+
 | Where | What |
 |---|---|
-| News, 31 times a second | One byte: the player's flag, and whether it is the wrong way. How far to a yellow is in steps of 10 m in a second one. The see-through mark is there already, and the host takes it from the race in each tick. |
-| Board | The level, and the last 4 rulings: a number that grows, the kind, and the names of both cars, about 150 bytes. **Names and not places,** since somebody new can get the place of whoever has left. They begin afresh with each race. |
+| News, 31 times a second | One byte: the player's flag, whether it is the wrong way, and "Off the track". One more says how far it is to a yellow, in steps of 10 m, and four since when the car is back or without a ruling. The see-through mark was there already, and the server takes it from the race in each tick. |
+| Board | Whether there are rules. In each player's own row the last ruling about them: its tick, and the time gained. It begins afresh with each race. |
 | Who joins or comes back | Gets no notices of rulings that are older |
-| `server.txt` | `rules`, written out in the file that we ship. A missing line means the usual value. **An older server refuses a file with this line,** so `SERVER.md` says to take it out before going back a version. |
-| The server's log | A line for each ruling |
-
-The longest news in its test has 1,124 of 1,200 bytes, and the longest board 3,012 of 4,000. Both were printed from the tests for this plan.
+| `server.txt` | `rules = warnings` or `off`, written out in the file that we ship. A missing line means "warnings". **An older server refuses a file with this line,** so `SERVER.md` says to take it out before going back a version. |
+| The server's log | A line for each stretch off the road that is long enough for "Off the track", or has a ruling: race time, player, lap, from where to where, how long it took, what it was compared with, and the ruling. It has no address. Another line for each stall. |
 
 ### Broadcasters
 
@@ -401,6 +401,29 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 
 **To try in the first test version,** three races with "Warnings": turn round and drive back. Stop on the road. Get lapped by going slowly. In the second lap, cut every bend that you think is worth it. Is the tone right? Was any message wrong, and was one missing? Nothing is said when you drive into somebody, as decided.
 
+### What step 5 found
+
+**A server has the rules now, as messages only,** and they are on unless `server.txt` says `rules = off`. The server judges, and the players' games show what it ruled. So nobody's own picture of the race counts, which is up to 235 ms old.
+
+- **A player gets the same as alone:** flags, "Wrong way", "Off the track", the message about time gained, the tone, and "Others can't touch you".
+- **The reference lap is the server's.** It takes the setups that the players have joined with, and works for races of people alone too. It needs the practised line, so the server reads that now also without the computer's drivers. On a track of one's own there is none. Then the server says so when it starts, and compares only with clean laps of the race.
+- **A see-through car looks half clear from any distance in a race.** Before, on a server, it looked solid until it was within 8 m. In practice that stays.
+- **Nothing had to be left out.** The rules take at most 12 bytes of the news, and the longest still fits into a packet.
+- **The log is enough to look at an evening,** since nothing on a server is recorded. It also has the stretches that were compared and had no ruling, and those that couldn't be compared.
+
+What changed since the plan:
+
+| Planned | Built | Why |
+|---|---|---|
+| The board has the last 4 rulings, with names | Each player's own row has their last one | Only time gained is told, and only to the player whom it is about. It is shorter, and names nobody. If contact ever gets a message, that needs more. |
+| Flags in the news | "Off the track" as well | It came with step 4b |
+| A line in the log for each ruling | One for each stretch off the road | One can't check a judge by its rulings alone |
+| From the third stall on, the car is off the road | It can, but no server does it: `Settings::drops_stalled` in `net/host` is off, and `server.txt` has no word for it | It takes time from a player. See below. |
+
+**What counts as a stall:** after 250 ms without an input, nobody steers the car, and it becomes see-through. That is one stall, however long it lasts. After the start and after being put back, the first input may take 2 s before that counts, since it has to go there and back first.
+
+STALLS
+
 ## 5. Tests
 
 | Check | Finds | Takes |
@@ -412,7 +435,8 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 | `races judge --few` in `ci.sh`: 10 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, and 70 s of work, beside other steps. The two that 4c added are 2 s of work. |
 | `races judge`, by hand: all 232 trials, with any car: `races car gt3 judge`. **It fails, by the goal that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | `races clean`, by hand: whole races, whose clean stretches are judged as if they had been off the road | A reference or a limit that blames clean drivers, after a change of cars, drivers or numbers | 1 to 2 minutes for 8 races |
-| A test in `net/host` with real guests on the made-up net | A ruling or a flag that doesn't arrive | Under a second. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
+| Six tests in `net/host` with real guests on the made-up net, where one packet in five gets lost | A ruling or a flag that doesn't arrive or goes to somebody else, a car that others don't see through, `rules = off` that is ignored, a reference that is missing, stalls that are counted wrongly | TIMES `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
+| Tests in `game/session` with a made-up board | A ruling that is told again with each board, or to somebody who has joined since | None that one could measure |
 | `game/check.sh rules`, with `--fast`: goes backwards, is lapped, cuts across over the grass, and plays the recording back | A flag, "Off the track" or a ruling that doesn't reach the driver, and a recording that leaves the rules out | 27 s, beside three other parts. So about 7 s more in all. |
 
 **Bugs to plant:** the two cars of a blow exchanged, a reason that never ends, "in the way" counted from the lights coming on, the reference taken from cars off the road, a level that is ignored on a server, a blue flag for whoever fights for a place, a ruling shown again with each board.

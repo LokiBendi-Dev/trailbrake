@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use driver::Origin;
-use host::World;
+use host::{Settings, World};
 use racecraft::Circuit;
 use wire::{clean_name, content_of, MOST_TEXT};
 
@@ -46,9 +46,10 @@ pub fn read_settings(folder: &str, asked: Option<&str>) -> Result<ServerFile, St
     settings::parse(&text).map_err(|error| format!("{path}: {error}"))
 }
 
-/// `car` is a file's name without its ending. The version is in a file beside the program, as with the game. Only the computer's drivers need the practised line,
-/// which is beside the track.
-pub fn read_world(folder: &str, content: &str, car: &str, track: &str, has_opponents: bool) -> Result<World, String> {
+/// `car` is a file's name without its ending. The version is in a file beside the program, as with the game. The computer's
+/// drivers need the practised line, which is beside the track. The judge has a use for it, and does without.
+pub fn read_world(folder: &str, content: &str, car: &str, track: &str, settings: &Settings) -> Result<World, String> {
+    let (has_opponents, has_rules) = (settings.opponents.is_some(), settings.has_rules);
     let (name, track_name) = (car, String::from(track.strip_suffix(".track").unwrap_or(track)));
     let (car_path, track_path) = (format!("{content}/cars/{name}.car"), format!("{content}/tracks/{track}"));
     let (car, track) = (read(&car_path)?, read(&track_path)?);
@@ -57,11 +58,18 @@ pub fn read_world(folder: &str, content: &str, car: &str, track: &str, has_oppon
     let content = content_of(&car, &track);
     let garage = car_file::parse_garage(&car).map_err(|error| format!("{car_path}: {error}"))?;
     let track = Arc::new(track::parse_track(&track).map_err(|error| format!("{track_path}: {error}"))?);
+    let path = Path::new(&track_path).with_extension(format!("{name}.line")).display().to_string();
+    let circuit = || {
+        let circuit = Circuit::read(Arc::clone(&track), garage.car(), &read(&path)?, &origin);
+        circuit.map_err(|error| format!("{path}: {error}"))
+    };
     let circuit = if has_opponents {
-        let path = Path::new(&track_path).with_extension(format!("{name}.line")).display().to_string();
-        let line = read(&path).map_err(|error| format!("{error}. Without this file there can't be `opponents` with this car on this track"))?;
-        let circuit = Circuit::read(Arc::clone(&track), garage.car(), &line, &origin);
-        Some(circuit.map_err(|error| format!("{path}: {error}"))?)
+        Some(circuit().map_err(|error| format!("{error}. Without this file there can't be `opponents` with this car on this track"))?)
+    } else if has_rules {
+        // On a track of one's own there is none.
+        circuit()
+            .map_err(|error| say(&format!("{error}. So whoever gains time off the road is only compared with clean laps of the race")))
+            .ok()
     } else {
         None
     };

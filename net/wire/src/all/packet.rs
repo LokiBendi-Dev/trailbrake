@@ -8,6 +8,7 @@ use tb_types::{ControlInput, Lap};
 use super::board::{read_livery, read_values, write_values, Values};
 use super::car::{CarBytes, CAR_BYTES};
 use super::input::{read_block, write_block, Block, BLOCK};
+use super::rules::Rules;
 use super::text::{read_text, write_text};
 use super::{MOST_BYTES, MOST_CODE, MOST_NAME, MOST_PLAYERS, MOST_TEXT};
 
@@ -184,6 +185,8 @@ pub struct News {
     /// `None` without a car on the road.
     pub own: Option<Own>,
     pub lap: Lap,
+    /// In a race with rules.
+    pub rules: Rules,
     /// All others that are on the road.
     pub others: Vec<Other>,
     /// In a race: the places from the first to the last, and how far each has come in m since the line at its start, to
@@ -542,7 +545,7 @@ fn read_input(from: &mut Reader<'_>) -> Option<ControlInput> {
 const STEPS: f64 = 16.0;
 
 fn write_news(to: &mut Writer, news: &News) {
-    let News { connection, tick, board, margin, own, lap, others, standings } = news;
+    let News { connection, tick, board, margin, own, lap, rules, others, standings } = news;
     to.write_u64(*connection);
     to.write_u64(*tick);
     to.write_u32(*board);
@@ -566,6 +569,7 @@ fn write_news(to: &mut Writer, news: &News) {
         to.write_short_u64(*ticks);
         to.write_u8((*sector).min(255) as u8);
     }
+    rules.write(to);
     let count = others.len().min(MOST_PLAYERS);
     let places = standings.len().min(MOST_PLAYERS);
     to.write_u8(count as u8 | (places as u8) << 4);
@@ -608,6 +612,7 @@ fn read_news(from: &mut Reader<'_>) -> Option<News> {
             Lap::Timed { ticks, sector: from.read_u8()? as u32, is_valid: kind == 3 }
         }
     };
+    let rules = Rules::read(from)?;
     let counts = from.read_u8()?;
     let (count, places) = ((counts & 15) as usize, (counts >> 4) as usize);
     if count > MOST_PLAYERS || places > MOST_PLAYERS {
@@ -631,5 +636,5 @@ fn read_news(from: &mut Reader<'_>) -> Option<News> {
     for _ in 0..places {
         standings.push((read_place(from)?, from.read_i32()? as f64 / STEPS));
     }
-    Some(News { connection, tick, board, margin, own, lap, others, standings })
+    Some(News { connection, tick, board, margin, own, lap, rules, others, standings })
 }

@@ -3,7 +3,7 @@
 use sim::{Observer, State};
 use tb_types::{Lap, LapTime, LapTimes, Snapshot, TrackPoint};
 use timing::{Splits, Timer};
-use wire::{Drive, Fate, Stage, Values, Wish};
+use wire::{Drive, Fate, Ruling, Stage, Values, Wish};
 
 use super::inbox::Inbox;
 use super::{Address, World};
@@ -81,6 +81,12 @@ pub(super) struct Player {
     /// The ticks of the last two faults, the older one first.
     pub(super) recent_faults: [Option<u64>; 2],
     pub(super) fate: Fate,
+    /// In this race: the last ruling, when the last stretch off the road was judged, and how often its inputs stayed out,
+    /// which they may be doing now.
+    pub(super) ruling: Option<Ruling>,
+    pub(super) judged_at: u64,
+    pub(super) stalls: u32,
+    pub(super) has_stalled: bool,
 }
 
 impl Player {
@@ -126,6 +132,10 @@ impl Player {
             on_road: None,
             recent_faults: [None; 2],
             fate: Fate::None,
+            ruling: None,
+            judged_at: 0,
+            stalls: 0,
+            has_stalled: false,
         }
     }
 
@@ -141,6 +151,11 @@ impl Player {
         self.timer = Timer::new(world.track.info());
         self.laps = self.timer.times();
         (self.best, self.last, self.best_sectors) = (None, None, Splits::NONE);
+    }
+
+    /// Nothing was ruled yet, as at the start of a practice or a race.
+    pub(super) fn forget_rules(&mut self) {
+        (self.ruling, self.judged_at, self.stalls, self.has_stalled) = (None, 0, 0, false);
     }
 
     /// The clock hears of the present snapshot, at the end of this tick. It gives the lap that has just ended with a time.

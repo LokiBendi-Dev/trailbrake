@@ -485,6 +485,7 @@ mod tests {
             last_sectors: Splits::NONE,
             best_sectors: Splits::NONE,
             timed: 0,
+            ruling: None,
             fate: wire::Fate::None,
         }
     }
@@ -499,7 +500,7 @@ mod tests {
         ];
         let now = |phase: OnlinePhase| {
             let (name, players) = (String::from("Home"), players.clone());
-            let board = Board { name, phase, ends: Some(64_000), go_at: 0, laps: 3, has_contact: false, casters: 1, players };
+            let board = Board { name, phase, ends: Some(64_000), go_at: 0, laps: 3, has_contact: false, has_rules: false, casters: 1, players };
             let (connection, board) = (Connection::Online, Some(Arc::new(board)));
             OnlineNow { connection, place: Some(3), is_caster: false, board, tick: 1000, followed: Some(5), standings: Vec::new() }
         };
@@ -551,6 +552,7 @@ mod tests {
             go_at: 0,
             laps: 9,
             has_contact: true,
+            has_rules: false,
             casters: 1,
             players: vec![entry(1, Stage::Present, Some(70_000)), entry(2, Stage::Present, None)],
         };

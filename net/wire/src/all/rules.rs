@@ -1,0 +1,78 @@
+//! What the rules of a race have to say to a player all the time.
+
+use codec::{Reader, Writer};
+
+/// As `race::Flag`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Flag {
+    None,
+    Blue,
+    /// So many m ahead, in steps of 10.
+    Yellow { ahead: f64 },
+}
+
+/// As `race::Outing`. The ticks count from when the lights went out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Outing {
+    None,
+    Off,
+    Back { since: u64 },
+    Cleared { at: u64 },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rules {
+    pub flag: Flag,
+    pub is_wrong_way: bool,
+    pub outing: Outing,
+}
+
+/// Of the way to a yellow flag's car, in m.
+const STEP: f64 = 10.0;
+
+impl Rules {
+    /// Also without a race, and with the rules off.
+    pub const NONE: Rules = Rules { flag: Flag::None, is_wrong_way: false, outing: Outing::None };
+
+    /// One byte as a rule, and at most 12.
+    pub(super) fn write(&self, to: &mut Writer) {
+        let flag = match self.flag {
+            Flag::None => 0,
+            Flag::Blue => 1,
+            Flag::Yellow { .. } => 2,
+        };
+        let (outing, tick) = match self.outing {
+            Outing::None => (0, None),
+            Outing::Off => (1, None),
+            Outing::Back { since } => (2, Some(since)),
+            Outing::Cleared { at } => (3, Some(at)),
+        };
+        to.write_u8(flag | (self.is_wrong_way as u8) << 2 | outing << 3);
+        if let Flag::Yellow { ahead } = self.flag {
+            to.write_u8((ahead / STEP).ceil().clamp(0.0, 255.0) as u8);
+        }
+        if let Some(tick) = tick {
+            to.write_short_u64(tick);
+        }
+    }
+
+    pub(super) fn read(from: &mut Reader<'_>) -> Option<Rules> {
+        let marks = from.read_u8()?;
+        if marks >= 32 {
+            return None;
+        }
+        let flag = match marks & 3 {
+            0 => Flag::None,
+            1 => Flag::Blue,
+            2 => Flag::Yellow { ahead: from.read_u8()? as f64 * STEP },
+            _ => return None,
+        };
+        let outing = match marks >> 3 {
+            0 => Outing::None,
+            1 => Outing::Off,
+            2 => Outing::Back { since: from.read_short_u64()? },
+            _ => Outing::Cleared { at: from.read_short_u64()? },
+        };
+        Some(Rules { flag, is_wrong_way: marks & 4 != 0, outing })
+    }
+}

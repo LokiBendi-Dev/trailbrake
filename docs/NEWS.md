@@ -8,6 +8,7 @@ Each release has a section here, the newest first, written for the people who te
 - **Choose the paint of your car** from 13 liveries, on the start screen below the car. In a race no two cars have the same. On a server everybody sees yours, unless somebody there has it already: then you get another one.
 - **See your car from the front** on the start screen while you choose it or its paint.
 - **The lamps of all cars shine.** They don't light the road, since it is always day.
+- **Flags and warnings on servers too:** the same as when you race the computer, and still no penalties. Whoever runs a server can switch them off with `rules = off` in `server.txt`. Without that line they are on.
 
 I'd like to know: can you read the display while you drive, and which liveries do you like or not?
 

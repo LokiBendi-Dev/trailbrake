@@ -9,6 +9,7 @@ mod limits;
 mod liveries;
 mod net;
 mod phases;
+mod rules;
 mod wishes;
 
 use std::sync::OnceLock;
@@ -60,6 +61,8 @@ fn settings() -> Settings {
         practice_minutes: 0,
         race_laps: 1,
         has_contact: true,
+        has_rules: true,
+        drops_stalled: false,
         opponents: None,
         most_casters: 2,
         caster_code: None,

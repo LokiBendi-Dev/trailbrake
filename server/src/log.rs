@@ -5,7 +5,7 @@
 use std::io::Write;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use host::{Leaving, Note};
+use host::{Account, Against, Leaving, Measure, Note};
 use tb_types::DT;
 use wire::{Phase, Refusal};
 
@@ -48,6 +48,8 @@ impl Log {
                 | Note::CasterBack { .. }
                 | Note::CasterLeft { .. }
                 | Note::Fault { .. }
+                | Note::Stall { .. }
+                | Note::OffRoad { account: Account { ruled: None, .. }, .. }
         );
         let is_full = (is_refusal && self.refusals >= MOST_REFUSALS) || (is_coming && self.comings >= MOST_COMINGS);
         if self.lines >= MOST_LINES || is_full {
@@ -99,6 +101,8 @@ fn words_of(note: &Note) -> String {
             format!("{name} drove a lap in {}{}", lap_time(*ticks), if *is_valid { "" } else { ", which doesn't count" })
         }
         Note::Fault { name, tick } => format!("the physics gave up on the car of {name} at tick {tick}"),
+        Note::OffRoad { name, account, lap } => off_road(name, account, *lap),
+        Note::Stall { name, count } => format!("nothing comes from {name}, and nobody steers the car: {count} times in this race"),
         Note::Phase(phase) => String::from(match phase {
             Phase::Empty => "nobody is here",
             Phase::Practice => "practice begins",
@@ -112,6 +116,31 @@ fn words_of(note: &Note) -> String {
         },
         Note::Stalled { ticks } => format!("this computer stood still, and {ticks} ms were left out"),
     }
+}
+
+/// All that one needs to check afterwards what the judge said. Its places are in m from the line, on the lap where it began.
+fn off_road(name: &str, account: &Account, lap: f64) -> String {
+    let Account { at, from, to, took, measure, .. } = account;
+    // On the grid it is before the line.
+    let number = (from / lap).floor().max(0.0);
+    let compared = match measure {
+        Some(Measure { against, time, free }) => {
+            let whose = match against {
+                Against::CleanTimes => "the quickest clean times of the race",
+                Against::Reference => "the reference lap",
+            };
+            format!("{time:.2} s by {whose}, so {:+.2} s gained, with {free:.2} s free", time - took)
+        }
+        None => String::from("nothing to compare it with"),
+    };
+    let ruling = account.ruled.map_or(String::from("no ruling"), |gained| format!("RULING: gained {gained:.2} s"));
+    format!(
+        "{name} was off the road, {} into the race, lap {:.0} from {:.0} m to {:.0} m, in {took:.2} s: {compared}. {ruling}",
+        lap_time(*at),
+        number + 1.0,
+        from - number * lap,
+        to - number * lap,
+    )
 }
 
 fn lap_time(ticks: u64) -> String {
@@ -160,6 +189,24 @@ mod tests {
         assert_eq!(lap_time(65_432), "1:05.432");
         assert_eq!(lap_time(0), "0:00.000");
         assert_eq!(lap_time(719_999), "11:59.999");
+    }
+
+    /// Somebody has to be able to work it out again.
+    #[test]
+    fn a_ruling_says_how_it_came_about() {
+        let measure = Measure { against: Against::Reference, time: 7.0, free: 0.5 };
+        let account =
+            Account { at: 83_456, from: 4_100.4, to: 4_300.0, took: 6.1, measure: Some(measure), is_long: true, ruled: Some(0.9) };
+        let words = |account: Account| words_of(&Note::OffRoad { name: String::from("Anna"), account, lap: 4_000.0 });
+        assert_eq!(
+            words(account),
+            "Anna was off the road, 1:23.456 into the race, lap 2 from 100 m to 300 m, in 6.10 s: \
+             7.00 s by the reference lap, so +0.90 s gained, with 0.50 s free. RULING: gained 0.90 s"
+        );
+        let measure = Measure { against: Against::CleanTimes, time: 6.0, free: 0.5 };
+        let lost = words(Account { from: -20.0, measure: Some(measure), ruled: None, ..account });
+        assert!(lost.contains("lap 1 from -20 m") && lost.ends_with("6.00 s by the quickest clean times of the race, so -0.10 s gained, with 0.50 s free. no ruling"), "{lost}");
+        assert!(words(Account { measure: None, ..account }).contains("nothing to compare it with"));
     }
 
     #[test]

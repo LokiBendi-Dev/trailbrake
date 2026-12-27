@@ -19,9 +19,19 @@ const JUMP: f64 = 100.0;
 /// As many ticks off the road in a row are worth telling the driver.
 const LONG: u64 = 300;
 
+/// Whose time it is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Against {
+    /// The least clean times of its kind of car in this race.
+    CleanTimes,
+    /// The reference lap.
+    Reference,
+}
+
 /// What a stretch off the road is compared with.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Measure {
+    pub against: Against,
     /// What it would have taken on the road in s.
     pub time: f64,
     /// A gain up to this many s has no ruling.
@@ -34,12 +44,33 @@ impl Measure {
         let best = pace.best(car, from, to);
         if let Some(least) = pace.least(car, from, to) {
             // Slow opponents, or a queue, make the least times too long for somebody quick.
-            let time = best.map_or(least, |best| least.min(best));
-            return Some(Measure { time, free: FREE.max(LEAST_SHARE * time) });
+            let (time, against) = match best {
+                Some(best) if best < least => (best, Against::Reference),
+                _ => (least, Against::CleanTimes),
+            };
+            return Some(Measure { against, time, free: FREE.max(LEAST_SHARE * time) });
         }
         let time = best?;
-        Some(Measure { time, free: FREE.max(BEST_SHARE * time) })
+        Some(Measure { against: Against::Reference, time, free: FREE.max(BEST_SHARE * time) })
     }
+}
+
+/// How a stretch off the road was judged, for whoever wants to check it afterwards.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Account {
+    /// The tick in which it was, since the lights went out.
+    pub at: u64,
+    /// In m since the start of the race.
+    pub from: f64,
+    pub to: f64,
+    /// In s.
+    pub took: f64,
+    /// `None` if there was nothing to compare it with, or an excuse.
+    pub measure: Option<Measure>,
+    /// It was off for so long in a row that its driver was told.
+    pub is_long: bool,
+    /// What the ruling says in s, if there was one.
+    pub ruled: Option<f64>,
 }
 
 /// How a car is off the road, for its driver.
@@ -78,11 +109,13 @@ pub(super) struct Detour {
     pub(super) compared: Option<f64>,
     /// The tick in which the last long stretch ended without a ruling, or 0 if it ended in another way.
     cleared: u64,
+    /// Of the last stretch that was judged. Nothing goes by it.
+    pub(super) account: Option<Account>,
 }
 
 impl Detour {
     pub(super) fn add_to(&self, sum: &mut Sum) {
-        let Detour { stretch, compared, cleared } = self;
+        let Detour { stretch, compared, cleared, account: _ } = self;
         sum.add(*cleared);
         sum.add(compared.map_or(0, |gained| gained.to_bits()));
         let Some(Stretch { began, from, back, is_excused, turned, is_long }) = stretch else { return sum.add(0) };
@@ -91,7 +124,7 @@ impl Detour {
         sum.add(*turned * 2 + *is_long as u64);
     }
 
-    pub(super) const NONE: Detour = Detour { stretch: None, compared: None, cleared: 0 };
+    pub(super) const NONE: Detour = Detour { stretch: None, compared: None, cleared: 0, account: None };
 
     pub(super) fn outing(&self) -> Outing {
         match self.stretch {
@@ -152,9 +185,12 @@ impl Detour {
         self.compared = measure.map(|measure| measure.time - took).or(self.compared);
         let (gained, free) = measure.map_or((0.0, FREE), |measure| (measure.time - took, measure.free));
         let is_gain = gained > free || jumped > 0.0;
-        if stretch.is_long {
+        let Stretch { from, is_long, .. } = stretch;
+        let ruled = is_gain.then(|| gained.max(jumped));
+        self.account = Some(Account { at: time, from, to, took, measure, is_long, ruled });
+        if is_long {
             self.cleared = if measure.is_some() && !is_gain { time } else { 0 };
         }
-        if is_gain { Some(gained.max(jumped)) } else { None }
+        ruled
     }
 }
