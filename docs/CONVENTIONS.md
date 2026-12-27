@@ -98,7 +98,8 @@ A tyre that warms and wears changes the car during a test. So `simlab`, its prog
 3. Add a `rattle_test`, with `proved = False` as everywhere. Rattle doesn't find tests by itself. If they take more than about 20 s, give it `o3 = True`, which mostly halves that. If they still take a minute, use `rattle_sharded_test` from [tools/shards](../tools/shards/shards.bzl), which runs them side by side and says so if one gets no result. A program that links the backend needs `cc_deps = []` and `foreign_stack = 4 << 20`.
 4. Keep a crate near 1,000 lines without its tests.
 5. **An `.rs` root** is only for what was once part of the program `game` and reads clocks, files or the net, such as `game/content`. With `src/lib.rs` in place of `src/lib.rt`, no function has to say `#[unconfined]`, so nothing says any more which of them do that. The proof of memory safety is the same. `MAY_HAVE_RS_ROOT` in `tools/check_packages.py` lists these packages.
-6. Run `tools/rbuild test //PACKAGE:test` often, and `./ci.sh` before you report.
+6. While you change the program, `tools/rbuild run //game:game.dev` proves what has changed in about 15 s, without a verdict.
+7. Run `tools/rbuild test //PACKAGE:test` often, and `./ci.sh` before you report.
 
 ## Running the checks
 

@@ -1,6 +1,6 @@
 # Splitting the program `game` into smaller crates
 
-Status: a plan of 2026-12-27, reviewed by four models and agreed to by the owner the same day. It is being built on the branch `split-game`. The decisions are in section 8.
+Status: a plan of 2026-12-27, reviewed by four models and agreed to by the owner the same day. Steps 1 to 5 are done, and section 9 has what they brought. Sections 1 to 7 are the plan as it was before. The decisions are in section 8.
 
 ## Overview
 
@@ -278,3 +278,23 @@ So:
 3. **`game/src` gets a limit of 10,000 lines,** since otherwise the gain is gone in a few days. It stops every agent who reaches it, until something has moved out.
 
 The rule about foreign code stays as it is.
+
+## 9. What it brought
+
+Measured on 27 December, each step once or twice, while other agents kept the PC busy. So memory and processor time say more than seconds.
+
+| | Before | After step 2 | After step 4 | After step 5 |
+|---|---|---|---|---|
+| Proof of `game`: memory | 3.4 to 3.6 GB | 3.1 to 3.2 GB | 2.9 GB | 3.0 to 3.2 GB |
+| The same: processor time | 146 s | 125 to 135 s | 99 s | 106 s |
+| Its proof with the tests: memory | 4.0 to 4.4 GB | 3.5 to 3.6 GB | 3.0 GB | **None** |
+| A change in `game.rs`, all steps: processor time | 442 s | 387 s | not measured alone | 209 s |
+| The same: time | 116 s | 105 s | not measured alone | 59 s |
+
+- **The big gain came as planned:** the second proof is gone, so a change in `game.rs` takes half of the time. `game.tests.theorem` is empty, and the comparison for it took less than a second.
+- **The proof of `game` itself got smaller by less than planned:** by 0.2 to 0.6 GB in place of 0.8. The line in section 1 counts the size of the files alone, and what a crate depends on takes memory too.
+- **A change in one of the new packages** takes 38 to 40 s where the PC had room, and doesn't prove `game`. With their tests they take 1.5 GB (`content`), 1.8 GB (`spectator`), 1.7 GB (`telling`) and 1.2 GB (`pages`).
+- **The largest step is now the verdict,** with 3.7 to 4.0 GB. The peak of a tree was 5.2 GB, which is no lower than after step 1.
+- **`tools/rbuild run //game:game.dev`** took 14 s after a change in `game.rs`, with 4.0 GB for the tree. It gives no verdict.
+- **Nothing is proved less:** all tests and assertions are there, `game.verdict.axioms` is the same, and a lap by the script gives the same recording to the last byte.
+- **Step 6 isn't needed yet.** `game/src` has 7,800 lines.
