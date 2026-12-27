@@ -1,6 +1,6 @@
 # A second track
 
-Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 are done, and "As built in step 2" in section 4 has what the menu does. The owner likes the layout as it is, so step 4 has begun: "Step 4 so far" in section 4 has what it found. Section 8 has what was decided that night, for the owner to confirm.
+Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 and 6 are done and in `main`. "As built in step 2" and "As built in step 6" in section 4 have what was made. The owner accepted the scenery on 2026-12-27, after pictures and a drive. Step 4 has begun: "Step 4 so far" in section 4 has what it found, and the rest waits for the drivers' repair. Section 8 has what was decided that night, for the owner to confirm.
 
 ## Overview
 
@@ -263,7 +263,7 @@ What one sees is as for the car, whose pattern is in `main`:
 
 From the names of the corners: rows of vines at Weinberg and Rebstock, a chapel at Kapelle, steep banks at Hohlweg, open meadow at Lichtung, and forest on the ridge. It goes into `content/tracks/rabenkamm.scene`, the file that [TRACK-LOOKS.md](TRACK-LOOKS.md) brings, so laps, lines and recordings stay valid. Until then, the track has the trees, stands and walls that a track file can have, and these look like those of the Falkenbruchring.
 
-**As built in step 6,** after the owner had seen pictures of a trial:
+**As built in step 6.** The owner said yes to pictures of a trial, then drove the finished track and accepted it on 2026-12-27: "the track looks very good."
 
 - **Banks** (`[banks]`) raise the ground behind a wall, only in the picture. No car gets there, so the track's file stays as it is, and so does all that depends on it. At Hohlweg they are 7 and 8 m high and steep, with trees on them. At Weinberg and Rebstock they are gentle slopes, since vines on flat land are only a green strip. At Lichtung nothing stands.
 - **Vines** (`[vines]`) stand in straight rows. Their leaves begin right above the ground, and no post stands at the end of a row: from the road one looks up at them, and they looked like small trees. A row ends before its slope gets flat, or it bends over the top and stands as an arch against the sky. The leaves are the oak's, from the sheet of the trees.
