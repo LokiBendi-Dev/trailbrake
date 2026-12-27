@@ -520,6 +520,11 @@ pub fn judge(car: &str, words: &[String]) -> Result<(), String> {
     let (slow, reckless, online, jump) = (of(Trial::Slow), of(Trial::Reckless), of(Trial::Online), of(Trial::Jump));
     let wide = of(Trial::Wide);
     let gains = all.gains - jump.gains;
+    // Not in the short trials, which don't have them.
+    let empty = [("the computer's drivers", others.others), ("a careful driver", of(Trial::Careful).hits), ("a slow connection", online.hits)];
+    for (what, _) in empty.iter().filter(|kind| kind.1 == 0 && !is_few) {
+        println!("  EMPTY  {what}: they hit nobody, so this says nothing");
+    }
     check(traps.ruled == 0, format!("{} of {} hits on a car that braked for nothing were judged", traps.ruled, traps.hits));
     check(others.others_ruled == 0, format!("{} of {} hits by the computer's drivers were judged", others.others_ruled, others.others));
     check(gains == 0, format!("{gains} gains off the road where there was nothing to gain"));
@@ -536,10 +541,6 @@ pub fn judge(car: &str, words: &[String]) -> Result<(), String> {
         check(wide.hits >= 10, format!("{} drives ran wide, to judge by. The best one gained {:.2} s", wide.hits, nearest.unwrap_or(f64::NAN)));
         let share = reckless.ruled as f64 / reckless.hits.max(1) as f64;
         check(share >= 1.0 / 3.0, format!("{:.0}% of the hits by a reckless driver were found", 100.0 * share));
-    }
-    let empty = [("the computer's drivers", others.others), ("a careful driver", of(Trial::Careful).hits), ("a slow connection", online.hits)];
-    for (what, _) in empty.iter().filter(|kind| kind.1 == 0) {
-        println!("  EMPTY  {what}: they hit nobody, so this says nothing");
     }
     if is_good { Ok(()) } else { Err(String::from("the judge isn't as good as it has to be")) }
 }
