@@ -6,7 +6,7 @@
 //! presses "Ready", so that races begin. `flood` sends N bad packets a second besides: damaged ones, ones that are well
 //! formed and wrong, and rubbish. `light` leaves out the work for the other cars in all but two players, to spare the
 //! computer. `casters` broadcast besides, with this code if the server wants one. `car` is that of the server, such as gt3,
-//! and the roadster without it. Run it at the top of the repository, against a server of the same build.
+//! and the roadster without it. On another track than the Falkenbruchring, its name follows, as in gt3@rabenkamm. Run it at the top of the repository, against a server of the same build.
 //!
 //! It exits with 1 unless everybody was online to the end, drove, and was where the server had them, and each caster saw
 //! all of them.
@@ -34,7 +34,7 @@ struct Wishes {
     is_light: bool,
     casters: usize,
     code: String,
-    /// Its file's name without the ending.
+    /// `CAR` or `CAR@TRACK`, the names of the files without their endings.
     car: String,
 }
 
@@ -100,7 +100,8 @@ fn world(name: &str) -> Result<World, String> {
         Ok(text) => Ok(text.replace('\r', "")),
         Err(error) => Err(format!("{path}: {error}")),
     };
-    let (car, track) = (read(&format!("content/cars/{name}.car"))?, read("content/tracks/falkenbruch.track")?);
+    let (name, place) = name.split_once('@').unwrap_or((name, "falkenbruch"));
+    let (car, track) = (read(&format!("content/cars/{name}.car"))?, read(&format!("content/tracks/{place}.track"))?);
     let content = wire::content_of(&car, &track);
     let origin = Origin::of(&track, &car);
     let limits = Limits::of(&garage::load(name, &car)?);
@@ -110,7 +111,7 @@ fn world(name: &str) -> Result<World, String> {
         let Centre { position, forward, left, width_left, width_right, .. } = track.centre(distance);
         Station { distance, position, forward, left, width_left, width_right }
     });
-    let line = PractisedLine::read(&read(&format!("content/tracks/falkenbruch.{name}.line"))?, &origin, &course, limits.width)
+    let line = PractisedLine::read(&read(&format!("content/tracks/{place}.{name}.line"))?, &origin, &course, limits.width)
         .map_err(|error| error.to_string())?;
     Ok(World { car: String::from(name), content, garage, track: Arc::new(track), course, limits, line })
 }

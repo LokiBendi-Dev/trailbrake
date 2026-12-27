@@ -3,10 +3,11 @@
 #   check_races PROGRAM [CAR]...         all of it, which takes many minutes on all cores
 #   check_races PROGRAM --few [CAR]...   four races, for ci.sh and tools/macos/check
 # PROGRAM is simlab/race: bazel-bin/simlab/race/races, or sim/target/races from stock Rust. CAR is a file's name in
-# content/cars without its ending. Without one, it takes every car that has a line on the Falkenbruchring, and --few only the
-# roadster. The seeds are fixed, so equal programs give equal races.
+# content/cars without its ending, on the Falkenbruchring, or CAR@TRACK with a file's name in content/tracks. Without one, it
+# takes every car on every track that has a line with it, and --few only the roadster on the Falkenbruchring. The seeds are
+# fixed, so equal programs give equal races.
 set -euo pipefail
-[ $# -ge 1 ] || { sed -n '2,7s/^# \{0,1\}//p' "$0" >&2; exit 2; }
+[ $# -ge 1 ] || { sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 program=$(realpath "$1")
 shift
 cd "$(dirname "$0")/.."
@@ -18,8 +19,8 @@ if [ "${1:-}" = --few ]; then
     done
     exit
 fi
-lines=(content/tracks/falkenbruch.*.line)
-[ $# -gt 0 ] || set -- $(printf '%s\n' "${lines[@]}" | sed 's/.*falkenbruch\.\(.*\)\.line/\1/')
+lines=(content/tracks/*.line)
+[ $# -gt 0 ] || set -- $(printf '%s\n' "${lines[@]}" | sed 's/.*\/\(.*\)\.\(.*\)\.line/\2@\1/; s/@falkenbruch$//')
 failed=
 for car in "$@"; do
     echo "== $car"

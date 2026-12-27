@@ -51,9 +51,6 @@ fn time(ring: &Ring, share: Option<f64>) -> Result<f64, String> {
 /// How many opponents there are, and how strong.
 const OPPONENTS: usize = 11;
 const STRENGTH: f64 = 100.0;
-/// Where the places are counted, in m from the line: before and after the first bend, before the second one, and after
-/// the third.
-const MARKS: [f64; 4] = [240.0, 494.0, 660.0, 942.0];
 /// How many cars the attacker has ahead of it on the grid, by turns. Mostly it starts last.
 const AHEAD: [usize; 6] = [11, 11, 8, 11, 5, 11];
 
@@ -67,6 +64,7 @@ fn attack(ring: &Ring, skill: &Skill, seed: u64) -> Result<([f64; 4], Findings),
     let start = Start { seats, grid, laps: 1, tyres: Tyres::Warm, seed };
     let contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
     let mut attacker = Attacker::new(ring, skill);
+    let marks = ring.marks.start;
     let (mut won, mut passed) = ([0.0; 4], 0);
     let found = follow(
         ring,
@@ -74,15 +72,15 @@ fn attack(ring: &Ring, skill: &Skill, seed: u64) -> Result<([f64; 4], Findings),
         |contest| attacker.order(contest, 0),
         |contest| {
             let field = contest.field();
-            while passed < MARKS.len() && field.runners()[0].progress().metres() >= MARKS[passed] {
+            while passed < marks.len() && field.runners()[0].progress().metres() >= marks[passed] {
                 let place = field.order().iter().position(|&seat| seat == 0).unwrap_or(0);
                 won[passed] = ahead as f64 - place as f64;
                 passed += 1;
             }
-            passed == MARKS.len() || field.time() > 60_000
+            passed == marks.len() || field.time() > 60_000
         },
     )?;
-    if passed == MARKS.len() { Ok((won, found)) } else { Err(format!("start {seed}: the attacker doesn't get there")) }
+    if passed == marks.len() { Ok((won, found)) } else { Err(format!("start {seed}: the attacker doesn't get there")) }
 }
 
 /// The mean, and how far off it may be.
@@ -103,14 +101,15 @@ pub fn starts(car: &str, words: &[String]) -> Result<(), String> {
 
 fn defend(ring: &Ring, count: u64) -> Result<(), String> {
     let skill = Skill::new(ring);
-    let (mut won, mut contacts) = (vec![Vec::new(); MARKS.len()], Vec::new());
+    let marks = ring.marks.start;
+    let (mut won, mut contacts) = (vec![Vec::new(); marks.len()], Vec::new());
     for result in side_by_side(count, |seed| attack(ring, &skill, seed)) {
         let (places, found) = result?;
         won.iter_mut().zip(places).for_each(|(all, places)| all.push(places));
         contacts.extend(found.contacts.into_iter().filter(|contact| contact.speed > 2.0));
     }
     println!("{count} starts with an attacker, mostly from the last place, against {OPPONENTS} of strength {STRENGTH}");
-    for (mark, won) in MARKS.iter().zip(&won) {
+    for (mark, won) in marks.iter().zip(&won) {
         let (mean, error) = mean(won);
         println!("  {mean:5.2} places lost to it by {mark:.0} m, give or take {error:.2}");
     }
@@ -123,7 +122,7 @@ fn defend(ring: &Ring, count: u64) -> Result<(), String> {
     // Nearly always it moves across into the one beside it.
     told("it touched somebody level or behind", &|contact| contact.ahead == 0);
     told("others touched", &|contact| contact.behind != 0 && contact.ahead != 0);
-    let lost = mean(&won[MARKS.len() - 1]).0;
+    let lost = mean(&won[marks.len() - 1]).0;
     if lost > MOST_LOST { Err(format!("the opponents lose {lost:.2} places, and {MOST_LOST} are allowed")) } else { Ok(()) }
 }
 

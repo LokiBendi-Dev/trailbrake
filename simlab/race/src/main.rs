@@ -1,7 +1,8 @@
 //! Races without a picture. Run it at the top of the repository.
 //!
-//!     races car NAME ...                  any of the following with the car `content/cars/NAME.car`, for all. `hashes` and
-//!                                         `rules` have cars of their own
+//!     races car NAME ...                  any of the following with the car `content/cars/NAME.car`, for all, on the
+//!                                         Falkenbruchring. With `NAME@TRACK`, on another track that it has practised.
+//!                                         `hashes` and `rules` have cars and a track of their own
 //!     races whole CARS LAPS SEED [FILE]   a race from the grid to the end, with a person who doesn't look out for others.
 //!                                         It is recorded, into the file if there is one, and has to play back.
 //!     races play FILE                     such a file, or one of the game's
@@ -17,7 +18,10 @@
 //!     races starts [COUNT]                whether opponents get away from the grid as a person at full throttle does, and
 //!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one
-//!     races rude                          one that brakes hard, stands on the line, comes the wrong way, and weaves
+//!     races rude [COUNT] [trace]          one that brakes hard, stands on the line, comes the wrong way, and weaves. `trace`
+//!                                         tells of each hit
+//!     races slope                         whether an opponent keeps off one that brakes hard ahead of it, on the level, downhill
+//!                                         and uphill
 //!     races judge [--few]                 the judge of `sim/stewards` against drivers who are to blame, and against traps in
 //!                                         which nobody is, by the limits of docs/RACE-RULES.md
 //!     races judged FILE...                what the judge says of recorded races
@@ -30,6 +34,7 @@ mod judge;
 mod limits;
 mod rude;
 mod rules;
+mod slope;
 mod stalls;
 mod starts;
 mod watch;
@@ -49,7 +54,8 @@ fn main() -> std::process::ExitCode {
         Some("play") => whole::play(&car, &words[1..]),
         Some("chase") => rude::chase(&car, &words[1..]),
         Some("starts") => starts::starts(&car, &words[1..]),
-        Some("rude") => rude::rude(&car),
+        Some("rude") => rude::rude(&car, &words[1..]),
+        Some("slope") => slope::slope(&car),
         Some("judge") => judge::judge(&car, &words[1..]),
         Some("judged") => judge::judged(&car, &words[1..]),
         Some("stalls") => stalls::stalls(&car, &words[1..]),

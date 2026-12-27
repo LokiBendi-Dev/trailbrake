@@ -1,4 +1,4 @@
-//! Whole races on the real track, against the opponents of `sim/racecraft`.
+//! Whole races on the real tracks, against the opponents of `sim/racecraft`.
 
 use std::sync::Arc;
 
@@ -9,13 +9,36 @@ use replay::{CarFile, FileHash, TrackFile};
 use tape::{CircuitFiles, Header, Place, Player, Recorder, Recording};
 use tb_types::{Aids, DT};
 
-const TRACK: &str = "content/tracks/falkenbruch.track";
 /// Half an hour in ticks. No race of the checks takes that long.
 const TOO_LONG: u64 = 1_800_000;
 
 pub struct Ring {
     pub files: CircuitFiles,
     pub circuit: Circuit,
+    pub marks: Marks,
+}
+
+/// Where the trials look at how things stand, in m from the line.
+#[derive(Clone, Copy)]
+pub struct Marks {
+    /// Behind the first bend, when the field has sorted itself out.
+    pub first_bend: f64,
+    /// Before and after the first bend, before the second one, and after the third.
+    pub start: [f64; 4],
+}
+
+impl Marks {
+    /// For a made-up track, where nobody asks.
+    pub const NONE: Marks = Marks { first_bend: 0.0, start: [0.0; 4] };
+
+    /// Both follow the corners that are listed at the top of each track's file.
+    fn of(track: &str) -> Result<Marks, String> {
+        match track {
+            "falkenbruch" => Ok(Marks { first_bend: 550.0, start: [240.0, 494.0, 660.0, 942.0] }),
+            "rabenkamm" => Ok(Marks { first_bend: 453.0, start: [252.0, 397.0, 442.0, 793.0] }),
+            _ => Err(format!("simlab/race/src/whole.rs doesn't know where the first bends of {track} are")),
+        }
+    }
 }
 
 pub fn read(path: &str) -> Result<String, String> {
@@ -24,16 +47,18 @@ pub fn read(path: &str) -> Result<String, String> {
 }
 
 impl Ring {
-    /// With the car of this name, which all drive, on the line that was practised with it.
+    /// `name` is `CAR` or `CAR@TRACK`. All drive this car, on the line that was practised with it there.
     pub fn real(name: &str) -> Result<Ring, String> {
-        let line_path = format!("content/tracks/falkenbruch.{name}.line");
-        let (track_text, car_text, line) = (read(TRACK)?, read(&format!("content/cars/{name}.car"))?, read(&line_path)?);
+        let (name, place) = name.split_once('@').unwrap_or((name, "falkenbruch"));
+        let track_path = format!("content/tracks/{place}.track");
+        let line_path = format!("content/tracks/{place}.{name}.line");
+        let (track_text, car_text, line) = (read(&track_path)?, read(&format!("content/cars/{name}.car"))?, read(&line_path)?);
         let files = files(&track_text, &car_text, FileHash::of(line.as_bytes()))?;
         let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
         let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
         let origin = Origin::of(&track_text, &car_text);
         let circuit = Circuit::read(Arc::new(track), &car, &line, &origin).map_err(|error| format!("{line_path}: {error}"))?;
-        Ok(Ring { files, circuit })
+        Ok(Ring { files, circuit, marks: Marks::of(place)? })
     }
 
     /// The people's car.

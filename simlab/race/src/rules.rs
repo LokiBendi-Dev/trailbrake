@@ -11,7 +11,7 @@ use replay::FileHash;
 use tape::{Header, Place};
 use tb_types::{Aids, ControlInput};
 
-use crate::whole::{drive_by, files, play_back, read, Driven, Ring};
+use crate::whole::{drive_by, files, play_back, read, Driven, Marks, Ring};
 
 const CAR: &str = "simlab/physics/reference.car";
 const TRACK: &str = "simlab/physics/reference.track";
@@ -47,7 +47,8 @@ fn oval(is_quicker: bool) -> Result<Ring, String> {
     }
     let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
     let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
-    Ok(Ring { files: files(&track_text, &car_text, FileHash(0))?, circuit: Circuit::unpractised(Arc::new(track), &car) })
+    let circuit = Circuit::unpractised(Arc::new(track), &car);
+    Ok(Ring { files: files(&track_text, &car_text, FileHash(0))?, circuit, marks: Marks::NONE })
 }
 
 /// Seven opponents and two people. The first one begins in the middle, turns into the cars beside it on the way to the

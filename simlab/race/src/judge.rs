@@ -393,7 +393,7 @@ fn wide(ring: &Ring, seed: u64) -> Result<Findings, String> {
 }
 
 /// Two straights of the same length side by side, 60 m apart, with a half circle at each end and grass all around.
-fn stadium(straight: f64, at: f64) -> (math::Vec3, math::Vec3) {
+pub fn stadium(straight: f64, at: f64) -> (math::Vec3, math::Vec3) {
     let radius = 30.0;
     let bend = std::f64::consts::PI * radius;
     if at < straight {
