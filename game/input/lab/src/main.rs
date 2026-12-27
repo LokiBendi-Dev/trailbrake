@@ -3,6 +3,8 @@
 //!
 //!     lab [map|full|lane|swerve|flick|bends|hairpin|trail|exit|slide|catch|brake|ground|kerb|mouse|rumble|abs|aided|gears|all] [CAR]
 //!
+//! In place of `trail`, `all` drives a racing car at three speeds, for `trail` would look for its spin at 17.
+//!
 //! It exits with 1 if a check fails, and with 2 if it can't start.
 
 mod aids;
@@ -38,7 +40,11 @@ fn main() -> ExitCode {
     let mut report = Report::new();
     if name == "all" {
         for name in NAMES {
-            run(name, &car, &mut report);
+            if name == "trail" && garage::is_racing(&car) {
+                track::trail_of_racing_car(&car, &mut report);
+            } else {
+                run(name, &car, &mut report);
+            }
         }
     } else if !run(name, &car, &mut report) {
         eprintln!("usage: lab [map|full|lane|swerve|flick|bends|hairpin|trail|exit|slide|catch|brake|ground|kerb|mouse|rumble|abs|aided|gears|all] [CAR]");
