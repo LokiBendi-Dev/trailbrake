@@ -8,7 +8,7 @@ The player changes eight values of the car on a page of the menu, and drives on 
 
 1. **Only values that do something.** Bars, springs, the differential, brake balance and gearing change how the car drives. Dampers, ride height, camber and toe do next to nothing in today's physics, so they aren't offered.
 2. **A setup is a short list of changes on top of the car's file.** What the player didn't touch follows the car when we change it. The car's file says how far each value may go.
-3. **The sliders stop before the car spins**. Two numbers, worked out from the setup without driving, tell when. Within them a car spins at most 10 km/h sooner than Standard when it brakes into a bend.
+3. **The sliders stop before the car spins**. Two numbers, worked out from the setup without driving, tell when. Within them a car spins at most 10 km/h sooner than Standard when it brakes into a bend, but for one setup in section 1.
 4. **To session and recording, a setup is a changed car file,** as F5 brings one today. So the physics, the recording format and the test programs stay as they are.
 
 ## 1. Where things stand
@@ -48,7 +48,7 @@ Read in the code at 6a24a97. About 1,000 changed car files went through `simlab`
 | On the throttle | The front axle's share, in % | 50.3 | 46.5 |
 | On the brakes | The same + 0.45 for each point of brake balance above the car's own + 0.06 for each point of locking off the throttle above it | 50.3 | 48.2 |
 
-`lab trail` draws the second limit. The car brakes into a bend of 150 degrees with 50 to 100% of the brakes, from 75 km/h and 5 faster each time until it spins. The driver holds nearly full stick and never answers the slide.
+`lab trail` draws the second limit. The car brakes into a bend of 150 degrees with 30 to 90% of the brakes, from 75 km/h and 5 faster each time until it spins. The driver holds nearly full stick and never answers the slide.
 
 | Spins from, in km/h, by stick | Level | 8% downhill | Level, ABS | Downhill, ABS | Lap in s |
 |---|---|---|---|---|---|
@@ -57,7 +57,8 @@ Read in the code at 6a24a97. About 1,000 changed car files went through `simlab`
 | Lively | 90 | 80 | 105 | 95 | 114.95 |
 | Asked of every setup | 85 | 80 | 100 | 90 | |
 
-- **Standard itself isn't safe there.** The setups can't change that, so the limits only keep a player from making it much worse. With keys, no setup within the limits spins below 105.
+- **Standard itself isn't safe there.** The setups can't change that, so the limits only keep a player from making it much worse. With keys, none of about 50 setups within the limits spun below 115 km/h on the level and 105 downhill, and with ABS none up to 120. `check_setups` asks for that too, in `SPINS_WITH_KEYS`. For the racing cars it asks that no setup spins with keys up to 180.
+- **One setup within the limits spins sooner than asked.** By stick, on the level and with ABS, it spins at 95 km/h, where 100 are asked and Standard spins at 110. In the other three ways it keeps what is asked. `check_setups --all` stops at 150 setups and doesn't drive it: it is `near-186` of `setups content/cars/roadster.car FOLDER 600`. Its bars have 13000 and 5000, its springs 25500 and 38800, it locks 50% on the throttle and 10% off it, with 71% of the brakes in front and a final ratio of 4.3. The ranges and limits stay as they are.
 - **The GT3 car and the touring car** don't spin at any speed that the lab drives, up to 180 km/h. So for them `lab all`, which `ci.sh` runs, asks at 100, 140 and 180 km/h, in the same eight ways, that they get round without a spin. `lab trail` with its 17 speeds is still part of `check_setups`, but `ci.sh` runs that for the roadster only. For the other two, run it by hand: `tools/check_setups content/cars/gt3.car`. Of the GT3 car, four mistakes show that the three notice one: 40% less downforce at the rear, 4% and 8% less grip of the rear tyres, and the brakes 20% to the back. The old check of these eight ways let all four pass, though other checks of the lab failed. 20% less downforce shows at 180 km/h only.
 - **What the three speeds can't find** is a car that spins only somewhere between two of them, so within 105 to 135 or 145 to 175 km/h. None of ten mistakes that were tried did that. The owner knows, and agreed on 2026-12-27. A simulation that fails only at one of the other 14 speeds isn't found either.
 - The weights come from the speeds of 300 cars. A point of the share is worth 3.6 to 4.7 km/h. A point of brake balance is worth 0.35 to 0.39 of that with ABS and 0.52 to 0.67 without, so 0.45 is between the two. The locking on the throttle doesn't matter, and a shorter final drive costs up to 14 km/h for each 1.0.
@@ -187,9 +188,9 @@ It opens from the start screen and the pause.
 
 | Row | Limit |
 |---|---|
-| Fault, in any program | None |
+| Fault of the simulation, in any program | None. It counts even in a row that a setup may miss, or during practice. |
 | Tail in hairpin, flick and swerve, by stick and keys | As for Standard |
-| Speed from which a car spins, braking into a bend | The table in section 1 |
+| Speed from which a car spins, braking into a bend | By stick, the table in section 1. By keys, `SPINS_WITH_KEYS`. The car also has to get round at each of these speeds. |
 | Laps without aids, with both, with keys for pedals | Valid, all wheels on the road |
 | ABS and TC | As for Standard, but for `MISSES` |
 | Kerbs, in all rows of `simlab/kerbs` | No fault, and no longer in the air than Standard may be. The nose of a softly sprung car may strike the highest kerb while it brakes. |

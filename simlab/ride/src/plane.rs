@@ -54,7 +54,7 @@ fn turning(car: &Car, radius: f64) {
             ..ControlInput::NONE
         };
         let Ok(feedback) = sim::step(car, &Plane::FLAT, &mut state, &input) else {
-            println!("  fault");
+            println!("  a fault after {time:.3} s");
             return;
         };
         time += DT;
@@ -106,7 +106,10 @@ fn steadily(car: &Car, start: State, wanted: f64, input: impl Fn(f64) -> Control
     let mut felt = 0.0;
     for _ in 0..(2.5 / DT) as usize {
         let before = forward_speed(&state);
-        sim::step(car, &Plane::FLAT, &mut state, &input(pedal)).ok()?;
+        if sim::step(car, &Plane::FLAT, &mut state, &input(pedal)).is_err() {
+            println!("  a fault on a straight");
+            return None;
+        }
         felt += ((forward_speed(&state) - before) / DT - felt) * 20.0 * DT;
         pedal = clamp(pedal + (wanted.abs() - felt * wanted.signum()) * 0.5 * DT, 0.0, 1.0);
     }

@@ -17,6 +17,7 @@ mod contest;
 mod field_of;
 mod future;
 mod pilot;
+mod reference;
 mod rules;
 mod sights;
 #[cfg(test)]

@@ -269,7 +269,7 @@ From the names of the corners: rows of vines at Weinberg and Rebstock, a chapel 
 - **Vines** (`[vines]`) stand in straight rows. Their leaves begin right above the ground, and no post stands at the end of a row: from the road one looks up at them, and they looked like small trees. A row ends before its slope gets flat, or it bends over the top and stands as an arch against the sky. The leaves are the oak's, from the sheet of the trees.
 - **The chapel** (`[chapels]`) stands straight ahead at the end of the start straight, on a small hill 19 m behind the wall. Without room for it, there is none. It is 1.7 times as large as a small one, so that one sees it from the start.
 - **Nothing stands on the left from Kessel to Weinberg,** which is kept for pits.
-- **The reader refuses** numbers that make no sense, and more vines and banks than a card and a player's patience can take. Tests in `game/src/cameras.rs` look at the shipped files of both tracks: nothing stands before a wall or hides a car from a replay camera. They found that the leg of the gantry over the start hid it on the Rabenkamm, so the cameras now look past that too.
+- **The reader refuses** numbers that make no sense, and more vines and banks than a card and a player's patience can take. Tests in `game/spectator/src/all/cameras.rs` look at the shipped files of both tracks: nothing stands before a wall or hides a car from a replay camera. They found that the leg of the gantry over the start hid it on the Rabenkamm, so the cameras now look past that too.
 - **Known and left:** the back of the banks at Weinberg and Rebstock on the left ends in a step of up to 5 m, more than 100 m from the road, where another part of the lap is nearer. Nobody can see it from the road.
 - **Speed** on an RTX 3080 at 1920x1080 on Medium: the slowest view takes 1.85 ms, and 1.79 ms without the scenery, of at most 2.3. The track's picture takes 0.95 s to make on a busy PC, and 0.57 s without the scenery, of at most 1.5. It has 1.6 million triangles, which take 108 MB, where the Falkenbruchring has 1.0 million and 73 MB.
 
@@ -286,7 +286,7 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 | 4. Races | 1 to 3, the owner's yes to the layout, and GT3 step 4 | Two lines. `races` and the others take a track. The test downhill, and its repair if it is needed. | `check_races` keeps its limits on both tracks with both cars, `starts` and `rude` included. A recorded race plays back for each. **Second test version.** |
 | 5. Server | 2 and 4, and GT3 step 4 with its new packet | The track's name in the server's answer, and the new beginning that joins | `online.py` joins a server with the other car on the other track, and gets the right words in each of the cases above. |
 | 6. Scenery of its own | 1, and the things beside the track with their `.scene` file | Vines, chapel, banks | The owner accepts pictures and a drive. Images stay within the limits of `TRACK-LOOKS.md`. **Third test version.** Players get the track after steps 4 and 5: see section 8. |
-| 7. Finish | all | Cameras for replays: `rabenkamm.cameras` is made, and still has to get into the tests of `cameras.rs`. `tools/looks`, `TRACK.md`, `CONVENTIONS.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
+| 7. Finish | all | Cameras for replays: `rabenkamm.cameras` is made, and tested in `game/spectator`. `tools/looks`, `TRACK.md`, `CONVENTIONS.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
 
 **Side by side:** 1 with 3, then 2 with 3, and 4 with 6.
 

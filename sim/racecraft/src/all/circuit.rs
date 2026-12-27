@@ -23,10 +23,10 @@ pub struct Circuit {
     pub(super) track: Arc<Track>,
     /// The opponents' car.
     pub(super) car: Car,
-    course: Course,
+    pub(super) course: Course,
     pub(super) limits: Limits,
     pub(super) form: Form,
-    line: PractisedLine,
+    pub(super) line: PractisedLine,
     /// The offset of each target at each station.
     pub(super) targets: Vec<Vec<f64>>,
 }

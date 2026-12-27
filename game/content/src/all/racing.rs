@@ -87,7 +87,7 @@ impl Ring {
             tyres: tyres(new_tyres),
             seed,
         };
-        Ok(with_rules(race, Contest::new(&self.circuit, &start).map_err(|refusal| refusal.to_string())?))
+        self.begin(race, &start)
     }
 
     pub fn prepare(
@@ -113,13 +113,14 @@ impl Ring {
             program: String::from(program),
         };
         let start = header.start().ok_or("the car can't be read")?;
-        let contest = with_rules(race, Contest::new(&self.circuit, &start).map_err(|refusal| refusal.to_string())?);
-        Ok(Prepared { contest, header })
+        Ok(Prepared { contest: self.begin(race, &start)?, header })
     }
-}
 
-fn with_rules(race: &RaceOptions, contest: Contest) -> Contest {
-    if race.has_rules { contest.with_rules() } else { contest }
+    fn begin(&self, race: &RaceOptions, start: &Start) -> Result<Contest, String> {
+        let contest = Contest::new(&self.circuit, start);
+        let contest = if race.has_rules { contest.and_then(|contest| contest.with_rules()) } else { contest };
+        contest.map_err(|refusal| refusal.to_string())
+    }
 }
 
 fn tyres(new_tyres: NewTyres) -> Tyres {
