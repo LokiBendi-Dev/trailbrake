@@ -695,6 +695,43 @@ fn no_defence_under_a_blue_flag() {
     assert!(blue.2 < usual.2 - 2.0, "{blue:?} {usual:?}");
 }
 
+/// Before a bend: a way on which it gets slower is worth less if a stranger comes up quickly behind, also a little to the side.
+#[test]
+fn it_does_not_brake_hard_in_front_of_a_stranger() {
+    let circuit = oval();
+    let caps = circuit.caps(0.9);
+    let lap = circuit.plan(&circuit.limits, 0.9);
+    let book = Book { circuit: &circuit, limits: &circuit.limits, lap: &lap, caps: &caps };
+    let speed = 40.0;
+    let brakes = (100..circuit.count()).find(|&i| caps[3][i - 1] > speed && caps[3][i] <= speed).unwrap();
+    let distance = brakes as f64 * circuit.spacing();
+    let offset = circuit.targets[3][brakes];
+    let worth = |quicker: f64, aside: f64, is_guess: bool| {
+        let its_offset = offset + circuit.form.width + aside;
+        let mut future = Future { is_guess, ..Future::standing(0, its_offset) };
+        (0..STEPS + 1).for_each(|step| future.way[step] = (speed + quicker) * step as f64 * STEP);
+        let sight = Sight { speed: speed + quicker, ..standing(0.0, its_offset) };
+        let rivals = [Rival::of(&sight, -20.0, &future, 0)];
+        let own = Situation {
+            tick: 0,
+            distance,
+            offset,
+            speed,
+            gear: 3,
+            air: 1.0,
+            share: 0.9,
+            rivals: &rivals,
+            is_lapped: false,
+            lets_by: false,
+        };
+        let mut desk = Desk::new(&circuit);
+        desk.choose(&book, &own, &mut Way::along(&circuit, 3), &mut lap.clone());
+        desk.scores[3].unwrap()
+    };
+    let (hurried, told, beside) = (worth(5.0, 1.0, true), worth(5.0, 1.0, false), worth(5.0, 2.0, true));
+    assert!(hurried < told - 20.0 && beside == told, "{hurried} {told} {beside}");
+}
+
 /// Behind a car that is a little slower, on a straight.
 #[test]
 fn whom_it_passes() {
