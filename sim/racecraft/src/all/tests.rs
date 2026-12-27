@@ -255,7 +255,7 @@ fn asked(contest: &mut Contest, tick: u64, has_rolled_over: bool, others: &[Sigh
 }
 
 fn standing(distance: f64, offset: f64) -> Sight {
-    Sight { distance, offset, speed: 0.0, aside: 0.0, slows: 0.0, slides: false }
+    Sight { distance, offset, speed: 0.0, aside: 0.0, slows: 0.0, slides: false, turned: 0.0 }
 }
 
 /// Calls the opponent's driver for a car that stays where it is, and gives its wishes with their ticks.
@@ -957,6 +957,21 @@ fn it_gets_round_somebody_who_stands() {
     }
 }
 
+/// Where a way leads past a car that stands straight, it may not lead past one that stands across the road.
+#[test]
+fn a_car_across_the_road_is_longer() {
+    let circuit = oval();
+    let Form { length, width, .. } = circuit.form;
+    let told = Future::standing(0, 0.0);
+    let passes = |turned: f64, aside: f64| {
+        let reaches = circuit.form.reaches(turned);
+        let rival = Rival { reaches, ..Rival::of(&standing(0.0, 0.0), 10.0, &told, 0) };
+        rival.is_passed(&circuit, &vec![aside; circuit.count()], 0.0, 0.0, 0.1)
+    };
+    assert!(passes(0.0, width + 0.2) && !passes(1.0, width + 0.2) && !passes(0.0, width));
+    assert!(passes(1.0, 0.5 * (length + width) + 0.2) && !passes(1.0, 0.5 * (length + width)));
+}
+
 /// A car whose reason to be see-through is over may be solid in any tick, so the drivers see it before that.
 #[test]
 fn a_car_that_waits_to_be_solid_is_seen() {
@@ -1033,7 +1048,10 @@ fn following() {
         assert!(near > 20.0 && far > near && follow(20.0, 20.0, 40.0) < near);
     }
     // As on the way to the first bend: 9 m behind an opponent it hardly slows down, but behind a person it brakes.
-    assert!(form.follow(9.0, 38.0, 38.0, false) > 36.0 && form.follow(9.0, 38.0, 38.0, true) < 30.0);
+    assert!(form.follow(9.0, 38.0, 38.0, false) > 36.0 && form.follow(9.0, 38.0, 38.0, true) < 34.0);
+    // It comes up to a quick person later on the brakes than to an opponent, but not to a slow one, who may stand soon.
+    let later = |speed: f64| form.follow(40.0, speed, speed + 10.0, true) - form.follow(40.0, speed, speed + 10.0, false);
+    assert!(later(15.0) > 0.5 && later(30.0) > 0.5 && later(5.0) < 0.0);
 }
 
 /// Opponents close behind each other don't brake where the road is free, so the last one isn't left behind.

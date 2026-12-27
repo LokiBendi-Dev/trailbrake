@@ -23,7 +23,8 @@
 //!     races limits RACES LAPS SEED... [trace]
 //!                                         twelve cars against the limits of docs/M4-OPPONENTS.md. One is a stranger, who
 //!                                         drives otherwise and doesn't look to the side. With several seeds, so many races
-//!                                         from each are judged together. `trace` tells of each contact
+//!                                         from each are judged together. `trace` tells of each hard contact, and where
+//!                                         an opponent left the road or hit a wall
 //!     races starts [COUNT]                whether opponents get away from the grid as a person at full throttle does, and
 //!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one

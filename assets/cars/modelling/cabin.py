@@ -142,22 +142,29 @@ def dashboard(add, edge):
                 height = edge.height(front, y) - 0.016
                 row = [(front, y, height), (0.5 * (front + back + 0.100), y, 0.5 * height + 0.5 * 0.7275)] + [(min(x, front - 0.003 * (i + 1)), y, min(z, height + 0.6 * abs(front - x) + 0.02)) for i, (x, _, z) in enumerate(row)]
             rows.append(row)
-        return facing(grid(rows), (-0.2, 0, 1.2 if is_top else 0.55))
+        return facing(grid(rows), (-0.2, 0, 1.2 if is_top else 0.55)), rows
 
-    add("cabin", "leather", sheet(PAD, True), False)
+    pad, pad_rows = sheet(PAD, True)
+    knees, knee_rows = sheet(KNEES)
+    add("cabin", "leather", pad, False)
     # Before the passenger, the face has the paint of the body.
-    face = sheet(FACE)
+    face, _ = sheet(FACE)
     y = face.points[:, 1]
     dark, painted = divided(face, y + 0.085)
-    add("cabin", "paint", painted, False)
+    add("cabin", "paint roof", painted, False)
     add("cabin", "dark plastic", dark, False)
-    add("cabin", "leather", sheet(KNEES), False)
-    # Its two ends, which show between it and the doors.
-    for y in ys[[0, -1]]:
-        line = np.array([(back_edge(y) + ahead, y, z) for ahead, z in [*PAD[1::3], *KNEES[::2], KNEES[-1]]])
-        add("cabin", "leather", facing(grid([line, np.maximum(line, (back_edge(y) + 0.055, -9, 0))]), (0.5, 9 * y, 0.6)), False)
+    add("cabin", "leather", knees, False)
+    # Its two ends, which show between it and the doors: along every point of its edge, and as far ahead as pad and knees go.
+    for i in (0, -1):
+        # The pad's first point is behind its second one here, so the edge begins with that.
+        line = [*pad_rows[i][1:], *knee_rows[i]]
+        # From here one sees nearly all of the edge: the two triangles that fold over are smaller than 1 cm².
+        middle = (0.5 * (line[0][0] + line[-1][0]), ys[i], 0.620)
+        fan = Mesh([middle, *line], [(0, k, k + 1) for k in range(1, len(line))], np.tile((0.0, -1.0, 0.0), (len(line) + 1, 1)))
+        # Seen from the right, the edge goes round against the clock.
+        add("cabin", "leather", fan if ys[i] < 0 else fan.flipped(), False)
     # A thread along the pad's edge.
-    line = [(back_edge(y) + 0.0040, y, 0.7050) for y in np.linspace(-0.585, 0.585, 41)]
+    line = [(back_edge(y) + 0.0040, y, 0.7050) for y in np.linspace(-0.585, 0.585, 39)]
     add("cabin", "thread", thread(line, (-0.62, 0, 0.78), 0.0024), False)
     # Round vents: one for the passenger's side, one at each end.
     for y, size in ((-0.475, 0.026), (-0.185, 0.026)):

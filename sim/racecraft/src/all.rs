@@ -72,6 +72,13 @@ const FOLLOW_GAP: f64 = 0.9;
 /// next one, and whoever came from behind drove past the last of them.
 const FOLLOW_GUESS: (f64, f64) = (0.3, 1.5);
 const FOLLOW_TOLD: (f64, f64) = (0.15, 0.7);
+/// Behind somebody quick who says nothing, it counts on more of its brakes, this many times `FOLLOWS`, and keeps less, in s.
+/// With `FOLLOWS` it braked long before them for each bend and was near a person for a third of a race. With 0.8 of the
+/// brakes it hit cars that stopped, and stood behind them for good. That begins at the first of these speeds of the other
+/// car in m/s and holds in full from the second one on, since a slow one may stand soon.
+const FOLLOWS_QUICK: f64 = 0.65 / FOLLOWS;
+const FOLLOW_QUICK: f64 = 0.2;
+const QUICK: (f64, f64) = (5.0, 15.0);
 
 impl Form {
     fn of(limits: &Limits) -> Form {
@@ -89,11 +96,21 @@ impl Form {
         }
     }
 
+    /// By how much more than half its width a car reaches to each side in m, if its nose points across the track by an angle
+    /// with this sine.
+    fn reaches(&self, turned: f64) -> f64 {
+        let along = (1.0 - turned * turned).max(0.0).sqrt();
+        (0.5 * (self.width * (along - 1.0) + self.length * turned)).max(0.0)
+    }
+
     /// The most speed behind a car with this speed, whose middle is `gap` m ahead. If its future is a guess, nobody has
     /// told what it is up to.
     fn follow(&self, gap: f64, speed: f64, own: f64, is_guess: bool) -> f64 {
         let (time, slows) = if is_guess { FOLLOW_GUESS } else { FOLLOW_TOLD };
+        let quick = if is_guess { math::clamp((speed - QUICK.0) / (QUICK.1 - QUICK.0), 0.0, 1.0) } else { 0.0 };
+        let time = math::blend(time, FOLLOW_QUICK, quick);
+        let follows = self.follows * math::blend(1.0, FOLLOWS_QUICK, quick);
         let room = gap - self.length - FOLLOW_GAP - time * own;
-        if room > 0.0 { (speed * speed + 2.0 * self.follows * room).sqrt() } else { (speed + slows * room).max(0.0) }
+        if room > 0.0 { (speed * speed + 2.0 * follows * room).sqrt() } else { (speed + slows * room).max(0.0) }
     }
 }

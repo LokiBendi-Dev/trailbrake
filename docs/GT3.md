@@ -216,7 +216,7 @@ On 2026-12-27, while the owner slept, by their wish to go on with what is recomm
 4. **The model is made on this PC,** not on the Mac as decision 4 said, with Blender 5.3.0 as well. The owner agreed to that before the night. Always make it here, since the bytes differ between computers.
 5. **A racing car is told by its grip,** and not by a new line in its file, which every best lap and server would have to know.
 
-**Point 1 is a question for the owner,** since it lets one group of three go beyond a limit. The numbers of all groups, for the seeds 101, 201 and 501:
+**The owner agreed to point 1 on 2026-12-27:** the middle one of the three groups counts, although that lets one of them go beyond a limit. The numbers of all groups before the repairs below, for the seeds 101, 201 and 501:
 
 | Car | Hardest contact, 5 m/s allowed | Longest time off the road, 1 s allowed |
 |---|---|---|
@@ -227,7 +227,7 @@ So one limit is kept only because the middle one counts: the GT3's hardest conta
 
 ### Open: limits that the races break
 
-**Both cars keep every limit on the Falkenbruchring now.** They didn't, and there were two faults behind it, one in the ABS and one in the drivers. Both are mended, and the limits and the seeds stayed as they are. What is left is the question of point 1 above: with the GT3 and seed 501, the hardest contact is 5.74 m/s, and only the middle one of the three groups counts.
+**Both cars keep every limit on the Falkenbruchring now.** They didn't, and there were two faults behind it, one in the ABS and one in the drivers. Both are mended, and the limits and the seeds stayed as they are. With the GT3 and seed 501, one contact is above the limit, at 5.74 m/s. By point 1 above that may stand.
 
 **The ABS, mended on 2026-12-27** by the owner's decision, in `sim/aids/src/all/reference.rs`:
 
@@ -279,7 +279,7 @@ With the roadster, the stranger was also hit from behind twice, with the seeds 5
 | GT3, hardest contact | 4.41 | 3.47 | **5.74** | 0.00 | 4.05 |
 | GT3, longest time off the road | 0.64 | 0.00 | 0.00 | 0.00 | 0.00 |
 
-Nobody hit the stranger from behind. On the Rabenkamm, opponents still drive into a stranger who brakes hard or stands in the way, so nobody should race there before that is mended too.
+Nobody hit the stranger from behind. On the Rabenkamm, opponents still drove into a stranger who braked hard or stood in the way. That was mended the same day, see "Strangers who brake or weave" in [M4-OPPONENTS.md](M4-OPPONENTS.md).
 
 **The GT3 doesn't pass `tools/check_setups --all`,** and didn't before the ABS was mended. `ci.sh` only drives the roadster's setups. In four of its checks (`simlab abs`, `simlab traction`, kerbs, and laps without practice), 75 of 189 setups missed a limit before, and 83 do now, counted before the few misses that `check_setups` allows. The new ones are over kerbs, 39 instead of 4: it stops sooner there than before, in 7.32 m instead of 7.40 m, but a smooth kerb, by which that is judged, gained more. Elsewhere it got better: 17 instead of 19 run wide without practice, none instead of 7 lock a wheel with both pedals down in a bend, and none instead of 28 lose the car's speed. A few setups also spin without aids sooner than the check allows. Standard passes all of it. With the roadster, two random setups miss a limit by a little, before and after.
 

@@ -6,6 +6,7 @@
 mod cars;
 mod file;
 mod keeper;
+mod liveries;
 mod names;
 mod sheet;
 mod table;
@@ -16,8 +17,9 @@ mod values;
 
 pub use cars::{name_of_car, Car, CARS};
 pub use keeper::{Keeper, Opened};
+pub use liveries::LIVERIES;
 pub use names::Names;
 pub use sheet::{change, race_items, Sheet, WHEEL};
 pub use table::Setting;
-pub use tracks::{Track, TRACKS};
+pub use tracks::{name_of_track, Track, TRACKS};
 pub use values::{Settings, Values};

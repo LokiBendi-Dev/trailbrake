@@ -227,7 +227,7 @@ def mirrors(add, ground, place=(0.500, 0.950, 0.934)):
     sizes = [(-0.028, 0.97), (-0.022, 1.0), (0.006, 0.97), (0.032, 0.80), (0.050, 0.52), (0.058, 0.20)]
     line = lambda along, size: ring((x + along, y, z), (0, 0.076 * size, 0), (0, 0.004 * size, 0.040 * size), 3.2, 22)
     skin = grid([line(*own) for own in sizes] + [np.repeat([(x + 0.0595, y, z)], 22, axis=0)], closed=True)
-    add("body", "paint", skin if np.sum(skin.normals * (skin.points - np.array([x, y, z]))) > 0 else skin.flipped())
+    add("body", "paint roof", skin if np.sum(skin.normals * (skin.points - np.array([x, y, z]))) > 0 else skin.flipped())
     glass = [line(-0.028, 0.97), line(-0.028, 0.90), line(-0.022, 0.87)]
     add("body", "dark plastic", facing(grid(glass, closed=True), (-1, 0, 0)))
     add("body", "mirror", facing(grid([glass[-1], np.repeat([(x - 0.022, y, z)], 22, axis=0)], closed=True), (-1, 0, 0)))

@@ -23,7 +23,7 @@ for text in "test.model can't be used: .*cut off" "test.model doesn't fit .*fron
     [ "$(grep -c "$text" "$out/models.err")" = 1 ] || late "the log doesn't say once: $text"
 done
 # As many as one car has, so none was left behind.
-grep -qx "body: test.model, 21 meshes of cars" "$out/models" || late "there is another body, or old meshes are left"
+grep -qx "body: test.model, 28 meshes of cars" "$out/models" || late "there is another body, or old meshes are left"
 
 # The model from before doesn't stay either if the car has other wheels since.
 start tuned 30 --plane --script models --car "$out/test.car" --content "$out/no-content" --frames 300
@@ -39,7 +39,7 @@ start upload 60 --plane --script models --car "$out/test.car" --fail-upload 7 --
 finish upload 6000
 [ "$(grep -c "the old car stays: .*graphics card" "$out/upload.err")" = 2 ] || late "an upload that fails isn't told"
 [ "$(grep -c "^Reload" "$out/upload")" = 0 ] || fail "the simulation took a car that the graphics card didn't"
-grep -qx "body: test.model, 21 meshes of cars" "$out/upload" || fail "a failed upload left meshes behind"
+grep -qx "body: test.model, 28 meshes of cars" "$out/upload" || fail "a failed upload left meshes behind"
 
 # At the start, there is no model from before. One that is common to all cars is beside the content's.
 echo nonsense > "$out/test.model"
@@ -55,4 +55,4 @@ grep -q "test.model can't be used: it has 30000000 bytes" "$out/huge.err" || fai
 rm "$out/test.model"
 start common 30 --plane --script drive --car "$out/test.car" --frames 60
 finish common 500
-grep -qx "body: roadster.model, 21 meshes of cars" "$out/common" || fail "the car didn't get the common model"
+grep -qx "body: roadster.model, 28 meshes of cars" "$out/common" || fail "the car didn't get the common model"

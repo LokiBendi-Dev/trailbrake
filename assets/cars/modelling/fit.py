@@ -5,6 +5,7 @@ import math
 import numpy as np
 
 from .dimensions import along, steered
+from .paint import ZONES
 from .surface import Mesh, clip, joined
 
 # docs/M2-LOOKS.md, section 3: triangles at most, over both sides of what is on both.
@@ -97,14 +98,14 @@ def outline(parts, car, report):
     top = max(parts.whole(part).points[:, 2].max() for part in ("body", "cabin", "driver"))
     report.say(f"all of it is below {own.roof + 0.10:.2f} m: {top:.3f} m", top <= own.roof + 0.10)
     report.near("floor", min(parts.whole(part).points[:, 2].min() for part in ("body", "cabin", "driver")), own.floor, 0.030)
-    paint = parts.by_material("body")["paint"].points
+    skin = joined([mesh for name, mesh in parts.by_material("body").items() if name in ZONES])
+    paint = skin.points
     # The deck is what a wall meets in front and behind: the fenders over the front wheels, and the boot's end.
     front = paint[np.abs(paint[:, 0] - car.front.x) < 0.05]
     report.near("deck over the front wheels", front[:, 2].max(), own.deck, 0.030)
     report.near("deck at the tail", paint[paint[:, 0] < own.tail + 0.08][:, 2].max(), own.deck, 0.030)
     if car.is_closed:
         # Of the paint only, since a wing reaches as high. Its triangles are cut there, as in tools/model/fit.py.
-        skin = joined([mesh for name, mesh in parts.by_material("body").items() if name in ("paint", "stripe")])
         skin = clip(skin, skin.points[:, 2] - (own.roof - 0.19))
         what, high = "roof", skin.points[skin.points[:, 0] > own.tail + 0.8]
     else:

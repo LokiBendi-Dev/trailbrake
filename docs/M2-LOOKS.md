@@ -153,10 +153,12 @@ The backend keeps what is **wanted** apart from what is **in use**, and `TbStats
 
 | Median GPU time in the worst reference view | Target |
 |---|---|
-| RTX 2070 (Office One), 1920x1080, Medium: **the weakest card we have, so this one decides** | 4.5 ms |
-| RTX 3080, 1920x1080, Medium | 2.3 ms |
+| RTX 2070 (Office One), 1920x1080, Medium: **the weakest card we have, so this one decides** | 5.5 ms |
+| RTX 3080, 1920x1080, Medium | 2.3 ms with roadsters, and 2.5 with GT3 or touring cars, as decided on 2026-12-27 |
 | RTX 3080, 3440x1440, High (the owner's) | 5 ms of 6.9 |
 | Built-in graphics, Low | No promise: it starts and draws correctly |
+
+The RTX 2070's target was 4.5 ms until 2026-12-27. Since the trees and the new cars, its slowest view takes up to 5.03 ms, so the owner raised it: [TRACK-LOOKS.md](TRACK-LOOKS.md) has the times, under "Speed on the RTX 2070".
 
 The aim is 60 frames a second on a GTX 1650 or its like, at 1920x1080 and Medium. We have no such card. It reaches a fifth of the RTX 3080's points in a [test of pure graphics load](https://www.notebookcheck.com/GeForce-GTX-1650-Desktop-vs-NVIDIA-GeForce-RTX-3080_9850_10487.247532.0.html). So 2.3 ms would be about 12 of its 16.7. That is a guide for the work and no proof. Until a tester has run `--measure` on such a card, the itch.io page names the RTX 2070 as the weakest one that we tried. The GTX 1650 is still in 2.4% of the PCs of [Steam's survey](https://store.steampowered.com/hwsurvey/videocard/), where half play at 1920x1080.
 

@@ -3,8 +3,12 @@
 //!   tools/rbuild build //game/hud/lab //backend:shaders
 //!   tools/offscreen bazel-bin/game/hud/lab/lab bazel-bin/backend/shaders content/cars/roadster.car FOLDER
 //!
+//! `dash-letters` has the shapes for the display in the car, and `dash-SCENE` that display, both enlarged.
+//! With `dash` as the last word, it draws only these, which takes seconds less.
+//!
 //! FOLDER has to exist. The images are PPM files, which `magick a.ppm a.png` converts.
 
+mod dash;
 mod scenes;
 
 use canvas::Letters;
@@ -22,11 +26,12 @@ const ODD_SIZES: [(u32, u32); 4] = [(1024, 768), (600, 1000), (320, 180), (64, 6
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() != 4 {
-        eprintln!("usage: lab SHADERS CAR FOLDER");
+    let only_dash = args.len() == 5 && args[4] == "dash";
+    if args.len() != 4 && !only_dash {
+        eprintln!("usage: lab SHADERS CAR FOLDER [dash]");
         return ExitCode::FAILURE;
     }
-    match run(&args[1], &args[2], &args[3]) {
+    match run(&args[1], &args[2], &args[3], only_dash) {
         Ok(()) => ExitCode::SUCCESS,
         Err(message) => {
             eprintln!("lab: {message}");
@@ -35,7 +40,7 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(shaders: &str, car: &str, folder: &str) -> Result<(), String> {
+fn run(shaders: &str, car: &str, folder: &str, only_dash: bool) -> Result<(), String> {
     let text = std::fs::read_to_string(car).map_err(|error| format!("{car}: {error}"))?;
     let car = car_file::parse_car(&text).map_err(|error| format!("{error}"))?;
 
@@ -50,6 +55,7 @@ fn run(shaders: &str, car: &str, folder: &str) -> Result<(), String> {
     let mut hud = Hud::new(&sim::info(&car), texture);
     println!("Hud::new takes {} us", begin.elapsed().as_micros());
 
+    dash::save_shapes(&format!("{folder}/dash-letters.ppm"))?;
     save_letters(&letters, &format!("{folder}/letters.ppm"))?;
     draw(&mut backend, &sheet_quads(&letters, texture), (letters.width, letters.height), &format!("{folder}/sheet.ppm"))?;
 
@@ -57,6 +63,12 @@ fn run(shaders: &str, car: &str, folder: &str) -> Result<(), String> {
     let mut scenes = scenes::all(&car);
     for (i, scene) in scenes.iter_mut().enumerate() {
         prepare(&mut hud, scene, &outline);
+        if dash::SCENES.contains(&scene.name) {
+            dash::save(&hud, &scene.snapshot, &format!("{folder}/dash-{}.ppm", scene.name))?;
+        }
+        if only_dash {
+            continue;
+        }
         for size in SIZES {
             show(&mut backend, &hud, scene, size, folder)?;
         }
@@ -74,6 +86,12 @@ fn run(shaders: &str, car: &str, folder: &str) -> Result<(), String> {
             }
         }
     }
+    let mut fast = scenes[1].snapshot;
+    fast.engine_speed = 0.85 * car.powertrain.speed_limit;
+    dash::save_race(&mut hud, &fast, &format!("{folder}/dash-race.ppm"))?;
+    let begin = Instant::now();
+    let count: usize = (0..1000).map(|_| hud.dash(&scenes[1].snapshot).len()).sum();
+    println!("dash() takes {} ns for {} signs", begin.elapsed().as_nanos() / 1000, count / 1000);
     let begin = Instant::now();
     hud.set_map(outline);
     println!("set_map takes {} us", begin.elapsed().as_micros());
@@ -174,7 +192,7 @@ fn save_letters(letters: &Letters, path: &str) -> Result<(), String> {
     save(path, (letters.width, letters.height), &letters.rgba, true)
 }
 
-fn save(path: &str, size: (u32, u32), rgba: &[u8], only_alpha: bool) -> Result<(), String> {
+pub fn save(path: &str, size: (u32, u32), rgba: &[u8], only_alpha: bool) -> Result<(), String> {
     let mut bytes = format!("P6\n{} {}\n255\n", size.0, size.1).into_bytes();
     for i in 0..rgba.len() / 4 {
         for j in 0..3 {

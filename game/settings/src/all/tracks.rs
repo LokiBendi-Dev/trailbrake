@@ -28,6 +28,11 @@ pub const TRACKS: [Track; 2] = [
     },
 ];
 
+/// What the player calls the track whose file has this name, without the ending. Any other file is called by its own name.
+pub fn name_of_track(file: &str) -> &str {
+    TRACKS.iter().find(|track| track.file == file).map_or(file, |track| track.name)
+}
+
 /// For the row of `Setting::Track`.
 pub(super) const FILES: [&str; 2] = [TRACKS[0].file, TRACKS[1].file];
 pub(super) const NAMES: [&str; 2] = [TRACKS[0].name, TRACKS[1].name];

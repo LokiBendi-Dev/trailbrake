@@ -154,6 +154,8 @@ pub(super) struct Rival<'a> {
     pub(super) laps: bool,
     /// It has no speed, although the lights have long been out, and this car is slow. So there is time to go round it.
     pub(super) stands: bool,
+    /// If it stands, by how much more than half its width it reaches to each side in m, since it may stand across the road.
+    pub(super) reaches: f64,
 }
 
 impl Rival<'_> {
@@ -166,13 +168,13 @@ impl Rival<'_> {
         (0..steps + 1).all(|k| {
             let way = from + k as f64 * circuit.spacing();
             let left = error * (1.0 - way / BACK_ON_WAY).max(0.0);
-            (offsets[circuit.station(distance + way)] + left - self.offset).abs() > width + room
+            (offsets[circuit.station(distance + way)] + left - self.offset).abs() > width + self.reaches + room
         })
     }
 
     pub(super) fn of<'a>(sight: &Sight, gap: f64, future: &'a Future, tick: u64) -> Rival<'a> {
         let age = tick.saturating_sub(future.tick) as f64 * DT;
-        Rival { gap, offset: sight.offset, speed: sight.speed, future, age, laps: false, stands: false }
+        Rival { gap, offset: sight.offset, speed: sight.speed, future, age, laps: false, stands: false, reaches: 0.0 }
     }
 
     /// Its gap from where the driver is now, its offset and its speed in `time` s: by what it is up to, and in the

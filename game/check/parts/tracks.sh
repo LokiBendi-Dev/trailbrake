@@ -6,7 +6,7 @@ player=$out/players/tracks
 # click on "Drive".
 { taps 3300:key:82 3400:key:80 3500:key:80 3600:key:79 3650:key:81 3700:key:81 3750:key:81 3800:key:81 3850:key:81 3900:key:81 3950:key:40 4050:key:19 6000:key:41 6100:key:82 6150:key:82 6250:key:40 \
       6500:key:82 6600:key:80
-  printf '%s\n' "6640 point 110 183" "6660 point 120 183" "6700 click 1 1" "6740 click 1 0" "9000 quit 0 0"; } > "$out/tracks.hands"
+  printf '%s\n' "6640 point 110 209" "6660 point 120 209" "6700 click 1 1" "6740 click 1 0" "9000 quit 0 0"; } > "$out/tracks.hands"
 handed tracks --all-tracks --data "$player" --recordings "$out/recordings"
 finish tracks 1500
 [ "$(sed -n 's/^track: \([a-z]*\),.*/\1/p' "$out/tracks" | tr '\n' ' ')" = "rabenkamm falkenbruch " ] ||
