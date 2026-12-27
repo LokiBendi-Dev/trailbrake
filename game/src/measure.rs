@@ -36,7 +36,7 @@ pub fn measure(
     let mut seen = 0;
 
     let mut views = Vec::new();
-    for view in looks::views().iter().chain(&looks::shows()) {
+    for view in looks::views_of(options).iter().chain(&looks::shows()) {
         if view.place.is_none() {
             continue;
         }
