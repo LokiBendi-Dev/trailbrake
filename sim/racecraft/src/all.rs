@@ -89,6 +89,13 @@ impl Form {
         }
     }
 
+    /// By how much more than half its width a car reaches to each side in m, if its nose points across the track by an angle
+    /// with this sine.
+    fn reaches(&self, turned: f64) -> f64 {
+        let along = (1.0 - turned * turned).max(0.0).sqrt();
+        (0.5 * (self.width * (along - 1.0) + self.length * turned)).max(0.0)
+    }
+
     /// The most speed behind a car with this speed, whose middle is `gap` m ahead. If its future is a guess, nobody has
     /// told what it is up to.
     fn follow(&self, gap: f64, speed: f64, own: f64, is_guess: bool) -> f64 {

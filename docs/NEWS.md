@@ -8,6 +8,7 @@ Each release has a section here, the newest first, written for the people who te
 - **Choose the paint of your car** from 13 liveries, on the start screen below the car. In a race no two cars have the same. On a server, only you see your choice for now.
 - **See your car from the front** on the start screen while you choose it or its paint.
 - **The lamps of all cars shine.** They don't light the road, since it is always day.
+- **The computer's drivers drive round you** if you stay on the grid, and brake sooner when you brake hard in front of them.
 
 I'd like to know: can you read the display while you drive, and which liveries do you like or not?
 

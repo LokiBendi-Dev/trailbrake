@@ -255,7 +255,7 @@ fn asked(contest: &mut Contest, tick: u64, has_rolled_over: bool, others: &[Sigh
 }
 
 fn standing(distance: f64, offset: f64) -> Sight {
-    Sight { distance, offset, speed: 0.0, aside: 0.0, slows: 0.0, slides: false }
+    Sight { distance, offset, speed: 0.0, aside: 0.0, slows: 0.0, slides: false, turned: 0.0 }
 }
 
 /// Calls the opponent's driver for a car that stays where it is, and gives its wishes with their ticks.
@@ -945,6 +945,21 @@ fn it_gets_round_somebody_who_stands() {
         contest.step(&[stands]);
         assert!(contest.field().together().touches().is_empty() && contest.field().time() < 25_000);
     }
+}
+
+/// Where a way leads past a car that stands straight, it may not lead past one that stands across the road.
+#[test]
+fn a_car_across_the_road_is_longer() {
+    let circuit = oval();
+    let Form { length, width, .. } = circuit.form;
+    let told = Future::standing(0, 0.0);
+    let passes = |turned: f64, aside: f64| {
+        let reaches = circuit.form.reaches(turned);
+        let rival = Rival { reaches, ..Rival::of(&standing(0.0, 0.0), 10.0, &told, 0) };
+        rival.is_passed(&circuit, &vec![aside; circuit.count()], 0.0, 0.0, 0.1)
+    };
+    assert!(passes(0.0, width + 0.2) && !passes(1.0, width + 0.2) && !passes(0.0, width));
+    assert!(passes(1.0, 0.5 * (length + width) + 0.2) && !passes(1.0, 0.5 * (length + width)));
 }
 
 /// A car whose reason to be see-through is over may be solid in any tick, so the drivers see it before that.

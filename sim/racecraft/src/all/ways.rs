@@ -115,9 +115,19 @@ impl Way {
         let middle = (near + (speed / spacing) as usize) % count;
         let to = &circuit.targets[target];
         let across = (to[middle] - from.offsets[middle]).abs();
-        let time = clamp((5.8 * across / (MOVE_PUSH * circuit.form.vigour)).sqrt(), MOVE_TIMES.0, MOVE_TIMES.1);
-        let is_held_up = own.rivals.iter().any(|rival| rival.stands && rival.gap > 0.0 && rival.gap < NEXT);
-        let length = if is_held_up { (STEEPEST_ROUND * across).max(spacing) } else { (speed * time).max(STEEPEST * across) };
+        let least = (5.8 * across / (MOVE_PUSH * circuit.form.vigour)).sqrt();
+        let time = clamp(least, MOVE_TIMES.0, MOVE_TIMES.1);
+        let is_held_up = own.rivals.iter().any(|rival| {
+            rival.stands
+                && rival.gap > 0.0
+                && rival.gap < NEXT
+                && !rival.is_passed(circuit, &from.offsets, own.distance, 0.0, ROUND)
+        });
+        let length = if is_held_up {
+            (speed * least).max(STEEPEST_ROUND * across).max(spacing)
+        } else {
+            (speed * time).max(STEEPEST * across)
+        };
         // Slowly round somebody it begins at once.
         let lag = if is_held_up { 0 } else { lag };
         self.offsets.copy_from_slice(&from.offsets);
@@ -372,7 +382,7 @@ impl Desk {
                 }
                 // Nobody brakes hard for a bend right in front of a quicker one who may not see it coming.
                 let closing = its_speed - speed;
-                let is_followed = rival.future.is_guess && !rival.laps && rival.gap < 0.0 && gap < 0.0;
+                let is_followed = rival.future.is_guess && !rival.laps && rival.gap < 0.0 && gap < -length;
                 if is_followed && closing > 0.0 && aside < width + SLOWS_BESIDE {
                     let must = 0.5 * closing * closing / (-gap - length).max(0.5);
                     cost += (SLOWS_DOWN * (must - form.gentle).max(0.0)).min(0.5 * CLASH);

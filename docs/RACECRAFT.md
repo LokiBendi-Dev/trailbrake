@@ -80,6 +80,8 @@ These are few tries with simple programs as people. They are enough to find caus
 - **Better:** behind a person there are 15 to 40% fewer changes of way, and 40 to 70% fewer there and back. The attacker from behind passes in 12 / 3 of 48 starts, and blows above 1 m/s went from 3 / 8 to 0 / 2, the hardest 4.1 m/s.
 - **Worse:** behind a person, an opponent loses 0.2 to 0.5 s a lap more than the old drivers did with the mended ABS, and up to 1.0 s behind one who covers the inside. It passes one who covers the inside in 1 of 48 starts, where it was 5. It now changes its way less readily, counts on having to brake for a person who turns in, stays on its side of them from 2.5 s before it gets there, and gives way to one who comes across.
 
+**After the changes for the Rabenkamm,** also of 2026-12-27, an opponent loses 0 to 0.2 s a lap more behind a person: 5.5 / 6.1 s at 90%, 4.7 / 5.2 s at 93%, 4.0 / 4.3 s at 96% and 3.6 / 3.9 s at 98%, and 5.9 / 7.6 s and 4.2 / 5.1 s behind one who covers the inside. It gets past as often as before, and so does the attacker from behind.
+
 **What the repair cost has to be won back.** Loss against driving alone, a lap, GT3 / roadster, both with the mended ABS:
 
 | The other car | Old drivers | Repaired drivers | Who wins it back |

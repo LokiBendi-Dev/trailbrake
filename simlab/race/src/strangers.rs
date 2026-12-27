@@ -111,7 +111,7 @@ impl Lab {
         let length = self.course.length;
         let mut dice = Dice::new(turn ^ 0x5eed);
         let mut share = |parts: u64| dice.below(parts) as f64 / parts as f64;
-        // Evenly spread, however many there are.
+        // Evenly spread, however many there are, but for those of `Early` that have to begin earlier.
         let mut spot = (turn as f64 * 0.618_034).fract() * length;
         let at = |states: &[(State, f64)], metres: f64| -> (State, f64) {
             let (state, past) = &states[(metres.rem_euclid(length) / APART) as usize % states.len()];
