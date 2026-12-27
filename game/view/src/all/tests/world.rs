@@ -76,7 +76,7 @@ fn scenery_replaces_the_plane() {
     let eye = eye_of(&picture, &snapshot);
     let place = draw_of(&picture, Mesh(50)).map_or(ZERO, place_of);
     assert!(are_near(place, vec3(10.0, 0.0, 7.0) - eye, 1e-5));
-    // The land is 3 m below the lowest origin, and the sky is the last solid draw, round the camera.
+    // The land is 3 m below the widest piece, and the sky is the last solid draw, round the camera.
     assert!(near(draw_of(&picture, WORLD.land).map_or(0.0, |land| place_of(land).z), 4.0 - eye.z, 1e-5));
     let last = picture.draws.iter().filter(|draw| draw.flags & Draw::GLASS == 0).last();
     assert!(last.is_some_and(|draw| draw.mesh == WORLD.sky && place_of(draw) == ZERO));

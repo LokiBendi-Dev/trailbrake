@@ -3,10 +3,11 @@
 use track::parts::Line;
 use math::clamp;
 
-/// In m/s^2. They suit a light sports car, and only the picture goes by them.
+/// In m/s^2, on level ground. They suit a light sports car, and only the picture goes by them.
 const SIDEWAYS: f64 = 9.5;
 const BRAKING: f64 = 9.0;
 const PULL: f64 = 5.0;
+const GRAVITY: f64 = 9.81;
 /// Power by mass in W/kg, and drag by mass and speed squared in 1/m.
 const POWER: f64 = 130.0;
 const DRAG: f64 = 0.0004;
@@ -32,25 +33,29 @@ impl Pace {
         // Outside before and after a corner, and inside in its middle.
         let groove = (0..count).map(|i| clamp(75.0 * (narrow[i] - 1.1 * wide[i]), -0.62, 0.62)).collect();
 
+        let climbs: Vec<f64> = (0..count).map(|i| line.frame(i, 0.0).climb).collect();
+        // Uphill a car stops sooner.
+        let braking = |i: usize| BRAKING + GRAVITY * climbs[i];
+
         let limits: Vec<f64> = narrow.iter().map(|bend| (SIDEWAYS / bend.abs().max(1e-4)).sqrt().min(FASTEST)).collect();
         let mut speeds = limits.clone();
         // Twice round, since the lap has no beginning.
         for i in 0..2 * count {
             let (here, next) = (i % count, (i + 1) % count);
             let speed = speeds[here].max(5.0);
-            let gain = (POWER / speed).min(PULL) - DRAG * speed * speed;
+            let gain = (POWER / speed).min(PULL) - DRAG * speed * speed - GRAVITY * climbs[here];
             speeds[next] = speeds[next].min((speed * speed + 2.0 * gain * line.step).max(1.0).sqrt());
         }
         for i in 0..2 * count {
             let next = (2 * count - i) % count;
             let here = (next + count - 1) % count;
-            speeds[here] = speeds[here].min((speeds[next] * speeds[next] + 2.0 * BRAKING * line.step).sqrt());
+            speeds[here] = speeds[here].min((speeds[next] * speeds[next] + 2.0 * braking(here) * line.step).sqrt());
         }
         let falls = |i: usize| {
             let next = speeds[(i + 1) % count];
-            (speeds[i % count] * speeds[i % count] - next * next) / (2.0 * BRAKING * line.step)
+            (speeds[i % count] * speeds[i % count] - next * next) / (2.0 * braking(i % count) * line.step)
         };
-        let braking = averaged(&(0..count).map(|i| clamp(falls(i), 0.0, 1.0)).collect::<Vec<f64>>(), 3);
+        let shares = averaged(&(0..count).map(|i| clamp(falls(i), 0.0, 1.0)).collect::<Vec<f64>>(), 3);
 
         let mut corners = Vec::new();
         for i in 0..count {
@@ -72,7 +77,7 @@ impl Pace {
                 corners.push((line.wrapped(turn as f64 * line.step), if slowest < 0.0 { 1 } else { 0 }));
             }
         }
-        Pace { braking, groove, corners }
+        Pace { braking: shares, groove, corners }
     }
 
     pub fn braking(&self, line: &Line, distance: f64) -> f64 {
