@@ -173,7 +173,7 @@ fn across(track: &track::Track, car: &sim::Car, snapshot: &Snapshot) -> ControlI
     }
     let goal = track.centre(place.distance + 8.0 + 0.6 * speed).position;
     let way = body.orientation.inverse().rotate(goal - body.position);
-    let angle = (2.0 * sim::info(car).wheelbase() * way.y / way.dot(way).max(1.0)).atan();
+    let angle = elementary::atan2(2.0 * sim::info(car).wheelbase() * way.y, way.dot(way).max(1.0));
     // Slowly enough for a tight bend.
     let is_before = place.distance < CUT.0 || place.distance > 0.9 * track.info().length;
     let most = if is_before { 9.0 } else { 60.0 };
