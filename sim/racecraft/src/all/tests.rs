@@ -491,6 +491,9 @@ fn each_keeps_to_its_side() {
     // Ahead, behind, soon beside, and past within a moment.
     assert!(of(&[(9.0, 2.4, 30.0, false), (-9.0, -2.4, 30.0, false), (3.0, 0.5, 30.0, false)]) == (f64::MIN, f64::MAX));
     assert!(of(&[(9.0, 2.4, 24.0, false)]).1 < 1.0 && of(&[(-9.0, 2.4, 60.0, false)]).1 < 1.0);
+    // Beside a stranger who is ahead it never goes nearer to them, however much room there is.
+    assert!(is(of(&[(1.0, 7.0, 30.0, true)]), f64::MIN, 0.0) && is(of(&[(1.0, -7.0, 30.0, true)]), 0.0, f64::MAX));
+    assert!(of(&[(-1.0, 7.0, 30.0, true)]).1 > 1.0 && of(&[(1.0, 7.0, 30.0, false)]).1 > 1.0);
     // Somebody near the edge isn't pushed off the road.
     let (_, high) = of(&[(0.0, 2.0 * room.1, 30.0, false)]);
     assert!((high - (room.1 - 2.0 * half)).abs() < 1e-9, "{high} {room:?}");
@@ -518,6 +521,46 @@ fn old_ways_are_forgotten() {
         let i = (near + k) % count;
         assert!((way.offsets[i] - contest.circuit.targets[0][i]).abs() < 1e-9, "{k} stations ahead");
     }
+}
+
+/// Who comes back onto the road goes on with that, as far as the line.
+#[test]
+fn whoever_crawls_back_crosses_the_road() {
+    let circuit = oval();
+    let caps = circuit.caps(1.0).swap_remove(0);
+    let line = circuit.targets[0][circuit.station(100.0)];
+    for side in [-1.0, 1.0] {
+        let back = Sight { aside: -3.0 * side, ..standing(100.0, line + 8.0 * side) };
+        let away = |time: f64| side * (Future::guess(0, &circuit, &caps, &back).at(time).1 - line);
+        assert!((away(1.0) - 5.0).abs() < 1e-6 && (away(2.0) - 2.0).abs() < 1e-6 && away(4.0).abs() < 1e-6);
+        // Who drives off it, or along it, doesn't.
+        let off = Sight { aside: 3.0 * side, ..back };
+        // At some speed, it is one who drives steeply enough, whichever way they look. Others follow the line.
+        let after = |speed: f64, aside: f64| {
+            let sight = Sight { speed, aside: -aside * side, ..back };
+            side * (Future::guess(0, &circuit, &caps, &sight).at(2.0).1 - line)
+        };
+        assert!((after(8.0, 3.0) - 2.0).abs() < 0.3 && after(8.0, 1.0) > 4.0, "{} {}", after(8.0, 3.0), after(8.0, 1.0));
+        assert!(after(-30.0, 1.0) > 7.0, "{}", after(-30.0, 1.0));
+        assert!(side * (Future::guess(0, &circuit, &caps, &off).at(4.0).1 - line) >= 8.0 - 1e-6);
+    }
+}
+
+/// Others brake for a bend earlier than the best driver, and go on until they are slow enough for it.
+#[test]
+fn whoever_brakes_for_a_bend_goes_on() {
+    let circuit = oval();
+    // The best driver could go at 60 m/s up to a bend, 100 m ahead, that takes 20 m/s.
+    let bend = |i: usize| (100.0..150.0).contains(&(i as f64 * circuit.spacing()));
+    let caps: Vec<f64> = (0..circuit.count()).map(|i| if bend(i) { 20.0 } else { 60.0 }).collect();
+    let after = |slows: f64, time: f64| {
+        let sight = Sight { speed: 35.0, slows, ..standing(0.5, 0.0) };
+        Future::guess(0, &circuit, &caps, &sight).at(time).2
+    };
+    // Somebody who only lifts goes on with that for a second. Nobody gets slower than the bend asks.
+    let (braking, slowest, lifting) = (after(5.0, 1.9), after(5.0, 4.5), after(2.0, 1.9));
+    assert!((braking - 25.0).abs() < 0.1 && (lifting - 33.0).abs() < 0.1, "{braking} {lifting}");
+    assert!((slowest - 20.0).abs() < 0.1, "{slowest}");
 }
 
 /// Who slides across the road is taken to slide on until they stand, and to be as wide as a car is long.
