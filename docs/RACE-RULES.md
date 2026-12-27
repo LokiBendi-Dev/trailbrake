@@ -342,7 +342,7 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 |---|---|---|---|
 | Drives as usual, with the rules or without them | 0 s | 0 | 6.1 |
 | Stops on the road for 5.2 s once | 1.8 s | 0, and 0.6 lost | 10.9 |
-| Lets the connection stall for 0.3 s behind others, 4.2 times in a race, and drives through them | 12.8 s | 3.5 | **3.4** |
+| Lets the connection stall for 0.3 s behind others, 4.2 times in a race, and drives through them | 11.8 s | 3.6 | **3.3** |
 
 Each stall of 0.3 s is worth about 3 s without contact, since the car only gets solid again once there is room. Nothing alone in the game can stall, so it matters from step 5 on. A stall of an honest player must stay harmless for others, so the way out isn't to leave the car solid. **Proposed for step 5:** from the third stall of a race on, the car is off the road at once and then put back, as today after 5 s. That costs more than it wins. Nobody has tried it yet.
 
@@ -375,7 +375,7 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 - **They drive through a see-through car only while it has a reason.** Once that is over it may be solid again in any tick, so they look out for it. Before, it could turn solid 8 m ahead of somebody who hadn't seen it. **For people that is still so:** a car that has waited for 5 s only needs 8 m of room.
 - **If two are lapped together,** each counts for an equal share of what they cost.
 - **Not shown:** a person as the leader. The leader here is a driver of the computer, who knows what the slow one is up to. Nor is it measured what making way costs the slow car.
-@LONG@
+- **`check_races` gives the same numbers with the rules on,** for both cars and all its seeds: `starts 100`, `chase 50`, `limits 50 5` from seeds 101, 201 and 501, and `limits 1 20 301`. So no limit is worse. The roadster's 1.70 s off the road, where 1 s is allowed, is broken with them on as with them off. **But this shows only that the rules do no harm:** nobody is lapped or see-through in these races. How drivers behave then is shown by `races lapping` and the tests.
 - **With the rules off** nothing changes: the same 405 lines from `races hashes`, and the same `RULES`.
 - **`check_races --rules` leaves `rude` out,** since the others drive through most of its cars then, so it couldn't fail.
 - **Two tests ask for less than in the first form of this step,** since the drivers do something else now. A car about to be lapped may leave its lane again, also to pass somebody, and it lifts in 3/4 of the ticks under a blue flag instead of 9/10, since it stops at 0.6.
