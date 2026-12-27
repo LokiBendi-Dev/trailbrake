@@ -164,7 +164,7 @@ fn go<L: Layout + Sync>(wishes: &Wishes, car: &Car, layout: &L, origin: Option<O
         if wishes.style.uses_kerbs {
             check::kerbs(&mut report, &driven);
         }
-        check::more(&mut report, car, layout, &wishes.style, &practised, &driven);
+        check::more(&mut report, car, layout, &wishes.style, &practised, &driven, name_of(&wishes.track));
         is_well &= report.finish();
     }
     is_well

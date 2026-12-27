@@ -3,7 +3,7 @@
 
 use crate::aided::{DAMP, DRY, GRASS, GRAVEL, KERB, Line, Patch, Trip, pedals};
 use crate::drive::{Driver, rolling, speed, standing_on, yaw_rate};
-use crate::estimate::KMH;
+use crate::estimate::{Estimate, KMH};
 use crate::report::Report;
 use math::{UP, Vec3, vec3};
 use sim::Car;
@@ -12,6 +12,9 @@ use tb_types::{Aids, ControlInput, DT, Ground, Road, Segment};
 const ABS: Aids = Aids { has_abs: true, has_traction_control: false };
 /// In m/s. ABS has let go below.
 const NEARLY: f64 = 10.0 * KMH;
+/// How much longer than the best possible stop one with ABS may be, from a speed where the air presses hard on a car. It's
+/// the same for every car. The roadster needs 1.2% more than the best, the GT3 car 4.3% and the touring car 2.7%.
+const ROOM: f64 = 1.10;
 /// In third gear.
 const START: f64 = 100.0 * KMH;
 
@@ -47,11 +50,12 @@ fn straight(car: &Car, report: &mut Report) {
         ("gravel", GRAVEL, 100.0, 3, NEARLY, 45.0),
         ("gravel, from 50 km/h", GRAVEL, 50.0, 2, NEARLY, 11.4),
     ];
-    // The roadster hardly gets there. Downforce is worth most of the grip there and nothing at the end of the stop.
-    let fastest = [("asphalt, from 250 km/h", DRY, 250.0, 6, NEARLY, 140.0)];
-    let fastest = if garage::is_racing(car) { &fastest[..] } else { &[] };
+    // Downforce is worth most of the grip there and nothing at the end of the stop, and each car has its own.
+    let best = Estimate::of(car).best_stop(250.0 * KMH, NEARLY);
+    report.note(&format!("asphalt, from 250 km/h: {best:.1} m at best, by hand"));
+    let fastest = [("asphalt, from 250 km/h", DRY, 250.0, 6, NEARLY, ROOM * best)];
     let (mut locked, mut lost, mut swing) = (0.0_f64, 0.0_f64, 0.0_f64);
-    for (name, surface, kmh, gear, to, limit) in cases.iter().chain(fastest).copied() {
+    for (name, surface, kmh, gear, to, limit) in cases.iter().chain(&fastest).copied() {
         let stop = |aids: Aids| {
             let mut trip = Trip::new(car, Patch::of(surface), rolling(car, kmh * KMH, gear), aids);
             trip.brake_to(to, full);
@@ -236,9 +240,12 @@ fn changes(car: &Car, report: &mut Report) {
     report.at_most("over humps, against locked wheels", aided.distance / bare.distance, 0.9, "times");
     report.at_most("  longest that a wheel stood", aided.locked, 0.2, "s");
 
-    // Slicks and downforce stop a car before it has turned round, unless it is faster and spins harder.
+    // Slicks and downforce stop a car before it has turned round, unless it is faster and spins harder. The touring car,
+    // whose tail is light, goes on turning for longer. To be left with speed after about one whole turn, it has to begin
+    // more slowly: from 1.75 to 2.25 rad/s it then slides straight on for 0.36 to 0.70 s, at 2.5 for 0.09, and from 2.75 on
+    // not at all.
     let mut state = rolling(car, garage::expected(car, 110.0, 180.0) * KMH, 0);
-    state.chassis.angular_velocity.z = garage::expected(car, 2.5, 3.0);
+    state.chassis.angular_velocity.z = if car.powertrain.is_front_driven { 2.0 } else { garage::expected(car, 2.5, 3.0) };
     let mut trip = Trip::new(car, Patch::of(DRY), state, ABS);
     let (mut turned, mut straight, mut locked) = (0.0, 0.0, 0.0);
     while trip.speed() > NEARLY && trip.seconds < 20.0 && trip.step(full(&trip)) {

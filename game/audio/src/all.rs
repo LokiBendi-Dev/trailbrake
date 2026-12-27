@@ -1,7 +1,8 @@
 //! The sound of a car, made as it is played.
 //!
 //! `Voice` turns snapshots into samples. The engine is a small model of cylinders and pipes, and the rest is filtered
-//! noise and a few tones. `Others` adds the engines of the cars around it in a race. `Pace` says how many samples to make per frame, so that the device never runs dry and the
+//! noise and a few tones. `Others` adds the engines of the cars around it in a race, and `Tone` a short tone when
+//! the display has something new. `Pace` says how many samples to make per frame, so that the device never runs dry and the
 //! sound isn't late. `lab` renders drives into files, with tools that measure them.
 
 mod around;
@@ -14,12 +15,14 @@ mod pipes;
 mod scene;
 #[cfg(test)]
 mod tests;
+mod tone;
 mod tools;
 mod tyres;
 
 pub use example::example;
 pub use others::{Other, Others};
 pub use pace::Pace;
+pub use tone::Tone;
 
 use around::Around;
 use engine::Engine;

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use driver::{Driver, Hands, Limits, Origin, Plan, Style};
+use driver::{Driver, Hands, Limits, Origin, Plan, PractisedLine, Style};
 use race::{Fate, Finish, Order, Phase, Wish};
 use racecraft::{field_of, Circuit, Contest, Start, Tyres};
 use replay::{CarFile, FileHash, TrackFile};
@@ -59,15 +59,21 @@ impl Ring {
     /// `choice.car` is `CAR` or `CAR@TRACK`. All drive this car, on the line that was practised with it there.
     pub fn real(choice: &Choice) -> Result<Ring, String> {
         let (name, place) = choice.car.split_once('@').unwrap_or((&choice.car, "falkenbruch"));
-        let track_path = format!("content/tracks/{place}.track");
-        let line_path = format!("content/tracks/{place}.{name}.line");
-        let (track_text, car_text, line) = (read(&track_path)?, read(&format!("content/cars/{name}.car"))?, read(&line_path)?);
+        let choice = Choice { car: name.to_string(), has_rules: choice.has_rules };
+        Ok(Ring { marks: Marks::of(place)?, ..Ring::on(&format!("content/tracks/{place}.track"), &choice)? })
+    }
+
+    /// With this car on the track of this file, which has the line beside it. Nobody knows its marks.
+    pub fn on(path: &str, choice: &Choice) -> Result<Ring, String> {
+        let name = &choice.car;
+        let line_path = format!("{}.{name}.line", path.strip_suffix(".track").unwrap_or(path));
+        let (track_text, car_text, line) = (read(path)?, read(&format!("content/cars/{name}.car"))?, read(&line_path)?);
         let files = files(&track_text, &car_text, FileHash::of(line.as_bytes()))?;
         let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
         let car = car_file::parse_car(&car_text).map_err(|error| error.to_string())?;
         let origin = Origin::of(&track_text, &car_text);
         let circuit = Circuit::read(Arc::new(track), &car, &line, &origin).map_err(|error| format!("{line_path}: {error}"))?;
-        Ok(Ring { files, circuit, marks: Marks::of(place)?, has_rules: choice.has_rules })
+        Ok(Ring { files, circuit, marks: Marks::NONE, has_rules: choice.has_rules })
     }
 
     /// A race, with the rules on if the ring says so.
@@ -109,20 +115,10 @@ pub struct Driven {
 }
 
 /// `person` gives the orders of all people.
-pub fn drive(ring: &Ring, header: &Header, person: impl FnMut(&Contest) -> Vec<Order>) -> Result<Driven, String> {
-    drive_by(ring, header, false, person)
-}
-
-/// Also with the rules on. A recording doesn't know of them yet, so such a race can't be played back.
-pub fn drive_by(
-    ring: &Ring,
-    header: &Header,
-    has_rules: bool,
-    mut person: impl FnMut(&Contest) -> Vec<Order>,
-) -> Result<Driven, String> {
+pub fn drive(ring: &Ring, header: &Header, mut person: impl FnMut(&Contest) -> Vec<Order>) -> Result<Driven, String> {
     let start = header.start().ok_or("a car can't be read")?;
     let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
-    if has_rules {
+    if header.has_rules {
         contest = contest.with_rules();
     }
     let mut recorder = Recorder::new(header);
@@ -176,6 +172,7 @@ pub fn header(ring: &Ring, cars: usize, laps: u32, seed: u64) -> Header {
         laps,
         tyres: Tyres::Warm,
         seed,
+        has_rules: ring.has_rules,
         program: String::from("simlab"),
     }
 }
@@ -253,10 +250,28 @@ pub fn whole(car: &Choice, words: &[String]) -> Result<(), String> {
 pub fn play(car: &Choice, words: &[String]) -> Result<(), String> {
     let path = words.first().ok_or("see src/main.rs")?;
     let bytes = std::fs::read(path).map_err(|error| format!("{path}: {error}"))?;
-    let player = play_back(&Ring::real(car)?, &bytes)?;
+    let ring = match words.get(1) {
+        Some(track) => Ring::on(track, car)?,
+        None => Ring::real(car)?,
+    };
+    let player = play_back(&ring, &bytes)?;
     let field = player.contest().field();
     println!("{} ticks, {:?}, {:?}, order {:?}", player.ticks(), player.recording().end(), field.phase(), field.order());
+    if let Some(stewards) = field.stewards() {
+        println!("with the rules on, and {} rulings", stewards.rulings().len());
+    }
     Ok(())
+}
+
+/// Writes the calculated line for a track beside it, so that the game can have opponents on a track that nobody practised on.
+pub fn line(car: &Choice, words: &[String]) -> Result<(), String> {
+    let path = words.first().ok_or("see src/main.rs")?;
+    let (track_text, car_text) = (read(path)?, read(&format!("content/cars/{}.car", car.car))?);
+    let track = track::parse_track(&track_text).map_err(|error| error.to_string())?;
+    let limits = Limits::of(&car_file::parse_car(&car_text).map_err(|error| error.to_string())?);
+    let line = PractisedLine::of(&Plan::new(&course_of(&track), &limits, &Style::FAST));
+    let line_path = format!("{}.{}.line", path.strip_suffix(".track").unwrap_or(path), car.car);
+    std::fs::write(&line_path, line.text(&Origin::of(&track_text, &car_text))).map_err(|error| format!("{line_path}: {error}"))
 }
 
 /// Races of one lap with a reckless person. What has to hold whatever happens in them.

@@ -71,6 +71,7 @@ fn sports_car() -> ChassisParams {
         steering_trail: 0.02,
         steering_arm: 0.13,
         steering_feel: 1.0,
+        steering_offset: 0.0,
         drag: 0.38,
         side_drag: 1.8,
         drag_height: 0.5,
@@ -423,6 +424,31 @@ fn a_mirrored_input_gives_the_mirrored_state() {
 }
 
 #[test]
+fn driven_front_wheels_pull_at_the_rack() {
+    let plain = sports_car();
+    let pulling = ChassisParams { steering_offset: 0.02, ..plain.clone() };
+    // The rack's force that the driveshafts add, with brakes of any strength.
+    let added = |left: f64, right: f64, brake: f64| {
+        let mut forces = [WheelForce { axle_torque: brake, upright_torque: brake, ..FREE }; 4];
+        forces[0].axle_torque += left;
+        forces[1].axle_torque += right;
+        let rack = |params: &ChassisParams| {
+            let mut state = initial(params);
+            let touching = contacts(params, &state, 0.0, &flat());
+            advance(params, &mut state, &touching, &forces, 1.0, DT)
+        };
+        rack(&pulling) - rack(&plain)
+    };
+    // 962 N m more on one side, by the wheel's radius and the steering arm.
+    let expected = 0.02 * 962.0 / (plain.front.tyre_radius * plain.steering_arm);
+    assert!((added(300.0, 1262.0, 0.0) - expected).abs() < 1e-6, "the right wheel steers to the left");
+    assert!((added(1262.0, 300.0, -800.0) + expected).abs() < 1e-6, "the left one steers to the right");
+    assert!(added(900.0, 900.0, -800.0).abs() < 1e-9, "equal pushes do nothing");
+    // On the overrun the differential holds the other wheel back.
+    assert!(added(-300.0, -100.0, 0.0) > 0.0);
+}
+
+#[test]
 fn wheels_point_where_steering_toe_and_camber_say() {
     let mut params = sports_car();
     params.front.toe = table(&[(0.0, 0.01)]);
@@ -717,7 +743,7 @@ fn validity_catches_bad_numbers() {
     let good = sports_car();
     assert!(good.is_valid());
     let mut cases = 0;
-    for case in 0..19 {
+    for case in 0..20 {
         let mut bad = good.clone();
         match case {
             0 => bad.sprung_mass = f64::NAN,
@@ -739,10 +765,11 @@ fn validity_catches_bad_numbers() {
             15 => bad.side_drag = -1.0,
             16 => bad.drag_height = -0.5,
             17 => bad.steering_feel = 1.5,
+            18 => bad.steering_offset = -0.02,
             _ => bad.drag_height = f64::INFINITY,
         }
         assert!(!bad.is_valid(), "case {case}");
         cases += 1;
     }
-    assert!(cases == 19);
+    assert!(cases == 20);
 }

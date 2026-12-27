@@ -1,7 +1,7 @@
 //! The pictures as numbers. The car is a round one, so that distances can be worked out by hand.
 
 use math::{vec3, wrap_half, Quat, Vec3, FORWARD, LEFT, UP, ZERO};
-use tb_types::{AidsReport, AxleInfo, Body, ControlInput, Ribs, SurfaceKind, Wheel};
+use tb_types::{AidsReport, AxleInfo, Body, ControlInput, Quality, Ribs, SurfaceKind, Wheel};
 
 use super::pose::blend_snapshots;
 use super::*;
@@ -91,6 +91,13 @@ fn racing_car() -> CarInfo {
         turning_grip_by_square: 0.0015,
         ..car()
     }
+}
+
+/// With its engine over the driven front wheels and no wing to speak of, as the touring car has it.
+fn front_heavy_car() -> CarInfo {
+    let mut car = racing_car();
+    (car.front.position, car.rear.position) = (1.02, -1.68);
+    CarInfo { is_front_driven: true, turning_grip_by_square: 0.0002, ..car }
 }
 
 /// The tyres are pressed in by 10 mm.
@@ -333,8 +340,16 @@ fn shapes_have_the_cars_size() {
 /// It is as long and as wide as the car that others touch, with a roof over the driver's head and a wing over the tail.
 #[test]
 fn a_racing_car_has_a_roof_and_a_wing() {
-    let car = racing_car();
-    let body = outside_of(&car);
+    for car in [racing_car(), front_heavy_car()] {
+        has_a_roof_and_a_wing(&car);
+    }
+}
+
+fn has_a_roof_and_a_wing(car: &CarInfo) {
+    let body = outside_of(car);
+    // All along the car goes by the axles, wherever the centre of mass is.
+    let rear = car.rear.position as f32;
+    assert!((generated(car).places.eye.x - car.rear.position - 1.13).abs() < 0.01);
     let (low, high) = bounds(&body);
     assert!((high[0] - low[0] - 4.70).abs() < 0.12 && (high[1] - low[1] - 2.03).abs() < 0.05);
     assert!((high[2] + 0.42 - 1.22).abs() < 0.03);
@@ -342,25 +357,38 @@ fn a_racing_car_has_a_roof_and_a_wing() {
         let mut highest = -1.0_f32;
         for vertex in &body.vertices {
             let [x, y, z] = vertex.position;
-            if x > back && x < front && (y - side).abs() < reach {
+            if x > rear + back && x < rear + front && (y - side).abs() < reach {
                 highest = highest.max(z + 0.42);
             }
         }
         highest
     };
     // A head with its helmet ends at 1.17 m.
-    assert!(highest(-0.5, 0.0, 0.33, 0.2) > 1.18);
+    assert!(highest(0.8, 1.3, 0.33, 0.2) > 1.18);
     // Between the roof and the wing is only the tail.
-    assert!(highest(-1.6, -1.3, 0.0, 0.2) < 0.95 && highest(-2.5, -1.9, 0.0, 0.93) > 1.10);
+    assert!(highest(-0.3, 0.0, 0.0, 0.2) < 0.95 && highest(-1.2, -0.6, 0.0, 0.93) > 1.10);
     // The glass goes all round.
-    let (low, high) = bounds(&shape_of(&car, Part::Glass));
+    let (low, high) = bounds(&shape_of(car, Part::Glass));
     assert!(high[0] - low[0] > 1.5 && high[1] > 0.55 && low[1] < -0.55);
+    // Nothing of what is fixed to the body stays behind, and all of it is within the sphere that decides who is seen.
+    let shapes = generated(car);
+    let usual = generated(&racing_car());
+    let from_rear = |places: &Places, car: &CarInfo| [places.bonnet_camera.x, places.steering_wheel.x].map(|x| x - car.rear.position);
+    let [here, there] = [from_rear(&shapes.places, car), from_rear(&usual.places, &racing_car())];
+    assert!((0..2).all(|i| (here[i] - there[i]).abs() < 1e-6));
+    for ((part, shape), (_, other)) in shapes.pieces.iter().zip(&usual.pieces) {
+        if !matches!(part, Part::Wheels(_) | Part::Calipers(_) | Part::SteeringWheel) {
+            let (first, second) = (bounds(shape).0[0] - rear, bounds(other).0[0] - racing_car().rear.position as f32);
+            assert!((first - second).abs() < 1e-3);
+            assert!(shape.vertices.iter().all(|vertex| length_of(vertex.position) < super::others::RADIUS as f32));
+        }
+    }
 }
 
 /// In full bump, the tyres stay clear of the arches above them.
 #[test]
 fn wheels_fit_under_the_body() {
-    for car in [car(), racing_car()] {
+    for car in [car(), racing_car(), front_heavy_car()] {
         let shape = outside_of(&car);
         for vertex in &shape.vertices {
             let [x, y, z] = vertex.position.map(f64::from);

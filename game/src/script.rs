@@ -32,12 +32,15 @@ pub enum Script {
     Lap,
     /// Laps in which something happens, in the order of `GHOST`. It drives like `Lap`.
     Ghost,
+    /// For a race on `simlab/race/narrow.track`: goes backwards at the start, waits until the others come round, and cuts
+    /// across to the other straight.
+    Rules,
 }
 
 impl Script {
     /// The others do as well on the plane.
     pub fn follows_track(self) -> bool {
-        matches!(self, Script::Lap | Script::Ghost)
+        matches!(self, Script::Lap | Script::Ghost | Script::Rules)
     }
 
     pub fn named(name: &str) -> Option<Script> {
@@ -50,6 +53,7 @@ impl Script {
             "models" => Some(Script::Models),
             "lap" => Some(Script::Lap),
             "ghost" => Some(Script::Ghost),
+            "rules" => Some(Script::Rules),
             _ => None,
         }
     }
@@ -168,6 +172,12 @@ const STRAY: (f64, f64, f64) = (40.0, 70.0, 9.0);
 /// How long the pause takes, in seconds.
 const GHOST_PAUSE: f64 = 0.5;
 
+/// In s: when it goes into reverse, drives backwards, brakes, is in first gear again and drives forwards, waits, and drives
+/// off.
+const REVERSES: (f64, f64, f64, f64, f64, f64) = (9.0, 10.0, 13.0, 15.0, 17.0, 78.0);
+/// Where it turns left until it is on the other straight, in m from the line.
+const CUT: (f64, f64) = (20.0, 600.0);
+
 pub struct Driver {
     script: Script,
     /// For `Lap` and `Ghost`.
@@ -205,7 +215,9 @@ impl Driver {
     /// What the driver does `seconds` after the start, going by what the car did last.
     pub fn next(&mut self, seconds: f64, latest: &Snapshot, car: &CarInfo, tricks: &mut Vec<Trick>) -> RawInput {
         let phase = seconds % ROUND;
-        (self.raw.steering, self.raw.throttle, self.raw.brake) = if self.script.follows_track() {
+        (self.raw.steering, self.raw.throttle, self.raw.brake) = if self.script == Script::Rules {
+            self.wait_and_cut(seconds, latest, car)
+        } else if self.script.follows_track() {
             self.follow(latest, car)
         } else if matches!(self.script, Script::Aids | Script::Tyres) {
             let moment = phase % 5.0;
@@ -235,7 +247,7 @@ impl Driver {
                 33 => tricks.push(Trick::Do(Command::Reset)),
                 _ => {}
             },
-            Script::Lap => {}
+            Script::Lap | Script::Rules => {}
             Script::Ghost => self.play_ghost(seconds, latest, tricks),
         }
         self.before = seconds;
@@ -274,6 +286,30 @@ impl Driver {
                 if *trick == Trick::Do(Command::TogglePause) {
                     self.paused_at = Some(seconds);
                 }
+            }
+        }
+    }
+
+    fn wait_and_cut(&mut self, seconds: f64, latest: &Snapshot, car: &CarInfo) -> (f64, f64, f64) {
+        let (shifts, drives, brakes, is_back, waits, leaves) = REVERSES;
+        let is_due = |at: f64| self.before < at && at <= seconds;
+        // Over neutral.
+        let (down, up) = (is_due(shifts) || is_due(shifts + 0.5), is_due(is_back - 0.5) || is_due(is_back));
+        self.raw.shift_down = self.raw.shift_down.wrapping_add(down as u32);
+        self.raw.shift_up = self.raw.shift_up.wrapping_add(up as u32);
+        let cuts = latest.place.is_some_and(|place| place.distance > CUT.0 && place.distance < CUT.1);
+        match seconds {
+            _ if seconds < drives => (0.0, 0.0, 0.0),
+            _ if seconds < brakes => (0.0, 0.5, 0.0),
+            _ if seconds < is_back => (0.0, 0.0, 1.0),
+            _ if seconds < waits => (0.0, 0.3, 0.0),
+            _ if seconds < leaves => (0.0, 0.0, 1.0),
+            // Slowly enough for a tight bend.
+            _ if cuts => (1.0, if latest.body.velocity.length() < 9.0 { 0.5 } else { 0.0 }, 0.0),
+            _ => {
+                let (steering, throttle, brake) = self.follow(latest, car);
+                let is_near = latest.place.is_some_and(|place| place.distance < CUT.0);
+                (steering, if is_near && latest.body.velocity.length() > 9.0 { 0.0 } else { throttle }, brake)
             }
         }
     }

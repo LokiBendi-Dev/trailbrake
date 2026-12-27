@@ -89,7 +89,11 @@ fn drive(car: &Car, state: &State, tick: usize, shifts: &mut (u32, u32)) -> Cont
     let powertrain = &state.powertrain;
     let slip_of = |spin: f64, radius: f64| (spin * radius - speed) / speed.abs().max(3.0);
     let spin = powertrain.wheel_spin;
-    let driven = slip_of(spin[2].max(spin[3]), car.chassis.rear.tyre_radius);
+    let driven = if car.powertrain.is_front_driven {
+        slip_of(spin[0].max(spin[1]), car.chassis.front.tyre_radius)
+    } else {
+        slip_of(spin[2].max(spin[3]), car.chassis.rear.tyre_radius)
+    };
     let locked = -slip_of(spin[0].min(spin[1]), car.chassis.front.tyre_radius).min(slip_of(spin[2].min(spin[3]), car.chassis.rear.tyre_radius));
     let is_free = powertrain.next_gear == powertrain.gear && powertrain.seen_up == shifts.0 && powertrain.seen_down == shifts.1;
     let share = powertrain.engine_speed / car.powertrain.speed_limit;

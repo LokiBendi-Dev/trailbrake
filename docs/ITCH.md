@@ -91,3 +91,20 @@ The page has had this text since 2026-12-26. Changing it needs the owner's go-ah
 > **Something wrong?** Tell me what happened, with the version from the window's title or `README.txt`. If you can, send the newest file from the recordings folder too: it holds your whole drive, so I see just what you saw. `README.txt` says where it is. The game sends nothing by itself.
 >
 > The code was written, and the car's model made, with the help of AI.
+
+## The next description
+
+**Only a proposal, for the owner to decide with the next release.** It fits a release that has the GT3 car, the Rabenkamm and the new look of the track. If one of them isn't in it, change the text. The computer's drivers can't race on the Rabenkamm before it has a practised line, so say then that opponents are only on the Falkenbruchring. The parts that aren't here stay as they are.
+
+- Short description: "An early sim racing game: two cars, two tracks, honest physics"
+- Tags: without `low-poly`, which isn't true any more.
+- Cover and screenshots: new ones, since the old ones show the track with the old, plain trees.
+- First two paragraphs:
+
+> **Trailbrake is an early test version of a sim racing game.** An open sports car and a GT3 car, and two tracks: the fast Falkenbruchring, with its forest and its stadium, and the hilly Rabenkamm. A physics engine of its own calculates each car a thousand times a second.
+>
+> Drive alone against your own ghost, race up to 11 computer opponents, or, as an experiment, drive with others on a server that anybody can run. What I'd like to know is how the cars feel, and whether the game runs on your computer.
+
+- In place of "Too slow?":
+
+> **Too slow?** Choose the low quality in the settings, under "Display". It has simpler trees and shadows, and draws the world at 70% of the resolution, unless you have set that yourself.

@@ -6,6 +6,7 @@ use hud::clock;
 use laps::{Film, Opening, Playing};
 use menu::{Answer, Id, Item, Kind, Page, Place};
 use session::{Jump, Reading};
+use settings::name_of_car;
 use tb_types::{CarInfo, Command, Event, LapTimes, Phase, DT};
 use timing::Details;
 
@@ -147,7 +148,7 @@ impl Player {
         let mut subtitle = String::new();
         if let Some(playing) = &self.playing {
             let (now, all) = (playing.time(), playing.length());
-            subtitle = format!("{}, {} of {}", playing.car_name(), clock(now as u64), clock(all as u64));
+            subtitle = format!("{}, {} of {}", name_of_car(playing.car_name()), clock(now as u64), clock(all as u64));
             let mut cells = vec![String::from(if playing.moves() { "Stop" } else { "Play" })];
             for (i, (name, _)) in SPEEDS.iter().enumerate() {
                 cells.push(if i == self.speed { format!("[{name}]") } else { String::from(*name) });

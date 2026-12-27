@@ -83,9 +83,10 @@ pub fn rolling(car: &Car, speed: f64, gear: usize) -> State {
     let mut state = sim::initial(car);
     state.chassis.velocity = vec3(speed, 0.0, 0.0);
     let (front, rear) = (speed / estimate.front_radius, speed / estimate.rear_radius);
+    let driven = if car.powertrain.is_front_driven { front } else { rear };
     let powertrain = &mut state.powertrain;
     powertrain.wheel_spin = [front, front, rear, rear];
-    powertrain.engine_speed = (rear * estimate.ratio(gear)).max(car.powertrain.idle_speed);
+    powertrain.engine_speed = (driven * estimate.ratio(gear)).max(car.powertrain.idle_speed);
     powertrain.gear = gear as i32;
     powertrain.next_gear = gear as i32;
     state
@@ -96,7 +97,7 @@ pub fn cruising_gear(car: &Car, speed: f64) -> usize {
     let estimate = Estimate::of(car);
     let mut gear = 1;
     for higher in 2..car.powertrain.gear_ratios.len() + 1 {
-        if speed / estimate.rear_radius * estimate.ratio(higher) > car.powertrain.speed_limit / 3.0 {
+        if speed / estimate.driven_radius * estimate.ratio(higher) > car.powertrain.speed_limit / 3.0 {
             gear = higher;
         }
     }
@@ -106,10 +107,13 @@ pub fn cruising_gear(car: &Car, speed: f64) -> usize {
 /// A closed-loop driver. It keeps the slip near the tyres' peak and counts its shifts.
 pub struct Driver {
     front_slip: f64,
-    /// Where the rear tyres push hardest.
-    pub rear_slip: f64,
+    rear_slip: f64,
     front_radius: f64,
     rear_radius: f64,
+    /// The left one of the wheels that the engine turns, their radius, and where their tyres push hardest.
+    driven: usize,
+    driven_radius: f64,
+    pub driven_slip: f64,
     shift_speed: f64,
     gears: i32,
     wheelbase: f64,
@@ -126,6 +130,9 @@ impl Driver {
             rear_slip: estimate.rear_slip,
             front_radius: estimate.front_radius,
             rear_radius: estimate.rear_radius,
+            driven: if car.powertrain.is_front_driven { 0 } else { 2 },
+            driven_radius: estimate.driven_radius,
+            driven_slip: estimate.driven_slip,
             shift_speed: SHIFT_POINT * car.powertrain.speed_limit,
             gears: car.powertrain.gear_ratios.len() as i32,
             wheelbase: estimate.wheelbase,
@@ -139,21 +146,28 @@ impl Driver {
         ControlInput { steering, throttle, brake, shift_up: self.up, shift_down: self.down, ..ControlInput::NONE }
     }
 
-    /// Full throttle, less what would spin the rear wheels past their peak.
+    /// Full throttle, less what would spin the driven wheels past their peak.
     pub fn accelerate(&self, state: &State) -> f64 {
-        pedal(self.drive_slip(state), self.rear_slip)
+        pedal(self.drive_slip(state), self.driven_slip)
+    }
+
+    /// `accelerate`, but with the front wheels well below their peak, if they drive. The push takes load off them, so one that
+    /// is held on it lets go by itself.
+    pub fn accelerate_safely(&self, state: &State) -> f64 {
+        let share = if self.driven == 0 { 0.6 } else { 1.0 };
+        pedal(self.drive_slip(state), share * self.driven_slip)
     }
 
     /// `accelerate` in reverse gear.
     pub fn accelerate_backwards(&self, state: &State) -> f64 {
         let spin = &state.powertrain.wheel_spin;
-        pedal(-slip_ratio(state, spin[2].min(spin[3]), self.rear_radius), self.rear_slip)
+        pedal(-slip_ratio(state, spin[self.driven].min(spin[self.driven + 1]), self.driven_radius), self.driven_slip)
     }
 
-    /// Of the rear wheel that turns faster.
+    /// Of the driven wheel that turns faster.
     pub fn drive_slip(&self, state: &State) -> f64 {
         let spin = &state.powertrain.wheel_spin;
-        slip_ratio(state, spin[2].max(spin[3]), self.rear_radius)
+        slip_ratio(state, spin[self.driven].max(spin[self.driven + 1]), self.driven_radius)
     }
 
     /// Full brakes, less what would lock an axle.
