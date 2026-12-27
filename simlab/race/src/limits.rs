@@ -31,10 +31,25 @@ pub struct Contact {
     last: u64,
 }
 
+/// An opponent with no wheel on the road.
+#[derive(Clone, Copy, Debug)]
+pub struct Trip {
+    pub car: usize,
+    /// On the lap in m, and how fast it went then in m/s.
+    pub at: f64,
+    pub speed: f64,
+    /// How long, in s.
+    pub time: f64,
+    /// The hardest blow in m/s that no other car gave it, so the wall's.
+    pub wall: f64,
+    last: u64,
+}
+
 /// What a race was like.
 #[derive(Clone, Debug, Default)]
 pub struct Findings {
     pub contacts: Vec<Contact>,
+    pub trips: Vec<Trip>,
     pub passes: u32,
     /// Pairs that came into a bend side by side, and those that then hit each other faster than 1 m/s.
     pub abreast: u32,
@@ -159,6 +174,7 @@ pub fn follow(
     let mut found = Findings::default();
     let mut order: Vec<usize> = contest.field().order().to_vec();
     let mut off = vec![0.0; count];
+    let mut velocities: Vec<_> = contest.field().runners().iter().map(|runner| runner.snapshot().body.velocity).collect();
     // When any two were last beside each other.
     let mut beside = vec![0_u64; count * count];
     // The last three ways of each car, with the ticks in which it took them.
@@ -202,6 +218,23 @@ pub fn follow(
             let is_on = |kind| matches!(kind, SurfaceKind::Asphalt | SurfaceKind::Kerb);
             let is_off = !runner.snapshot().wheels.iter().any(|wheel| is_on(wheel.surface));
             off[car] += if is_off && car != STRANGER { DT } else { 0.0 };
+            let velocity = runner.snapshot().body.velocity;
+            let is_touched = field.together().touches().iter().any(|touch| touch.cars.contains(&car));
+            // In one tick, tyres change it by less than 0.1 m/s.
+            let blow = if is_touched { 0.0 } else { (velocity - velocities[car]).length() };
+            velocities[car] = velocity;
+            if car != STRANGER && (is_off || blow > 0.5) {
+                let same = |trip: &&mut Trip| trip.car == car && tick - trip.last < ONE_CONTACT;
+                if found.trips.iter_mut().rev().find(same).is_none() {
+                    let (at, speed) = (place_of(&contest, car), velocity.length());
+                    found.trips.push(Trip { car, at, speed, time: 0.0, wall: 0.0, last: tick });
+                }
+                if let Some(trip) = found.trips.iter_mut().rev().find(same) {
+                    trip.time += if is_off { DT } else { 0.0 };
+                    trip.wall = if blow > 0.5 { trip.wall.max(blow) } else { trip.wall };
+                    trip.last = tick;
+                }
+            }
             let Some(target) = contest.target(car) else { continue };
             if target != ways[car][0].0 {
                 found.back_and_forth += (target == ways[car][1].0 && tick - ways[car][0].1 < 3_000) as u32;
@@ -330,6 +363,7 @@ impl Findings {
         self.time += found.time;
         self.mean_tick += found.mean_tick;
         self.contacts.extend(found.contacts);
+        self.trips.extend(found.trips);
     }
 }
 
@@ -409,8 +443,8 @@ fn middle(each: &[f64], most: f64) -> f64 {
 }
 
 fn trace(found: &Findings, seed: u64) {
-    if found.worst_off > 0.5 {
-        println!("  race {seed}: an opponent was off the road for {:.1} s", found.worst_off);
+    for trip in found.trips.iter().filter(|trip| trip.time > 0.3 || trip.wall > 0.0) {
+        println!("  race {seed}: off the road: {trip:.1?}");
     }
     for contact in found.contacts.iter().filter(|contact| contact.speed > 2.0 || is_run_into(contact)) {
         println!("  race {seed}: {contact:.1?}");
