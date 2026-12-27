@@ -10,11 +10,11 @@ use std::sync::Arc;
 use tb_types::{Camera, Lap, LapTimes};
 use timing::Details;
 use track::Track;
+use view::in_window;
 use wire::{clean_name, content_of, Board, Drive, Entry, Phase, Refusal, Role, Stage, MOST_CODE, MOST_NAME, MOST_TEXT};
 
-use crate::options::Options;
-use crate::files::stem;
-use crate::racing::read;
+use content::files::stem;
+use content::racing::read;
 
 /// Whom to join, and as whom.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -28,16 +28,16 @@ pub struct Wish {
 /// Of a build that has no name of its own.
 const DEVELOPMENT: &str = "development";
 
-/// All that the server wants to know. `car` is the number of the one that the player brings along, and `setup` its setup, as
-/// in `setups::Dressed`.
+/// All that the server wants to know. `car_path` is the file of the car that the player brings along, `cars` the folder of
+/// all of them, and `setup` the car's setup, as in `setups::Dressed`. The track comes with the path of its file.
 pub fn invitation(
     wish: &Wish,
-    options: &Options,
-    car: usize,
-    track: &Option<Track>,
+    car_path: &str,
+    cars: &str,
+    track: Option<(&str, &Track)>,
     setup: &str,
 ) -> Result<Invitation, String> {
-    let (Some(track_path), Some(track)) = (&options.track, track) else {
+    let Some((track_path, track)) = track else {
         return Err(String::from("there is no track to drive on"));
     };
     let place = link::place_of(&wish.address, link::USUAL_PORT)?;
@@ -45,12 +45,11 @@ pub fn invitation(
     if name.is_empty() {
         return Err(String::from("your name needs letters or digits"));
     }
-    let car_path = options.garage.path(car);
     let (car, track_text) = (read(car_path)?, read(track_path)?);
     let garage = car_file::parse_garage(&car).map_err(|error| format!("{car_path}: {error}"))?;
     let request = guest::Request {
         name,
-        version: version(&options.cars),
+        version: version(cars),
         car: String::from(stem(car_path)),
         content: content_of(&car, &track_text),
         role: wish.casts.as_ref().map_or(Role::Driver(values(setup)), |code| Role::Caster(clean_name(code, MOST_CODE))),
@@ -274,16 +273,6 @@ pub fn tags(names: &[(usize, String)], cars: &[OtherCar], share: f64, camera: &C
     tags.into_iter().map(|(_, tag)| tag).collect()
 }
 
-/// To the right and down from the middle, each -1 to 1 in the window. `None` behind the camera.
-pub fn in_window(camera: &Camera, from_eye: Vec3) -> Option<(f64, f64)> {
-    let m = &camera.view_projection;
-    let row = |i: usize| {
-        m[i] as f64 * from_eye.x + m[4 + i] as f64 * from_eye.y + m[8 + i] as f64 * from_eye.z + m[12 + i] as f64
-    };
-    let depth = row(3);
-    if depth > 0.5 { Some((row(0) / depth, row(1) / depth)) } else { None }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -384,20 +373,6 @@ mod tests {
         assert!(details == Details { is_whole: true, current: entry.sectors, last: entry.last_sectors, laps: 2 });
         // The car in the picture is a little behind the news.
         assert!(matches!(at(&entry, 990).0.lap, Lap::Timed { ticks: 0, .. }));
-    }
-
-    /// A camera that looks along x, as wide as high, with 1 m at a distance of 1 m to the edge.
-    #[test]
-    fn a_place_is_where_the_camera_shows_it() {
-        let mut camera = Camera::blank([0.0; 4]);
-        // To the right is -y, down is -z, and the depth is x.
-        camera.view_projection = [0.0; 16];
-        camera.view_projection[4] = -1.0;
-        camera.view_projection[9] = -1.0;
-        camera.view_projection[3] = 1.0;
-        let at = |x: f64, y: f64, z: f64| in_window(&camera, math::vec3(x, y, z));
-        assert!(at(10.0, 0.0, 0.0) == Some((0.0, 0.0)) && at(10.0, -5.0, 2.0) == Some((0.5, -0.2)));
-        assert!(at(-10.0, 1.0, 0.0).is_none() && at(0.0, 0.0, 0.0).is_none() && at(f64::NAN, 0.0, 0.0).is_none());
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! From how the race is to what the display shows of it.
 
 use crate::nearby;
-use crate::painter::livery;
+use crate::paint::livery;
 use hud::{Dot, Lights, RaceView, LAMPS};
 use math::clamp;
 use moment::Gaps;

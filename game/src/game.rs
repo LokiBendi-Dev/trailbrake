@@ -8,7 +8,8 @@ use crate::files::{self, stem, Built, LooksFrom, Making, NewCar};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
-use crate::painter::{graphics, livery, Look, Painted, Painter, Seen, Told, Watch};
+use crate::paint::livery;
+use crate::painter::{graphics, Look, Painted, Painter, Seen, Told, Watch};
 use crate::racing::{self, GridPlace, Prepared, RaceOptions, Ring};
 use crate::recording::{self, Label, Writer};
 use crate::rumble::Rumble;
@@ -537,7 +538,9 @@ impl<'a> Game<'a> {
             return true;
         }
         let setup = &self.setups.dressed().setup;
-        let invitation = online::invitation(&wish, self.options, self.car, self.painter.track(), setup);
+        let options = self.options;
+        let track = options.track.as_deref().zip(self.painter.track().as_ref());
+        let invitation = online::invitation(&wish, options.garage.path(self.car), &options.cars, track, setup);
         self.wish = Some(wish);
         match invitation {
             Ok(invitation) => {

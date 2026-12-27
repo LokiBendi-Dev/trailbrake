@@ -2,15 +2,10 @@
 //!
 //! Everything that is only for tests is an option, and `options.rs` lists them.
 
-mod cameras;
-mod captions;
 mod game;
 mod loading;
 mod looks;
 mod measure;
-mod nearby;
-mod notice;
-mod online;
 mod options;
 mod painter;
 mod picture;
@@ -18,18 +13,17 @@ mod play;
 mod recording;
 mod rumble;
 mod screens;
-mod servers;
 mod script;
 mod sound;
 mod stage;
-mod standings;
 mod statistics;
-mod watching;
 mod wheel;
 
 // Modules of the packages below, which this program's files know as `crate::files`.
 use content::{bodywork, cars, files, racing, tracks, worn};
 pub use content::complain;
+use spectator::{cameras, watching};
+use telling::{captions, nearby, notice, online, paint, servers, standings};
 
 use bodywork::Models;
 use cars::COMMON;
