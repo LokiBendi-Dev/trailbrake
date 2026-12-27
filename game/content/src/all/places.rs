@@ -1,7 +1,6 @@
 //! Where a server drives: with one car for everybody, and on one track.
 
 use crate::cars::Cars;
-use crate::files::stem;
 use crate::tracks::Tracks;
 use settings::{name_of_car, name_of_track};
 
@@ -23,16 +22,25 @@ pub fn place_of(cars: &Cars, tracks: &Tracks, car: &str, track: &str) -> Result<
     }
 }
 
-/// Where to go when a server names these. What the player has already stays if its name is right, since it may be a file of
-/// their own, as on the server. And with another car nobody can tell whether a track of their own under another name is the
-/// server's, so that is worth asking.
-pub fn way_to(cars: &Cars, tracks: &Tracks, car: &str, track: &str, present: Place) -> Option<Place> {
-    let has_car = cars.stem(present.car) == car;
-    let new_car = if has_car { present.car } else { cars.named(car)? };
-    let has_track = stem(tracks.path(present.track)) == track;
-    let new_track = if has_track { Some(present.track) } else { tracks.named(track) };
-    let own_track = Some(present.track).filter(|track| !has_car && !tracks.is_shipped(*track));
-    Some(Place { car: new_car, track: new_track.or(own_track)? })
+/// The one whose files are the server's, by the `content` that it has told. `content_of` is the one of `wire`. Only that can
+/// tell: a file of the player's own may have the name of another one, and the server's may be there under another name.
+pub fn same_place(
+    cars: &Cars,
+    tracks: &Tracks,
+    content: u64,
+    content_of: impl Fn(&str, &str) -> u64,
+    read: impl Fn(&str) -> Result<String, String>,
+) -> Option<Place> {
+    // One that can't be read is none that could be the server's.
+    let car_texts: Vec<Option<String>> = (0..cars.count()).map(|car| read(cars.path(car)).ok()).collect();
+    for track in 0..tracks.count() {
+        let Ok(track_text) = read(tracks.path(track)) else { continue };
+        let is_same = |text: &Option<String>| text.as_ref().is_some_and(|text| content_of(text, &track_text) == content);
+        if let Some(car) = car_texts.iter().position(is_same) {
+            return Some(Place { car, track });
+        }
+    }
+    None
 }
 
 /// For the player.
@@ -59,20 +67,26 @@ mod tests {
         assert!(told("gt3", "rabenkamm") == "Everybody drives the GT3 on the track Rabenkamm there");
     }
 
+    /// The files here are their paths, except for those that are missing or the same as another one.
     #[test]
-    fn what_the_player_has_may_be_the_servers() {
-        let cars = Cars::new("content/cars", Some(String::from("mine/gt3.car")), Vec::new());
-        let with = |own: &str| Tracks::new("content/tracks", Some(String::from(own)), true);
-        let (raven, renamed) = (with("mine/rabenkamm.track"), with("mine/renamed.track"));
-        let (own_car, own_track) = (cars.count() - 1, raven.count() - 1);
-        let at = |car, track| Place { car, track };
-        // The own file with the right name stays, and only the other one changes.
-        assert!(way_to(&cars, &raven, "gt3", "rabenkamm", at(0, own_track)) == Some(at(1, own_track)));
-        assert!(way_to(&cars, &raven, "gt3", "rabenkamm", at(own_car, 0)) == Some(at(own_car, 1)));
-        // A renamed one is tried with the right car, but not again, and one of the game's never.
-        assert!(way_to(&cars, &renamed, "gt3", "oval", at(0, own_track)) == Some(at(1, own_track)));
-        assert!(way_to(&cars, &renamed, "gt3", "oval", at(1, own_track)).is_none());
-        assert!(way_to(&cars, &renamed, "gt3", "oval", at(0, 0)).is_none());
-        assert!(way_to(&cars, &renamed, "kart", "rabenkamm", at(0, 0)).is_none());
+    fn the_content_tells_which_files_are_the_servers() {
+        let given = |path: &str| Some(String::from(path));
+        let cars = Cars::new("content/cars", given("mine/gt3.car"), vec![String::from("mine/fast.car")]);
+        let tracks = Tracks::new("content/tracks", given("mine/renamed.track"), true);
+        let read = |path: &str| match path {
+            "content/cars/touring.car" => Err(String::from("missing")),
+            "mine/renamed.track" => Ok(String::from("oval")),
+            _ => Ok(String::from(path)),
+        };
+        let content_of = |car: &str, track: &str| (car.bytes().chain([0]).chain(track.bytes())).fold(7, |sum: u64, byte| {
+            sum.wrapping_mul(1_000_003) ^ byte as u64
+        });
+        let of = |car: &str, track: &str| same_place(&cars, &tracks, content_of(car, track), content_of, read);
+        let (own, fast, renamed) = (cars.count() - 2, cars.count() - 1, tracks.count() - 1);
+        let (gt3, raven) = ("content/cars/gt3.car", "content/tracks/rabenkamm.track");
+        assert!(of(gt3, raven) == Some(Place { car: 1, track: 1 }));
+        assert!(of("mine/gt3.car", raven) == Some(Place { car: own, track: 1 }));
+        assert!(of("mine/fast.car", "oval") == Some(Place { car: fast, track: renamed }));
+        assert!(of("content/cars/touring.car", raven).is_none() && of("changed", raven).is_none());
     }
 }

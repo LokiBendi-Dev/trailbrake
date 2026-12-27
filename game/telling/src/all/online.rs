@@ -52,8 +52,6 @@ pub fn invitation(
     let request = guest::Request {
         name,
         version: version(cars),
-        car: String::from(stem(car_path)),
-        track: String::from(stem(track_path)),
         content: content_of(&car, &track_text),
         role: wish.casts.as_ref().map_or(Role::Driver(values(setup)), |code| Role::Caster(clean_name(code, MOST_CODE))),
     };
@@ -73,9 +71,9 @@ fn version(cars: &str) -> String {
     if version.is_empty() { String::from(DEVELOPMENT) } else { version }
 }
 
-/// Why there is no connection any more, or never was one. The game has tried by now to change to the server's car and track,
-/// if they are among these.
-pub fn reason(end: &End, cars: &Cars, tracks: &Tracks) -> String {
+/// Why there is no connection any more, or never was one. `has_tried` if the game has the server's car and track, but couldn't
+/// change to them.
+pub fn reason(end: &End, has_tried: bool, cars: &Cars, tracks: &Tracks) -> String {
     match end {
         End::NotFound(message) => format!("There is no such server: {message}."),
         End::Because(why) => match why {
@@ -100,13 +98,11 @@ pub fn reason(end: &End, cars: &Cars, tracks: &Tracks) -> String {
             guest::Why::OtherVersion(version) => {
                 format!("The server has another version of the game: {version}. Both need the same one.")
             }
-            guest::Why::Elsewhere { car, track } => match place_of(cars, tracks, car, track) {
-                Ok(_) => format!("{}, and your game couldn't change to that.", told(car, track)),
+            guest::Why::Elsewhere { car, track, .. } => match place_of(cars, tracks, car, track) {
+                _ if has_tried => format!("{}, and your game couldn't change to that.", told(car, track)),
+                Ok(_) => String::from("The server has another car or track than your game, though the version is the same."),
                 Err(missing) => format!("{}, and your game has no {missing}.", told(car, track)),
             },
-            guest::Why::OtherContent => {
-                String::from("The server has another car or track than your game, though the version is the same.")
-            }
         },
     }
 }
@@ -395,12 +391,13 @@ mod tests {
     fn who_is_elsewhere_learns_where() {
         let cars = Cars::new("content/cars", None, Vec::new());
         let tracks = Tracks::new("content/tracks", None, false);
-        let of = |car: &str, track: &str| {
+        let of = |car: &str, track: &str, has_tried: bool| {
             let (car, track) = (String::from(car), String::from(track));
-            reason(&End::Because(guest::Why::Elsewhere { car, track }), &cars, &tracks)
+            reason(&End::Because(guest::Why::Elsewhere { car, track, content: 1 }), has_tried, &cars, &tracks)
         };
         let could = "Everybody drives the GT3 on the track Falkenbruchring there, and your game couldn't change to that.";
-        assert!(of("gt3", "falkenbruch") == could);
-        assert!(of("gt3", "oval") == "Everybody drives the GT3 on the track oval there, and your game has no oval.");
+        assert!(of("gt3", "falkenbruch", true) == could);
+        assert!(of("gt3", "falkenbruch", false).ends_with("though the version is the same."));
+        assert!(of("gt3", "oval", false) == "Everybody drives the GT3 on the track oval there, and your game has no oval.");
     }
 }

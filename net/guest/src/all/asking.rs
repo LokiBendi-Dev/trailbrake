@@ -86,14 +86,12 @@ impl Guest {
                 if !is_asking || proof.number != own || self.asking.proof.is_some() {
                     return true;
                 }
-                // Then the track is the same too, whatever its file is called here.
-                let is_same = proof.content == self.request.content;
                 if proof.version != self.request.version {
                     self.stage = Stage::Offline(Why::OtherVersion(proof.version.clone()));
-                } else if proof.car != self.request.car || !is_same && proof.track != self.request.track {
-                    self.stage = Stage::Offline(Why::Elsewhere { car: proof.car.clone(), track: proof.track.clone() });
-                } else if !is_same {
-                    self.stage = Stage::Offline(Why::OtherContent);
+                } else if proof.content != self.request.content {
+                    // The files may have other names here, so these don't count.
+                    let (car, track, content) = (proof.car.clone(), proof.track.clone(), proof.content);
+                    self.stage = Stage::Offline(Why::Elsewhere { car, track, content });
                 } else {
                     self.asking.proof = Some((from, proof.proof));
                     self.asking.tried = None;

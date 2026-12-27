@@ -43,8 +43,6 @@ fn joining(name: &str, version: &str) -> (Request, World) {
         name: String::from(name),
         version: String::from(version),
         content,
-        car: String::from("roadster"),
-        track: String::from("reference"),
         role: Role::Driver([None; 8]),
     };
     (request, World { garage, track })

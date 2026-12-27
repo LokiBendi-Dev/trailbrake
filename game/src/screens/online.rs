@@ -2,7 +2,6 @@
 
 use super::{controls, graphics, plain, setups, side, to_start_screen, Screen, Step};
 use crate::game::{Game, Joins};
-use crate::online::reason;
 use crate::places::told;
 use menu::{Answer, Id, Item, Page, Place};
 use session::Connection;
@@ -33,9 +32,9 @@ pub(super) fn connecting(game: &Game) -> Page {
     }
     let connection = game.online().map_or(&Connection::LookingUp, |now| &now.connection);
     let (title, text, items) = match connection {
-        Connection::Over(end) => (
+        Connection::Over(_) => (
             "Not connected",
-            reason(end, &game.options.garage, &game.options.tracks),
+            String::from(game.why_not()),
             vec![Item::button(AGAIN, "Try again"), Item::button(LEAVE, "Back"), Item::button(QUIT, "Quit")],
         ),
         Connection::LookingUp => ("Connecting", String::from("Looking up the address."), vec![Item::button(CANCEL, "Cancel")]),
