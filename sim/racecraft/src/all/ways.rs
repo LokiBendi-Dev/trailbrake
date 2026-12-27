@@ -52,6 +52,10 @@ const CLASH: f64 = 40.0;
 /// What a car that comes across leaves behind it, in m, and for each m/s that the other one is quicker.
 const CUT_GAP: f64 = 2.0;
 const CUT_TIME: f64 = 0.6;
+/// A way whose next bend comes too soon for the brakes ends beside the road. It costs so much in m for each m/s that the car
+/// is too quick for it, beyond so many m/s that a driver still makes up for.
+const LATE: f64 = 5.0;
+const LATE_FROM: f64 = 1.0;
 /// What it costs for each m/s to have to brake harder than `Form::gentle` for the car that one moves behind.
 const HURRY: f64 = 2.0;
 
@@ -272,7 +276,9 @@ impl Desk {
         let near = circuit.station(own.distance);
         let is_moving = way.left > 0.0;
         let mut future = Future { is_moving, ..Future::standing(own.tick, own.offset) };
-        let (mut made, mut speed, mut cost) = (0.0, own.speed, 0.0);
+        // The first speed is the one from which all bends of the way can still be made.
+        let late = LATE * (own.speed - self.speeds[0] - LATE_FROM).max(0.0);
+        let (mut made, mut speed, mut cost) = (0.0, own.speed, late);
         let rolling = limits.at(0.0).resistance;
         for step in 1..STEPS + 1 {
             // All are compared where they are as the step begins.

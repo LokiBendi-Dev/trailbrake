@@ -594,6 +594,34 @@ fn defence() {
     assert!(of(past, -3.0, 46.0, begun).is_none());
 }
 
+/// Behind a slower car, it takes no way whose bends come too soon for the brakes. In a race, one did, and slid straight on
+/// off the road.
+#[test]
+fn no_way_comes_too_late() {
+    let circuit = oval();
+    let caps = circuit.caps(0.9);
+    let lap = circuit.plan(&circuit.limits, 0.9);
+    let book = Book { circuit: &circuit, limits: &circuit.limits, lap: &lap, caps: &caps };
+    let told = Future::standing(0, 0.0);
+    let mut desk = Desk::new(&circuit);
+    let mut most: f64 = 0.0;
+    for station in (0..circuit.count()).step_by(5) {
+        for target in 0..TARGETS {
+            // On its lane, and as quick as that allows.
+            let speed = caps[target][station].min(45.0);
+            let offset = circuit.targets[target][station];
+            let distance = (station as f64 + 0.5) * circuit.spacing();
+            let rivals = [Rival::of(&Sight { speed: speed - 5.0, ..standing(0.0, offset) }, 12.0, &told, 0)];
+            let own = Situation { tick: 0, distance, offset, speed, gear: 3, air: 1.0, share: 0.9, rivals: &rivals };
+            let (mut way, mut plan) = (Way::along(&circuit, target), lap.clone());
+            desk.choose(&book, &own, &mut way, &mut plan);
+            most = most.max(speed - plan.marks[station].speed);
+        }
+    }
+    // It was 5.1 m/s when nothing counted against such a way.
+    assert!(most < 3.0, "{most}");
+}
+
 /// Nobody drives two bends equally well, and worn tyres take speed off everybody.
 #[test]
 fn shares_vary_a_little() {
