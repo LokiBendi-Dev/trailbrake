@@ -18,7 +18,8 @@ const TYRE_SHARE: f64 = 0.4;
 const TYRE_LAG: f64 = 0.15;
 /// Seconds over which the torque on a wheel is averaged.
 const AVERAGED: f64 = 0.008;
-/// The most by which a cap changes in 1/s.
+/// The most by which a cap changes in 1/s. The rear brakes of a front-driven car open as fast as they close: they are small
+/// and soon full, and their light wheels, which no engine steadies, would hardly brake between the ribs of a kerb.
 const OPENS: f64 = 12.0;
 const CLOSES: f64 = 40.0;
 
@@ -124,7 +125,8 @@ pub(super) fn advance(
     }
     for wheel in 0..4 {
         let before = state.caps.brakes[wheel].min(sensors.brake);
-        let cap = clamp(caps[wheel], before - CLOSES * dt, before + OPENS * dt);
+        let opens = if build.is_front_driven && wheel >= 2 { CLOSES } else { OPENS };
+        let cap = clamp(caps[wheel], before - CLOSES * dt, before + opens * dt);
         // A foot that lets up and comes down again finds the brake as open as at first.
         caps[wheel] = if cap < sensors.brake { cap } else { 1.0 };
     }
