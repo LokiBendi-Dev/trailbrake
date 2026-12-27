@@ -40,6 +40,7 @@ pub(super) fn draws(draws: &mut Vec<Draw>, pieces: &[Placed], eye: &Eye, lens: &
             }
             flags |= Draw::UNSEEN;
         }
+        flags |= piece.flags;
         draws.push(Draw { flags, ..Draw::new(piece.mesh, Mat4::of(&axes, place).to_f32(), WHITE) });
     }
 }
