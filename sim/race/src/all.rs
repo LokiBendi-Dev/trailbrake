@@ -20,9 +20,9 @@
 //! **Put back** is a car on the centreline, at rest and with its tyres as worn as they were, never ahead of where it was
 //! last on the road. Until there is a free place it waits off the road, where nobody sees or touches it.
 //!
-//! **The rules** are off unless `Race::with_rules` asks for them. Then the judge of `sim/stewards` watches each tick, and
-//! whoever it calls see-through drives through the others from the next tick on. Without them there is no judge, and the
-//! race is the same to the last bit as if there had never been one.
+//! **The rules** are off unless `Race::with_rules` or `with_reference` asks for them. Then the judge of `sim/stewards`
+//! watches each tick, and whoever it calls see-through drives through the others from the next tick on. Without them there
+//! is no judge, and the race is the same to the last bit as if there had never been one.
 //!
 //! Nothing here reads a clock or a file, and equal orders give equal races. `Field::hash` covers all that the next tick
 //! goes by.
@@ -45,7 +45,7 @@ pub use progress::Progress;
 pub use race::{Entry, Race, Refusal};
 pub use rules::Judged;
 /// What the judge shows a driver.
-pub use stewards::{Flag, Kind, Outing, Ruling};
+pub use stewards::{Flag, Kind, Outing, Reference, Ruling};
 
 use tb_types::ControlInput;
 

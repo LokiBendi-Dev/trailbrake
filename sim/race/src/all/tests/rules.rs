@@ -310,3 +310,18 @@ fn any_orders_are_fine_with_rules() {
         }
     }
 }
+
+/// What the judge does with it has its tests in `sim/stewards`.
+#[test]
+fn a_reference_has_to_fit_and_reaches_the_judge() {
+    let with = |change: &dyn Fn(&mut Reference)| {
+        let race = race(2, 1);
+        let mut reference = Reference { times: vec![vec![0.5; race.pieces()]], kinds: vec![0, 0] };
+        change(&mut reference);
+        race.with_reference(reference)
+    };
+    let race = with(&|_| {}).unwrap();
+    assert!(race.has_rules() && race.begin().hash() != self::race(2, 1).with_rules().begin().hash());
+    assert!(matches!(with(&|reference| reference.times[0][3] = 0.0), Err(Refusal::Reference)));
+    assert!(matches!(with(&|reference| reference.kinds.truncate(1)), Err(Refusal::Reference)));
+}

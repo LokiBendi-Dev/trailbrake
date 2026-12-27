@@ -4,7 +4,7 @@ use math::clamp;
 use tb_types::{CarInfo, Draw, Light, Mesh, Quality, Snapshot};
 
 use super::camera::{Eye, Lens};
-use super::car::{self, CarShapes, Drawn, Look};
+use super::car::{self, CarShapes, Drawn, Livery, Look};
 use super::light::Underside;
 use super::pose::Pose;
 use super::shadows::Shadows;
@@ -32,8 +32,7 @@ pub struct Other {
     /// Whoever is at 1 is as solid as the player's car. Below that, one sees through the car, which then has no glass and
     /// throws no shadow. At 0 it isn't there.
     pub solid: f64,
-    /// Of its paint, in linear light.
-    pub livery: [f32; 3],
+    pub livery: Livery,
 }
 
 /// One of them in a picture.
@@ -41,7 +40,7 @@ pub(super) struct Standing<'a> {
     pose: Pose,
     latest: &'a Snapshot,
     solid: f64,
-    livery: [f32; 3],
+    livery: Livery,
     /// Of `Draw`, for a solid one.
     flags: u32,
     /// From the camera.

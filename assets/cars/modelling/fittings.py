@@ -12,9 +12,9 @@ HOOP_BAR = 0.019
 
 
 def build(car, add, panels, ground, lamp_frame):
-    wells(car, add, panels)
+    ends = wells(car, add, panels)
     floor(car, add, panels)
-    tail(car, add, panels, ground)
+    tail(car, add, panels, ground, ends)
     headlamps(add, panels, lamp_frame)
     mouth(add)
     hoops(car, add)
@@ -26,7 +26,8 @@ def build(car, add, panels, ground, lamp_frame):
 
 def wells(car, add, panels, inners=(0.455, 0.53), is_even=False):
     """Dark tunnels behind the arches, which stay below the skin. With `is_even`, each triangle of the flat inner walls looks
-    at the wheel, also the slivers at their foot."""
+    at the wheel, also the slivers at their foot. Returns the lower end of the rear tunnel's inner wall behind the wheel,
+    and the middle of that wall's foot."""
     mesh = panels.pieces["body"]
     lines = {name: line for name, line in panels.borders("body") if "arch" in name}
     for name, axle, inner in (("front arch", car.front, inners[0]), ("rear arch", car.rear, inners[1])):
@@ -57,6 +58,7 @@ def wells(car, add, panels, inners=(0.455, 0.53), is_even=False):
                 triangles = np.where(is_wrong[:, None], part.triangles[:, ::-1], part.triangles)
                 part = surface.Mesh(part.points, triangles, np.tile((0.0, 1.0, 0.0), (len(part.points), 1)))
             add("body", "dark plastic", part)
+    return rows[-1][0], foot[0]
 
 
 def floor(car, add, panels):
@@ -77,7 +79,7 @@ def floor(car, add, panels):
     add("body", "dark plastic", creased(slab(np.concatenate([left, right]), 0.117, 0.133, 0.004), 30), False)
 
 
-def tail(car, add, panels, ground):
+def tail(car, add, panels, ground, ends):
     tail_lamps(add, panels)
     # The ramp of the diffuser, its fins, and two pipes between them.
     ramp = [[(-1.41, y, 0.118), (-1.55, y, 0.150), (-1.67, y, 0.215), (-1.712, y, 0.262), (-1.715, y, 0.335)] for y in (0.0, 0.25, 0.56)]
@@ -89,6 +91,13 @@ def tail(car, add, panels, ground):
     near = np.array([(max(x, -1.712), 0.56, np.interp(-max(x, -1.712), [1.42, 1.55, 1.67, 1.712], [0.120, 0.150, 0.215, 0.262])) for x, _, _ in edge])
     edge, near = np.concatenate([edge[:1], edge]), np.concatenate([[(-1.42, 0.56, 0.120)], near])
     add("body", "dark plastic", facing(grid([edge, near]), (0, 0, -1)))
+    # Behind the rear wheel, the inner end of the tunnel is higher than this. Its back and its inner wall go on down to it, or
+    # one would see the ramp's upper side from the back.
+    inner, foot = ends
+    out, low, start = edge[-1], near[-1], np.array(ramp[-1][0])
+    meets = low + (inner[2] - low[2]) / (out[2] - low[2]) * (out - low)
+    add("body", "dark plastic", facing(Mesh([inner, meets, low], [(0, 1, 2)]), (1, 0, 0)))
+    add("body", "dark plastic", facing(Mesh([inner, low, start, foot], [(0, 1, 2), (0, 2, 3)]), (0, 1, 0)))
     for y in (0.17, 0.33, 0.49):
         line = [(-1.50, 0.130), (-1.50, 0.155), (-1.725, 0.290), (-1.750, 0.290), (-1.742, 0.205), (-1.70, 0.168)]
         fin = slab(line, -0.004, 0.004, 0.0015)
@@ -302,7 +311,7 @@ def mirrors(add, ground):
     shell.append(np.repeat([(x + 0.0575, y, z)], 24, axis=0))
     skin = grid(shell, closed=True)
     outward = np.sum(skin.normals * (skin.points - np.array([x, y, z]))) > 0
-    add("body", "paint", skin if outward else skin.flipped())
+    add("body", "paint roof", skin if outward else skin.flipped())
     add("body", "dark plastic", facing(grid(glass, closed=True), (-1, 0, 0)))
     disc = grid([glass[-1], np.repeat([(x - 0.025, y, z)], 24, axis=0)], closed=True)
     add("body", "mirror", facing(disc, (-1, 0, 0)))

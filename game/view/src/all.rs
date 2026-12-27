@@ -9,6 +9,7 @@ mod cabin;
 mod camera;
 mod car;
 mod coupe;
+mod dash;
 mod feel;
 mod follow;
 mod ground;
@@ -42,7 +43,8 @@ use pose::Pose;
 use others::Standing;
 use shadows::Shadows;
 use site::{Footing, Site};
-pub use car::{generated, lit, split, CarShapes, Part, Places, FRONT, REAR};
+pub use car::{generated, lit, plain, usual, CarShapes, Livery, Part, Places, FRONT, REAR, ZONES};
+pub use dash::{Display, Sign};
 pub use others::Other;
 pub use shot::{in_window, Shot};
 pub use woods::{Kind, Tree, Woods, DISTANCES};
@@ -144,7 +146,10 @@ pub struct Viewer {
     /// The car itself isn't in the picture.
     is_absent: bool,
     rim: Option<f64>,
-    livery: Option<[f32; 3]>,
+    livery: Livery,
+    /// On the display in the car, and the size of the glass that they are made for, in mm.
+    signs: Vec<Sign>,
+    glass: [f64; 2],
     car: CarInfo,
     shapes: CarShapes<Mesh>,
     world: World<Mesh>,
@@ -178,7 +183,9 @@ impl Viewer {
             shot: None,
             is_absent: false,
             rim: None,
-            livery: None,
+            livery: usual(),
+            signs: Vec::new(),
+            glass: [1.0; 2],
             car: car.clone(),
             other_shapes: shapes.clone(),
             shapes,
@@ -279,9 +286,21 @@ impl Viewer {
         self.rim = rim.filter(|rim| rim.is_finite());
     }
 
-    /// The paint of the car itself, in linear light. `None` is its own.
-    pub fn set_livery(&mut self, livery: Option<[f32; 3]>) {
+    /// Of the car itself, and of its ghost.
+    pub fn set_livery(&mut self, livery: Livery) {
         self.livery = livery;
+    }
+
+    /// Whether the display in the car shines, which it does for the driver's eyes if the car has one. It goes by the camera
+    /// that is set now.
+    pub fn has_display(&self) -> bool {
+        self.shot.is_none() && self.angle == Angle::Cockpit && !self.is_absent && self.shapes.places.display.is_some()
+    }
+
+    /// What the display in the car shows until this is called again, for a glass of this width and height in mm. On another
+    /// one it is as large as fits. Without `has_display`, none are drawn.
+    pub fn set_dash(&mut self, signs: Vec<Sign>, glass: [f64; 2]) {
+        (self.signs, self.glass) = (signs, glass);
     }
 
     pub fn angle(&self) -> Angle {
@@ -427,10 +446,12 @@ impl Viewer {
         // From their own eyes, only the driver's shadow shows.
         let flags = shadows.of_player();
         let driver = if self.is_inside() { flags | Draw::UNSEEN } else { flags };
-        let livery = self.livery.unwrap_or(self.shapes.livery);
-        let look = Look { flags, small: flags, driver, tint: WHITE, livery, is_far: false, rim: self.rim };
+        let look = Look { flags, small: flags, driver, tint: WHITE, livery: self.livery, is_far: false, rim: self.rim };
         if !self.is_absent {
             car::draws(&mut draws, &self.shapes, &[Drawn { pose, latest, look }], eye.position);
+        }
+        if let (true, Some(display)) = (self.has_display(), &self.shapes.places.display) {
+            dash::draws(&mut draws, display, &self.signs, self.glass, pose, eye.position);
         }
         others::draws(&mut draws, &self.other_shapes, others, self.quality, eye.position);
         if self.scenery.is_empty() {
@@ -474,8 +495,7 @@ impl Viewer {
             if *solid > 0.0 {
                 let place = pose_between(car, car, 1.0);
                 let tint = [1.0, 1.0, 1.0, clamp(*solid, 0.0, 1.0) as f32];
-                let livery = self.shapes.livery;
-                let look = Look { flags: Draw::GHOST, small: Draw::GHOST, driver: Draw::GHOST, tint, livery, is_far: false, rim: None };
+                let look = Look { flags: Draw::GHOST, small: Draw::GHOST, driver: Draw::GHOST, tint, livery: self.livery, is_far: false, rim: None };
                 car::draws(&mut ghost, &self.shapes, &[Drawn { pose: &place, latest: car, look }], eye);
                 is_nearer = (place.body.position - eye).length() < own;
             }

@@ -263,6 +263,15 @@ What one sees is as for the car, whose pattern is in `main`:
 - **It ends in words** if the player doesn't have the car or track, if the names are the same and the content isn't, if a file can't be read, or if the server refuses a second time.
 - **The player's own choice stays in the settings.** The server's car and track count only until the game is closed or another one is chosen.
 
+**As built in step 5:**
+
+- **The content decides, and names are only for the player.** The server's answer has a checksum of its car and track. If it isn't the player's, the game compares it with each of its cars on each of its tracks, those of the command line too, and changes to the pair that fits. So files of one's own work under any name, and one change for each wish is enough. The game refuses in words if nothing fits.
+- **A track that isn't offered yet** counts as one that the game doesn't have. So players can't get onto the Rabenkamm by a server before its release, and test versions with `--all-tracks` can.
+- **A server that begins anew with another car or track** takes along whoever was on it for 10 s.
+- **Cancel** on the way keeps what is there already and drops the rest. While the graphics card gets the new track, for about a second, no key is heard, as with each change of the track.
+- **The game's output says why it didn't get in,** in the words that the player reads, and `online.py` looks for them. It has a server with the GT3 on the Rabenkamm and another with it on a track that doesn't come with the game. Five players begin with the roadster: one gets to the Rabenkamm, one has the other track under another name, one lacks it, one has another GT3 with the same name, and for one the graphics card doesn't take the Rabenkamm. A sixth is on a server that begins anew with the Rabenkamm. The part takes 29 s, as before the last of these.
+- **Opponents of the computer on a server's Rabenkamm** need the practised lines, which come with the races.
+
 ### Scenery
 
 From the names of the corners: rows of vines at Weinberg and Rebstock, a chapel at Kapelle, steep banks at Hohlweg, open meadow at Lichtung, and forest on the ridge. It goes into `content/tracks/rabenkamm.scene`, the file that [TRACK-LOOKS.md](TRACK-LOOKS.md) brings, so laps, lines and recordings stay valid. Until then, the track has the trees, stands and walls that a track file can have, and these look like those of the Falkenbruchring.

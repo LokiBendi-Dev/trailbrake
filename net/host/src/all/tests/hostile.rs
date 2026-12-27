@@ -176,7 +176,7 @@ fn a_bad_server_does_the_game_no_harm() {
     let World { version, car, content, garage, track, .. } = world();
     let mut random = Random(79);
     for round in 0..12 {
-        let request = guest::Request { name: String::from("Anna"), version: version.clone(), car: car.clone(), content, role: Role::Driver([None; 8]) };
+        let request = guest::Request { name: String::from("Anna"), version: version.clone(), content, role: Role::Driver([None; 8]) };
         let world = guest::World { garage: garage.clone(), track: track.clone() };
         let mut game = guest::Guest::new(request, world, 5, 0);
         let number = |game: &mut guest::Guest| {
@@ -300,7 +300,7 @@ fn a_bad_server_shows_no_impossible_cars() {
     let mut random = Random(4242);
     let mut shown = [0; 2];
     for _ in 0..1500 {
-        let request = guest::Request { name: String::from("Anna"), version: version.clone(), car: car.clone(), content, role: Role::Driver([None; 8]) };
+        let request = guest::Request { name: String::from("Anna"), version: version.clone(), content, role: Role::Driver([None; 8]) };
         let mut game = guest::Guest::new(request, guest::World { garage: garage.clone(), track: track.clone() }, 5, 0);
         let packets = game.take_packets();
         let Some(ToServer::Hello { number, .. }) = ToServer::read(&packets[0].1) else { panic!("no hello") };

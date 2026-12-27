@@ -88,10 +88,10 @@ impl Guest {
                 }
                 if proof.version != self.request.version {
                     self.stage = Stage::Offline(Why::OtherVersion(proof.version.clone()));
-                } else if proof.car != self.request.car {
-                    self.stage = Stage::Offline(Why::OtherCar(proof.car.clone()));
                 } else if proof.content != self.request.content {
-                    self.stage = Stage::Offline(Why::OtherContent);
+                    // The files may have other names here, so these don't count.
+                    let (car, track, content) = (proof.car.clone(), proof.track.clone(), proof.content);
+                    self.stage = Stage::Offline(Why::Elsewhere { car, track, content });
                 } else {
                     self.asking.proof = Some((from, proof.proof));
                     self.asking.tried = None;

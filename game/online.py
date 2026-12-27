@@ -12,11 +12,12 @@ import signal
 import socket
 import subprocess
 import sys
+import threading
 import time
 
 from ride import DOWN, ENTER, ESCAPE, KEY_W, UP, List
 
-BACKSPACE, KEY_T, KEY_V, RIGHT = 42, 23, 25, 79
+BACKSPACE, KEY_T, KEY_V, RIGHT, KEY_F5 = 42, 23, 25, 79, 62
 VERSION = "a check"
 CODE = "seen by nobody"
 
@@ -79,6 +80,17 @@ class Program:
         with open(self.path) as file:
             return file.read()
 
+    def wait_for(self, words, times=1):
+        """Until the game has written this so many times, but at most 30 s."""
+        patience = time.monotonic() + 30
+        while time.monotonic() < patience and self.text().count(words) < times and self.process.poll() is None:
+            time.sleep(0.05)
+
+    def quit_after(self, words, times=1):
+        self.wait_for(words, times)
+        self.process.send_signal(signal.SIGTERM)
+        return self.end(10)
+
     def end(self, seconds):
         try:
             return self.process.wait(timeout=seconds)
@@ -86,6 +98,18 @@ class Program:
             self.process.kill()
             self.process.wait()
             return "none, it hung"
+
+
+def other_content(folder, name, change, file):
+    """A copy of the content with the same version, in which `change` has made another text of a file."""
+    shutil.copytree("content", f"{folder}/{name}-files/content")
+    shutil.copy(f"{folder}/version", f"{folder}/{name}-files/version")
+    path = f"{folder}/{name}-files/content/{file}"
+    with open(path) as old:
+        text = old.read()
+    with open(path, "w") as new:
+        new.write(change(text))
+    return f"{folder}/{name}-files/content"
 
 
 def main():
@@ -97,8 +121,8 @@ def main():
         file.write(VERSION + "\n")
     shutil.copy(server, f"{folder}/trailbrake-server")
 
-    def serve(name, *lines):
-        port = free_port()
+    def serve(name, *lines, port=None):
+        port = port or free_port()
         with open(f"{folder}/{name}-settings.txt", "w") as file:
             file.write("\n".join(["[server]", f"port = {port}", "most_per_address = 12", *lines]) + "\n")
         command = [f"{folder}/trailbrake-server", "--settings", f"{folder}/{name}-settings.txt"]
@@ -119,6 +143,10 @@ def main():
     quiet_port, quiet = serve("quiet")
     race_port, race = serve("race", "race_laps = 1", "practice_minutes = 5", f"caster_code = {CODE}")
     solo_port, solo = serve("solo", "race_laps = 1", "practice_minutes = 5", "opponents = yes", "car = gt3")
+    far_port, far = serve("far", "car = gt3", "track = rabenkamm.track")
+    # That track doesn't come with the game.
+    own_port, own = serve("own", "car = gt3", "track = test-oval.track")
+    moving_port, moving = serve("moving", "car = gt3")
     time.sleep(0.5)
     paula = play("pages", by_the_pages(quiet_port))
     # Its content has no version beside it, so it isn't the one that the server has.
@@ -129,11 +157,45 @@ def main():
     # The player has the roadster, so the game has to change to the GT3 first, and asks again.
     alone = play("alone", racing(), "--join", f"localhost:{solo_port}", "--player", "Solo")
     casts = ("--join", f"localhost:{race_port}", "--broadcast", "--player", "Tilda", "--code")
+    # The game changes for this server once, which is all that it does for one wish. Then that begins anew elsewhere.
+    taken = play("taken", List(60000).do("quit"), "--join", f"localhost:{moving_port}", "--all-tracks")
+    moved = []
+
+    def move():
+        taken.wait_for("Server: Online")
+        # The game takes along whoever was there for 10 s.
+        time.sleep(11)
+        moving.process.send_signal(signal.SIGTERM)
+        moving.end(5)
+        moved.append(serve("moved", "car = gt3", "track = rabenkamm.track", port=moving_port)[1])
+
+    mover = threading.Thread(target=move)
+    mover.start()
     # It is there before the others and sees all of the race. What drivers press does nothing.
     tilda = play("tilda", watching(), *casts, CODE)
     guesser = play("guesser", List(6000).do("quit"), *casts, "not the code")
     time.sleep(3)
+    # On a busy computer they may need longer, and the scripted players would end the practice without them.
+    patience = time.monotonic() + 10
+    while time.monotonic() < patience and not all("Server: Online" in game.text() for game in (anna, tilda)):
+        time.sleep(0.1)
     others = robots("crowd", race_port, 3, 24)
+    # Everybody else is on the way by now. These have the roadster and the first track, and the servers have neither. Each
+    # is told to quit once it has written its last line, however long that takes.
+    to_far = ("--join", f"localhost:{far_port}", "--all-tracks")
+    to_own = ("--join", f"localhost:{own_port}")
+    stays = lambda: List(60000).do("quit")
+    altered_content = other_content(folder, "altered", lambda text: text + "\n# Mine.\n", "cars/gt3.car")
+    shutil.copy("content/tracks/test-oval.track", f"{folder}/renamed.track")
+    # It presses F5 all the way, which would change to the car of --compare and so spoil the change to the server's.
+    pressing = List(300).keys(*[KEY_F5] * 150, gap=60)
+    pressing.time += 60000
+    follower = play("follower", pressing.do("quit"), *to_far, "--compare", "content/cars/touring.car")
+    altered = play("altered", stays(), *to_far, content=altered_content)
+    broken = play("broken", stays(), *to_far, "--fail-track", "5")
+    # The server's track under another name. Its content tells.
+    renamed = play("renamed", stays(), *to_own, "--track", f"{folder}/renamed.track")
+    lacking = play("lacking", stays(), *to_own)
     # The race runs by then.
     time.sleep(16)
     late = play("late", List(5000).keys(KEY_T).do("quit", wait=0), "--join", f"localhost:{race_port}", "--player", "Late")
@@ -154,6 +216,39 @@ def main():
         code = game.end(20)
         out = game.text()
         check(name, code == 0 and words in out and "Server: Online" not in out, f"the game says why, and goes on: {words}")
+
+    print("== a server with another car on another track")
+    to_rabenkamm, to_oval = (f'Elsewhere {{ car: "gt3", track: "{track}"' for track in ("rabenkamm", "test-oval"))
+    code = follower.quit_after("Server: Online")
+    out = follower.text()
+    check("follower", code == 0 and " 0 faults," in out, f"the game ends well: {code}")
+    asked = [out.find(words) for words in (to_rabenkamm, "track: rabenkamm", "Server: Online")]
+    check("follower", -1 < asked[0] < asked[1] < asked[2], "it changes to both, begins anew, and joins")
+    check("follower", out.count(to_rabenkamm) == 1, "one refusal is enough")
+    # It is there only if there is something to keep.
+    chosen = ""
+    if os.path.exists(f"{folder}/follower/settings.txt"):
+        with open(f"{folder}/follower/settings.txt") as file:
+            chosen = file.read()
+    check("follower", "gt3" not in chosen and "rabenkamm" not in chosen, "the settings keep the player's own choice")
+    code = renamed.quit_after("Server: Online")
+    check("renamed", code == 0 and "Server: Online" in renamed.text(), "the server's track in a file with another name will do")
+    mover.join()
+    code = taken.quit_after("Server: Online", 2)
+    out = taken.text()
+    asked = [out.find(words) for words in ("Server: Online", to_rabenkamm, "track: rabenkamm")]
+    is_there = code == 0 and out.count("Server: Online") == 2 and "Not connected: " not in out
+    check("taken", is_there and -1 < asked[0] and asked == sorted(asked), "it goes along when the server begins anew with another track")
+    ends = (
+        ("lacking", lacking, to_oval, 1, "and your game has no test-oval."),
+        ("altered", altered, to_rabenkamm, 1, "The server has another car or track than your game, though the version is the same."),
+        ("broken", broken, to_rabenkamm, 2, "and your game couldn't change to that."),
+    )
+    for name, game, named, times, words in ends:
+        code = game.quit_after("Not connected: ")
+        out = game.text()
+        is_right = code == 0 and out.count(named) == times and out.count("Not connected: ") == 1 and words in out
+        check(name, is_right and "Server: Online" not in out, f"the game says why, and goes on: {words}")
 
     print("== a race")
     code = anna.end(50)
@@ -177,11 +272,11 @@ def main():
     code = alone.end(50)
     out = alone.text()
     check("alone", code == 0 and " 0 faults," in out, f"the game ends well: {code}")
-    asked = out.find('OtherCar("gt3")'), out.find("This is gt3"), out.find("Server: Online")
+    asked = out.find('Elsewhere { car: "gt3", track: "falkenbruch"'), out.find("This is gt3"), out.find("Server: Online")
     check("alone", -1 < asked[0] < asked[1] < asked[2], "the server says what everybody drives, and the game changes to it")
     check("alone", "Server: Race at tick" in out, "one player is enough for a race")
 
-    for name, one in (("quiet", quiet), ("race", race), ("solo", solo)):
+    for name, one in (("quiet", quiet), ("race", race), ("solo", solo), ("far", far), ("own", own), ("moved", moved[0])):
         check(name, one.process.poll() is None, "the server still runs")
         one.process.send_signal(signal.SIGTERM)
         one.end(5)

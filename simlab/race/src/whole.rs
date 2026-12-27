@@ -95,7 +95,7 @@ impl Ring {
     /// A race, with the rules on if the ring says so.
     pub fn contest(&self, start: &Start) -> Result<Contest, String> {
         let contest = Contest::new(&self.circuit, start).map_err(|refusal| refusal.to_string())?;
-        Ok(if self.has_rules { contest.with_rules() } else { contest })
+        if self.has_rules { contest.with_rules().map_err(|refusal| refusal.to_string()) } else { Ok(contest) }
     }
 
     /// The people's car.
@@ -135,7 +135,7 @@ pub fn drive(ring: &Ring, header: &Header, mut person: impl FnMut(&Contest) -> V
     let start = header.start().ok_or("a car can't be read")?;
     let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
     if header.has_rules {
-        contest = contest.with_rules();
+        contest = contest.with_rules().map_err(|refusal| refusal.to_string())?;
     }
     let mut recorder = Recorder::new(header);
     let (mut bytes, mut hashes, mut blows, mut hardest) = (Vec::new(), Vec::new(), 0, 0.0_f64);

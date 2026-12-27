@@ -8,6 +8,8 @@ from types import SimpleNamespace
 from gltf import ModelError, cross, dot, minus, plus
 
 GRAVITY = 9.81
+# The materials of the paint by the number of their zone, as in assets/cars/modelling/paint.py.
+ZONES = ("paint", "stripe", "paint middle", "paint low", "paint nose", "paint tail", "paint flash", "paint roof")
 # Triangles, at most. A wheel is its tyre and its rim.
 MOST = {"body": 45000, "cabin": 16000, "driver": 5000, "steering_wheel": 3500, "glass": 500, "brake_lamps": 600,
         "front wheel": 5000, "rear wheel": 5000, "caliper_front": 400, "caliper_rear": 400}
@@ -129,7 +131,7 @@ def check(nodes, car, is_closed):
     counts(nodes, fit)
     windings(nodes, fit)
     wheels(nodes, car, fit)
-    skin = triangles(nodes["body"], car.mass_height, ("paint", "stripe"))
+    skin = triangles(nodes["body"], car.mass_height, ZONES)
     # Nothing that is painted reaches as high on an open car, whose hoops are bare. At the tail is a wing.
     has_roof = highest([p for t in skin for p in t if p[0] > car.body.tail + 0.8], 2, "a skin") > car.body.roof - 0.1
     fit.say(has_roof == is_closed, f"the car is {'closed' if is_closed else 'open'}, and its paint {'reaches' if has_roof else 'ends below'} the roof")

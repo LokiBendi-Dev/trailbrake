@@ -5,6 +5,7 @@ use crate::bodywork::{Body, CarShapes};
 use crate::files::{Built, Making, NewCar};
 use crate::loading;
 use crate::options::Options;
+use crate::paint::Paints;
 use crate::painter::{graphics, plant, upload, upload_looks, Painter, Seen, Watch};
 use crate::play::scene_of;
 use crate::sound;
@@ -32,6 +33,9 @@ pub struct Stage {
     pub ghost: Option<Ghost>,
     /// Of a race.
     pub others: Vec<OtherCar>,
+    pub paints: Paints,
+    /// Against the ghost, for the displays.
+    pub race: Race,
     /// In place of the camera on the car.
     pub shot: Option<Shot>,
     /// For the views that don't have their own.
@@ -77,8 +81,9 @@ impl Stage {
         let built = making.take()?;
         let track = built.track.track.clone();
         let rgba = vec![0u8; width as usize * height as usize * 4];
-        let (ghost, others, shot) = (None, Vec::new(), None);
-        Ok(Stage { backend, painter, car, info, body, track, built: Some(built), size, ghost, others, shot, usual, rgba })
+        let (ghost, others, race, shot) = (None, Vec::new(), Race::NONE, None);
+        let paints = Paints::new(None, 0);
+        Ok(Stage { backend, painter, car, info, body, track, built: Some(built), size, ghost, others, paints, race, shot, usual, rgba })
     }
 
     pub fn show_track(&mut self) -> Result<(), String> {
@@ -131,17 +136,18 @@ impl Stage {
         let seen = Seen {
             reading: &reading,
             laps,
-            race: Race::NONE,
+            race: self.race,
             race_view: None,
             ghost: self.ghost.clone(),
             names: &[],
             table: None,
             others: &self.others,
             aids: Aids::ALL,
+            followed: None,
             is_automatic: false,
             force: None,
             rim: None,
-            livery: None,
+            paints: self.paints,
             has_display,
             watch: self.shot.map(|shot| Watch { shot: Some(shot), is_missing: false, told: None }),
         };

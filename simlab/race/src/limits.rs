@@ -586,7 +586,7 @@ fn race_times(ring: &Ring, has_rules: bool) -> Result<Vec<f64>, String> {
     let start = Start { grid: (0..seats.len()).collect(), seats, laps: 2, tyres: Tyres::Warm, seed: 1 };
     let mut contest = ring.contest(&start)?;
     if has_rules {
-        contest = contest.with_rules();
+        contest = contest.with_rules().map_err(|refusal| refusal.to_string())?;
     }
     let mut stranger = Stranger::new(ring);
     let mut times = Vec::with_capacity(300_000);

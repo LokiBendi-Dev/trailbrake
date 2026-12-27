@@ -35,8 +35,14 @@ pub fn braking(car: &Car, report: &mut Report) {
     report.title("a full pedal in a straight line, the mean of 8 places to begin");
     for is_both in [false, true] {
         for kmh in [200.0, 100.0, 70.0, 50.0, 30.0] {
-            // On slicks a stop from 30 km/h takes 2.3 m, and half a metre more is what ABS needs to settle on ribs.
-            let longer = if kmh > 40.0 { LONGER } else { garage::expected(car, LONGER, 1.25) };
+            // On slicks a stop from 30 km/h takes 2.3 m, and half a metre more is what ABS needs to settle on ribs. From
+            // 50 km/h it takes the GT3 car 6.5 m, and 0.7 more in the middle of its setups, but up to 0.9 with a long final
+            // ratio. The 12% come from the roadster, which takes 8.7 m. Agreed by the owner on 2026-12-27.
+            let longer = match kmh {
+                30.0 => garage::expected(car, LONGER, 1.25),
+                50.0 if !car.powertrain.is_front_driven => garage::expected(car, LONGER, 1.15),
+                _ => LONGER,
+            };
             let mut stop = |ribs: f64, aids: Aids| stop(car, Kerb::wide(ribs), is_both, kmh * KMH, aids, report);
             let smooth = stop(0.0, Aids::ALL);
             let ribbed = stop(RIBS, Aids::ALL);

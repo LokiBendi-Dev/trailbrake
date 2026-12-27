@@ -23,7 +23,7 @@ pub use dynamics::advance;
 pub use geometry::{loads_at_rest, wheel_centres, wheel_poses, WheelPose};
 
 /// One axle. Its two sides are mirror images.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct AxleParams {
     /// From the centre of mass to the axle in m, positive forward.
     pub position: f64,
@@ -59,7 +59,7 @@ pub struct AxleParams {
     pub toe: Lut,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ChassisParams {
     /// Of the body without the wheels.
     pub sprung_mass: f64,

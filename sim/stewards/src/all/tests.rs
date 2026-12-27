@@ -5,6 +5,7 @@ use super::*;
 mod contact;
 mod detour;
 mod flags;
+mod reference;
 mod shield;
 
 const LENGTH: f64 = 3_000.0;
@@ -20,6 +21,10 @@ struct World {
 impl World {
     /// The first car is at 0 m, and each further one 100 m behind.
     fn new(count: usize) -> World {
+        World::with(count, None)
+    }
+
+    fn with(count: usize, reference: Option<&Reference>) -> World {
         let car = |i: usize| Seen {
             is_there: true,
             is_racing: true,
@@ -29,7 +34,7 @@ impl World {
             ..Seen::NOWHERE
         };
         let mut world = World {
-            stewards: Stewards::new(LENGTH, &vec![BUILD; count]).with_hits(),
+            stewards: Stewards::new(LENGTH, &vec![BUILD; count], reference).with_hits(),
             cars: (0..count).map(car).collect(),
             time: 0,
         };
@@ -77,7 +82,7 @@ impl World {
 #[test]
 fn takes_any_numbers() {
     for wrong in [f64::NAN, f64::INFINITY, -1e300, 1e300] {
-        let mut stewards = Stewards::new(wrong, &[Build { length: wrong, width: wrong, brakes: wrong }; 20]);
+        let mut stewards = Stewards::new(wrong, &[Build { length: wrong, width: wrong, brakes: wrong }; 20], None);
         let car = Seen {
             is_there: true,
             is_racing: true,

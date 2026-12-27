@@ -3,6 +3,8 @@
 //! ```text
 //! "TBCM"  version u16  vertices u32  indices u32        How many there are of both in the whole file.
 //! front: Wheel  rear: Wheel  driver's eye: Place  bonnet camera: Place  steering wheel: Place  its axis: Direction
+//! display u8                                            Whether the car has one, 0 or 1. If so:
+//!     its middle: Place  to the driver's right: Direction  up: Direction  half its width and height f32
 //! the table, with the 12 parts in the order of `PARTS`, each
 //!     number u8, from 0  pieces u8, and for each piece
 //!         material u8  colour: red, green, blue f32  vertices u32  indices u32
@@ -13,8 +15,9 @@
 //!
 //! All numbers are little-endian. A Place is x, y and z as f32, in m, and a Direction is the same with length 1. A Wheel
 //! is the Place of its centre at rest, its radius f32 and its width f32. The materials are those of `material` below, with
-//! numbers of the file's own, so that neither the game's nor the graphics card's can change what a file means. One of them
-//! is the livery: paint that has another colour on another car. The file gives it the colour of the player's.
+//! numbers of the file's own, so that neither the game's nor the graphics card's can change what a file means. From 8 on
+//! they are the zones of the paint, which have other colours on another car. The file has them in white. Body and cabin
+//! can have all of them, the driver has the first, and nothing else has any.
 //!
 //! The axes are the car's: x forward, y left, z up. Places are from its centre of mass. The points of `steering_wheel` are
 //! from that wheel's centre, and those of a tyre, a rim and a caliper from the centre of their wheel, which is a left one
@@ -34,7 +37,7 @@ use tb_types::{Finish, Material, Shape};
 /// The file starts with "TBCM", whose first letter is the lowest byte.
 const MAGIC: u32 = 0x4d43_4254;
 /// Counts up when the format changes.
-const VERSION: u16 = 2;
+const VERSION: u16 = 3;
 /// More than this is refused before anything is allocated.
 pub const MOST_BYTES: usize = 20_000_000;
 const MOST_VERTICES: u32 = 300_000;
@@ -64,9 +67,21 @@ const PARTS: [&str; 12] = [
 #[derive(Clone, Debug)]
 pub struct Model {
     pub places: Places,
+    /// Without their paint.
     pub parts: Parts<Shape>,
-    /// The colour of all paint that may have another one, and of nothing else.
-    pub livery: [f32; 3],
+    pub paint: Paint,
+}
+
+/// How many zones the paint has. `ZONES` in `tools/model/fit.py` names them.
+pub const ZONES: usize = 8;
+
+/// What each car has in its own colours. The shapes are white.
+#[derive(Clone, Debug)]
+pub struct Paint {
+    /// Of body and cabin.
+    pub zones: [Shape; ZONES],
+    /// On the driver's clothes, of the first zone. It can be empty.
+    pub driver: Shape,
 }
 
 /// In m from the body's centre of mass, in the car's axes.
@@ -83,6 +98,19 @@ pub struct Places {
     /// The steering wheel turns about this, which has length 1 and points away from the driver. So a turn to the left has
     /// a negative angle.
     pub steering_axis: Vec3,
+    /// Not every car has one.
+    pub display: Option<Display>,
+}
+
+/// The dark glass in the cabin on which the game shows its signs. It is flat and has right angles.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Display {
+    pub middle: Vec3,
+    /// To the driver's right, and up. Both have length 1.
+    pub right: Vec3,
+    pub up: Vec3,
+    /// Half its width and its height, in m.
+    pub half: [f64; 2],
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -124,7 +152,8 @@ pub struct WheelParts<T> {
 /// What the table says of the triangles of one finish.
 struct Piece {
     finish: Finish,
-    is_livery: bool,
+    /// Of the paint.
+    zone: Option<usize>,
     vertices: u32,
     indices: u32,
 }
@@ -150,7 +179,6 @@ pub fn read_model(bytes: &[u8]) -> Result<Model, String> {
     }
     let places = read_places(from)?;
     let table = read_table(from, vertices, indices)?;
-    let livery = livery_of(&table)?;
 
     let expected = vertices as u64 * VERTEX_BYTES + indices as u64 * INDEX_BYTES;
     let left = from.remaining() as u64;
@@ -161,15 +189,34 @@ pub fn read_model(bytes: &[u8]) -> Result<Model, String> {
         return Err(format!("the model has {} bytes too many", left - expected));
     }
 
-    let mut shapes = Vec::new();
-    for (pieces, name) in table.iter().zip(PARTS) {
-        shapes.push(read_vertices(from, pieces, name)?);
-    }
+    let mut shapes: Vec<Shape> = PARTS.iter().map(|_| empty()).collect();
+    let mut paint = Paint { zones: std::array::from_fn(|_| empty()), driver: empty() };
+    // The indices come after all vertices. So for each piece this remembers where its vertices went.
+    let mut firsts = Vec::new();
     for ((pieces, name), shape) in table.iter().zip(PARTS).zip(shapes.iter_mut()) {
-        read_indices(from, pieces, name, shape)?;
+        for piece in pieces {
+            let shape = paint.shape_of(piece, name).unwrap_or(&mut *shape);
+            firsts.push(shape.vertices.len() as u32);
+            read_vertices(from, piece, name, shape)?;
+        }
+    }
+    let mut firsts = firsts.into_iter();
+    for ((pieces, name), shape) in table.iter().zip(PARTS).zip(shapes.iter_mut()) {
+        for (piece, first) in pieces.iter().zip(&mut firsts) {
+            let shape = paint.shape_of(piece, name).unwrap_or(&mut *shape);
+            read_indices(from, piece, name, first, shape)?;
+        }
     }
     if reader.finish().is_none() {
         return Err(String::from("the model has bytes left over"));
+    }
+    for (shape, name) in shapes.iter().zip(PARTS) {
+        if shape.indices.is_empty() {
+            return Err(format!("`{name}` is nothing but paint"));
+        }
+    }
+    if let Some(zone) = paint.zones.iter().position(|shape| shape.indices.is_empty()) {
+        return Err(format!("the paint has nothing in zone {zone}"));
     }
 
     let mut shapes = shapes.into_iter();
@@ -184,7 +231,7 @@ pub fn read_model(bytes: &[u8]) -> Result<Model, String> {
         front: WheelParts { tyre: next()?, rim: next()?, caliper: next()? },
         rear: WheelParts { tyre: next()?, rim: next()?, caliper: next()? },
     };
-    Ok(Model { places, parts, livery })
+    Ok(Model { places, parts, paint })
 }
 
 /// The same shape for the car's other side: left and right change places, and it still winds counterclockwise.
@@ -204,25 +251,17 @@ pub fn mirrored(shape: &Shape) -> Shape {
     Shape { vertices, indices }
 }
 
-/// The one colour of the livery. Whoever paints a car knows its vertices by that, so nothing else may have it.
-fn livery_of(table: &[Vec<Piece>]) -> Result<[f32; 3], String> {
-    let mut livery = None;
-    for piece in table.iter().flatten().filter(|piece| piece.is_livery) {
-        if livery.is_some_and(|colour| colour != piece.finish.colour) {
-            return Err(String::from("the livery has two colours"));
-        }
-        livery = Some(piece.finish.colour);
+impl Paint {
+    /// Where a piece belongs, unless it isn't paint.
+    fn shape_of(&mut self, piece: &Piece, part: &str) -> Option<&mut Shape> {
+        let zone = piece.zone?;
+        if part == "driver" { Some(&mut self.driver) } else { self.zones.get_mut(zone) }
     }
-    let Some(livery) = livery else { return Err(String::from("the model has no livery")) };
-    let is_taken = |piece: &Piece| !piece.is_livery && piece.finish == Finish { colour: livery, ..LIVERY };
-    if table.iter().flatten().any(is_taken) {
-        return Err(String::from("something else has the livery's colour"));
-    }
-    Ok([livery[0] as f32, livery[1] as f32, livery[2] as f32])
 }
 
-/// Of any colour.
-const LIVERY: Finish = Finish::new(Material::Paint, [0.0, 0.0, 0.0]);
+fn empty() -> Shape {
+    Shape { vertices: Vec::new(), indices: Vec::new() }
+}
 
 /// The game's material for a number in the file. `MATERIALS` in `convert.py` is the same list.
 fn material(number: u8) -> Option<Material> {
@@ -235,7 +274,7 @@ fn material(number: u8) -> Option<Material> {
         5 => Some(Material::Metal),
         6 => Some(Material::Glass),
         7 => Some(Material::Steel),
-        8 => Some(LIVERY.material),
+        8.. if number < 8 + ZONES as u8 => Some(Material::Paint),
         _ => None,
     }
 }
@@ -285,7 +324,30 @@ fn read_places(from: &mut Reader) -> Result<Places, String> {
         bonnet_camera: place(from, "the bonnet camera")?,
         steering_wheel: place(from, "the steering wheel")?,
         steering_axis: direction(from, "the steering axis")?,
+        display: read_display(from)?,
     })
+}
+
+fn read_display(from: &mut Reader) -> Result<Option<Display>, String> {
+    const NAME: &str = "the display";
+    match byte(from)? {
+        0 => return Ok(None),
+        1 => {}
+        found => return Err(format!("{NAME} is there {found} times")),
+    }
+    let display = Display {
+        middle: place(from, NAME)?,
+        right: direction(from, NAME)?,
+        up: direction(from, NAME)?,
+        half: [number(from, NAME)?, number(from, NAME)?],
+    };
+    if display.right.dot(display.up).abs() > 0.001 {
+        return Err(format!("{NAME} has no right angles"));
+    }
+    if display.half.iter().any(|half| *half <= 0.0) {
+        return Err(format!("{NAME} has no size"));
+    }
+    Ok(Some(display))
 }
 
 /// The pieces of each part. Together they have to have as many vertices and indices as the file says at its start.
@@ -335,36 +397,39 @@ fn read_piece(from: &mut Reader, name: &str) -> Result<Piece, String> {
     if indices == 0 || indices % 3 != 0 {
         return Err(format!("`{name}` has {indices} indices, which make no triangles"));
     }
-    Ok(Piece { finish: Finish::new(material, colour), is_livery: found == 8, vertices, indices })
-}
-
-fn read_vertices(from: &mut Reader, pieces: &[Piece], name: &str) -> Result<Shape, String> {
-    let mut vertices = Vec::new();
-    for piece in pieces {
-        vertices.reserve(piece.vertices as usize);
-        for _ in 0..piece.vertices {
-            let position = place(from, name)?;
-            let normal = direction(from, name)?;
-            let sky = byte(from)? as f64 / 255.0;
-            vertices.push(piece.finish.seeing(sky).vertex(position, normal));
+    let zone = found.checked_sub(8).map(|zone| zone as usize);
+    if let Some(zone) = zone {
+        if !matches!((name, zone), ("body" | "cabin", _) | ("driver", 0)) {
+            return Err(format!("`{name}` has paint of zone {zone}"));
+        }
+        if colour != [1.0; 3] {
+            return Err(format!("`{name}` has paint of zone {zone} that isn't white"));
         }
     }
-    Ok(Shape { vertices, indices: Vec::new() })
+    Ok(Piece { finish: Finish::new(material, colour), zone, vertices, indices })
 }
 
-fn read_indices(from: &mut Reader, pieces: &[Piece], name: &str, shape: &mut Shape) -> Result<(), String> {
-    let mut first = 0;
-    for piece in pieces {
-        shape.indices.reserve(piece.indices as usize);
-        for _ in 0..piece.indices {
-            let index = count(from)?;
-            // So a triangle also has just one material.
-            if index >= piece.vertices {
-                return Err(format!("`{name}` has the index {index} among {} vertices", piece.vertices));
-            }
-            shape.indices.push(first + index);
+fn read_vertices(from: &mut Reader, piece: &Piece, name: &str, shape: &mut Shape) -> Result<(), String> {
+    shape.vertices.reserve(piece.vertices as usize);
+    for _ in 0..piece.vertices {
+        let position = place(from, name)?;
+        let normal = direction(from, name)?;
+        let sky = byte(from)? as f64 / 255.0;
+        shape.vertices.push(piece.finish.seeing(sky).vertex(position, normal));
+    }
+    Ok(())
+}
+
+/// `first` is where the piece's vertices start in the shape.
+fn read_indices(from: &mut Reader, piece: &Piece, name: &str, first: u32, shape: &mut Shape) -> Result<(), String> {
+    shape.indices.reserve(piece.indices as usize);
+    for _ in 0..piece.indices {
+        let index = count(from)?;
+        // So a triangle also has just one material.
+        if index >= piece.vertices {
+            return Err(format!("`{name}` has the index {index} among {} vertices", piece.vertices));
         }
-        first += piece.vertices;
+        shape.indices.push(first + index);
     }
     Ok(())
 }
