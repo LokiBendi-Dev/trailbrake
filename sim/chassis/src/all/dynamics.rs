@@ -228,5 +228,14 @@ fn integrate(state: &mut ChassisState, corners: &[Corner; 4], response: Response
 fn rack_force(params: &ChassisParams, forces: &[WheelForce; 4], corners: &[Corner; 4]) -> f64 {
     let left = forces[0].aligning - params.steering_trail * forces[0].left + corners[0].gyroscopic.z;
     let right = forces[1].aligning - params.steering_trail * forces[1].left + corners[1].gyroscopic.z;
-    divide_or(left + right, params.steering_arm, 0.0)
+    let by_road = divide_or(left + right, params.steering_arm, 0.0);
+    if params.steering_offset > 0.0 { by_road + pull(params, forces) } else { by_road }
+}
+
+/// What the driveshafts add, from their torque and not from all of the tyre's force, or ABS would tug at the rack too.
+/// The right wheel's push turns both to the left.
+fn pull(params: &ChassisParams, forces: &[WheelForce; 4]) -> f64 {
+    let left = forces[0].axle_torque - forces[0].upright_torque;
+    let right = forces[1].axle_torque - forces[1].upright_torque;
+    divide_or(params.steering_offset * (right - left), params.front.tyre_radius * params.steering_arm, 0.0)
 }

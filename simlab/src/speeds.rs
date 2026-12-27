@@ -38,6 +38,7 @@ pub fn coast(car: &Car, report: &mut Report) {
 pub fn gearing(car: &Car, report: &mut Report) {
     let estimate = Estimate::of(car);
     let limit = car.powertrain.speed_limit;
+    let driven = if car.powertrain.is_front_driven { 0 } else { 2 };
     report.title("gearing: full throttle against the limiter, without the air");
     // The top gear can't get there against the air.
     let mut airless = car.clone();
@@ -45,14 +46,14 @@ pub fn gearing(car: &Car, report: &mut Report) {
     airless.chassis.downforce_front = 0.0;
     airless.chassis.downforce_rear = 0.0;
     for gear in 1..car.powertrain.gear_ratios.len() + 1 {
-        let expected = limit / estimate.ratio(gear) * estimate.rear_radius;
+        let expected = limit / estimate.ratio(gear) * estimate.driven_radius;
         let mut run = Run::new(&airless, Plane::FLAT, rolling(&airless, SHIFT_POINT * expected, gear));
         let input = ControlInput { throttle: 1.0, ..ControlInput::NONE };
         let (mut sum, mut steps) = (0.0, 0.0);
         while run.seconds() < 8.0 && run.step(&input) {
             if run.seconds() > 7.0 {
                 let spin = &run.state.powertrain.wheel_spin;
-                sum += 0.5 * (spin[2] + spin[3]) * estimate.rear_radius;
+                sum += 0.5 * (spin[driven] + spin[driven + 1]) * estimate.driven_radius;
                 steps += 1.0;
             }
         }
@@ -79,7 +80,7 @@ pub fn gearing(car: &Car, report: &mut Report) {
 pub fn reverse(car: &Car, report: &mut Report) {
     let estimate = Estimate::of(car);
     let parts = &car.powertrain;
-    let radius = estimate.rear_radius;
+    let radius = estimate.driven_radius;
     let driver = Driver::new(car);
     report.title("reverse: from rest to the limiter, and back to rest on a quarter of the brakes");
     let mut run = Run::new(car, Plane::FLAT, sim::initial(car));

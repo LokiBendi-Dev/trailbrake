@@ -26,7 +26,7 @@ use super::engine::{Engine, News, Orders, Packets, IDLE};
 use super::hands::Hands;
 use super::notes::Note;
 use super::others::Seen;
-use super::racer::{RaceNow, Standing, NOBODY};
+use super::racer::{RaceNow, RulesNow, Standing, NOBODY};
 use super::runner::{speed_of, steering_of};
 use super::tape::Jump;
 use super::Timing;
@@ -247,7 +247,7 @@ impl Online {
         }
         let time = guest.tick().saturating_sub(board.go_at);
         let player = guest.place().unwrap_or(NOBODY);
-        Some(RaceNow { phase, time, laps: board.laps, player, are_results_open: false, order })
+        Some(RaceNow { phase, time, laps: board.laps, player, are_results_open: false, rules: RulesNow::NONE, order })
     }
 
     fn connection(&self) -> Connection {

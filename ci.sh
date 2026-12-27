@@ -26,6 +26,7 @@ platform-tsan 2  500
 wheels        2  500
 setups        9 1000 build
 gt3           6 1000 build
+touring       5 1000 build
 laps          4  500 build
 conditions    5  300 build
 opponents     4  500 build
@@ -114,6 +115,8 @@ step() {
                 return 1
             }
             ;;
+        # So does the touring car, the only one with driven front wheels.
+        touring) tools/check_car content/cars/touring.car ;;
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
@@ -149,16 +152,8 @@ step() {
             $tool/compare.sh bazel-bin/$tool/tool sim/target/replay_tool content/tracks/falkenbruch.track
             sim/trace/tool/compare.sh bazel-bin/sim/trace/tool/tool sim/target/trace_tool
             ;;
-        # Races with the rules off, and one with them on.
-        same-rules)
-            bazel-bin/simlab/race/races hashes judged > target/judged.txt & rattle=$!
-            sim/target/races hashes judged > target/judged-stock.txt & judged=$!
-            sim/target/races rules check
-            wait $rattle
-            wait $judged
-            diff target/judged.txt target/judged-stock.txt
-            echo "the same race with its rules from both compilers"
-            ;;
+        # Races with the rules off, and two with them on. `rules` holds Rattle's build to the same two numbers.
+        same-rules) sim/target/races rules check ;;
         kerbs)
             last kerbs-live bazel-bin/simlab/kerbs/kerbs check @live & live=$!
             sim/target/kerbs check content/cars/roadster.car > target/kerbs-stock.txt & stock=$!

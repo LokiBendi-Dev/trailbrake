@@ -109,7 +109,10 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         let is_open = sensors.brake.min(state.caps.brakes[free + wheel]) < 0.05;
         state.freed[wheel] = if is_open { state.freed[wheel] + dt } else { 0.0 };
     }
-    let is_freed = state.freed[0] > SPINS_UP || state.freed[1] > SPINS_UP;
+    let is_told = |wheel: usize| {
+        state.freed[wheel] > SPINS_UP && (!build.is_front_driven || rolls_on_road(build, state, sensors, free + wheel, push * way))
+    };
+    let is_freed = is_told(0) || is_told(1);
     let is_braked = sensors.brake > 0.02;
     let is_driven = sensors.throttle > 0.02;
     let best = if is_braked {
@@ -170,6 +173,20 @@ pub(super) fn advance(build: &Build, state: &mut AidsState, sensors: &Sensors, d
         wheels[wheel] = (state.forward - sensors.yaw_rate * side) * poses[wheel].cos + across * poses[wheel].sin;
     }
     GroundSpeed { wheels, gain: push, sin: front.sin, cos: front.cos }
+}
+
+/// Whether the road slows this wheel down with the car, whose acceleration along its way is `push`. A light tail bounces,
+/// and in the air a wheel keeps the speed that it had, or loses it to what is left of its brake. A wheel that rolls while its
+/// brake does more than half of the slowing doesn't count either, which is the safe side. With a car that seems to speed
+/// up, a wheel counts more easily: a slope that was taken wrong looks like that, and only a wheel tells.
+fn rolls_on_road(build: &Build, state: &AidsState, sensors: &Sensors, wheel: usize, push: f64) -> bool {
+    let axle = wheel / 2;
+    // Half of the torque that it takes.
+    let slowing = -0.5 * build.wheel_inertia * push / build.radius[axle];
+    // Backwards it has the other sign, so that no wheel gets past the first condition. ABS is off there.
+    let turning = state.turning[wheel];
+    let braked = build.brake_torque[axle] * sensors.brake.min(state.caps.brakes[wheel]);
+    braked - turning > slowing && turning.abs() > slowing
 }
 
 /// Positive for a wheel that turns faster than the road.

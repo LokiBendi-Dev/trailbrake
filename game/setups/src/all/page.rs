@@ -1,6 +1,6 @@
 //! The page of the setups, and what the player's answers do there.
 
-use super::words::{complaints, heading, look, stopped, ways_out, Remedy};
+use super::words::{complaints, heading, help_for, look, stopped, ways_out, Remedy};
 use super::{Choice, Outcome, Setups, MOST_OWN};
 use car_file::{Setup, Stop, Value};
 use menu::{Answer, Id, Item, Kind, Page, Place};
@@ -97,6 +97,10 @@ impl Setups {
         (options, at)
     }
 
+    fn is_front_driven(&self) -> bool {
+        self.garage.car().powertrain.is_front_driven
+    }
+
     fn slider(&self, now: &Setup, value: Value) -> Option<Item> {
         let range = self.garage.range(value)?;
         let look = look(value);
@@ -114,7 +118,7 @@ impl Setups {
         let mut item = Item::new(VALUE + value as Id, look.label, kind);
         item.help = match self.stop {
             Some((stopped_value, stop)) if stopped_value == value => {
-                let mut help = String::from(stopped(stop));
+                let mut help = String::from(stopped(stop, self.is_front_driven()));
                 for (other, is_up, order) in ways_out(stop) {
                     if *other != value && self.garage.stepped(now, *other, *is_up).is_ok() {
                         help.push_str(&format!(" {order}"));
@@ -125,9 +129,9 @@ impl Setups {
             }
             _ => match self.saved(&self.chosen).and_then(|saved| saved.values[value as usize]) {
                 Some(saved) if (saved - number).abs() > 0.01 * range.step => {
-                    format!("Saved as {}, which this car doesn't take now. {}", written(value, saved), look.help)
+                    format!("Saved as {}, which this car doesn't take now. {}", written(value, saved), help_for(value, self.is_front_driven()))
                 }
-                _ => String::from(look.help),
+                _ => String::from(help_for(value, self.is_front_driven())),
             },
         };
         if now.values[value as usize].is_some() {
@@ -196,7 +200,7 @@ impl Setups {
     fn complaints_page(&self) -> Page {
         let now = self.now();
         let mut items = Vec::new();
-        for (at, complaint) in complaints().iter().enumerate() {
+        for (at, complaint) in complaints(self.is_front_driven()).iter().enumerate() {
             let mut item = Item::button(COMPLAINT + at as Id, complaint.text);
             match complaint.remedies.iter().find(|remedy| self.cured(&now, remedy).is_some()) {
                 Some(remedy) => item.help = format!("One step of {}.", remedy.name),
@@ -320,7 +324,7 @@ impl Setups {
         match answer {
             Answer::Back => self.sheet = Sheet::Values,
             Answer::Chosen(id) => {
-                let complaints = complaints();
+                let complaints = complaints(self.is_front_driven());
                 let Some(complaint) = id.checked_sub(COMPLAINT).and_then(|at| complaints.get(at as usize)) else { return };
                 let before = self.now();
                 for remedy in &complaint.remedies {

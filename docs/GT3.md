@@ -118,7 +118,7 @@ What the trials showed:
 
 **As built in step 3:** the list is `game/settings/src/all/cars.rs`, and `game/src/cars.rs` numbers these cars and those of `--car` and `--compare`. Whoever chooses "Drive" or another page while the car is on its way gets there once it has come, with its last setup, so no drive begins in the wrong car. If a car can't be read, the setting goes back.
 
-**The body that is made up** has a roof, windows and a wing if the car's grip grows with its speed as only a wing's does (`game/view/src/all/coupe.rs`), and is as long and wide as `CarInfo` says.
+**The body that is made up** has a roof, windows and a wing if the car has slicks, by how hard it holds in a slow turn (`game/view/src/all/coupe.rs`), and is as long and wide as `CarInfo` says.
 
 **Power steering,** which wasn't planned: the force in this car's rack is 2.45 times the roadster's, and with it a rim with a motor swung by itself in 10 of 24 checks of `wheel_lab`. So `gt3.car` has `[power_steering]`, which leaves 40% for the hands, and now none does. It moves no car, so best laps don't depend on it.
 

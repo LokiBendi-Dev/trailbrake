@@ -187,10 +187,13 @@ fn it_says_what_is_wrong() {
         Recording::open(changed).err()
     };
     assert!(error(0) == Some(OpenError::NotARace));
-    assert!(error(4) == Some(OpenError::OtherVersion(0)));
+    assert!(error(4) == Some(OpenError::OtherVersion(3)));
     assert!(error(6) == Some(OpenError::OtherPhysics));
     assert!(error(14) == Some(OpenError::OtherRules));
+    // Whether there is a judge, which one, and the track.
     assert!(error(22) == Some(OpenError::Damaged));
+    assert!(error(23) == Some(OpenError::OtherRules));
+    assert!(error(31) == Some(OpenError::Damaged));
     let mut longer = bytes.clone();
     longer.push(0);
     let recording = Recording::open(longer).unwrap();

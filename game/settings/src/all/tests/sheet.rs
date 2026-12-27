@@ -86,7 +86,7 @@ fn every_setting_is_on_a_page_and_can_be_changed_there() {
     for item in race_items(&settings) {
         let before = settings.clone();
         let answer = match &item.kind {
-            Kind::Choice { at, .. } => Answer::Picked(item.id, at + 1),
+            Kind::Choice { options, at } => Answer::Picked(item.id, (at + 1) % options.len()),
             Kind::Slider { value, step, .. } => Answer::Moved(item.id, value - step),
             _ => panic!(),
         };

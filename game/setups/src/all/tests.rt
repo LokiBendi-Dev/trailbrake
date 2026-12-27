@@ -41,9 +41,21 @@ impl Game {
 
     #[unconfined]
     fn on(folder: String) -> Game {
+        Game::with(folder, ROADSTER)
+    }
+
+    #[unconfined]
+    fn with(folder: String, car: &str) -> Game {
         let store = Store::new(Some(folder.clone()));
-        let setups = Setups::new("roadster", ROADSTER, &store).unwrap();
+        let setups = Setups::new("roadster", car, &store).unwrap();
         Game { folder, store, setups }
+    }
+
+    /// The same car with driven front wheels.
+    #[unconfined]
+    fn pulled(name: &str) -> Game {
+        let folder = Game::new(name).folder;
+        Game::with(folder, &ROADSTER.replace("[powertrain]", "[powertrain]\ndrive = front"))
     }
 
     fn page(&self) -> Page {
@@ -199,8 +211,10 @@ fn a_limit_holds_the_slider_and_says_the_way_out() {
 #[test]
 #[unconfined]
 fn every_complaint_has_a_remedy_that_goes_the_right_way() {
-    for at in 0..5 {
-        let mut game = Game::new(&format!("complaint-{at}"));
+    for case in 0..10 {
+        let at = case % 5;
+        let name = format!("complaint-{case}");
+        let mut game = if case < 5 { Game::new(&name) } else { Game::pulled(&name) };
         game.open();
         let standard = Setup::new("Standard");
         let before = game.setups.garage.balance(&standard);
@@ -230,6 +244,22 @@ fn every_complaint_has_a_remedy_that_goes_the_right_way() {
         };
         assert!(is_right, "{at}");
     }
+}
+
+#[test]
+#[unconfined]
+fn the_page_speaks_of_the_wheels_that_are_driven() {
+    let said = |game: &mut Game| {
+        game.open();
+        let sliders: Vec<String> = (FRONT_BAR..18).map(|id| game.item(id).help).collect();
+        game.answer(Answer::Chosen(COMPLAINING));
+        (sliders.join(" "), (30..35).map(|id| game.item(id).label).collect::<Vec<_>>().join(" "))
+    };
+    let (sliders, complaints) = said(&mut Game::new("pushed"));
+    assert!(sliders.contains("both rear wheels") && complaints.contains("comes round on the throttle"));
+    let (sliders, complaints) = said(&mut Game::pulled("pulled"));
+    assert!(sliders.contains("both front wheels") && !sliders.contains("both rear wheels"));
+    assert!(complaints.contains("comes round when I lift") && !complaints.contains("comes round on the throttle"));
 }
 
 #[test]

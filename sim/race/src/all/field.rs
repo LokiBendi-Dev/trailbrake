@@ -197,6 +197,11 @@ impl Field {
         self.judged.as_ref().map(|judged| judged.stewards())
     }
 
+    /// Whether the car is see-through and has a reason for it. Without one, it only waits for room to be solid again.
+    pub fn has_reason(&self, place: usize) -> bool {
+        self.stewards().is_some_and(|stewards| stewards.reasons(place).any())
+    }
+
     /// Whether others drive through this car, by the rules.
     pub fn is_see_through(&self, place: usize) -> bool {
         self.stewards().is_some_and(|stewards| stewards.is_see_through(place))

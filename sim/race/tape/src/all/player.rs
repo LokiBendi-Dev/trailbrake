@@ -64,6 +64,7 @@ impl Player {
         // `open` has read the cars.
         let Some(start) = recording.header().start() else { return Err(PlayError::OtherCar) };
         let contest = Contest::new(circuit, &start).map_err(PlayError::Refused)?;
+        let contest = if recording.header().has_rules { contest.with_rules() } else { contest };
         let people = contest.people().len();
         let cursor = recording.begin;
         Ok(Player {

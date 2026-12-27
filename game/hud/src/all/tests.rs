@@ -3,9 +3,9 @@ use super::laps::{finished, Finished};
 use canvas::Map;
 use canvas::{clock, difference, fixed, short};
 use super::race::{self, gap_text};
-use super::gauges::{AMBER, BLUE, DARK, GREEN, INK, QUIET};
+use super::gauges::{AMBER, BLUE, DARK, GREEN, INK, QUIET, RED};
 use super::tyre::{grip, Grip};
-use super::{Corner, Dot, Force, Hud, Lights, Nearby, Race, RaceView, Radar, Rival, Row, Sector, Style, Table, Tag, LAMPS};
+use super::{Banner, BannerKind, Corner, Dot, Force, Hud, Lights, Nearby, Race, RaceView, Radar, Rival, Row, Sector, Style, Table, Tag, LAMPS};
 use canvas::{Cell, Sheet, Size, WIDTH};
 use math::{vec3, Vec3, IDENTITY, ZERO};
 use tb_types::{Aids, AidsReport, AxleInfo, Body, CarInfo, ControlInput, Lap, LapTime, LapTimes, Phase, Quad, Ribs, Snapshot, SurfaceKind, Wheel, WHITE};
@@ -719,6 +719,73 @@ fn a_notice_covers_nothing() {
     }
 }
 
+fn flag(kind: BannerKind, text: &str) -> Option<Banner> {
+    Some(Banner { kind, text: String::from(text) })
+}
+
+/// With the mirror and without, in the place of a notice.
+#[test]
+fn a_flag_covers_nothing() {
+    for (size, has_mirror) in usual_windows().flat_map(|size| [(size, false), (size, true)]) {
+        let hud = |banner: Option<Banner>| {
+            let mut hud = in_a_race(Lights::None);
+            // There is no ghost where there are other cars.
+            hud.set_race(Race::NONE);
+            // Nor a server's table, since only races alone have flags.
+            hud.set_table(None);
+            hud.set_mirror(has_mirror);
+            if banner.is_none() {
+                hud.set_notice(None);
+            }
+            hud.set_banner(banner);
+            hud.quads(&driving(), Phase::Running, 60.0, size)
+        };
+        let (without, with) = (hud(None), hud(flag(BannerKind::Yellow, "Yellow: car in 300 m")));
+        assert!(with.len() > without.len() + 20);
+        for (i, quad) in with[without.len()..].iter().enumerate() {
+            assert!(is_fine(quad, size), "{size:?} {i}");
+            assert!(!without.iter().any(|other| meet(quad, other)), "{size:?} {has_mirror} {quad:?}");
+        }
+    }
+}
+
+#[test]
+fn each_flag_has_its_colour_and_none_shows_in_a_pause() {
+    let mut hud = Hud::new(&car(), WHITE);
+    let bands = |hud: &Hud, phase: Phase, colour: [f32; 4]| {
+        let shown = hud.quads(&driving(), phase, 60.0, FULL_HD);
+        shown.iter().filter(|quad| quad.colour == colour && quad.w > 300.0 && quad.y < 60.0).count()
+    };
+    let kinds = [(BannerKind::WrongWay, RED), (BannerKind::Yellow, AMBER), (BannerKind::Blue, BLUE)];
+    for (kind, colour) in kinds {
+        hud.set_banner(flag(kind, "Flag"));
+        for (_, other) in kinds {
+            assert!(bands(&hud, Phase::Running, other) == (other == colour) as usize);
+            assert!(bands(&hud, Phase::Paused, other) == 0);
+        }
+    }
+    hud.set_banner(None);
+    assert!(kinds.iter().all(|(_, colour)| bands(&hud, Phase::Running, *colour) == 0));
+}
+
+/// Below the panel of a race there is room for it.
+#[test]
+fn whoever_is_see_through_is_told() {
+    for size in usual_windows() {
+        let shown = |is_see_through: bool| {
+            let mut hud = in_a_race(Lights::Go);
+            hud.set_race_view(Some(RaceView { is_see_through, ..running(Lights::Go) }));
+            hud.quads(&driving(), Phase::Running, 60.0, size)
+        };
+        let (without, with) = (shown(false), shown(true));
+        let new: Vec<&Quad> = with.iter().filter(|quad| !without.iter().any(|other| is_same(quad, other))).collect();
+        assert!(new.len() > 20);
+        for quad in new {
+            assert!(is_fine(quad, size) && !without.iter().any(|other| meet(quad, other)), "{size:?} {quad:?}");
+        }
+    }
+}
+
 /// With as many words as there ever are.
 #[test]
 fn the_corner_is_inside_and_says_what_it_takes() {
@@ -1136,6 +1203,7 @@ fn running(lights: Lights) -> RaceView {
         behind: Some(0.26),
         is_beside_left: true,
         is_beside_right: true,
+        is_see_through: false,
         dots: vec![dot(1000.0, 0.0), dot(500.0, 0.0), dot(f64::NAN, 0.0), dot(1e9, -1e9)],
     }
 }

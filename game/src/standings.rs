@@ -67,6 +67,7 @@ impl Standings {
             behind,
             is_beside_left: is_beside(1.0),
             is_beside_right: is_beside(-1.0),
+            is_see_through: race.rules.is_see_through,
             dots: others
                 .iter()
                 .map(|other| Dot { place: other.latest.body.position, colour: livery(other.number) })
@@ -200,6 +201,16 @@ mod tests {
         assert!(lights(Phase::Racing, 1, 9001) == Lights::Go && lights(Phase::Racing, GO, 10_500) == Lights::None);
         // Of the next race, whose ticks begin anew.
         assert!(lights(Phase::Lights, 0, 20) == Lights::Red(1));
+    }
+
+    #[test]
+    fn the_driver_learns_that_nobody_can_touch_them() {
+        let is_told = |is_see_through: bool| {
+            let mut race = race(1000);
+            race.rules.is_see_through = is_see_through;
+            Standings::new().look(&race, &at(1000, 0.0, 0.0), &[], LENGTH, &info()).is_see_through
+        };
+        assert!(is_told(true) && !is_told(false));
     }
 
     /// The car looks along x, so a greater y is on its left. Turned around, it is on the right.

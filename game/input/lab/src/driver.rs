@@ -10,7 +10,7 @@ const THUMB_STEP: f64 = DT / 0.08;
 /// The driver decides anew after this many ticks.
 const DECISION: u32 = 40;
 /// Keys are left alone while the road wheels are this near to what the driver wants, in degrees.
-const KEY_TOLERANCE: f64 = 0.4;
+const KEY_TOLERANCE: f64 = 0.3;
 
 pub struct Driver {
     /// In ticks.

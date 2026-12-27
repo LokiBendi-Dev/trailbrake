@@ -60,7 +60,7 @@ pub struct Contest {
     /// The greatest speeds of the best driver on the line, for guesses.
     caps: Vec<f64>,
     // Made anew in each tick.
-    seen: Vec<Option<Sight>>,
+    pub(super) seen: Vec<Option<Sight>>,
     /// Whose futures are their own, and no guesses.
     says_it: Vec<bool>,
     desk: Desk,
@@ -185,6 +185,11 @@ impl Contest {
                     self.futures[seat] = Future::guess(tick, &self.circuit, &self.caps, sight);
                 }
             }
+            if self.field.has_reason(seat) {
+                // With the rules on, all drive through such a car. Once its reason is over, it may be solid again at any
+                // time, so they look out for it. What it is up to is kept until then.
+                self.seen[seat] = None;
+            }
         }
     }
 
@@ -219,6 +224,7 @@ impl Contest {
                 air: self.field.together().airs()[seat],
                 sights: &self.seen,
                 futures: &self.futures,
+                lapping: if self.race.has_rules() { Some(self.field.runners()) } else { None },
             },
             &mut self.desk,
         );

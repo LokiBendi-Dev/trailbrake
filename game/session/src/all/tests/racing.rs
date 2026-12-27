@@ -2,9 +2,9 @@
 
 use super::*;
 use super::super::engine::IDLE;
-use super::super::racer::{RaceTape, Racer};
+use super::super::racer::{last_about, solidity, RaceTape, Racer, RulesNow};
 use super::super::OtherCar;
-use race::{Fate, Order, Wish};
+use race::{Fate, Kind, Order, Ruling, Wish};
 use racecraft::{Circuit, Contest, Seat, Start, Tyres};
 use std::sync::Arc;
 
@@ -44,7 +44,11 @@ struct Grid {
 
 impl Grid {
     fn new(shares: &[f64], laps: u32) -> Grid {
-        let racer = Racer::new(contest(shares, laps), Log::default(), 0).unwrap();
+        Grid::of(contest(shares, laps))
+    }
+
+    fn of(contest: Contest) -> Grid {
+        let racer = Racer::new(contest, Log::default(), 0).unwrap();
         let shared = Shared::new(racer.news(0), &racer);
         Grid { racer, shared, now: 0 }
     }
@@ -329,4 +333,38 @@ fn whoever_begins_anew_has_no_old_shifts() {
     hands.begin(&raw);
     let input = hands.control(&raw, &latest);
     assert!(input.shift_up == 0 && input.shift_down == 0);
+}
+
+/// The player stands on the grid, and then goes backwards.
+#[test]
+fn the_player_hears_of_the_rules() {
+    let mut grids = [Grid::new(&[0.8], 1), Grid::of(contest(&[0.8], 1).with_rules())];
+    for (has_rules, grid) in [false, true].into_iter().zip(&mut grids) {
+        grid.shared.orders.raw = RawInput { is_automatic: false, ..full_throttle() };
+        grid.shared.orders.raw.throttle = 0.0;
+        grid.until(race::Phase::Racing);
+        assert!(grid.race().rules == RulesNow::NONE);
+        grid.run(12_000);
+        assert!(grid.race().rules == RulesNow { is_see_through: has_rules, ..RulesNow::NONE });
+        // Near the player, others see it less.
+        let field = grid.racer.contest.field();
+        let place = field.runners()[0].snapshot().body.position;
+        let solid = |from: Option<Vec3>| solidity(field, 0, from);
+        let expected = if has_rules { [0.2, 0.5, 0.5] } else { [1.0; 3] };
+        assert!([solid(Some(place)), solid(Some(place + vec3(30.0, 0.0, 0.0))), solid(None)] == expected);
+        assert!(solidity(field, 1, Some(place)) == 1.0);
+        grid.shared.orders.raw.shift_down += 2;
+        grid.run(500);
+        grid.shared.orders.raw.throttle = 0.5;
+        grid.run(5_000);
+        assert!(grid.reading().latest.gear == -1 && grid.race().rules.is_wrong_way == has_rules);
+    }
+}
+
+#[test]
+fn a_ruling_about_somebody_else_is_not_for_the_player() {
+    let ruling = |number: u32, car: usize| Ruling { number, time: 0, car, kind: Kind::Gain { seconds: 1.0 } };
+    let rulings = [ruling(1, 0), ruling(2, 1), ruling(3, 0), ruling(4, 2)];
+    assert!(last_about(&rulings, 0) == Some(rulings[2]) && last_about(&rulings, 1) == Some(rulings[1]));
+    assert!(last_about(&rulings, 3).is_none() && last_about(&[], 0).is_none());
 }

@@ -24,7 +24,12 @@ start lab $lab all "$car"
 start lab-live $lab all "$car@live"
 start laps bazel-bin/simlab/lap/lap content/tracks/falkenbruch.track car "$car" check line "$out/falkenbruch.line"
 start wheel bazel-bin/simlab/wheel/wheel_lab check "$car"
-start opponents tools/check_races bazel-bin/simlab/race/races --few "$(basename "$car" .car)"
+# The computer can only race with a car that has a practised line in the repository. Until then nobody races with it.
+if [ -e "content/tracks/falkenbruch.$(basename "$car" .car).line" ]; then
+    start opponents tools/check_races bazel-bin/simlab/race/races --few "$(basename "$car" .car)"
+else
+    echo "$(basename "$car") opponents: none, since it has no content/tracks/falkenbruch.$(basename "$car" .car).line"
+fi
 start kerbs bazel-bin/simlab/kerbs/kerbs check "$car"
 
 failed=0

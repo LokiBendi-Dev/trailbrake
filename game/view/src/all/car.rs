@@ -5,7 +5,7 @@ use tb_types::{CarInfo, Draw, Finish, Material, Mesh, Shape, Snapshot, Vertex};
 
 use super::place::{self, Place};
 use super::pose::Pose;
-use super::{body, cabin, wheel};
+use super::{body, cabin, coupe, wheel};
 
 /// How far the steering wheel turns for each radian of the front wheels, and at most in rad.
 const STEERING_RATIO: f64 = 12.0;
@@ -109,9 +109,15 @@ fn without(shape: Shape, livery: [f32; 3], painted: &mut Shape) -> Shape {
 
 /// A car that is made up from what the simulation knows of it, for when there is no model.
 pub fn generated(car: &CarInfo) -> CarShapes<Shape> {
-    let from_ground = |place: Vec3| place - vec3(0.0, 0.0, car.mass_height);
+    // Made around the middle between the axles, and then moved to where the centre of mass is.
+    let ahead = coupe::ahead(car);
+    let mut around = car.clone();
+    around.front.position -= ahead;
+    around.rear.position -= ahead;
+    let car = &around;
+    let from_ground = |place: Vec3| place + vec3(ahead, 0.0, -car.mass_height);
     let livery = body::livery();
-    let shapes = CarShapes {
+    let mut shapes = CarShapes {
         pieces: vec![
             (Part::Body, body::shape(car)),
             (Part::Wheels(FRONT), wheel::shape(&car.front)),
@@ -127,11 +133,19 @@ pub fn generated(car: &CarInfo) -> CarShapes<Shape> {
         places: Places {
             eye: from_ground(cabin::EYES),
             bonnet_camera: from_ground(vec3(car.front.position - 0.42, 0.0, 1.0)),
-            steering_wheel: cabin::wheel_place(car),
+            steering_wheel: cabin::wheel_place(car) + vec3(ahead, 0.0, 0.0),
             steering_axis: cabin::wheel_lean().rotate(FORWARD),
         },
         livery,
     };
+    for (part, shape) in &mut shapes.pieces {
+        // The others are around a centre of their own.
+        if matches!(part, Part::Body | Part::Driver | Part::Lamps { .. } | Part::Glass) {
+            for vertex in &mut shape.vertices {
+                vertex.position[0] += ahead as f32;
+            }
+        }
+    }
     split(shapes, livery)
 }
 
@@ -144,9 +158,11 @@ pub fn lit(lamps: &Shape) -> Shape {
     Shape { vertices, indices: lamps.indices.clone() }
 }
 
-/// How the parts of a car are drawn: with these flags, and others for the driver.
+/// How the parts of a car are drawn: its body with these flags, and others for the rest and for the driver.
 pub(super) struct Look {
     pub flags: u32,
+    /// Of what isn't its body.
+    pub small: u32,
     pub driver: u32,
     pub tint: [f32; 4],
     pub livery: [f32; 3],
@@ -178,6 +194,10 @@ fn piece(draws: &mut Vec<Draw>, places: &Places, part: Part, mesh: Mesh, car: &D
     let body = whole(pose.body.position - eye, pose.body.orientation);
     let brakes = latest.control.brake > BRAKING;
     let mut add = |place: &Place, flags: u32, tint: [f32; 4]| {
+        // Neither seen nor in a shadow map.
+        if flags == Draw::UNSEEN {
+            return;
+        }
         draws.push(Draw { flags, ..Draw::new(mesh, place::matrix(place), tint) });
     };
     let [red, green, blue, solid] = look.tint;
@@ -188,13 +208,13 @@ fn piece(draws: &mut Vec<Draw>, places: &Places, part: Part, mesh: Mesh, car: &D
         Part::Driver => add(&body, look.driver, look.tint),
         Part::DriverLivery => add(&body, look.driver, livery),
         Part::Cabin | Part::SteeringWheel | Part::Calipers(_) if look.is_far => {}
-        Part::Cabin => add(&body, look.flags, look.tint),
+        Part::Cabin => add(&body, look.small, look.tint),
         Part::SteeringWheel => {
             let Places { steering_wheel, steering_axis, .. } = *places;
             // To the left, which is against the clock for the driver.
             let turned = look.rim.unwrap_or(clamp(pose.steer * STEERING_RATIO, -MOST_STEERING, MOST_STEERING));
             let orientation = body.orientation.times(Quat::about(steering_axis, -turned));
-            add(&whole(body.position + body.orientation.rotate(steering_wheel), orientation), look.flags, look.tint);
+            add(&whole(body.position + body.orientation.rotate(steering_wheel), orientation), look.small, look.tint);
         }
         // On the skin, whose shadow is enough.
         Part::Lamps { are_lit } if are_lit == brakes && look.flags & Draw::UNSEEN == 0 => {
@@ -204,14 +224,14 @@ fn piece(draws: &mut Vec<Draw>, places: &Places, part: Part, mesh: Mesh, car: &D
         Part::Wheels(which) => {
             for (wheel, is_one) in pose.wheels.iter().zip(which) {
                 if is_one {
-                    add(&whole(wheel.position - eye, wheel.orientation), look.flags, look.tint);
+                    add(&whole(wheel.position - eye, wheel.orientation), look.small, look.tint);
                 }
             }
         }
         Part::Calipers(which) => {
             for (wheel, is_one) in pose.wheels.iter().zip(which) {
                 if is_one {
-                    add(&whole(wheel.position - eye, wheel.hub), look.flags, look.tint);
+                    add(&whole(wheel.position - eye, wheel.hub), look.small, look.tint);
                 }
             }
         }
