@@ -83,11 +83,6 @@ const CUT_GAP: f64 = 2.0;
 const CUT_TIME: f64 = 0.6;
 /// What it costs for each m/s to have to brake harder than `Form::gentle` for the car that one moves behind.
 const HURRY: f64 = 2.0;
-/// What each step costs for each m/s² that a stranger close behind would have to brake harder than `Form::gentle`, because
-/// this way is slower than theirs. They count if there is no more room than this in m between the sides, since they may
-/// come over.
-const SLOWS_DOWN: f64 = 4.0;
-const SLOWS_BESIDE: f64 = 1.5;
 
 /// Where a car goes: an offset at each station.
 #[derive(Clone, Debug)]
@@ -382,13 +377,6 @@ impl Desk {
                 let (gap, aside) = (its - made, (its_offset - offset).abs());
                 if rival.stands && rival.is_passed(circuit, &way.offsets, own.distance, 0.0, ROUND) {
                     continue;
-                }
-                // Nobody brakes hard for a bend right in front of a quicker one who may not see it coming.
-                let closing = its_speed - speed;
-                let is_followed = rival.future.is_guess && !rival.laps && rival.gap < 0.0 && gap < -length;
-                if is_followed && closing > 0.0 && aside < width + SLOWS_BESIDE {
-                    let must = 0.5 * closing * closing / (-gap - length).max(0.5);
-                    cost += (SLOWS_DOWN * (must - form.gentle).max(0.0)).min(0.5 * CLASH);
                 }
                 let apart = if is_moving || rival.future.is_moving { APART_MOVING } else { APART };
                 if aside > width + apart + rival.future.wide {
