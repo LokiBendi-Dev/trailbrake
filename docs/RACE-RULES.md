@@ -207,7 +207,7 @@ Judged in the tick of the blow. **All of these must hold,** or it is a racing in
 ### The computer's drivers
 
 - **They are judged like people.** In 48 races none of the 23 hard hits with one of them behind was judged against them.
-- **Blue flag:** they don't defend, keep their lane, and lift from the flag on until they are at 0.7 of the other car's speed. If somebody follows within 20 m, they lift only once the other car is beside them, since lifting before would bring that one into their tail. They pass back only somebody who is clearly slower.
+- **Blue flag:** from 3 s before the other car is there, they don't defend, leave the line, and lift until they are at 0.6 of its speed or of their own plan, also under yellow. If somebody follows within 20 m, they lift only once the other car is beside them, since lifting before would bring that one into their tail. They pass back only somebody who is clearly slower.
 - **See-through cars** don't exist for them. They drive through.
 - **Yellow flag:** nothing new. They get round such cars already.
 - **A message or seconds** change nothing about how they drive.
@@ -351,23 +351,31 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 
 ### What step 3 found
 
-**With the rules on, the computer's drivers let a leader past, but it still costs the leader more than the goal allows.** `races lapping` has a leader with all the grip against six of the slowest, 54 times somebody a lap down for each car, with seeds that weren't used to set anything:
+**With the rules on, the computer's drivers let a leader past quickly, but some of the leaders still lose more than the goal allows.** `races lapping` has a leader with all the grip against six of the slowest, 54 times somebody a lap down for each car. The seeds, from 1300 on, weren't used to set anything:
 
 | | Goal | Roadster, rules off | Rules on | GT3 car, rules off | Rules on |
 |---|---|---|---|---|---|
-| Past after, by half | | 670 m | 197 m | 735 m | 228 m |
-| Past after, at most | 1,000 m | 1,544 m | **435 m** | 1,846 m | **638 m** |
-| Took more than 1,000 m | 0 | 16 of 54 | **0** | 16 of 54 | **0** |
-| The leader lost, on average | | 1.86 s | 1.20 s | 1.76 s | 1.15 s |
-| Lost more than 1 s | 0 | 46 of 54 | **39, missed** | 47 of 54 | **34, missed** |
+| Past after, by half | | 841 m | 109 m | 785 m | 120 m |
+| Past after, at most | 1,000 m | 2,110 m | **253 m** | 2,581 m | **315 m** |
+| Took more than 1,000 m | 0 | 22 of 54 | **0** | 17 of 54 | **0** |
+| The leader lost, by half | | 1.99 s | 0.88 s | 1.86 s | 0.69 s |
+| Lost, in 90% | | 3.09 s | 1.49 s | 2.39 s | 1.02 s |
+| Lost, at most | 1 s | 5.22 s | **2.15 s, missed** | 3.55 s | **2.28 s, missed** |
+| Lost more than 1 s | 0 | 51 of 54 | **24, missed** | 53 of 54 | **7, missed** |
 
-- **The plan was wrong about lifting.** It said to keep the lane and to lift only for a car beside. That cost the leader more than no rule at all, 2.4 s instead of 1.8 in the first 24 passes: the slow car keeps to the line, which the leader wants too. Lifting from the flag on was the best of about 20 ways that were tried.
+Nobody was passed back, and with the rules on nobody touched. The hardest hit with them off was at 1.0 m/s.
+
+- **They make way before the flag.** A slow car lifts and leaves the line once the leader is less than 3 s behind, until it is at 0.6 of the leader's speed or of its own plan. The flag comes out 1.5 s before, which is too late to get off the line.
+- **The plan was wrong here.** It said to keep the lane, and to lift only for a car beside. In the first short trials that cost the leader more than no rule at all. Lifting from the flag on, still on the line, came next, and 39 of 54 roadsters and 34 of 54 GT3 cars lost more than 1 s, with seeds from 900 on. The numbers now come from about 35 variants, tried with seeds 40 to 43 and from 500 on. The last ones hardly differed, so more of the same won't help.
+- **What is left** is mostly lost by the roadster in the slow bends at the end of the lap, from 3,500 m on: 13 of its 24 are there. There is hardly room to pass before the next straight. The GT3 car's 7 are all over the lap.
 - **Whoever lifts has to say so.** The computer's drivers know what the others are up to. As long as the slow one said that it goes on at full speed, the leader stayed behind it, and once both slowed down to 8 m/s.
-- **What is left** comes mostly from bends, where the slow car is in the way until the next straight. Driving off the line for the leader didn't help in short trials.
-- **If two are lapped together,** each counts for half of what both cost.
-- **Not shown:** a person as the leader. The leader here is a driver of the computer, who knows what the slow one is up to.
+- **They drive through a see-through car only while it has a reason.** Once that is over it may be solid again in any tick, so they look out for it. Before, it could turn solid 8 m ahead of somebody who hadn't seen it. **For people that is still so:** a car that has waited for 5 s only needs 8 m of room.
+- **If two are lapped together,** each counts for an equal share of what they cost.
+- **Not shown:** a person as the leader. The leader here is a driver of the computer, who knows what the slow one is up to. Nor is it measured what making way costs the slow car.
+@LONG@
 - **With the rules off** nothing changes: the same 405 lines from `races hashes`, and the same `RULES`.
-- **Planted mistakes:** all 8 were noticed by the tests of `sim/racecraft`.
+- **`check_races --rules` leaves `rude` out,** since the others drive through most of its cars then, so it couldn't fail.
+- **Planted mistakes:** all 12 were noticed by the tests of `sim/racecraft`.
 
 **To try in the first test version:** turn round and drive back. Stop on the road. Drive into somebody at the end of the straight, twice. Brake for nothing in front of somebody. Get lapped by going slowly. Cut every bend that you think is worth it. Was any message wrong, and was one missing?
 
@@ -456,8 +464,9 @@ While step 3 was built, these came up:
 
 | | Decided | Instead |
 |---|---|---|
-| 18 | **The computer's drivers lift as soon as the blue flag is out,** and not only for a car beside them | As planned, which holds the leader up more than today |
-| 19 | **The goal of 1 s stays, and is missed** | A lower goal. Or they leave the line in bends too, which costs them more and may be dangerous. |
+| 18 | **The computer's drivers lift and leave the line 3 s before a leader is there,** so before the blue flag, and not only for a car beside them | As planned, which holds the leader up more than today |
+| 19 | **The goal of 1 s stays, and is missed** in 31 of 108 | "Half of them lose at most 1 s, and nobody over 2.5 s", which is met. Or cars under a blue flag are see-through for the leader, which would meet it but looks odd. |
 | 20 | **`tools/check_races --rules` isn't in `ci.sh`,** since it takes many minutes and fails by that goal | |
+| 21 | **After 5 s of waiting, 8 m of room are enough for a car to be solid again,** as before. The computer's drivers look out for it now. A person sees it only by how it is drawn, in step 4. | To wait for as long as it takes. Then somebody could stay see-through in a crowd. |
 
 **Still open, and only yours:** whether seconds come at all. It can wait until you have driven with the messages.

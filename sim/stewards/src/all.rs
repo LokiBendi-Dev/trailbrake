@@ -201,8 +201,7 @@ impl Stewards {
             for car in 0..count {
                 self.known[car].last = cars[car];
             }
-            // Before the start, only who isn't steered is see-through: all other reasons count from the lights on.
-            self.shield(count);
+            self.shield_the_unsteered(count);
             return;
         }
         self.time = time;

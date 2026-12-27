@@ -23,6 +23,7 @@ rules=
 if [ "${1:-}" = --rules ]; then
     shift
     rules=with-rules
+    [ "${1:-}" != --few ] || { echo "check_races: --few is without --rules" >&2; exit 2; }
 fi
 lines=(content/tracks/falkenbruch.*.line)
 [ $# -gt 0 ] || set -- $(printf '%s\n' "${lines[@]}" | sed 's/.*falkenbruch\.\(.*\)\.line/\1/')
@@ -30,7 +31,8 @@ failed=
 for car in "$@"; do
     echo "== $car"
     "$program" car "$car" $rules starts 100 || failed+=" $car"
-    "$program" car "$car" $rules rude || failed+=" $car"
+    # With the rules on, the others drive through most of the cars of `rude`, so it would find nothing.
+    [ -n "$rules" ] || "$program" car "$car" rude || failed+=" $car"
     "$program" car "$car" $rules chase 50 || failed+=" $car"
     # What happens once in hundreds of races would break a limit by chance with one seed and not with another one.
     "$program" car "$car" $rules limits 50 5 101 201 501 || failed+=" $car"

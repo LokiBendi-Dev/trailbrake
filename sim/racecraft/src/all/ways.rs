@@ -42,9 +42,16 @@ const CHANGE: f64 = 2.5;
 const CHANGE_MOVING: f64 = 5.0;
 /// Getting past counts for a car that is less than so many m ahead.
 const NEXT: f64 = 45.0;
-/// Whoever is about to be lapped keeps to its way, so that the other one can pass. Leaving it costs so much more, which
-/// only not running into somebody is worth.
-const CHANGE_BLUE: f64 = 20.0;
+/// Whoever is about to be lapped leaves the line to the other one. Each m that it is off the line, over the next s and up to
+/// so many m, is worth so many m.
+const ASIDE: f64 = 20.0;
+const ASIDE_TIME: f64 = 3.0;
+const ASIDE_MOST: f64 = 3.5;
+/// To change its mind costs it so much more.
+const CHANGE_BLUE: f64 = 5.0;
+/// Whoever has just been lapped keeps to its way behind them. Leaving it costs so much more, which only not running into
+/// somebody is worth.
+const CHANGE_LAPPED: f64 = 20.0;
 /// Whoever lifts to let somebody by says that they will do so for so many s. Otherwise the other one counts on them to go
 /// on at full speed, and stays behind.
 const LETS_BY: f64 = 2.0;
@@ -192,6 +199,14 @@ pub(super) fn guard(book: &Book, own: &Situation, way: &Way) -> Option<(usize, u
     Some((if circuit.targets[0][bend] > 0.5 * (left + right) { 4 } else { 2 }, bend))
 }
 
+/// How far a target is off the line on the way ahead, in m.
+fn aside(circuit: &Circuit, own: &Situation, target: usize) -> f64 {
+    let (count, near) = (circuit.count(), circuit.station(own.distance));
+    let ahead = (ASIDE_TIME * own.speed.max(10.0) / circuit.spacing()) as usize + 1;
+    let off = |i: usize| (circuit.targets[target][i] - circuit.targets[0][i]).abs().min(ASIDE_MOST);
+    (0..ahead).map(|k| off((near + k) % count)).sum::<f64>() / ahead as f64
+}
+
 /// All that a driver decides by.
 pub(super) struct Situation<'a> {
     pub(super) tick: u64,
@@ -206,7 +221,7 @@ pub(super) struct Situation<'a> {
     pub(super) share: f64,
     pub(super) rivals: &'a [Rival<'a>],
     /// It is about to be lapped.
-    pub(super) is_shown_blue: bool,
+    pub(super) is_lapped: bool,
     /// It is off the throttle to let somebody by.
     pub(super) lets_by: bool,
 }
@@ -367,13 +382,26 @@ impl Desk {
         way.renew(circuit, own);
         way.keep_beside(circuit, own, sides);
         self.lay(book, own, way, ahead, 1.0 - sim::TOW);
-        way.guard = if own.is_shown_blue { None } else { guard(book, own, way) };
-        let worth = |target: usize| if way.guard.is_some_and(|(lane, _)| lane == target) { GUARD } else { 0.0 };
+        way.guard = if own.is_lapped { None } else { guard(book, own, way) };
+        let guarded = way.guard.map(|(lane, _)| lane);
+        let worth = |target: usize| {
+            if own.is_lapped {
+                ASIDE * aside(circuit, own, target)
+            } else if guarded == Some(target) {
+                GUARD
+            } else {
+                0.0
+            }
+        };
         let (mut most, mut future) = self.judge(book, own, way);
         most += worth(way.target);
         // Nor does anybody hurry to pass back who has just lapped them.
         let is_behind_leader = own.rivals.iter().any(|rival| rival.laps && rival.gap > 0.0 && rival.gap < NEXT);
-        let blue = if own.is_shown_blue || is_behind_leader { CHANGE_BLUE } else { 0.0 };
+        let blue = match (own.is_lapped, is_behind_leader) {
+            (true, _) => CHANGE_BLUE,
+            (false, true) => CHANGE_LAPPED,
+            (false, false) => 0.0,
+        };
         let change = circuit.form.vigour * (blue + if way.left > 0.0 { CHANGE + CHANGE_MOVING } else { CHANGE });
         let mut has_changed = false;
         for target in 0..TARGETS {

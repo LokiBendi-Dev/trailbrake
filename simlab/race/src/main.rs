@@ -2,8 +2,10 @@
 //!
 //!     races car NAME ...                  any of the following with the car `content/cars/NAME.car`, for all. `hashes` and
 //!                                         `rules` have cars of their own
-//!     races [car NAME] with-rules ...     `limits`, `starts`, `chase`, `rude` or `lapping` with the rules on
-//!     races lapping [RACES]               whether slow opponents let somebody past who laps them, by the limits of
+//!     races [car NAME] with-rules ...     `limits`, `starts`, `chase` or `lapping` with the rules on. In
+//!                                         `rude`, others drive through most of those cars then
+//!     races lapping [RACES [SEED]] [trace]
+//!                                         whether slow opponents let somebody past who laps them, by the limits of
 //!                                         docs/RACE-RULES.md, which only races with the rules on have to keep
 //!     races whole CARS LAPS SEED [FILE]   a race from the grid to the end, with a person who doesn't look out for others.
 //!                                         It is recorded, into the file if there is one, and has to play back.
@@ -52,7 +54,7 @@ fn main() -> std::process::ExitCode {
         words.remove(0);
         choice.has_rules = true;
     }
-    const WITH_RULES: [&str; 5] = ["limits", "starts", "chase", "rude", "lapping"];
+    const WITH_RULES: [&str; 4] = ["limits", "starts", "chase", "lapping"];
     let is_with_rules = words.first().is_some_and(|word| WITH_RULES.contains(&word.as_str()));
     let done = match words.first().map(|word| word.as_str()) {
         _ if choice.has_rules && !is_with_rules => Err(String::from("only some can be `with-rules`: see src/main.rs")),

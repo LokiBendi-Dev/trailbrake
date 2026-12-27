@@ -20,6 +20,8 @@ const AFTER: f64 = 300.0;
 const FREE: f64 = 4.0;
 /// The leader's times are taken every so many m.
 const PIECE: f64 = 10.0;
+/// Set nothing by the races from this seed on. Those from 500 on are for that.
+const FRESH: u64 = 1_300;
 /// What docs/RACE-RULES.md allows, in m and s.
 const MOST_WAY: f64 = 1_000.0;
 const MOST_LOSS: f64 = 1.0;
@@ -43,13 +45,18 @@ struct Found {
     hardest: f64,
 }
 
-/// `races lapping [RACES] [trace]`: a leader with all the grip against six of the slowest, who are lapped in each race.
+/// `races lapping [RACES [SEED]] [trace]`: a leader with all the grip against six of the slowest, who are lapped in each race.
 pub fn lapping(choice: &Choice, words: &[String]) -> Result<(), String> {
-    let count: u64 = words.first().map_or(Ok(9), |word| word.parse().map_err(|_| String::from("how many races?")))?;
-    let ring = Ring::real(choice)?;
     let traces = words.last().is_some_and(|word| word == "trace");
+    let numbers: Result<Vec<u64>, String> = words[..words.len() - traces as usize]
+        .iter()
+        .map(|word| word.parse().map_err(|_| String::from("see src/main.rs")))
+        .collect();
+    let numbers = numbers?;
+    let (count, seed) = (numbers.first().copied().unwrap_or(9), numbers.get(1).copied().unwrap_or(FRESH));
+    let ring = Ring::real(choice)?;
     let (mut ways, mut losses, mut open, mut undone, mut hardest) = (Vec::new(), Vec::new(), 0, 0, 0.0_f64);
-    for found in side_by_side(count, |seed| race(&ring, 900 + seed)) {
+    for found in side_by_side(count, |i| race(&ring, seed + i)) {
         let found = found?;
         hardest = hardest.max(found.hardest);
         for (pass, loss) in found.passes.iter().zip(&found.losses) {
@@ -155,15 +162,25 @@ fn loss(passes: &[Pass], pass: &Pass, times: &[(u64, bool)], length: f64) -> Opt
             }
         }
     }
-    let (from, to) = ((first / PIECE) as usize, (last / PIECE) as usize);
-    let took = |from: usize, to: usize| Some((times.get(to)?.0 - times.get(from)?.0) as f64 * DT);
-    let own = took(from, to)?;
-    let lap = (length / PIECE).round() as usize;
-    let mut free: Vec<f64> = (1..LAPS as usize)
-        .map(|number| (from % lap + number * lap, from % lap + number * lap + to - from))
-        .filter(|&(from, to)| to < times.len() && times[from..to].iter().all(|piece| piece.1))
+    // Between two times it went on evenly.
+    let at = |metres: f64| {
+        let piece = (metres / PIECE).max(0.0);
+        let (one, next) = (times.get(piece as usize)?.0 as f64, times.get(piece as usize + 1)?.0 as f64);
+        Some(one + (next - one) * piece.fract())
+    };
+    let took = |from: f64, to: f64| Some((at(to)? - at(from)?) * DT);
+    let own = took(first, last)?;
+    let is_free = |from: f64, to: f64| {
+        times.get((from / PIECE) as usize..(to / PIECE) as usize + 1).is_some_and(|pieces| pieces.iter().all(|piece| piece.1))
+    };
+    // Not the first lap, which begins on the grid.
+    let start = first.rem_euclid(length);
+    let mut free: Vec<f64> = (1..LAPS)
+        .map(|lap| (start + lap as f64 * length, start + lap as f64 * length + last - first))
+        .filter(|&(from, to)| is_free(from, to))
         .filter_map(|(from, to)| took(from, to))
         .collect();
     free.sort_by(f64::total_cmp);
-    if free.len() < 2 { None } else { Some((own - free[free.len() / 2]) / cars as f64) }
+    let count = free.len();
+    if count < 2 { None } else { Some((own - 0.5 * (free[(count - 1) / 2] + free[count / 2])) / cars as f64) }
 }
