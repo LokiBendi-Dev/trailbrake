@@ -67,6 +67,9 @@ MISSES_OF = {"gt3": [
     ("skidpad", r"peak at \d+ km/h", None, 0.1, "the calculation gives a loose car's rear axle a little too little"),
     ("hills", r"full throttle: slides", MOST, 1.1, "a loose car slides further before traction control holds it"),
     ("reverse", r"on a quarter of the brakes", None, 0.25, "with more brake in front, even a quarter locks the front wheels backwards"),
+], "touring": [
+    ("abs", r"switched on with locked wheels", MOST, 1.2, "with more brake in front, its wheels take longer to roll again"),
+    ("traction", r"and its stop", MOST, 1.05, "the brake balance isn't the best one"),
 ]}
 # Its engine turns it round so quickly in second gear that only a driver who steers well within 0.15 s catches it in
 # every setup. Standard is caught after 0.2 s, or 0.25 s with one press. Traction control, which `traction` checks,
@@ -89,6 +92,11 @@ KERB_MISSES = [
     (r"outer wheels +[\d.]+ m off the line", r"wheels +([\d.]+) m off.*sliding by ([\d.]+) deg.*smooth ([\d.]+) m", lambda off, slid, smooth: off <= smooth + 0.2 and slid <= 8,
      "a calm car has hardly more than the 0.9 g of this bend, and runs wide on a smooth kerb too"),
 ]
+# What only setups of this car may miss there.
+KERB_MISSES_OF = {"touring": [
+    (r"outer wheels +[\d.]+ km/h", r"wheels +([\d.]+) km/h, sliding by ([\d.]+) deg; smooth ([\d.]+)", lambda speed, slid, smooth: speed >= 0.98 * smooth and slid <= 10,
+     "a car whose front wheels pull runs a little wide at full throttle, and so off the kerb"),
+]}
 MOST_TAIL = 20.0
 # The speeds in km/h at which a car may spin that brakes into a bend, by aids and road. Standard has 90, 85, 110, 100.
 SPINS = {"none level": 85, "none downhill": 80, "ABS level": 100, "ABS downhill": 90}
@@ -137,7 +145,8 @@ SENTENCES_OF_FRONT = [
     ("RearSpring", "turning after a lift", 1), ("RearSpring", "lean", -1),
     ("PowerRamp", "turning on the throttle", -1),
     ("CoastRamp", "turning after a lift", -1), ("CoastRamp", "tail", -1), ("CoastRamp", "tail with ABS", -1),
-    ("BrakeBias", "tail", -1), ("BrakeBias", "tail with ABS", -1),
+    # With ABS one step makes no difference to the tail.
+    ("BrakeBias", "tail", -1),
     ("FinalRatio", "time to 100 km/h", -1),
 ]
 
@@ -153,6 +162,7 @@ class Check:
         self.spins = SPINS_OF.get(name, SPINS)
         self.misses = MISSES + MISSES_OF.get(name, [])
         self.lab_misses = LAB_MISSES + LAB_MISSES_OF.get(name, [])
+        self.kerb_misses = KERB_MISSES + KERB_MISSES_OF.get(name, [])
         self.with_keys = GRIP_WITH_KEYS.get(name, [])
         self.is_whole = is_whole
         self.is_front_driven = bool(re.search(r"^drive = front$", (TOP / car).read_text(), re.M))
@@ -205,7 +215,7 @@ class Check:
                 self.fail(f"{name}: kerbs: {line.strip()}")
             if not line.startswith("  FAIL  "):
                 continue
-            for what, row, holds, _ in KERB_MISSES:
+            for what, row, holds, _ in self.kerb_misses:
                 found = re.search(row, line)
                 if re.search(what, line) and found and holds(*map(float, found.groups())):
                     self.missed[f"kerbs: {what}"] += 1

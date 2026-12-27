@@ -26,6 +26,7 @@ platform-tsan 2  500
 wheels        2  500
 setups        9 1000 build
 gt3           6 1000 build
+touring       5 1000 build
 laps          4  500 build
 conditions    5  300 build
 opponents     4  500 build
@@ -114,6 +115,8 @@ step() {
                 return 1
             }
             ;;
+        # So does the touring car, the only one with driven front wheels.
+        touring) tools/check_car content/cars/touring.car ;;
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
