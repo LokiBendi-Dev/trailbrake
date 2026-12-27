@@ -401,6 +401,7 @@ A car that is 3% quicker gets past in 48 of 50 runs without a contact, where 45 
 | Where | 2033 m | 2050 m |
 | What happened | Car 3 braked fully behind the stranger, and didn't tell. Car 11 noticed late. | Car 7 braked fully behind the stranger, at 58 m/s. 1.1 s later car 6 was 31 m behind it, 14 m/s quicker and at full throttle, to pass with 2.3 m between their middles. Then it braked for the stranger too. Both looked for ways, and drifted about 1 m each into each other's path. |
 | Now | Mended in `a8b5183`: it tells. In a replay from 6 s before, the hit is gone. | **Open.** Car 6 wasn't following car 7 but passing it, so this is about how opponents pass each other. |
+
 - **`races judge --few` fails since `a8b5183`,** and so does the part `judge` of `ci.sh`: in its trial `Lifts 1001`, a hit after a lift is judged that shouldn't be. The full check judged 0 of 338 such hits. It is the rare mistake that [RACE-RULES.md](RACE-RULES.md) knows, and no player sees it, since the game doesn't rule on hits. The trial is as it was. See how it does on the joint state.
 
 **Defending, changed on 2026-12-26.** The cause wasn't a missing move. The cars stand 8 m apart on the grid, but each wanted 0.9 m and 0.3 s of room to the next one, which is 17 m from middle to middle at 40 m/s. So the field braked and lifted for each other on the way to the first bend, down to 27 to 31 m/s, while whoever came from behind drove past at 40.
