@@ -61,6 +61,10 @@ fn soft_blows_are_for_nobody() {
     let hard = Build { brakes: 18.0, ..BUILD };
     let with = |speed: f64| after(Blow { speed, ..HIT }, move |_, world| world.stewards.builds[1] = hard);
     assert_eq!((with(4.4), with(4.6)), (Some(Excuse::Soft), None));
+    // Weak brakes don't make a softer blow a hard one.
+    let weak = Build { brakes: 5.0, ..BUILD };
+    let both = |_: u64, world: &mut World| (world.stewards.builds[0], world.stewards.builds[1]) = (weak, weak);
+    assert_eq!(after(Blow { speed: 2.9, ..HIT }, both), Some(Excuse::Soft));
 }
 
 #[test]
@@ -136,17 +140,23 @@ fn braking_for_nothing_is_no_ones_fault_behind() {
     assert_eq!(slower(48.0, 0, 9_999), Some(Excuse::Slowed));
     assert_eq!(slower(48.0, 0, 1_700), None);
     // It is just slow all the time: then whoever comes too fast is to blame.
-    let slow = |along: f64| {
+    let slow_for = |along: f64, ticks: u64| {
         let mut world = World::after(4, 4_600.0);
         world.cars[1].along = along;
-        world.run(5_000);
+        world.run(ticks);
         world.put(0, world.cars[1].metres - 12.0);
         world.cars[0].along = along + 5.0;
         world.run(1_500);
         world.step(&[HIT]);
         excuse(&world)
     };
+    let slow = |along: f64| slow_for(along, 5_000);
     assert_eq!((slow(40.5), slow(39.5)), (None, Some(Excuse::Slowed)));
+    // It became slower 3.5 s ago.
+    assert_eq!(slow_for(48.0, 2_000), Some(Excuse::Slowed));
+    // It was quicker than usual, and isn't any more.
+    let quicker = after(HIT, |tick, world| world.cars[1].along = if tick < 800 { 53.0 } else { SPEED });
+    assert_eq!(quicker, None);
 }
 
 #[test]

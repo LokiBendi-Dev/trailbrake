@@ -93,7 +93,7 @@ A new crate `sim/stewards`, below `sim/race`. It knows only `math` and `types`, 
 - **Why inside the race:** the race alone decides about a race. So the judge's state is in `Field` and in its hash, and a recording plays the rulings again by itself.
 - **With the rules off it isn't there:** it does nothing and isn't in the hash. So such a race is as today to the last bit, and `races hashes` proves it.
 - **It never asks for a practised line,** so it works on a server without the computer's drivers. It never counts on walls, on a number of sectors or on a length of 3.96 m: a car's length comes from its body.
-- **It has fixed room:** 16 cars, 2 s of the past of each, 16 open blows, and the last 32 rulings. A tick allocates nothing.
+- **It has fixed room:** 16 cars, 4 s of the past of each, 16 open blows, and the last 32 rulings. A tick allocates nothing.
 - **It is switched on like `without_contact`,** with `Race::with_rules` and `Contest::with_rules`. So no call that exists today changes.
 - **The physics doesn't change.** `PHYSICS`, best laps and the time trial stay as they are.
 
@@ -144,7 +144,7 @@ Judged in the tick of the blow. **All of these must hold,** or it is a racing in
 | 3 | They weren't beside each other in the last 2 s | Two who fight for a bend |
 | 4 | The car ahead didn't come more than 0.7 m towards the other's lane in the last 2 s | Moving over in front of somebody |
 | 5 | The car ahead was on the road for 3 s, touched no wall, doesn't slide, wasn't just put back, and is faster than 5 m/s | Spins, coming back onto the road, obstacles |
-| 6 | It was no slower than 0.85 of what is usual there, and lost no more speed in the last second than is usual there | Braking for nothing, also lightly |
+| 6 | It was no slower than 0.8 of what is usual there, and in the last 4 s it lost no more than 2% of its own speed there a lap earlier. That speed counts as at least 0.95 of what is usual, or else the same trick in each lap would pass for a habit. | Braking for nothing, also lightly |
 | 7 | Neither was hit by a third car in the last 1.5 s | Being pushed into somebody |
 | 8 | Both were racing before that tick, somebody steered both, and the lights went out 8 s ago or more | The start, the lap after the finish, a stalled connection |
 | 9 | Neither was shown a yellow flag in the last 3 s | Braking for a crash ahead |
@@ -297,6 +297,31 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 
 **If contact doesn't reach that,** its messages stay out as well, and flags and see-through go on without the fourth reason. The owner is told.
 
+### What step 1 found
+
+**Contact doesn't reach it, so its messages and the fourth reason stay out.** Everything else does. The judge still counts contacts, and `races judge` goes on saying that this goal fails.
+
+"Loose" limits are a loss of 4% against the car's own last lap, whatever that was. "Careful" ones are those of the table above, and are in the code. Both were set by the same trials. The last column is the careful ones with seeds that nobody had looked at.
+
+| | Goal | Loose | Careful | Careful, new seeds |
+|---|---|---|---|---|
+| Wrong, of the hits on a car that brakes hard for nothing | 0 | 1 of 139 | 0 of 139 | 0 of 135 |
+| Wrong, after a dab | 0 | 0 of 63 | 0 of 63 | 0 of 69 |
+| Wrong, after a lift | 0 | 6 of 52 | 0 of 52 | **1 of 48** |
+| Wrong, after braking 40 m too early | 0 | 10 of 60 | 0 of 60 | 0 of 70 |
+| **Wrong in all** | **0** | **17 of 314** | **0 of 314** | **1 of 322** |
+| **Found, of the hits by a driver who looks at nobody** | **A third** | **31 of 72** | **3 of 72** | **7 of 91** |
+| Found, of the hits on a car that is just slow | | 20 of 32 | 3 of 32 | 7 of 32 |
+| Against the computer's drivers | 0 | 0 of 11 | 0 of 11 | 0 of 9 |
+| Gains where there was nothing to gain, 16 drives that ran wide | 0 | 0 | | 0 |
+| Cuts across an infield that were found | All | 18 of 18 | | 18 of 18 |
+| Rulings over a slow connection | 0 | None hit anybody | None hit anybody | None hit anybody |
+
+- **Why not both:** a car that is hit from behind has mostly lost 2 to 5% of its speed anyway, by driving another line or behind somebody. A lift in front of somebody looks the same. Limits in between do no better: by the recorded hits, 3% found 17 of 72 with 1 wrong.
+- **The slow connection says little.** In 12 races the follower never hit anybody, so there was nothing to judge.
+- **What could help later:** what the drivers did with their pedals, which the race knows, instead of how their cars moved. Then a lift and a slower line aren't the same any more. Nobody has tried it.
+- **Hits on a reckless driver who waits for others** aren't counted for finding, since that driver does lift for nothing.
+
 **To try in the first test version:** turn round and drive back. Stop on the road. Drive into somebody at the end of the straight, twice. Brake for nothing in front of somebody. Get lapped by going slowly. Cut every bend that you think is worth it. Was any message wrong, and was one missing?
 
 ## 5. Tests
@@ -305,8 +330,8 @@ One branch for each step. **Each can land alone:** until step 4 all races of the
 |---|---|---|
 | Unit tests of `sim/stewards` with made-up cars: each condition just met and just missed | A condition that was turned round or forgotten | Under a second, besides the proof |
 | Tests of `sim/race`: the tables of section 3 | A wrong change of state | Under a second |
-| `races judge --few` in `ci.sh`: 8 short trials, half of them traps | A judge that got blind or careless after a change of physics, a car or a number | About 6 s, beside other steps |
-| `races judge` in `tools/check_races`: all trials, both cars | The same, with numbers that mean something | About a minute on 12 threads, only after a change to the judge or the drivers |
+| `races judge --few` in `ci.sh`: 8 short trials, half of them traps. It asks for all goals but the third of the hits, for which it is too small. | A judge that got blind or careless after a change of physics, a car or a number | 9 s on a busy PC, beside other steps |
+| `races judge`, by hand: all 204 trials. **It fails, by the two goals that contact misses.** So it isn't in `tools/check_races` yet, which would then fail for the opponents too. | The same, with numbers that mean something | Some minutes, only after a change to the judge or the drivers |
 | A test in `net/host` with real guests on the made-up net | A ruling or a flag that doesn't arrive | Under a second. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
 | `game/check.sh race`, which exists, goes on to a flag and a ruling, with `--fast` | A display that is wrong or missing | At most 8 s more |
 
@@ -357,5 +382,16 @@ On 2026-12-27 the owner was asleep and had asked for the recommended choice to b
 | 5 | **Qualifying alone waits** for race weekends | A step of its own after step 4 |
 | 6 | **Broadcasters' graphics wait** for step 6 and your word | Right after the server |
 | 7 | **Out for good reasons, not for now:** false starts, damage, pit stops, a safety car | Name the one that you miss |
+
+While step 1 was built, these came up:
+
+| | Decided | Instead |
+|---|---|---|
+| 8 | **No message "you hit somebody", and nobody becomes see-through for it,** since contact misses its goals | The loose limits, which find 4 in 10 and blame the wrong car in 1 of 20 traps. Or another try with the drivers' pedals. |
+| 9 | **The careful limits stay in the code,** so that `races judged` can list clear cases of an evening | The loose ones |
+| 10 | **Two known failures keep the full `races judge` out of `tools/check_races`** | Lower goals, which would hide what is open |
+| 11 | **Flags and see-through are in the crate already,** with tests, but no race uses them. Its hash comes with step 2, which needs it first. | |
+| 12 | **The slow connection is made up in `races judge`,** by a follower who sees others 235 ms late, and not with `simlab/net` | The made-up net, in step 5 |
+| 13 | **A stretch off the road goes on** if the car leaves the road again within the 100 m after it, not only within 1 s | |
 
 **Still open, and only yours:** whether seconds come at all. It can wait until you have driven with the messages.
