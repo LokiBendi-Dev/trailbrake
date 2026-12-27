@@ -182,6 +182,30 @@ fn nothing_is_missing_between_two_stretches() {
     check_drawn(&track, vec3(-60.0, -60.0, 0.0), vec3(360.0, 90.0, 0.0), 11);
 }
 
+/// On hillsides, both the strip along the track and the grid have to bend enough.
+#[test]
+fn hillsides_are_drawn_as_they_are() {
+    let track = parse_track(include_str!("rabenkamm.track")).unwrap();
+    let (low, high) = (vec3(-840.0, -250.0, 0.0), vec3(1010.0, 1290.0, 0.0));
+    let map = Map::new(&only_ground(&track), low, high);
+    let off = |point: Vec3| {
+        let ground = track.ground(point, &mut Segment::UNKNOWN.clone()).point.z;
+        map.heights(point.x, point.y).iter().map(|height| (height - ground).abs()).fold(0.0, f64::max)
+    };
+    let mut dice = Dice(13);
+    let line = &track.parts().lay.line;
+    for _ in 0..40_000 {
+        // Up to the walls, where wheels get to.
+        let (distance, side) = (dice.between(0.0, line.length), if dice.between(0.0, 1.0) < 0.5 { 0 } else { 1 });
+        let wall = track.parts().walls.at(line.split(distance).0, distance, side, line.length);
+        let end = wall.map_or(20.0, |wall| wall.offset_at(wall.range.past(distance, line.length)).0);
+        assert!(off(beside(&track, distance, track::parts::SIGNS[side] * dice.between(0.0, end))) < LAND);
+    }
+    // Further out only narrow slivers may be wrong.
+    let wrong = (0..60_000).filter(|_| off(vec3(dice.between(low.x, high.x), dice.between(low.y, high.y), 0.0)) > 0.3).count();
+    assert!(wrong < 6);
+}
+
 #[test]
 fn pieces_are_sound() {
     let track = oval();

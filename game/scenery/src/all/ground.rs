@@ -4,7 +4,7 @@
 use track::parts::{Frame, SIGNS, side_of};
 use track::parts::KERB_RAMP;
 use super::Piece;
-use track::parts::Parts;
+use track::parts::{Land, Parts};
 use super::build::{Builder, Coat, noise};
 use super::CHUNK;
 use super::speed::Pace;
@@ -129,33 +129,39 @@ impl Stations {
 
     fn find_ends(&mut self, track: &Parts) {
         let count = self.distances.len();
-        let mut widest: f64 = 0.0;
+        for frame in &self.frames {
+            self.bare.push([bare_from(track, frame, 0), bare_from(track, frame, 1)]);
+        }
+        // What begins nearby counts too, since the grid leaves out whole cells.
+        let mut near = Vec::with_capacity(count);
         for i in 0..count {
-            let bare = [bare_from(track, &self.frames[i], 0), bare_from(track, &self.frames[i], 1)];
-            widest = widest.max(bare[0]).max(bare[1]);
-            self.bare.push(bare);
+            let mut most = self.bare[i];
+            for step in 1..40 {
+                for j in [(i + step) % count, (i + count * 40 - step) % count] {
+                    let away = (self.distances[j] - self.distances[i]).abs();
+                    if away.min(track.lay.line.length - away) < 35.0 {
+                        most = [most[0].max(self.bare[j][0]), most[1].max(self.bare[j][1])];
+                    }
+                }
+            }
+            near.push(most);
         }
         for i in 0..count {
             let at = &self.frames[i];
             let pieces = &track.lay.line.pieces;
+            let piece = &pieces[at.segment];
             let mut ends = [0.0; 2];
             for side in 0..2 {
-                // What begins nearby counts too, since the grid leaves out whole cells.
-                let mut most = self.bare[i][side];
-                for step in 1..40 {
-                    for j in [(i + step) % count, (i + count * 40 - step) % count] {
-                        let away = (self.distances[j] - self.distances[i]).abs();
-                        if away.min(track.lay.line.length - away) < 35.0 {
-                            most = most.max(self.bare[j][side]);
-                        }
-                    }
-                }
                 let next = (at.segment + 1) % pieces.len();
-                let share = at.past / track.lay.line.step;
-                let room = blend(pieces[at.segment].room[side], pieces[next].room[side], share);
-                // A little further than to where the next stretch's strip comes, if that is anywhere near.
-                let end = if room < most + widest + 3.0 * OVERLAP { room + 0.3 } else { most + OVERLAP };
-                ends[side] = end / at.level;
+                let room = blend(piece.room[side], pieces[next].room[side], at.past / track.lay.line.step);
+                // The next stretch, on either of its sides.
+                let there = piece.beyond[side] as f64 * track.lay.line.step;
+                let other = near[self.distances.partition_point(|&distance| distance < there).min(count - 1)];
+                let reach = near[i][side] + OVERLAP;
+                // A little further than to where the next stretch's strip comes, if that is anywhere near, or if the grid
+                // leaves out cells there because of what is beside that stretch.
+                let is_shared = room < reach.max(other[0].max(other[1]) + OVERLAP);
+                ends[side] = if is_shared { room + 0.3 } else { reach } / at.level;
             }
             self.ends.push(ends);
         }
@@ -523,17 +529,58 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
         true
     };
 
-    let vertex = |x: f64, y: f64, builder: &mut Builder| {
+    let raised = |x: f64, y: f64, height: Option<f64>, builder: &mut Builder| {
         let lie = land.at(x, y);
-        let point = vec3(x, y, lie.height);
+        let point = vec3(x, y, height.unwrap_or(lie.height));
         builder.vertex(point, vec3(-lie.x, -lie.y, 1.0).normalized_or(UP), meadow(track, point))
+    };
+    let vertex = |x: f64, y: f64, builder: &mut Builder| raised(x, y, None, builder);
+
+    // On a hillside a cell bends too much for two triangles.
+    let mut is_bent = vec![false; columns * rows];
+    for row in 0..rows {
+        for column in 0..columns {
+            is_bent[row * columns + column] = bend(land, corner(column, row)) > MOST_BEND;
+        }
+    }
+    let bends = |column: usize, row: usize| column < columns && row < rows && is_bent[row * columns + column];
+    let split = |column: usize, row: usize, builder: &mut Builder| {
+        let (x, y) = corner(column, row);
+        let height = |across: f64, along: f64| land.at(x + across * land.cell, y + along * land.cell).height;
+        // Along a cell that isn't split, the height goes straight from corner to corner, as that one's does.
+        let (before, after) = (bends(column.wrapping_sub(1), row), bends(column + 1, row));
+        let (below, above) = (bends(column, row.wrapping_sub(1)), bends(column, row + 1));
+        let mut corners = [[0; PARTS + 1]; PARTS + 1];
+        for i in 0..PARTS + 1 {
+            for j in 0..PARTS + 1 {
+                let (across, along) = (j as f64 / PARTS as f64, i as f64 / PARTS as f64);
+                let straight = if (i == 0 && !below) || (i == PARTS && !above) {
+                    Some(blend(height(0.0, along), height(1.0, along), across))
+                } else if (j == 0 && !before) || (j == PARTS && !after) {
+                    Some(blend(height(across, 0.0), height(across, 1.0), along))
+                } else {
+                    None
+                };
+                corners[i][j] = raised(x + across * land.cell, y + along * land.cell, straight, builder);
+            }
+        }
+        for i in 0..PARTS {
+            for j in 0..PARTS {
+                builder.quad(corners[i][j], corners[i][j + 1], corners[i + 1][j + 1], corners[i + 1][j]);
+            }
+        }
     };
     for first_row in (0..rows).step_by(BLOCK) {
         for first_column in (0..columns).step_by(BLOCK) {
             let mut builder = Builder::new();
             for row in first_row..(first_row + BLOCK).min(rows) {
                 for column in first_column..(first_column + BLOCK).min(columns) {
-                    if is_free(column, row) {
+                    if !is_free(column, row) {
+                        continue;
+                    }
+                    if bends(column, row) {
+                        split(column, row, &mut builder);
+                    } else {
                         let ((x, y), (end_x, end_y)) = (corner(column, row), corner(column + 1, row + 1));
                         let a = vertex(x, y, &mut builder);
                         let b = vertex(end_x, y, &mut builder);
@@ -564,6 +611,23 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
 }
 
 const HORIZON: f64 = 6000.0;
+
+/// A cell of the grid may be so far from the land in m, or else it is split into `PARTS` by `PARTS`.
+const MOST_BEND: f64 = 0.06;
+const PARTS: usize = 4;
+
+/// How far the land is from a flat cell over it in m, at the middles of its sides and its own.
+fn bend(land: &Land, (x, y): (f64, f64)) -> f64 {
+    let height = |across: f64, along: f64| land.at(x + across * land.cell, y + along * land.cell).height;
+    let corners = [height(0.0, 0.0), height(1.0, 0.0), height(0.0, 1.0), height(1.0, 1.0)];
+    let mut most: f64 = 0.0;
+    for (across, along) in [(0.5, 0.0), (0.5, 1.0), (0.0, 0.5), (1.0, 0.5), (0.5, 0.5)] {
+        let flat = blend(blend(corners[0], corners[1], across), blend(corners[2], corners[3], across), along);
+        most = most.max((height(across, along) - flat).abs());
+    }
+    // One side of the two triangles goes through the middle, from the first corner to the last.
+    most.max(0.25 * (corners[0] + corners[3] - corners[1] - corners[2]).abs())
+}
 
 /// Grass under everything, so that a gap of a hair between two parts of the ground doesn't show the sky.
 pub(super) fn undercoat(track: &Parts, pieces: &mut Vec<Piece>) {
