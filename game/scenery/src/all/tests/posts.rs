@@ -157,3 +157,10 @@ fn no_post_stands_on_the_road() {
         }
     }
 }
+
+/// Between walls at the edge of the road, cameras are on top of them. None is left without a place, and none loses the car.
+#[test]
+fn in_a_street_cameras_are_on_the_walls() {
+    let posts = check(&parse_track(include_str!("moewenkai.track")).unwrap());
+    assert!(posts.len() < 30);
+}

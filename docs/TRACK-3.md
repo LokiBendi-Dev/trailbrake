@@ -309,7 +309,7 @@ It goes into `content/tracks/moewenkai.scene`, so laps, lines and recordings sta
 - **Two new materials,** `Water` and `Paving`. The water is a disc to the horizon with waves that the card works out. Everything beyond a shore is cut off the land.
 - **The cathedral stands on the outside of Domplatz,** straight ahead of who comes from Rosentor. On the square inside the bend one only saw it by looking sideways.
 - **Speed at 1920x1080 on Medium:** the slowest view takes 1.8 ms on the RTX 3080, of 2.3 that are allowed, and 3.4 ms on the RTX 2070, of 5.5. The Falkenbruchring takes as long on the first and 4.6 ms on the second. Loading the whole track took 0.54 s.
-- **Not yet:** the cameras for replays know neither houses nor how high a wall is. That belongs to step 5. `tools/looks` already draws five places of the town.
+- **Cameras for replays** came with step 5. Where a street has no room before a wall, they stand at its face, above its top, and see over walls, but not through the fences behind them. The Möwenkai has 21 of them, 17 of which stand so, and `moewenkai.cameras` has 12 fixed ones for whoever watches a race. None loses the car. Those of the other two tracks are the same as before. `tools/looks` draws five places of the town.
 
 ## 5. Steps
 
