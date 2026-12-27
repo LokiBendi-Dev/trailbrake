@@ -230,41 +230,63 @@ def _check_empty(circuit, expect, start, end, near, far):
                             break
 
 
-def run_off(circuit, lap):
+def run_off(circuit, lap, ways=None):
     """Where a car ends up that goes straight on, from each station: rows of station, distance to the wall, speed and
-    speed across the wall there in m/s, or None if it stops before."""
+    speed across the wall there in m/s, or None if it stops before. With a dictionary as `ways`, cars on the same line share
+    the ways that they go there, since only their speeds differ."""
+    ways = {} if ways is None else ways
+    line = tuple(lap.places)
+    if line not in ways:
+        ways[line] = [([], _straight_on(circuit, line, i, s)) for i, s in enumerate(lap.stations)]
     rows = []
-    n = len(lap.stations)
-    lie = circuit.lie
-    for i in range(n):
-        (x, y), (nx, ny) = lap.places[i], lap.places[(i + 1) % n]
-        size = math.hypot(nx - x, ny - y)
-        ahead = ((nx - x) / size, (ny - y) / size)
-        speed, s, travelled, result = lap.speed[i], lap.stations[i], 0.0, None
-        while travelled < 400:
-            offset = _across(circuit, s, x, y)
-            height, slowing = lie.height(s, offset), SLIDING[circuit.surface_at(s, offset)]
-            x, y, travelled = x + ahead[0], y + ahead[1], travelled + 1
-            for _ in range(3):
-                px, py, angle, curvature = circuit.line.at(s)
-                along = (x - px) * math.cos(angle) + (y - py) * math.sin(angle)
-                offset = _across(circuit, s, x, y)
-                s += along / max(0.1, 1 - curvature * offset)
-            offset = _across(circuit, s, x, y)
-            # Uphill, the car's weight slows it as well, and downhill it drives it on.
-            speed = math.sqrt(max(0.0, speed * speed - 2 * GRAVITY * (slowing + lie.height(s, offset) - height)))
+    for s, first, (known, more) in zip(lap.stations, lap.speed, ways[line]):
+        speed, result = first, None
+        for travelled in range(1, 401):
+            if len(known) < travelled:
+                known.append(next(more))
+            loss, across = known[travelled - 1]
+            speed = math.sqrt(max(0.0, speed * speed - 2 * GRAVITY * loss))
             if speed < 1:
                 break
-            wall = circuit.wall_at(s, LEFT if offset > 0 else RIGHT)
-            if wall is not None and abs(offset) >= wall:
-                # The wall's own direction, which isn't the track's where it comes closer.
-                side = LEFT if offset > 0 else RIGHT
-                (ax, ay), (bx, by) = (circuit.line.beside(t, side * circuit.wall_lines[side].at(t)) for t in (s - 1, s + 1))
-                angle = math.atan2(by - ay, bx - ax)
-                result = (travelled, speed, abs(speed * (ahead[1] * math.cos(angle) - ahead[0] * math.sin(angle))))
+            if across is not None:
+                result = (travelled, speed, abs(speed * across))
                 break
-        rows.append((lap.stations[i], result))
+        rows.append((s, result))
     return rows
+
+
+def _straight_on(circuit, places, i, s):
+    """For each metre of the way straight on from place `i`, which is at `s`: what it takes from the speed, as a height in
+    m, and None, or how much of the speed goes across the wall that is reached there."""
+    lie = circuit.lie
+    (x, y), (nx, ny) = places[i], places[(i + 1) % len(places)]
+    size = math.hypot(nx - x, ny - y)
+    ahead = ((nx - x) / size, (ny - y) / size)
+
+    def beside(s):
+        px, py, angle, curvature = circuit.line.at(s)
+        cos, sin = math.cos(angle), math.sin(angle)
+        return (x - px) * cos + (y - py) * sin, (y - py) * cos - (x - px) * sin, curvature
+
+    offset = beside(s)[1]
+    height = lie.height(s, offset)
+    while True:
+        slowing, before = SLIDING[circuit.surface_at(s, offset)], height
+        x, y = x + ahead[0], y + ahead[1]
+        for _ in range(3):
+            along, offset, curvature = beside(s)
+            s += along / max(0.1, 1 - curvature * offset)
+        offset = beside(s)[1]
+        height = lie.height(s, offset)
+        side, across = LEFT if offset > 0 else RIGHT, None
+        wall = circuit.wall_at(s, side)
+        if wall is not None and abs(offset) >= wall:
+            # The wall's own direction, which isn't the track's where it comes closer.
+            (ax, ay), (bx, by) = (circuit.line.beside(t, side * circuit.wall_lines[side].at(t)) for t in (s - 1, s + 1))
+            angle = math.atan2(by - ay, bx - ax)
+            across = ahead[1] * math.cos(angle) - ahead[0] * math.sin(angle)
+        # Uphill, the car's weight slows it as well, and downhill it drives it on.
+        yield slowing + height - before, across
 
 
 def _across(circuit, s, x, y):
