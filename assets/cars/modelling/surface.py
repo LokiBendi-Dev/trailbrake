@@ -492,8 +492,10 @@ def sparse_borders(mesh, tolerance, longest=0.09):
     return Mesh(mesh.points, t, mesh.normals).compacted()
 
 
-def thin(mesh, triangles, tolerance=0.0004, is_skin=True):
-    """Fewer triangles where the surface is flat, by Blender's own decimation. The normals still come from the mesh."""
+def thin(mesh, triangles, tolerance=0.0004, is_skin=True, heed=None):
+    """Fewer triangles where the surface is flat, by Blender's own decimation. The normals still come from the mesh.
+
+    `heed(mesh)` says for each point from 0 to 1 how much to keep it, if not by how quickly the skin turns there."""
     import bpy
     from mathutils.bvhtree import BVHTree
 
@@ -507,7 +509,7 @@ def thin(mesh, triangles, tolerance=0.0004, is_skin=True):
     # Where the skin turns quickly, as along the shoulder, the shading needs more points than the shape does.
     # Small round things turn quickly everywhere, so there it would keep all of them.
     group = thing.vertex_groups.new(name="turn")
-    turn = np.clip(turning(mesh) / 20.0, 0, 1) if is_skin else np.zeros(len(mesh.points))
+    turn = heed(mesh) if heed else np.clip(turning(mesh) / 20.0, 0, 1) if is_skin else np.zeros(len(mesh.points))
     turn[np.unique(borders(mesh))] = 1.0
     for step in range(1, 11):
         group.add(np.flatnonzero(np.round(10 * turn) == step).tolist(), step / 10, "REPLACE")

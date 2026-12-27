@@ -228,14 +228,15 @@ class Check:
                 self.fail(f"{name}: kerbs: {' '.join(line.split()[1:])}")
 
     def lab(self, name):
-        """All of the lab but the hairpins, which `tails` judges."""
+        """All of the lab but the hairpins and the spins, which `tails` judges."""
         lines = self.run("lab", "all", self.path(name)).splitlines()
         for at, line in enumerate(lines):
             if not line.startswith("  FAIL  ") or re.search(r"  FAIL  (hairpin|trail) with", line):
                 continue
             if not self.is_known_in_lab(line, lines[:at]):
                 self.fail(f"{name}: lab: {line.split('  FAIL  ')[1]}")
-        self.tails(name, lines)
+        # For a racing car, `all` doesn't look for the speed at which it spins.
+        self.tails(name, lines if spins(lines) else lines + self.run("lab", "trail", self.path(name)).splitlines())
 
     def is_known_in_lab(self, line, before):
         for check, row, places, holds, _ in self.lab_misses:
@@ -257,6 +258,7 @@ class Check:
     def tails(self, name, lines):
         tails = hairpin(lines)
         self.require(len(tails) == 8 and max(tails) < MOST_TAIL, f"{name}: the tail comes round in the hairpin: {tails}")
+        self.require(len(spins(lines)) == len(self.spins), f"{name}: the lab doesn't say when it spins")
         for way, (speed, _) in spins(lines).items():
             self.require(speed >= self.spins[way], f"{name}: spins at {speed:.0f} km/h, {way}, and may at {self.spins[way]}")
 

@@ -287,8 +287,8 @@ As of 2026-12-27, with `tools/check_car content/cars/touring.car` passing.
 
 | | Best possible stop | The car | Allowed: 10% more |
 |---|---|---|---|
-| Stop from 250 km/h, touring car | 141.1 m | 144.9 m | 155.2 m |
-| The same, GT3 car | 116.8 m | 121.9 m | 128.5 m |
+| Stop from 250 km/h, touring car | 141.1 m | 142.7 m | 155.2 m |
+| The same, GT3 car | 116.8 m | 119.4 m | 128.5 m |
 | The same, roadster | 192.4 m | 194.7 m | 211.6 m |
 
 `simlab` works out the best one for each car. Before, 140 m were allowed for both racing cars, and nobody asked it of the roadster. And the spin with the brakes held begins at 2.0 rad/s for this car in place of 3.0, so that it turns once and has speed left, like the others.
@@ -320,7 +320,7 @@ The brake balance goes from 0.78 to 0.85, which is 0.03 more than the car's own,
 
 **E. Thin margins**
 
-- One side on grass, furthest aside: 1.448 m, where 1.5 are allowed. The loosest setups reach 1.54, within the 5% that `check_setups` gives them.
+- One side on grass, furthest aside: 1.481 m, where 1.5 are allowed. It was 1.448 before ABS was mended. The loosest setups reach 1.55, within the 5% that `check_setups` gives them. For that, the limits of this car's setups became narrower, 0.367 and 0.343 in place of 0.355 and 0.331.
 - Change of lane on the brakes: 1.926 m, at least 1.9.
 - Stop in reverse: 2.145 s, at most 2.2.
 - Grip lost in a locked stop: 5.2%, at least 5.
