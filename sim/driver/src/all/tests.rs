@@ -463,6 +463,21 @@ fn gears_are_shifted_once_each() {
     assert!(input.shift_down == 0);
     let mut driver = Driver::new(&limits(), &info(), Hands::QUICK, DT);
     assert!(driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down == 1);
+    // With driven front wheels it stays in the higher gear at the start, and holds them straighter while they spin. With
+    // driven rear ones it does what it always does.
+    for is_front_driven in [true, false] {
+        let mut driver = Driver::new(&limits(), &CarInfo { is_front_driven, ..info() }, Hands::QUICK, DT);
+        driver.launch(true);
+        assert!((driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down == 0) == is_front_driven);
+    }
+    let steered = |is_front_driven: bool, is_launching: bool| {
+        let mut driver = Driver::new(&limits(), &CarInfo { is_front_driven, ..info() }, Hands::QUICK, DT);
+        driver.launch(is_launching);
+        let mut spinning = driving(MIDDLE, 1.0, 10.0);
+        (spinning.wheels[0].grip_used, spinning.wheels[1].grip_used) = (1.4, 1.4);
+        (0..1000).fold(0.0, |_, _| driver.drive(&plan, &spinning).steering)
+    };
+    assert!(steered(true, true).abs() < 0.5 * steered(true, false).abs() && steered(false, true) == steered(false, false));
     // Driven wheels that turn faster than the road keep the gear, and which these are is the car's own.
     let mut spinning = driving(MIDDLE, 0.0, 17.0);
     for wheel in 0..2 {

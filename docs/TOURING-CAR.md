@@ -187,7 +187,7 @@ The eight values stay. Their texts, remedies and limits depend on the driven axl
 
 As for the GT3 car, whose steps 4 and 5 make them ready for any car: `falkenbruch.touring.line`, `car = touring` in `server.txt`, `assets/cars/touring.py`, `touring.model`, and a voice with four cylinders, a turbo's whistle and gears that whine.
 
-**Until there is a line for this car,** "Race" is against roadsters, and its page says so. That is as the GT3 car's step 4 left it for every car without a line. "Multiplayer" changes to the server's car, so it works too.
+**Without a line for this car on a track,** "Race" is against roadsters, and its page says so. That is as the GT3 car's step 4 left it for every car without a line. "Multiplayer" changes to the server's car, so it works too.
 
 ### Best times
 
@@ -328,7 +328,7 @@ The brake balance goes from 0.78 to 0.85, which is 0.03 more than the car's own,
 
 **F. The seven differences in `handling.py` are solved.** The simulation is right, and the second model lacked something. Spinning wheels resist being turned with the car, which leans it out of the bend: 4 wheels of 1.5 kg m² at 60 rad/s and 0.49 rad/s are 177 N m. It mattered most here, since the stiff rear takes most of it. With that moment in the model all three cars agree. It leaves up to 93 N for this car and 97 for the GT3 car, where about 100 and 113 are allowed. That comes from this model turning 2 to 3% less with this car, and from the weight that shifts as the body rolls, which `handling.py` leaves out and says so.
 
-**G. For step 4:** with a practised line, the strongest opponent gets to 60 m from the grid 0.023 s after somebody who holds the throttle down, where 0.01 are allowed, and the weakest 0.255 s, where 0.21 are. The other two cars are at 0.001 and 0.2.
+**G. For step 4:** with a practised line, the strongest opponent gets to 60 m from the grid 0.023 s after somebody who holds the throttle down, where 0.01 are allowed, and the weakest 0.255 s, where 0.21 are. The other two cars are at 0.001 and 0.2. Section 13 has what became of it.
 
 ## 12. What step 5 decided
 
@@ -339,3 +339,18 @@ As of 2026-12-27. The owner accepted the shape: longer and flatter than a compac
 - **Inside,** the tub and the roll cage are its own. Dashboard, display, seat and steering wheel are the GT3 car's. The driver sits on the left, 0.33 m further back than in the GT3 car.
 - **`[body]` in the car file** follows the accepted shape: the deck is 0.93 m high in place of 0.95, and the roof is wider and its middle further back. These are the points that touch walls and the ground, so the car's laps from before don't count any more.
 - **The turbo** whistles from about 2 to 5.4 kHz as it spools up, over about a second, and hisses for a moment when the driver lifts. Under full load at high engine speeds the engine covers it. A racing car with four cylinders or fewer has one, which needs no new line in the car file. The roadster and the GT3 car sound the same to the last bit. The other cars in a race are heard without it.
+
+## 13. Races
+
+As of 2026-12-27, on the Falkenbruchring.
+
+- **The line** is `content/tracks/falkenbruch.touring.line`. `ci.sh` makes it again and compares it, as for the other two cars. After a change to the car, copy the new one from `target/touring`.
+- **The start was lost by the driver, not by the car.** The front wheels slip more than driven rear ones, so the engine asks for second gear at 17.9 m/s, where first would still do by the driver's own rule. It shifted straight back down, and up again. And it steered towards its line while the front wheels were spinning, which costs push. Now a driver with driven front wheels never shifts down before the start is over, and steers less the more its wheels spin. With driven rear wheels it does what it always did.
+
+| 60 m from the grid | Before | Now | Allowed |
+|---|---|---|---|
+| Throttle held down | 4.417 s | 4.417 s | |
+| Strength 100 | 0.023 s later | 0.001 s earlier | 0.01 s later |
+| Strength 0 | 0.255 s later | 0.208 s later | 0.21 s later |
+
+- **The margin at strength 0 is thin.** 0.2 s of it are the time that this driver waits on purpose, and the rest is what the steering still costs.

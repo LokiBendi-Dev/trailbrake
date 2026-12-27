@@ -253,8 +253,9 @@ impl Pilot {
         if most < 0.5 || is_blocked_behind {
             self.driver.wait();
         }
-        let mut input = self.driver.drive(&self.plan, snapshot);
         self.is_launching &= speed < view.circuit.form.launched && view.time < LAUNCH_TIME;
+        self.driver.launch(self.is_launching);
+        let mut input = self.driver.drive(&self.plan, snapshot);
         if self.is_launching {
             (input.throttle, input.brake) = if view.time < delay(self.share) { (0.0, 1.0) } else { (1.0, 0.0) };
         }

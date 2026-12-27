@@ -25,6 +25,9 @@ impl Hands {
     pub const QUICK: Hands = Hands { steering: 2.5, pedal: 10.0 };
 }
 
+/// How much straighter driven front wheels are held at the start for what they ask of the road beyond their grip. Traction
+/// control keeps that at 1.4 times the grip, and a third of the steering is left there.
+const SPINS_STRAIGHT: f64 = 6.0;
 /// What the driver is up to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Mode {
@@ -68,6 +71,8 @@ pub struct Driver {
     info: CarInfo,
     hands: Hands,
     mode: Mode,
+    /// Whether the car pulls itself away from the grid with its front wheels in this tick.
+    is_pulling_away: bool,
     /// The mark nearest to the car, or `None` before the first tick and after a jump.
     near: Option<usize>,
     epoch: u64,
@@ -105,6 +110,7 @@ impl Driver {
             info: info.clone(),
             hands,
             mode: Mode::Racing,
+            is_pulling_away: false,
             near: None,
             epoch: 0,
             given: ControlInput::NONE,
@@ -135,6 +141,13 @@ impl Driver {
         if self.mode == Mode::Reversing {
             self.mode = Mode::Returning;
         }
+    }
+
+    /// Whether this is the start of a race, which only matters with driven front wheels. They slip more than rear ones, so
+    /// the engine comes to its shift speed while the car is still so slow that the lower gear would seem to be the right
+    /// one: until the start is over, it never shifts down. And it steers less while they spin.
+    pub fn launch(&mut self, is_launching: bool) {
+        self.is_pulling_away = is_launching && self.info.is_front_driven;
     }
 
     /// Takes the wheel from somebody else, whose last input this was.
@@ -261,7 +274,11 @@ impl Driver {
         if !is_racing {
             bend = clamp(to_turn, -1.0, 1.0) * 0.25;
         }
-        let steering = self.steer(seen, snapshot, bend, &ahead);
+        let mut steering = self.steer(seen, snapshot, bend, &ahead);
+        if self.is_pulling_away {
+            // Front wheels that spin hardly turn the car, and the more they are turned, the less they push.
+            steering /= 1.0 + SPINS_STRAIGHT * (axle_used(snapshot, 0) - 1.0).max(0.0);
+        }
         if !is_racing && seen.speed > SPINNING_SPEED && seen.ahead < 0.7 * seen.speed {
             // Nothing steers a car that goes sideways or backwards, so it only has to stop.
             return ControlInput { steering, throttle: 0.0, brake: 1.0, ..self.shifted(snapshot, true) };
@@ -355,7 +372,7 @@ impl Driver {
         let index = gear as usize - 1;
         if index < speeds.len() && snapshot.engine_speed >= speeds[index] && !is_braking {
             input.shift_up = input.shift_up.wrapping_add(1);
-        } else if index >= 1 && index < self.limits.gears.len() {
+        } else if index >= 1 && index < self.limits.gears.len() && !self.is_pulling_away {
             // Not so early that the next bend's exit begins with a shift up.
             let [left, right] = self.info.driven_wheels();
             let turned = 0.5 * (snapshot.wheels[left].spin + snapshot.wheels[right].spin) * self.info.driven_axle().wheel_radius;
