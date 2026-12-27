@@ -139,7 +139,7 @@ Judged in the tick of the blow. **All of these must hold,** or it is a racing in
 
 | | Condition | It keeps out |
 |---|---|---|
-| 1 | The blow was at 3 m/s or more, and at least what the car's hardest braking makes in 0.25 s: 3 m/s for the roadster, 4.9 for the GT3 and the touring car | Leaning on each other. Online the other car is shown carried on by up to 235 ms, and braking alone makes that error. |
+| 1 | The blow was at 3 m/s or more, and at least what the car's hardest braking makes in 0.25 s: 3 m/s for the roadster, 4.9 for the GT3 and the touring car, in `races judge`. In a race 3 m/s for all, since it doesn't tell the judge about brakes. | Leaning on each other. Online the other car is shown carried on by up to 235 ms, and braking alone makes that error. |
 | 2 | Middles more than 0.7 of a car's length apart along the track, and less than 1.5 m across it | Side by side, corner to corner |
 | 3 | They weren't beside each other in the last 2 s | Two who fight for a bend |
 | 4 | The car ahead didn't come more than 0.7 m towards the other's lane in the last 2 s, from more than 0.85 of its width beside it. From nearer, it was in front already, and all move that much along a line through a bend. | Moving over in front of somebody |
@@ -155,7 +155,7 @@ Judged in the tick of the blow. **All of these must hold,** or it is a racing in
 
 ### Time gained off the road
 
-This is how it is built. Section 9 proposes a ready reference lap instead.
+This is how it is built. Section 9 proposes a ready reference lap where there is no clean lap to compare with.
 
 | | |
 |---|---|
@@ -510,196 +510,221 @@ While step 4 was built, these came up:
 
 ## 9. Proposed after the owner's first two races
 
-**Nothing here is built or decided.** The owner drove two races with the touring car on 2026-12-27, saw no warning and no penalty, and asked for a ready reference lap, so that time gained off the road counts from the first lap on and costs seconds. If they agree, this section replaces "Time gained off the road" in section 3 and says what step 6 is.
+**Nothing here is built or decided.** The owner drove two races with the touring car on 2026-12-27 and saw no warning and no penalty. They asked for a ready reference lap, so that time gained off the road counts from the first lap on and costs seconds. If they agree, this section says what changes in section 3, and what step 6 is.
 
-**In short:**
+### Overview
 
-1. **Each car gets a reference lap that the game works out when the race loads.** Whoever is off the road and clearly quicker there than the reference gets seconds, in any lap.
-2. **On the Falkenbruchring that will hardly ever happen.** The owner was off the road 12 times in these races, and lost time each time. So a reference alone wouldn't have shown them anything either.
-3. **What they would notice** is a line each time all wheels leave the road, and a rule about places: whoever passes somebody off the road gives the place back or gets 5 s. That is also what a reference can't see in the crowd of the first lap.
+1. **"Off the track" comes first,** a line each time all wheels have left the road. It is small, and the only thing here that the owner would have seen in these races.
+2. **A reference lap for each car, worked out when the race loads.** It judges time gained off the road where there is no clean lap to compare with, so from the start on. First as messages, then with seconds.
+3. **On the Falkenbruchring it will hardly ever speak up.** The owner was off the road 12 times. Nine of these could be compared, and all nine lost time. No bend is known there in which leaving the road is worth it.
+4. **Places won off the road are the other half.** In the crowd of the first lap somebody can cut a bend, win three places and still be slower than any reference. The judge notes such cases first, and says nothing. Seconds for them come once it has shown that it is right.
+5. **Contact costs nothing,** and has no message.
 
 ### Why they saw nothing
 
 | | |
 |---|---|
-| Off the road with all wheels | 4 times in 82 s, and 8 times in 289 s. Seven of these 8 were in the first lap, where there is no clean lap to compare with. The eighth, for 0.2 s, was at the very end. If each time counts by itself that the wheels come back for less than 1 s, there are a few more. |
-| Contact | They hit others at 4.7 and 2.4 m/s. **The game says nothing about any contact today,** also not about a hard one, since the judge misses its goals there (decision 8). |
-| Flags | They came in no situation that has one |
+| Off the road with all wheels | 4 times in 82 s, and 8 times in 289 s. All but the last one were in the first lap, where there is no clean lap to compare with. The last one, for 0.2 s, was at the very end. |
+| Contact | They were in contacts of 4.7 and 2.4 m/s. **The game says nothing about any contact today,** also not about a hard one, since the judge misses its goals there (decision 8). |
+| Flags | They came into no situation that has one |
 
-### The reference lap
+### "Off the track" [Decision 33]
+
+| State | Shown | Becomes |
+|---|---|---|
+| All wheels off for less than 0.3 s | Nothing | On the road again, and nothing more is said, unless there is a ruling |
+| Off for 0.3 s or more | "Off the track" | Back, with a wheel on the road |
+| Back, for up to 100 m | "Off the track" for 1 s more, then nothing | Off again, as the same time off the road. Or judged. |
+| Judged, with a ruling | "You gained 1.2 s off the road" | |
+| Judged, no ruling | "No penalty", for 2 s | |
+| Not judged: excused, nothing to compare with, put back, the race over | Nothing | |
+
+- **Pushed off, or in a spin,** it is the same line, since it is true and blames nobody.
+- **In the place of notices,** without a tone. After flags and rulings, and before all others but the hint how to get up from the roof.
+- **"No penalty" and not "No time gained":** a gain within the limit is still one.
+- **The judge has to say how each time off ended.** Today it only keeps the last one that it could compare, which may be an older one.
+- **When does it annoy?** The owner was off 12 times in six minutes, 4 of these for 0.3 s or less. So they would have seen it about 8 times. Each was a mistake that they made. With "Rules: Off" it isn't there.
+- **It isn't counted.** See "A count" below.
+
+### The reference lap [Decisions 34 and 35]
 
 | | |
 |---|---|
-| What it is | The least time for each piece of 20 m, from the speeds that the car can reach there on a smooth line with all of its grip. `sim/driver` works that out already, for the opponents. |
-| For whom | One for each car file in the race, on this track. **Not for each setup:** the gears and the brakes' balance change 200 m by 0.1 s at most. Not for cold tyres either, since they only make a car slower. |
-| Where from | **Worked out when the race loads,** on any track: also on the Rabenkamm, the oval, the narrow test track and those to come. No file, and nothing to renew when a car changes. |
-| Cost | About 20 ms for each kind of car, on a busy PC, and nothing in a tick. The best line instead of the smooth one takes 5 s, so it would have to be a file for each car and track. |
-| The same everywhere | It is made of the same sums as the opponents' plans, which `races rules check` compares between both compilers. The two reference races for `JUDGE` get it too, so a difference shows there. |
+| What it is | How long the car needs for each piece of 20 m of the track, on the line that the opponents have practised, with all of its own grip and power |
+| For whom | One for each kind of car in the race: the car's file as it comes with the game, without the player's setup. Between the setups of a car lies up to 0.7 s a lap, by its file, so mostly less than 0.1 s for a bend. |
+| Where from | **Worked out when the race loads,** in about 1.5 ms for each kind of car. Every race alone in the game has such a line, since the opponents need it. The car needs none of its own: the touring car takes that of the GT3 car or the roadster. |
+| On a track without a practised line | A smooth line, which is worked out in 10 to 22 ms, and 3 ms on the oval. So it works on the narrow test track too, and on the Rabenkamm until somebody has practised there. |
+| Files | None that are new, and nothing to renew when a car changes |
+| Who makes it | `sim/racecraft`, and later the server. **`sim/race` and `sim/stewards` may not know `sim/driver`,** by `tools/check_packages.py`, so they get plain numbers: the times, and which car has which. |
+| Without one | The race judges as today. If the numbers make no sense, such as a time of 0, the race doesn't load. |
+| Before the line | The grid is at distances below 0. They count as the end of the lap before. |
+| The same everywhere | It is made of the same sums as the opponents' plans. Its times go into the hash of a race with rules, so `races rules check` compares all of them between both compilers. |
 
-**Lap times of the references:**
-
-| | Roadster | GT3 car | Touring car |
+| Lap of the reference | Roadster | GT3 car | Touring car |
 |---|---|---|---|
-| Falkenbruchring, smooth line, 20 ms | 117.8 s | 94.4 s | 101.2 s |
-| Falkenbruchring, best line, 5 s | 116.0 s | 92.9 s | 99.0 s |
+| Falkenbruchring, practised line | 116.0 s | 92.9 s | 100.4 s, on the line of the GT3 car |
+| Falkenbruchring, smooth line | 117.8 s | 94.4 s | 101.2 s |
 | Rabenkamm, smooth line | 122.7 s | 98.2 s | 105.4 s |
 | Oval, smooth line | 30.1 s | 24.5 s | 25.9 s |
+| Narrow test track, smooth line | 62.0 s | 49.7 s | 55.3 s |
 
-### Who gained time
+### When it counts
 
-| | |
-|---|---|
-| Begins, ends | As today: from the last wheel off the road until 100 m after coming back |
-| Compared with | The reference. If the car's own clean time there, or the least clean times of all cars, are quicker than the reference, then with these. |
-| Gained | If it was quicker than that by more than 0.75 s, and by more than 5% of the reference's time for the stretch |
-| From when | From the start on. The standing start, cold tyres and the crowd only make a car slower than the reference. |
-| Not judged | As today: hit in the 2 s before it left, or shown a yellow flag in the 3 s before. A jump, in less time than at 100 m/s, still counts always, also after a hit. |
-
-**Slower drivers: the reference isn't scaled to their own pace.** That was the idea, and the trials speak against it:
-
-| | Greatest gain in clean driving, 400 m of the first lap, roadster and GT3 car | Gains of 1 s found over 200 m there, with a limit of 0.5 s |
+| The car has driven this stretch cleanly in an earlier lap | Compared with | Free |
 |---|---|---|
-| The reference as it is | 0.44 and 0.39 s | 55% and 55% |
-| Scaled to the driver's own pace so far: what they reach in their quickest tenth | 0.97 and 0.88 s | 60% and 59% |
-| Their own clean lap alone, in later laps | 5.05 and 4.47 s | |
+| Yes | As today: the sum of the least clean times for each piece of 20 m. **New: only of the same kind of car,** or a quicker kind would excuse a cut. | 0.3 s, as today |
+| No, so always in the first lap | The reference | 0.5 s, and at least 5% of the reference's time for the stretch |
 
-- **A driver's pace so far says little in a race.** Whoever was held up in the queue looks slow, and then "gains" time as soon as the road is free. The more the reference bends to that, the more clean driving it punishes.
-- **Their own clean lap is the worst of all as the only measure,** for the same reason. As a second one, which can only excuse, it is right.
-- **What this lets through:** somebody who is 1 s slower than the reference on a stretch can win up to 1.75 s there unpunished. The rule about places below is for that.
+All else stays as it is built: 100 m after coming back, what is excused, and that a jump always counts.
 
-**Quicker drivers:** nobody is judged who stays on the road. Where they leave it, their own clean laps and those of others excuse them. In clean driving the owner was at most 0.39 s quicker than the reference over 200 m.
+**Slower drivers.** The reference isn't scaled to somebody's pace so far. That was the idea, and the trials speak against it. Whoever was held up in a queue looks slow, and then seems to gain time as soon as the road is free:
+
+| Compared with | Greatest wrong gain in clean driving, 400 m of the first lap, roadster / GT3 car | Gains of 1 s found over 200 m there, if 0.5 s are free |
+|---|---|---|
+| The reference as it is | 0.28 / 0.23 s | 51 / 53% |
+| The reference, scaled to the quickest tenth of the driver's own pace so far | 1.04 / 0.94 s | 57 / 57% |
+
+So scaling finds little more and is wrong by four times as much. The price is that a slow driver can win up to what they are slower than the reference, plus 0.5 s, in the first lap. **From the second lap on they are compared with real laps** again. One's own last lap alone would be a bad measure for the same reason: in the trials, clean driving "gained" up to 5 s on it.
+
+**Quicker drivers.** Nobody is judged who stays on the road. In clean driving the owner was at most 0.47 s quicker than the reference over 100 to 400 m, once, with the GT3 car in a later lap. In the first lap it was 0.39 s.
 
 ### How large the gain has to be
 
-Measured with 40 races of 12 cars and 3 laps for each car, half of them on cold tyres: the computer's drivers from the weakest to the strongest, a careful stranger, and three who look at nobody. **Every stretch of 200 or 400 m that somebody drove without leaving the road was judged as if they had been off it,** so each ruling in it is wrong. The owner's own clean stretches with the touring and GT3 cars were judged as well.
+Measured with 40 races of 12 cars and 3 laps for each car, half of them on cold tyres, with tows and queues as in any race: the computer's drivers from the weakest to the strongest, a careful stranger, and three who look at nobody. **Every stretch that somebody drove without leaving the road was judged as if they had been off it,** so each ruling in it is wrong.
 
-| Clean stretches judged as if off the road | Of 200 m | Greatest gain | Wrong by more than 0.3 s | 0.5 s | 0.75 s and 5% |
-|---|---|---|---|---|---|
-| Roadster, first lap | 52,295 | 0.33 s | 2 | 0 | **0** |
-| Roadster, later laps | 101,037 | 0.39 s | 15 | 0 | **0** |
-| GT3 car, first lap | 52,189 | 0.40 s | 6 | 0 | **0** |
-| GT3 car, later laps | 100,714 | 0.41 s | 22 | 0 | **0** |
-| The same over 400 m, both cars, all laps | 301,305 | 0.61 s | 67 | 20 | **0** |
-| The owner, both cars, 100 to 400 m, all laps | 2,617 | 0.53 s | 6 | 1 | **0** |
+| Clean stretches of 100, 200 and 400 m | How many | Greatest gain | Wrong if 0.3 s are free | 0.5 s |
+|---|---|---|---|---|
+| **First lap, against the practised line:** roadster | 156,877 | 0.28 s | 0 | **0** |
+| GT3 car | 156,533 | 0.23 s | 0 | **0** |
+| Touring car, on the line of the GT3 car | 156,810 | 0.40 s | 2 | **0** |
+| The owner, touring and GT3 car, all laps | 2,617 | 0.47 s | 5 | **0** |
+| **First lap, against the smooth line:** all three cars | 470,220 | 0.53 s | 18 | 2 |
+| Rabenkamm, roadster, 16 races | 69,092 | 0.40 s | 0 | **0** |
+| Narrow test track, roadster, 16 races | 34,444 | 0.16 s | 0 | **0** |
+| **Later laps, today's rule:** all three cars | 804,243 | 0.58 s | 84 | 4 |
 
-The limits are always at least 5% of the reference's time, which counts for the long stretches. They overlap, since one begins every 40 m, so there are fewer independent ones than it looks.
+Against the reference it is always at least 5% of its time for the stretch, too. Stretches overlap, since one begins every 40 m, so there are fewer independent ones than it looks.
 
-And the same stretches with a gain put on top, which should be found:
+**The same stretches with a gain put on top,** which should be found. Over 200 m, roadster / GT3 car / touring car:
 
-| Found, with 0.75 s, over 200 m, roadster / GT3 car | Gain of 1 s | 2 s | 3 s |
+| Gain | 1 s | 2 s | 3 s |
 |---|---|---|---|
-| First 500 m | 2 / 2% | 53 / 58% | 95 / 96% |
-| 500 to 1,000 m | 14 / 16% | 58 / 58% | 85 / 84% |
-| Rest of the first lap | 39 / 40% | 82 / 81% | 96 / 96% |
-| Later laps | 49 / 49% | 91 / 90% | 99 / 99% |
-| **Missed in the first lap from 1,000 m on** | **6 in 10** | **2 in 10** | **1 in 25** |
-| The owner after 1,000 m, touring / GT3 car | 70 / 78% | 100 / 98% | 100 / 100% |
+| Reference, first 500 m | 3 / 4 / 5% | 63 / 67 / 69% | 96 / 97 / 98% |
+| 500 to 1,000 m | 22 / 24 / 19% | 62 / 59 / 59% | 87 / 84 / 84% |
+| Rest of the first lap | 51 / 52 / 47% | 86 / 85 / 82% | 97 / 97 / 96% |
+| Reference, if it were used in later laps too | 59 / 60 / 57% | 93 / 93 / 91% | 99 / 99 / 99% |
+| **Today's rule in later laps** | **85 / 87 / 87%** | **99 / 99 / 99%** | **100%** |
 
-- **A gain of 1 s is found less than half of the time, and one of 3 s nearly always.** Fewer are found the longer the stretch is: of gains of 3 s over 400 m, 4 in 5 in the first lap, and less than half in its first 500 m, where all come from a standstill.
-- **A lower limit isn't worth it:** 0.5 s would find 6 to 16 more in 100 gains of 1 s over 200 m, but it has 21 wrong rulings in these stretches, one of them against the owner.
-- **It isn't shown for people** other than the owner, nor for real cuts, since the Falkenbruchring has none that is worth it.
+- **So in the first lap it finds large gains and misses small ones.** After the first kilometre it misses half of those of 1 s, 1 in 6 of those of 2 s, and 1 in 30 of those of 3 s. Before that it misses more, since all come from a standstill. Over 400 m it still misses 1 in 4 or 5 of those of 3 s.
+- **Today's rule stays for later laps,** since it finds more there.
+- **What this doesn't show:** real cuts, which the Falkenbruchring doesn't have, people other than the owner, the quickest setups, and stretches of more than 400 m. So it begins as a message, and step 4c has to try these.
 
 ### The owner's 12 times off the road
 
-**Nobody would have got a penalty,** with this limit or with none at all: each time was slower than the reference.
+**No penalty for any of them:** those that could be compared were all slower than the reference, so no limit would have made a difference.
 
-| Race | Where, first lap | Off for | Against the reference |
+| Race | Where | Off for | Against the reference |
 |---|---|---|---|
 | 1 | 919 m | 1.7 s | 0.4 s slower |
 | 1 | 2,135 m | 11.3 s | 9.4 s slower |
-| 1 | 2,768 m | 0.1 s | Not judged: they left the race before the stretch was over |
-| 1 | 2,821 m | 2.6 s | The same stretch as the one before |
-| 2 | 822 m | 0.8 s | 0.6 s slower |
+| 1 | 2,768 and 2,821 m, as one | 0.1 and 2.6 s | Not judged: the race ended within the 100 m |
+| 2 | 822 m | 0.8 s | 0.7 s slower |
 | 2 | 2,126 m | 8.4 s | 6.6 s slower |
 | 2 | 2,352 m | 3.9 s | 1.8 s slower |
-| 2 | 2,716 m | 1.6 s | 1.1 s slower |
+| 2 | 2,716 m | 1.6 s | 1.3 s slower |
 | 2 | 2,998 m | 0.3 s | 0.3 s slower |
 | 2 | 3,225 m | 1.0 s | 0.2 s slower |
 | 2 | 4,282 m | 0.2 s | 0.2 s slower |
-| 2 | 11,561 m, third lap | 0.2 s | Not judged: the recording ends in it |
+| 2 | 11,561 m, third lap | 0.2 s | Not judged: the race ended within the 100 m |
 
-Against their own later laps, the best one gained 0.05 s. Ten more times off the road in four older races with the GT3 car were 0.2 to 6.5 s slower too.
+Against their own later laps, the best of these gained 0.05 s. Ten more times off the road in four older races with the GT3 car were 0.3 to 6.7 s slower too.
 
-### Places won off the road
+### Places won off the road [Decision 36]
 
-**New, and the answer to "you can always abuse this in the first lap".** In the crowd nobody drives the reference, so somebody can cut a bend, win three places and still be slower than it. The places show it.
-
-| | |
-|---|---|
-| Judged | A car that was ahead when this one left the road is behind it 100 m after it came back. It stayed on the road itself, raced, wasn't see-through, didn't slide, touched no wall, and wasn't slower than 0.8 of what is usual there. In the first lap nobody knows what is usual, and it counts if it was never slower than 5 m/s. |
-| Not judged | If this car was hit in the 2 s before it left, or had a yellow flag. If the other one was hit in that time. |
-| Then | "Give the place back to Anna", for up to 20 s |
-| Given back | The other car is ahead again, has left the road, stopped racing or been put back. Nothing more happens. |
-| Not given back | 5 s, once for each time off the road |
-
-In the owner's six races this would have happened once in 20 judged times off the road: with the GT3 car at 2,660 m of the first lap, past a car in the queue. Twice more they passed somebody, but one time they had been hit before, and the other time that car was off the road as well. **The computer's drivers and the made-up ones passed nobody on the road that way** in 28 times off, with the roadster and the GT3 car. So a wrong ruling hasn't been seen, but there is little to judge by. It starts as a message.
-
-### The seconds
-
-**Step 6 at its simplest:** only what the judge is sure of, and only alone in the game.
-
-| For | Seconds | Can one still avoid it? |
-|---|---|---|
-| Time gained off the road | Twice the gain, rounded up to whole seconds, but at most 5 s more than the gain. A gain of 1.2 s costs 3 s. | No. Whoever drives on normally is slower than the reference anyway, so nobody can tell "gave it back" from "drove on". |
-| A place won off the road | 5 | Yes, by giving it back within 20 s |
-| Contact, flags, being put back | None | |
-
-- **What a player sees:** "You gained 1.2 s off the road: +3 s". The sum stands beside their name in the order, for all to see. The results have the seconds in a column of their own, and go by the time with them.
-- **Contact stays out,** also the 5 s for a hit that throws somebody off, until the judge finds more. That needs a try with the drivers' pedals ("What step 1 found").
-- **The rules for the results in section 3 stay:** laps first, then the time with the seconds, and the page waits until nobody can change the order any more.
-- **"Rules" gets a third choice, "Penalties".** "Warnings" says the same without the seconds.
-
-### "Off the track"
+**The answer to "you can always abuse this in the first lap",** which time alone can't give. It counts only if all of this holds:
 
 | | |
 |---|---|
-| Says | "Off the track", in the place of notices, without a tone |
-| When | All wheels have been off for 0.3 s, in any lap. It stays until 1 s after a wheel is back. |
-| Then | After the 100 m, for 2 s: "No time gained", or the ruling. So one learns that somebody looked. |
-| Pushed off | The same line, since it is true and blames nobody. After the 100 m nothing, since nothing is judged. |
-| A spin, or upside down | The same. The hint how to get back comes before it. |
-| Again within 5 s | The line stays the same one, instead of coming and going |
-| Order | After flags and rulings, before all others |
-| Counted | No. |
+| Before | In the last tick on the road, the other car's middle was more than a car's length ahead, in the same lap |
+| Coming back | In the first tick back on the road, it is more than a length behind. **So a pass on the road after coming back is none of this.** |
+| 100 m later | It is still more than a length behind |
+| The other car | Was on the road all the time, raced, was solid, and drove at half of its reference's speed or more. So a jam or a crash doesn't count. |
+| Contact and yellow | None of the two was hit, and none saw a yellow flag, from 2 s before until coming back |
 
-**When does it annoy?** The owner was off 12 times in six minutes, and 4 of these lasted 0.3 s or less. So they would have seen it about 8 times, half a minute apart. That is a lot, but each one was a mistake that they made. Only the player sees it, and with "Rules: Off" nobody does.
+In 19 times off the road in the owner's six races that could be compared, this holds once: with the GT3 car in the first lap, from 2,660 m on, past a car in the queue. They went from 0.4 s behind to 0.3 s ahead while off the road. In a second case they were beside the other car and came by after they were back, so it doesn't count. In 36 times off by the drivers in the trials, nobody won a place from somebody who stayed on the road.
 
-**Counting up, as real series do it,** three warnings and then 5 s each time, would be the only one of these rules that the owner would have felt: 10 s in their second race, if a time off the road counts from 0.3 s on. It isn't recommended. Each time off that could be compared had cost them 0.2 to 9.4 s already, and the reference takes care of those who win something. If the owner wants to feel a penalty anyway, this is the way, and it is a decision of its own.
+**That is one case, so the judge only lists them at first,** in `races judged` and not in the game. A message comes with the seconds, once the list was right in the owner's races and in trials with crowds in the first lap and cuts made on purpose.
 
-### The limit for a hit from behind
+**What such a penalty then needs,** so that nobody begins with it too early:
 
-**A hit at 4.7 m/s isn't soft.** It is the speed of a fast run, 17 km/h. The limit is so high because of online races: there a car is shown up to 235 ms late, and a car that brakes hard is then hit by one that did nothing wrong. For cars that brake as hard as the touring and the GT3 car, that makes 4.9 m/s. Alone in the game nothing is late, and 3 m/s are enough for all.
+| State | Becomes |
+|---|---|
+| Owed, to each car that was passed. "Give the place back to Anna", as a line of its own that stays, also under a flag. One time off is one debt, however many were passed. | Given back, once each of them is a length ahead for 1 s, or is out, was put back or left the road |
+| | Not given back: after 20 s of driving, or when the player or one of those who are owed finishes. A pause doesn't count. |
+| | Dropped, if the player is put back, since that costs more than the place |
+| Not given back | 5 s, once |
 
-**In these two races it made no difference.** Both hits were corner to corner, where nobody is to blame by condition 2, at any limit.
+If the same time off gained time as well, only the higher one of the two counts. **Alone in the game each place is owed to a driver of the computer,** and in step 3 one of them stayed behind a car that slowed down, until both crept along. So they have to learn to come by, and a trial has to show that they do within the 20 s. If they win a place that way themselves, they don't give it back, and pay.
 
-`races judge` with the limit at 1 m/s, and then counted from each speed on. "Wrong" are hits on a car that braked or lifted for nothing, "found" are those by drivers who look at nobody, after the first lap:
+### The seconds [Decision 37]
 
-| From | Roadster, wrong | Found | GT3 car, wrong | Found |
-|---|---|---|---|---|
-| 1 m/s | 13 of 429 | 50 of 182 | 20 of 423 | 65 of 173 |
-| 1.5 m/s | 12 of 418 | 40 of 160 | 15 of 413 | 56 of 163 |
-| 2 m/s | 3 of 394 | 28 of 133 | 8 of 392 | 47 of 143 |
-| 2.5 m/s | 0 of 366 | 20 of 101 | 4 of 374 | 26 of 104 |
-| 3 m/s | 0 of 338 | 4 of 72 | 2 of 355 | 24 of 93 |
-| 4 m/s | 0 of 291 | 1 of 24 | 0 of 288 | 4 of 44 |
-| 4.9 m/s | 0 of 262 | 1 of 18 | 0 of 241 | 4 of 27 |
+**Step 6 at its simplest has one rule:** time gained off the road, alone in the game.
 
-- **3 m/s would find more hits with the GT3 car,** 24 instead of 4, but blame 2 of 355 wrongly, where the goal is none. For the roadster it is the limit already.
-- **Below 3 m/s wrong ones come quickly,** and leaning on each other begins there.
-- **Proposed: leave it as it is.** It changes no message today, since contact has none. When contact gets another try, races alone get a limit of their own between 3 and 4 m/s, and online keeps the higher one.
+| Gain | Seconds: twice the gain, rounded up, but at most the gain and 5 s, rounded up |
+|---|---|
+| 0.4 s, in a later lap | 1 |
+| 1.2 s | 3 |
+| 7.3 s | 13, since 12.3 is less than 14.6 |
 
-### Work, and tests
+- **The whole gain counts,** also what would have been free.
+- **It can't be given back by lifting.** All are slower than the reference most of the time, so nobody can tell "gave it back" from "drove on".
+- **What a player sees:** "You gained 1.2 s off the road: 3 s penalty". From then on "+3 s" stands beside their place in the panel. **Alone in the game there is no list of all cars during a race.** The results say "1:42.310, with 3 s penalty".
+- **The results open 3 s after one's finish, as today,** and go by the time with the seconds. As long as somebody on the road can still get by, they say "Your place can still change". So nobody waits, and nothing about the race's end changes.
+- **At the line** an open time off the road is judged, as today. So no seconds come after one's finish.
+- **"Rules" gets a third choice, "Penalties".** "Warnings" says the same without seconds, and stays the usual one until the owner has tried both. The recording has to keep which it was, as a third value where today there are two.
+
+### A count [Decision 38]
+
+**The only one of these rules that the owner would have felt** is one that real series have: three times off are free, and each further one costs 5 s. It would have cost them 10 to 15 s in the second race, counted from 0.3 s on: one of the times lasted just about that. It needs no reference, and works on every track.
+
+It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it punishes mistakes and not gains. But on a track with wide asphalt beside the road it is the only one that stops somebody who gains 0.3 s in each bend. **If the owner wants penalties that one feels, this is the simplest way,** and it could come right after the notice.
+
+### The limit for a hit from behind [Decision 39]
+
+**A hit at 4.7 m/s isn't soft:** it is 17 km/h. "Soft" is only the judge's name for "below its limit". In `races judge` that limit goes by how hard a car brakes: 3 m/s for the roadster, 4.9 for the touring and the GT3 car. A race itself doesn't tell the judge about brakes yet (decision 16), so there it is 3 m/s for all, which matters to nobody as long as contact has no message. It was made for online races, where others are shown up to 235 ms late. **But with the touring car it is needed alone as well,** since a car that brakes that hard for nothing is hit harder by somebody who did nothing wrong.
+
+**In these two races it made no difference.** Both contacts were corner to corner, where nobody is to blame at any speed.
+
+`races judge` with the limit at 1 m/s, counted from each speed on. "Wrong" are hits on a car that braked or lifted for nothing. "Found" are those by drivers who look at nobody, after the first lap:
+
+| From | Roadster, wrong | Found | GT3 car, wrong | Found | Touring car, wrong | Found |
+|---|---|---|---|---|---|---|
+| 1 m/s | 13 of 429 | 50 of 182 | 20 of 423 | 65 of 173 | 31 of 315 | 70 of 137 |
+| 1.5 m/s | 12 of 418 | 40 of 160 | 15 of 413 | 56 of 163 | 29 of 299 | 68 of 133 |
+| 2 m/s | 3 of 394 | 28 of 133 | 8 of 392 | 47 of 143 | 25 of 286 | 66 of 127 |
+| 2.5 m/s | 0 of 366 | 20 of 101 | 4 of 374 | 26 of 104 | 16 of 260 | 53 of 100 |
+| 3 m/s | 0 of 338 | 4 of 72 | 2 of 355 | 24 of 93 | 10 of 236 | 11 of 46 |
+| 4 m/s | 0 of 291 | 1 of 24 | 0 of 288 | 4 of 44 | 5 of 197 | 0 of 20 |
+| 4.9 m/s | 0 of 262 | 1 of 18 | 0 of 241 | 4 of 27 | 0 of 173 | 0 of 4 |
+
+- **At 3 m/s the touring car would have 10 wrong rulings in 236,** and the GT3 car 2 in 355, where the goal is none. Even at 4 m/s it is still 5 in 197. At today's 4.9 there is none.
+- **The roadster has 3 m/s already,** without a wrong one.
+- **Proposed: 4.9 m/s stays, and before contact ever gets a message, a race has to tell the judge about the brakes.** It finds little: 4 of 27 hits with the GT3 car, none of 4 with the touring car. A lower limit isn't the way to find more. What the drivers did with their pedals may be ("What step 1 found").
+
+### Steps, and tests
 
 | Step | Work | Done when |
 |---|---|---|
-| 4b. Reference, places and the notice | `sim/driver` gives the times for each piece, `sim/stewards` uses them, `sim/race` makes one for each kind of car, `game` shows the notice and the rulings, as messages. | The table above comes out again from `races judge`: no wrong ruling in clean driving, and all 18 cuts of the infield found. The owner's two races give the list above. The owner has tried it. |
-| 6a. Seconds alone in the game | The third choice, the sum in the order, the results | Each case of the results has a test, as step 6 says |
-| 6b. Seconds on a server | With step 5, or after it | As step 6 says |
+| 4b. "Off the track" | `sim/stewards` says how each time off ended. `game` shows it. | Each row of its table has a test, and a script brings it up in the game. The owner has tried it. |
+| 4c. The reference, as messages. Cases of places in `races judged`. | `sim/racecraft` makes it, `sim/race` passes it on, `sim/stewards` uses it. Least times for each kind of car. | The tables above come out again with new seeds: no wrong ruling in clean driving. A cut in the first lap that is slower than a jump gets its message, and one that wins nothing doesn't. The same on the Rabenkamm, with the quickest setup of each car, and over up to 800 m. The owner's two races give the list above. |
+| 6a. Seconds for time gained, alone in the game | The third choice, results, panel, recording | Each has a test: overtaken by the clock, lapped, tied, two penalties, a time off that is open at the line. A race plays back the same with "Warnings" and with "Penalties". |
+| 6b. Places | The table of states above, and the computer's drivers | Its list was right in the owner's races and in the trials |
+| With step 5 | The server makes the references too | As step 5 says |
 
-- **`JUDGE` changes,** so recordings of races with the rules on from before can't be played any more, also the owner's two. Those with the rules off stay. Their numbers are written down here.
-- **Tests:** unit tests of the judge with a made-up reference: just below and above both limits, in the first lap, with a quicker clean lap, with a hit before. A place won, given back, not given back, and won from a car that is off, slow or was hit. `races judge --few` gets one race of clean cars as if they were off, which would find a reference that is too slow after a change of a car: about 2 s more. `game/check.sh rules` cuts across already, and waits for the notice and the seconds too: about 1 s more.
-- **Bugs to plant:** the reference of another car, a reference that begins at the wrong place, the 5% left out, a place won from a car off the road, a place that was given back and still costs 5 s, seconds added twice.
-- **When:** after the opponents' repairs in `sim/racecraft`, and before step 5, so that the server gets it once.
+- **4b can come at once,** if the owner likes. It touches nothing of the opponents. 4c changes `sim/racecraft` and waits for their repairs.
+- **`JUDGE` changes with 4b, 4c and 6a,** and recordings with the rules on from before can't be played then, also the owner's two. Those with the rules off stay. For the owner's list, `races judged` gets a switch that plays a recording of another `JUDGE` for as long as its hashes agree.
+- **Checks:** unit tests with a made-up reference: just below and above both limits, a grid before the line, over the line, two kinds of car. `races judge --few` gets a cut in the first lap **that is no jump, since the 18 cuts of today would be found without any reference,** and one that wins nothing: about 2 s more. `game/check.sh rules` waits for "Off the track" on its way: about 1 s more. With 6a it drives with "Penalties".
+- **Bugs to plant:** the reference of another car, one that is shifted by a piece, the 5% left out, a quicker kind of car that excuses, an older ending shown for this time off, seconds added twice.
 
 ### To decide
 
@@ -707,14 +732,10 @@ Each is the recommended choice, and nothing is built before the owner has seen i
 
 | | Proposed | Instead |
 |---|---|---|
-| 33 | **A reference lap for each car and track, worked out when the race loads,** also for tracks that nobody has practised on | Files made ahead from the best line. They would allow a limit of 0.5 s, and have to be made again after each change of a car or track. |
-| 34 | **It isn't scaled to slower drivers,** and one's own clean lap only excuses | Scaled to the quickest tenth of one's own driving, with a limit of about 1 s |
-| 35 | **0.75 s and 5% of the stretch** are free | 0.5 s |
-| 36 | **Whoever wins a place off the road gives it back within 20 s, or gets 5 s** | Only time counts. Then cuts in the crowd of the first lap mostly go unpunished. |
-| 37 | **Seconds come for time and places won off the road, alone in the game first,** before the server's step. Contact costs nothing. | Seconds only after the second test version, as planned until now |
-| 38 | **Time gained can't be given back** by lifting | A bar that counts down while one lifts |
-| 39 | **"Off the track" after 0.3 s without a wheel on the road,** without a tone and without a count, and "No time gained" after it | No notice, or only one with a ruling |
-| 40 | **No penalty for being off often** | Three times are free, and each further one costs 5 s. It would have cost the owner 10 s in the second race. |
-| 41 | **The limit for a hit from behind stays,** and contact has no message, until it gets another try | 3 m/s alone in the game, which blames 2 of 355 wrongly with the GT3 car |
-| 42 | **"Penalties" is a third choice, and "Warnings" stays the usual one** until the owner has driven with it | "Penalties" for all at once |
-
+| 33 | **"Off the track" from 0.3 s on, and "No penalty" after it,** without a tone. As the next step, before all others. | No line, or only one with a ruling |
+| 34 | **The reference is worked out when the race loads, from the opponents' line, and judges where there is no clean lap yet,** with 0.5 s and 5% free. Later laps go by today's rule. | The reference in all laps, which finds less in later ones |
+| 35 | **It isn't scaled to slower drivers,** so small gains in the first lap go unpunished | Scaled, with more than 1 s free |
+| 36 | **Places won off the road are only listed at first,** and cost 5 s later unless one gives them back | A message in the game at once. Or only time counts, and the crowd of the first lap stays open to abuse. |
+| 37 | **Seconds for time gained come alone in the game, before the server's step,** once 4c was right in your races. Contact costs nothing. | Seconds only after the second test version, as planned until now |
+| 38 | **No penalty for being off often** | Three times free, then 5 s each: 10 to 15 s in your second race |
+| 39 | **The limit for a hit from behind stays,** and contact has no message | A line that blames nobody, "Contact with Anna", as the one for being off the road. Or 3 m/s for all, which blames 10 of 236 wrongly with the touring car. |
