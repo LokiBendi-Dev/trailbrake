@@ -146,6 +146,10 @@ def main():
     tilda = play("tilda", watching(), *casts, CODE)
     guesser = play("guesser", List(6000).do("quit"), *casts, "not the code")
     time.sleep(3)
+    # On a busy computer they may need longer, and the scripted players would end the practice without them.
+    patience = time.monotonic() + 10
+    while time.monotonic() < patience and not all("Server: Online" in game.text() for game in (anna, tilda)):
+        time.sleep(0.1)
     others = robots("crowd", race_port, 3, 24)
     # Everybody else is on the way by now. These have the roadster and the first track, and the server has neither.
     to_far = ("--join", f"localhost:{far_port}")
