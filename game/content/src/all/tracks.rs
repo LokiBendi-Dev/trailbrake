@@ -61,6 +61,12 @@ impl Tracks {
         shipped.map_or("From the command line, for this run only.", |shipped| TRACKS[shipped].about)
     }
 
+    /// The one that a server means by this name. Of two, it is the one that comes with the game.
+    pub fn named(&self, name: &str) -> Option<usize> {
+        // Those come first.
+        (0..self.count()).find(|number| stem(self.path(*number)) == name)
+    }
+
     /// Of `--track`.
     pub fn given(&self) -> Option<usize> {
         self.given
@@ -135,6 +141,7 @@ mod tests {
         let offered = Tracks::new("content/tracks", None, false);
         for (number, track) in TRACKS.iter().enumerate() {
             let first = offered.first(&values(number));
+            assert!(offered.named(track.file).is_some() == track.is_ready && all.named(track.file) == Some(number));
             assert!(offered.name(first) == if track.is_ready { track.name } else { TRACKS[COMMON].name });
         }
     }
@@ -145,6 +152,7 @@ mod tests {
         let tracks = Tracks::new("content/tracks", Some(String::from("mine/own.track")), true);
         let own = tracks.first(&values(1));
         assert!(own == TRACKS.len() && tracks.name(own) == "own" && tracks.given() == Some(own));
+        assert!(tracks.named("own") == Some(own) && tracks.named("other").is_none());
         tracks.remember(1, &mut settings);
         tracks.remember(own, &mut settings);
         assert!(settings.saved().choice(Setting::Track) == 1);

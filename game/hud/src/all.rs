@@ -1,6 +1,7 @@
 //! Speed, gear, revs, pedals, lap times, a map and messages, as rectangles on the screen.
 //!
-//! Everything here is plain data: a `Snapshot` goes in, and quads come out.
+//! Everything here is plain data: a `Snapshot` goes in, and quads come out. For the display in the car, it is signs: see
+//! `dash.rs`.
 //!
 //! At the bottom right is what the driver does: revs, gear, speed, the aids, brake, throttle and steering. At the
 //! bottom left is what the car does with it: load, slip, temperature and wear of each tyre, and the acceleration. At the top left are the
@@ -11,6 +12,7 @@
 
 mod banner;
 mod corner;
+mod dash;
 mod gauges;
 mod lamps;
 mod laps;
@@ -28,7 +30,7 @@ mod tags;
 mod tests;
 mod tyre;
 
-use canvas::{cleaned, Area, Canvas, Map, Sheet};
+use canvas::{cleaned, Area, Canvas, Map, Sheet, Widths};
 use lamps::Lamps;
 use laps::Finished;
 use math::Vec3;
@@ -37,6 +39,7 @@ use tb_types::{Aids, CarInfo, Lap, LapTimes, Phase, Quad, Snapshot, Texture};
 
 pub use banner::{Banner, BannerKind};
 pub use canvas::{clock, short};
+pub use dash::{Sign, DASH_HEIGHT, DASH_WIDTH};
 pub use race::{Race, Rival, Sector};
 pub use race_view::{Dot, Lights, RaceView, LAMPS};
 pub use radar::{Nearby, Radar};
@@ -56,6 +59,7 @@ pub struct Style {
 pub struct Hud {
     letters: Texture,
     sheet: Sheet,
+    widths: Widths,
     revs: Revs,
     car: CarInfo,
     laps: Option<LapTimes>,
@@ -67,6 +71,8 @@ pub struct Hud {
     race_view: Option<RaceView>,
     radar: Option<Radar>,
     has_mirror: bool,
+    /// The two panels at the bottom.
+    has_gauges: bool,
     map: Option<Map>,
     lamps: Lamps,
     is_automatic: bool,
@@ -111,6 +117,7 @@ impl Hud {
         Hud {
             letters,
             sheet: Sheet::new(),
+            widths: Widths::new(),
             revs: Revs::of(car),
             car: car.clone(),
             laps: None,
@@ -120,6 +127,7 @@ impl Hud {
             race_view: None,
             radar: None,
             has_mirror: false,
+            has_gauges: true,
             map: None,
             lamps: Lamps::new(),
             is_automatic: false,
@@ -175,6 +183,12 @@ impl Hud {
         self.has_mirror = has_mirror;
     }
 
+    /// Whether the two panels at the bottom are on the screen, until the next call. They are in a new display. Whoever has
+    /// what `dash` gives in the picture may not want them.
+    pub fn set_gauges(&mut self, has_gauges: bool) {
+        self.has_gauges = has_gauges;
+    }
+
     /// Where the mirror's image has to be in a window of this size: x, y, width and height, in pixels from the top left.
     /// `quads` has its frame. `None` if no mirror is wanted, if there is no room, or while something else is in its place,
     /// such as the starting lights. It goes by what the display was told last.
@@ -196,6 +210,14 @@ impl Hud {
     /// Whether the gap to the ghost is shown, unless there is a race.
     fn has_gap(&self) -> bool {
         self.laps.is_some() && race::is_shown(&self.race)
+    }
+
+    /// Whose aids the lamps show, until the next call: those of somebody else's car, by its number, or `None` for those of
+    /// `set_aids`. Those of somebody else's car are the ones that it is driven with. Call it once a frame, before `set_aids`.
+    /// It changes nothing but the aids, so laps and race have to be that car's, too. A kept lap is no such car, since
+    /// `set_aids` gets its aids.
+    pub fn set_aids_of(&mut self, number: Option<usize>) {
+        self.lamps.set_other(number);
     }
 
     /// What the driver has switched on, which is nothing in a new display. It isn't taken from the snapshot, since that
@@ -271,7 +293,9 @@ impl Hud {
         if let Some(radar) = &self.radar {
             radar::draw(&mut canvas, radar, self.car.length, below_mirror, scale);
         }
-        gauges::draw(&mut canvas, self, snapshot, scale);
+        if self.has_gauges {
+            gauges::draw(&mut canvas, self, snapshot, scale);
+        }
         if let Some(table) = &self.table {
             table::draw(&mut canvas, table, scale);
         }
@@ -306,6 +330,12 @@ impl Hud {
             }
         }
         canvas.into_quads()
+    }
+
+    /// What the display in the car shows, in no more than `DASH_WIDTH` by `DASH_HEIGHT` mm. It has the same values as the one
+    /// on the screen, and goes by the same calls. Those of one shape follow each other, and none is over another.
+    pub fn dash(&self, snapshot: &Snapshot) -> Vec<Sign> {
+        dash::signs(self, snapshot)
     }
 
     /// The names above other cars alone, for whoever watches a race and has no other display of a driver's.

@@ -60,7 +60,7 @@ impl fmt::Display for Report {
 pub fn cast(world: &World, place: &Place, number: usize, time: Duration, code: String, cars: usize) -> Result<Report, String> {
     let line = Line::open(place)?;
     let name = format!("Caster {}", number + 1);
-    let request = Request { name: name.clone(), version: version(), car: world.car.clone(), content: world.content, role: Role::Caster(code) };
+    let request = Request { name: name.clone(), version: version(), content: world.content, role: Role::Caster(code) };
     let start = Instant::now();
     let micros = || start.elapsed().as_micros() as u64;
     let common = guest::World { garage: world.garage.clone(), track: Arc::clone(&world.track) };

@@ -133,7 +133,7 @@ impl Net {
     }
 
     pub(super) fn join_with(&mut self, name: &str, weather: Weather, address: Address, setup: Values) -> usize {
-        self.ask(name, weather, address, Role::Driver(setup))
+        self.ask(name, weather, address, Role::Driver { setup, livery: 0 })
     }
 
     pub(super) fn cast(&mut self, name: &str, weather: Weather, code: &str) -> usize {
@@ -141,8 +141,8 @@ impl Net {
     }
 
     pub(super) fn ask(&mut self, name: &str, weather: Weather, address: Address, role: Role) -> usize {
-        let World { version, car, content, garage, track, .. } = self.world.clone();
-        let request = Request { name: String::from(name), version, car, content, role };
+        let World { version, content, garage, track, .. } = self.world.clone();
+        let request = Request { name: String::from(name), version, content, role };
         let guest = Guest::new(request, guest::World { garage, track }, self.random.next(), self.now);
         let hands = Hands::new(20.0, 1.5 - (self.seats.len() % 3) as f64 * 1.5);
         self.seats.push(Seat { guest, hands, address, is_cut: false, is_mute: false, is_frozen: false, weather });

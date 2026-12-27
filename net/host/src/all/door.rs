@@ -4,7 +4,8 @@
 //! gets a place, since they hear what is sent to that address. Until then the server keeps nothing of them.
 
 use car_file::Setup;
-use wire::{clean_name, is_newer, Phase, Play, Proof, Refusal, Role, Stage, ToPlayer, ToServer, Values, Wish, MOST_NAME, MOST_PLAYERS};
+use wire::{clean_name, is_newer, Phase, Play, Proof, Refusal, Role, Stage, ToPlayer, ToServer, Values, Wish};
+use wire::{LIVERIES, MOST_NAME, MOST_PLAYERS};
 
 use super::gate::{Gate, Recent};
 use super::player::Player;
@@ -73,7 +74,7 @@ impl Host {
                     self.counts.too_many += 1;
                 } else {
                     match role {
-                        Role::Driver(setup) => self.join(from, number, old, &name, &setup),
+                        Role::Driver { setup, livery } => self.join(from, number, old, &name, &setup, livery),
                         Role::Caster(code) => self.join_caster(from, number, old, &name, &code),
                     }
                 }
@@ -171,7 +172,7 @@ impl Host {
     }
 
     /// From somebody with a proof.
-    fn join(&mut self, from: Address, number: u64, old: u64, name: &str, setup: &Values) {
+    fn join(&mut self, from: Address, number: u64, old: u64, name: &str, setup: &Values, livery: u8) {
         // The answer got lost, so the game asks again.
         let again = |player: &Player| player.address == from && player.number == number;
         if let Some(place) = self.place_of(again) {
@@ -206,8 +207,9 @@ impl Host {
         let setup = self.fitted(setup);
         self.cars[place] = self.world.garage.car_with(&setup);
         let connection = self.keys.connection();
+        let livery = self.free_livery(livery);
         let player = Player::new(from, connection, number, name.clone(), setup.values, &self.world, self.now);
-        self.players[place] = Some(player);
+        self.players[place] = Some(Player { livery, ..player });
         self.has_entered(&from);
         self.notes.push(Note::Joined { place, name, from });
         if self.phase == Phase::Empty {
@@ -276,6 +278,13 @@ impl Host {
                 format!("{}{end}", clean_name(&name, MOST_NAME - end.len()))
             })
             .find(|name| is_free(name))
+    }
+
+    /// This one if no car has it, or else the first one that none has. So no two cars look alike, and none changes its
+    /// livery when somebody comes or goes.
+    pub(super) fn free_livery(&self, wish: u8) -> u8 {
+        let is_free = |livery: &u8| self.players.iter().flatten().all(|player| player.livery != *livery);
+        std::iter::once(wish).chain(0..LIVERIES).find(is_free).unwrap_or(0)
     }
 
     /// The nearest setup that the car may drive with, so that nobody can bring a faster car.

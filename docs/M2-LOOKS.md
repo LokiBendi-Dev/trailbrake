@@ -154,7 +154,7 @@ The backend keeps what is **wanted** apart from what is **in use**, and `TbStats
 | Median GPU time in the worst reference view | Target |
 |---|---|
 | RTX 2070 (Office One), 1920x1080, Medium: **the weakest card we have, so this one decides** | 5.5 ms |
-| RTX 3080, 1920x1080, Medium | 2.3 ms |
+| RTX 3080, 1920x1080, Medium | 2.3 ms with roadsters, and 2.5 with GT3 or touring cars, as decided on 2026-12-27 |
 | RTX 3080, 3440x1440, High (the owner's) | 5 ms of 6.9 |
 | Built-in graphics, Low | No promise: it starts and draws correctly |
 

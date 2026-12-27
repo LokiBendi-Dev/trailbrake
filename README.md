@@ -2,7 +2,7 @@
 
 A sim racing game with its own engine and physics, written in [Rattle](https://github.com/anthropics/rattle). The name is a working title.
 
-![The car on the track](assets/itch/screenshot-1.jpg)
+![Twelve GT3 cars just after the start, each with its own livery](assets/itch/screenshot-1.jpg)
 
 **Status:** an early test version, with one open sports car and one track, the Falkenbruchring. The first three milestones are done: the test of Rattle (M0), the first drive with the real car, the track and their feel (M1), and ghosts, menus, car setup, tyre heat and a new look (M2). [docs/PLAN.md](docs/PLAN.md) has the plan and what comes next, and [docs/CONVENTIONS.md](docs/CONVENTIONS.md) tells how the code is laid out.
 

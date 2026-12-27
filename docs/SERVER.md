@@ -47,6 +47,8 @@ Everybody drives freely at first. The race begins after `practice_minutes`, or a
 
 **Everybody drives the same car,** the computer's drivers too: the roadster, or with `car = gt3` in `server.txt` the GT3. Nobody has to know before: the game changes to the server's car when it joins.
 
+**And on the same track,** which `track` in `server.txt` names. The game changes to that by itself too, if it offers it. For a track of your own, everybody needs the same file and has to start the game with `--track FILE`.
+
 Who loses the connection keeps their place for a while, and gets it back when the game reaches the server again.
 
 ## Show the race to others
@@ -90,6 +92,8 @@ If many inputs came "too late", the server or a connection is overloaded. A few 
 |---|---|
 | "The server doesn't answer" in the game | Is the server running? Do the address and the port match? Is the port open, for UDP and not for TCP? |
 | "The server has another version of the game" | Everybody needs the same download, the server too. |
+| "Everybody drives the ... on the track ... there, and your game has no ..." | The server has a car or a track that this version of the game doesn't offer. Take another one in `server.txt`. |
+| "The server has another car or track than your game" | Somebody has changed a file in `content`. The same download on both sides helps. |
 | "The server wants another code from whoever broadcasts" | The code has to be written just like `caster_code` in `server.txt`, small and capital letters too. The server reads that file only when it starts. |
 | The port is in use | Another server runs already. End it, or choose another port. |
 | "this computer drives in another way than the game" | Please report that, with the name of your processor. Nobody can play on such a server. |

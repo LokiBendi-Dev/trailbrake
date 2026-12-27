@@ -4,6 +4,7 @@ use math::{clamp, vec3, Quat, Vec3, FORWARD, UP};
 use tb_types::{CarInfo, Draw, Finish, Material, Mesh, Shape, Snapshot, Vertex};
 
 use super::place::{self, Place};
+use super::dash::Display;
 use super::pose::Pose;
 use super::{body, cabin, coupe, wheel};
 
@@ -13,14 +14,35 @@ const MOST_STEERING: f64 = 7.0;
 /// Below this, a foot only rests on the pedal.
 const BRAKING: f64 = 0.02;
 
+/// How many zones the paint of a car's model has.
+pub const ZONES: usize = 8;
+/// The colour of each zone in linear light: the rest, the stripes, the middle between them, a low band, nose, tail, a slanted
+/// band before the rear wheel, and the roof. Whatever has only one colour, such as the driver's clothes, has the first.
+pub type Livery = [[f32; 3]; ZONES];
+
+const STRIPES: usize = 1;
+const DARK: [f32; 3] = [0.016, 0.016, 0.018];
+
+/// One colour with dark stripes.
+pub fn plain(colour: [f32; 3]) -> Livery {
+    let mut livery = [colour; ZONES];
+    livery[STRIPES] = DARK;
+    livery
+}
+
+/// The player's.
+pub fn usual() -> Livery {
+    plain(body::livery())
+}
+
 /// What a shape is of a car. The axes are the car's: x forward, y left, z up. The origin is the body's centre of mass
 /// unless something else is said.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
     /// With all that is fixed to it.
     Body,
-    /// The paint on the body that has the car's own colour. The shape is white.
-    Livery,
+    /// The paint of this zone, on the body and in the cabin. The shape is white. A car that is made up has only the first.
+    Livery(u8),
     /// What is inside, which nobody misses from far away.
     Cabin,
     /// Hidden from the cockpit camera.
@@ -51,6 +73,8 @@ pub struct Places {
     pub steering_wheel: Vec3,
     /// The steering wheel turns about this. It has length 1 and points away from the driver.
     pub steering_axis: Vec3,
+    /// Not every car has one.
+    pub display: Option<Display>,
 }
 
 /// A car as shapes to upload, or as the meshes that became of them.
@@ -59,18 +83,16 @@ pub struct CarShapes<T> {
     /// More than one may be of the same part.
     pub pieces: Vec<(Part, T)>,
     pub places: Places,
-    /// The player's, in linear light.
-    pub livery: [f32; 3],
 }
 
-/// Takes the paint of this colour out of the body, the cabin and the driver, in white, so that each car can have its own.
-pub fn split(shapes: CarShapes<Shape>, livery: [f32; 3]) -> CarShapes<Shape> {
+/// Takes the paint of this colour out of the body and the driver, in white, so that each car can have its own.
+fn split(shapes: CarShapes<Shape>, livery: [f32; 3]) -> CarShapes<Shape> {
     let mut pieces = Vec::with_capacity(shapes.pieces.len() + 2);
     let mut body = Shape { vertices: Vec::new(), indices: Vec::new() };
     let mut driver = body.clone();
     for (part, shape) in shapes.pieces {
         let painted = match part {
-            Part::Body | Part::Cabin => &mut body,
+            Part::Body => &mut body,
             Part::Driver => &mut driver,
             _ => {
                 pieces.push((part, shape));
@@ -79,12 +101,12 @@ pub fn split(shapes: CarShapes<Shape>, livery: [f32; 3]) -> CarShapes<Shape> {
         };
         pieces.push((part, without(shape, livery, painted)));
     }
-    for (part, shape) in [(Part::Livery, body), (Part::DriverLivery, driver)] {
+    for (part, shape) in [(Part::Livery(0), body), (Part::DriverLivery, driver)] {
         if !shape.indices.is_empty() {
             pieces.push((part, shape));
         }
     }
-    CarShapes { pieces, places: shapes.places, livery }
+    CarShapes { pieces, places: shapes.places }
 }
 
 /// Moves what has this paint to the end of `painted`, and gives the rest.
@@ -116,7 +138,6 @@ pub fn generated(car: &CarInfo) -> CarShapes<Shape> {
     around.rear.position -= ahead;
     let car = &around;
     let from_ground = |place: Vec3| place + vec3(ahead, 0.0, -car.mass_height);
-    let livery = body::livery();
     let mut shapes = CarShapes {
         pieces: vec![
             (Part::Body, body::shape(car)),
@@ -135,8 +156,8 @@ pub fn generated(car: &CarInfo) -> CarShapes<Shape> {
             bonnet_camera: from_ground(vec3(car.front.position - 0.42, 0.0, 1.0)),
             steering_wheel: cabin::wheel_place(car) + vec3(ahead, 0.0, 0.0),
             steering_axis: cabin::wheel_lean().rotate(FORWARD),
+            display: None,
         },
-        livery,
     };
     for (part, shape) in &mut shapes.pieces {
         // The others are around a centre of their own.
@@ -146,7 +167,7 @@ pub fn generated(car: &CarInfo) -> CarShapes<Shape> {
             }
         }
     }
-    split(shapes, livery)
+    split(shapes, body::livery())
 }
 
 /// The same lamps while they shine.
@@ -165,7 +186,7 @@ pub(super) struct Look {
     pub small: u32,
     pub driver: u32,
     pub tint: [f32; 4],
-    pub livery: [f32; 3],
+    pub livery: Livery,
     /// So far away that nobody misses the small parts.
     pub is_far: bool,
     /// How far its steering wheel is turned in rad, if somebody knows. It goes by the front wheels otherwise.
@@ -201,12 +222,15 @@ fn piece(draws: &mut Vec<Draw>, places: &Places, part: Part, mesh: Mesh, car: &D
         draws.push(Draw { flags, ..Draw::new(mesh, place::matrix(place), tint) });
     };
     let [red, green, blue, solid] = look.tint;
-    let livery = [red * look.livery[0], green * look.livery[1], blue * look.livery[2], solid];
+    let paint = |zone: u8| {
+        let [r, g, b] = look.livery.get(zone as usize).copied().unwrap_or(look.livery[0]);
+        [red * r, green * g, blue * b, solid]
+    };
     match part {
         Part::Body => add(&body, look.flags, look.tint),
-        Part::Livery => add(&body, look.flags, livery),
+        Part::Livery(zone) => add(&body, look.flags, paint(zone)),
         Part::Driver => add(&body, look.driver, look.tint),
-        Part::DriverLivery => add(&body, look.driver, livery),
+        Part::DriverLivery => add(&body, look.driver, paint(0)),
         Part::Cabin | Part::SteeringWheel | Part::Calipers(_) if look.is_far => {}
         Part::Cabin => add(&body, look.small, look.tint),
         Part::SteeringWheel => {

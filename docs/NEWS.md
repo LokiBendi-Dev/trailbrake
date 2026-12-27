@@ -2,6 +2,15 @@
 
 Each release has a section here, the newest first, written for the people who test the game. `tools/publish` posts the top one to the Discord channel for releases, and stops if it is still the one of the last release.
 
+## A display in the car, and your own paint
+
+- **The display in the GT3 and the touring car works.** It shows gear, speed, shift lights, lap times, tyres, ABS and traction control, and in a race your place and the gap to the car ahead. If that is enough for you, hide the gauges on the screen: Settings, Display, "Gauges in the cockpit".
+- **Choose the paint of your car** from 13 liveries, on the start screen below the car. In a race no two cars have the same. On a server everybody sees yours, unless somebody there has it already: then you get another one.
+- **See your car from the front** on the start screen while you choose it or its paint.
+- **The lamps of all cars shine.** They don't light the road, since it is always day.
+
+I'd like to know: can you read the display while you drive, and which liveries do you like or not?
+
 ## Two new cars, and a track that looks real
 
 - **A GT3 car,** on slicks, with a V8 and a wing that presses it down harder the faster it goes. The computer's drivers race you in the same car. A server can have it too, with `car = gt3` in `server.txt`.

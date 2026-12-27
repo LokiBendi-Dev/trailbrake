@@ -6,6 +6,7 @@ mod casters;
 mod connection;
 mod hostile;
 mod limits;
+mod liveries;
 mod net;
 mod phases;
 mod wishes;

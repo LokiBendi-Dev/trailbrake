@@ -44,8 +44,6 @@ pub struct Request {
     pub name: String,
     /// Of the program.
     pub version: String,
-    /// The car's file, without its ending.
-    pub car: String,
     /// By `wire::content_of`.
     pub content: u64,
     pub role: Role,
@@ -75,10 +73,9 @@ pub enum Why {
     Refused(Refusal),
     /// The server's version.
     OtherVersion(String),
-    /// The same version, but everybody drives another car there, with this name.
-    OtherCar(String),
-    /// The car has the same name, but it, the track or the physics is another one.
-    OtherContent,
+    /// The same version, but the car, the track or the physics is another one. Everybody drives this car on this track there,
+    /// with this `wire::content_of`.
+    Elsewhere { car: String, track: String, content: u64 },
 }
 
 /// To whom a packet goes.
@@ -339,7 +336,10 @@ impl Guest {
         if self.is_caster() {
             return;
         }
-        self.request.role = Role::Driver(setup);
+        // The next wish to join has it too.
+        if let Role::Driver { setup: own, .. } = &mut self.request.role {
+            *own = setup;
+        }
         let dealt = self.board.as_ref().and_then(|board| board.player(self.place?)).map_or(0, |entry| entry.setup_number);
         // One that is on its way already has a number, and this one comes after it.
         let last = self.next_setup.map_or(dealt, |(number, _)| if is_newer(number, dealt) { number } else { dealt });

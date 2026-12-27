@@ -83,12 +83,10 @@ impl Cars {
         [number, COMMON].into_iter().find(|car| self.are_practised.get(*car) == Some(&true))
     }
 
-    /// The one to change to when a server says that everybody drives the one of this name there. It always comes with the
-    /// game. `None` if the player has it already, and if the game `has_changed` for this wish before, since a server that
-    /// says something else each time mustn't keep it busy.
-    pub fn wanted_by_server(&self, name: &str, own: usize, has_changed: bool) -> Option<usize> {
-        let named = CARS.iter().position(|car| car.file == name)?;
-        if named == own || has_changed { None } else { Some(named) }
+    /// The one that a server means by this name. Of two, it is the one that comes with the game.
+    pub fn named(&self, name: &str) -> Option<usize> {
+        // Those come first.
+        (0..self.count()).find(|number| self.stem(*number) == name)
     }
 
     /// The one that F5 goes on to: the next one of `--compare`, or else back to `base`, which the player has chosen.
@@ -122,9 +120,7 @@ mod tests {
         assert!(cars.name(1) == "GT3" && cars.stem(1) == "gt3" && cars.name(CARS.len()) == "fast");
         assert!(cars.is_shipped(1) && !cars.is_shipped(CARS.len()));
         // Another file may have the name of one that comes with the game.
-        assert!(cars.wanted_by_server("gt3", 0, false) == Some(1) && cars.wanted_by_server("roadster", CARS.len(), false) == Some(0));
-        assert!(cars.wanted_by_server("gt3", 1, false).is_none() && cars.wanted_by_server("fast", 0, false).is_none());
-        assert!(cars.wanted_by_server("gt3", 0, true).is_none());
+        assert!(cars.named("gt3") == Some(1) && cars.named("roadster") == Some(0) && cars.named("fast") == Some(CARS.len()) && cars.named("slow").is_none());
     }
 
     /// The body that is made up and the sound tell a racing car by its grip in a slow turn, each with a limit of 10.8 m/s^2.

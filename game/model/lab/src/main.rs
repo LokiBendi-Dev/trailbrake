@@ -4,7 +4,7 @@
 //!
 //! It reads the bytes so many times, once unless told otherwise. `time` in front of it then gives the time of each.
 
-use model::{Model, WheelParts};
+use model::{Model, Paint, WheelParts};
 use std::process::ExitCode;
 use tb_types::Shape;
 
@@ -55,6 +55,14 @@ fn say(model: &Model) {
             say_shape(&format!("{end} {name}"), shape);
         }
     }
+    say_paint(&model.paint);
+}
+
+fn say_paint(paint: &Paint) {
+    for (zone, shape) in paint.zones.iter().enumerate() {
+        say_shape(&format!("paint of zone {zone}"), shape);
+    }
+    say_shape("paint on the driver", &paint.driver);
 }
 
 fn say_shape(name: &str, shape: &Shape) {
