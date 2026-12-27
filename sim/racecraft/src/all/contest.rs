@@ -2,12 +2,12 @@
 
 use driver::Limits;
 use race::{Dice, Digest, Entry, Fate, Field, Order, Race, Refusal};
-use sim::Car;
+use sim::{Car, State};
 use tb_types::ControlInput;
 
 use super::circuit::Circuit;
 use super::future::Future;
-use super::pilot::{Pilot, View, THINKS};
+use super::pilot::{Pilot, Reason, View, THINKS};
 use super::sights::{Sight, Sights};
 use super::ways::Desk;
 
@@ -122,6 +122,20 @@ impl Contest {
         Contest { field: race.begin(), race, ..self }
     }
 
+    /// The same race with all cars under way, as `race::Race::begin_moving` says. For trials, and only before the first
+    /// tick.
+    pub fn moving(self, cars: &[(State, f64)]) -> Contest {
+        let field = self.race.begin_moving(cars);
+        let sights = Sights::new(&field, self.circuit.track(), self.circuit.form.hardest);
+        // Nobody has decided anything yet, and a car that is taken to stand would make the others brake.
+        let guess = |seat: usize| match sights.of(seat) {
+            Some(sight) => Future::guess(field.tick(), &self.circuit, &self.caps, &sight),
+            None => Future::standing(field.tick(), 0.0),
+        };
+        let futures = (0..self.futures.len()).map(guess).collect();
+        Contest { field, sights, futures, ..self }
+    }
+
     /// A driver of the computer leaves the race for good in the next tick. It means nothing for a person, who leaves by
     /// an order.
     pub fn send_home(&mut self, seat: usize) {
@@ -216,7 +230,8 @@ impl Contest {
                 seat,
                 runner,
                 has_rolled_over: sim::has_rolled_over(&self.field.states()[seat]),
-                air: self.field.together().airs()[seat],
+                // Nobody feels any before the first tick, which only matters in a race that begins at speed.
+                air: self.field.together().airs().get(seat).copied().unwrap_or(1.0),
                 sights: &self.seen,
                 futures: &self.futures,
             },
@@ -231,6 +246,11 @@ impl Contest {
     /// The way that an opponent is on, for tools: 0 is the line, and the others are lanes from right to left.
     pub fn target(&self, seat: usize) -> Option<usize> {
         if self.people.contains(&seat) { None } else { Some(self.pilots.get(seat)?.as_ref()?.target()) }
+    }
+
+    /// Why an opponent did what it did in the last tick, for tools.
+    pub fn reason(&self, seat: usize) -> Option<&Reason> {
+        if self.people.contains(&seat) { None } else { Some(self.pilots.get(seat)?.as_ref()?.reason()) }
     }
 
     /// Over all that the next tick goes by: the field, and what the drivers know and are up to.

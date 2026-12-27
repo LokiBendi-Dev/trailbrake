@@ -43,6 +43,44 @@ const LATEST: f64 = 200.0;
 /// Of its grip, for the time after the finish.
 const SLOW: f64 = 0.7;
 
+/// For whom an opponent has to be slower than on its way alone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Yields {
+    Nobody,
+    /// The car in this seat, which is beside it.
+    Beside(usize),
+    /// The car in this seat, which is ahead.
+    Behind(usize),
+}
+
+/// Why an opponent does what it does, for tools. No decision goes by it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Reason {
+    /// The throttle and the brake that its own way asked for. What it did is in `Contest::orders`.
+    pub throttle: f64,
+    pub brake: f64,
+    /// Who allows it the least speed, and how much in m/s.
+    pub yields: Yields,
+    pub most: f64,
+    /// It is on the way across the road, and it defends.
+    pub is_moving: bool,
+    pub defends: bool,
+    /// The worth in m of each way at the last decision: first the line, then the lanes from right to left.
+    pub scores: [Option<f64>; TARGETS],
+}
+
+impl Reason {
+    const NONE: Reason = Reason {
+        throttle: 0.0,
+        brake: 0.0,
+        yields: Yields::Nobody,
+        most: f64::MAX,
+        is_moving: false,
+        defends: false,
+        scores: [None; TARGETS],
+    };
+}
+
 pub(super) struct Pilot {
     driver: Driver,
     limits: Limits,
@@ -61,6 +99,7 @@ pub(super) struct Pilot {
     epoch: u64,
     /// It is getting away from the grid.
     is_launching: bool,
+    reason: Reason,
 }
 
 /// What it goes by in a tick.
@@ -98,6 +137,7 @@ impl Pilot {
             returns: 0,
             epoch: u64::MAX,
             is_launching: true,
+            reason: Reason::NONE,
         }
     }
 
@@ -110,6 +150,10 @@ impl Pilot {
     /// The way that it is on.
     pub(super) fn target(&self) -> usize {
         self.way.target
+    }
+
+    pub(super) fn reason(&self) -> &Reason {
+        &self.reason
     }
 
     /// For a car on the road that isn't held. Whenever it has decided something, it also says what it is up to.
@@ -125,6 +169,7 @@ impl Pilot {
         let speed = snapshot.body.velocity.length();
         let nobody = Rival { gap: 0.0, offset: 0.0, speed: 0.0, future: &view.futures[0], age: 0.0 };
         let mut rivals = [nobody; MOST_CARS];
+        let mut seats = [0; MOST_CARS];
         let mut count = 0;
         if let Some(own) = view.runner.place() {
             for (seat, sight) in view.sights.iter().enumerate() {
@@ -132,6 +177,7 @@ impl Pilot {
                 let gap = view.circuit.between(own.distance, sight.distance);
                 if seat != view.seat && gap < FAR * view.circuit.form.vigour && gap > -FAR_BEHIND {
                     rivals[count] = Rival::of(sight, gap, &view.futures[seat], view.tick);
+                    seats[count] = seat;
                     count += 1;
                 }
             }
@@ -158,10 +204,11 @@ impl Pilot {
                 };
                 let book = Book { circuit: view.circuit, limits: &self.limits, lap: &self.lap, caps: &self.caps };
                 future = Some(desk.choose(&book, &situation, &mut self.way, &mut self.plan));
+                self.reason.scores = desk.scores;
             }
         }
         let own_future = future.as_ref().unwrap_or(&view.futures[view.seat]);
-        let Look { most, is_blocked_behind } = look(view, rivals, speed, &self.way.offsets, own_future);
+        let Look { most, is_blocked_behind, yields } = look(view, rivals, speed, &self.way.offsets, own_future);
         if most < 0.5 || is_blocked_behind {
             self.driver.wait();
         }
@@ -170,6 +217,20 @@ impl Pilot {
         if self.is_launching {
             (input.throttle, input.brake) = if view.time < delay(self.share) { (0.0, 1.0) } else { (1.0, 0.0) };
         }
+        let yields = match yields {
+            Yields::Nobody => Yields::Nobody,
+            Yields::Beside(rival) => Yields::Beside(seats[rival]),
+            Yields::Behind(rival) => Yields::Behind(seats[rival]),
+        };
+        self.reason = Reason {
+            throttle: input.throttle,
+            brake: input.brake,
+            yields,
+            most,
+            is_moving: self.way.left > 0.0,
+            defends: self.way.guard.is_some(),
+            ..self.reason
+        };
         // Backwards, the car ahead is no reason to brake.
         if self.driver.mode() != Mode::Reversing {
             let over = speed - most;
@@ -274,11 +335,21 @@ struct Look {
     /// The most speed in m/s that keeps it behind those whose way it would cross, or a very great one.
     most: f64,
     is_blocked_behind: bool,
+    /// Who allows no more, by their place among the rivals.
+    yields: Yields,
+}
+
+impl Look {
+    fn allow(&mut self, most: f64, yields: Yields) {
+        if most < self.most {
+            (self.most, self.yields) = (most, yields);
+        }
+    }
 }
 
 /// `offsets` are where the car goes, and `own` is what it said that it is up to.
 fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Future) -> Look {
-    let mut look = Look { most: f64::MAX, is_blocked_behind: false };
+    let mut look = Look { most: f64::MAX, is_blocked_behind: false, yields: Yields::Nobody };
     let Some(place) = view.runner.place() else { return look };
     let age = view.tick.saturating_sub(own.tick) as f64 * DT;
     let drift = |time: f64| own.at(age + time).1 - own.at(age).1;
@@ -287,7 +358,7 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
     let error = place.offset - offsets[view.circuit.station(place.distance)];
     let form = view.circuit.form;
     let Form { length, width, .. } = form;
-    for rival in rivals {
+    for (i, rival) in rivals.iter().enumerate() {
         let gap = rival.gap;
         let aside = (rival.offset - place.offset).abs();
         if gap <= 0.0 {
@@ -299,7 +370,7 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
             // Beside each other, the one that is behind gives way if they come too near.
             let soon = (rival.offset + rival.drift(0.5) - place.offset - drift(0.5)).abs();
             if gap > 0.1 && soon.min(aside) < width + TOO_NEAR {
-                look.most = look.most.min((its_speed - 3.0).max(0.0));
+                look.allow((its_speed - 3.0).max(0.0), Yields::Beside(i));
             }
             continue;
         }
@@ -317,7 +388,7 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
             }
         }
         if least < width + 0.2 + rival.future.wide {
-            look.most = look.most.min(form.follow(gap, its_speed, speed, rival.future.is_guess));
+            look.allow(form.follow(gap, its_speed, speed, rival.future.is_guess), Yields::Behind(i));
         }
     }
     look

@@ -218,6 +218,8 @@ pub(super) struct Desk {
     /// The way that is looked at, and the best one of the others.
     tried: Way,
     best: Way,
+    /// What each target was worth in the last choice, and `None` for those that weren't looked at. Only for `Reason`.
+    pub(super) scores: [Option<f64>; TARGETS],
 }
 
 impl Desk {
@@ -230,6 +232,7 @@ impl Desk {
             speeds: Vec::with_capacity(most),
             tried: Way::along(circuit, 0),
             best: Way::along(circuit, 0),
+            scores: [None; TARGETS],
         }
     }
 
@@ -355,6 +358,8 @@ impl Desk {
         let worth = |target: usize| if way.guard.is_some_and(|(lane, _)| lane == target) { GUARD } else { 0.0 };
         let (mut most, mut future) = self.judge(book, own, way);
         most += worth(way.target);
+        self.scores = [None; TARGETS];
+        self.scores[way.target] = Some(most);
         let change = circuit.form.vigour * if way.left > 0.0 { CHANGE + CHANGE_MOVING } else { CHANGE };
         let mut has_changed = false;
         for target in 0..TARGETS {
@@ -369,6 +374,7 @@ impl Desk {
             self.lay(book, own, &tried, ahead, 1.0 - sim::TOW);
             let (mut score, its) = self.judge(book, own, &tried);
             score += worth(target);
+            self.scores[target] = Some(score);
             self.tried = tried;
             if score - change > most {
                 (most, future, has_changed) = (score - change, its, true);

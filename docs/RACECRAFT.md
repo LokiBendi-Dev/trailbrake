@@ -1,0 +1,337 @@
+# Racecraft: opponents that fight
+
+Status: a plan of 2026-12-27. The owner made the decisions in section 9 on the same day. Nobody else has reviewed it. Step 1 has begun. The opponents as they are today are described in [M4-OPPONENTS.md](M4-OPPONENTS.md).
+
+## Overview
+
+The opponents are quick alone and harmless in a fight. In trials an opponent of full strength never got past a person who was almost 3 s a lap slower. This plan makes them attack, defend and stay beside somebody through a bend, without making them rude.
+
+1. **The pace is there already.** What is missing is what they believe about others: that a person never accelerates, that the road beside the line has up to 12% less grip, and that being near somebody is dangerous in itself. None of that is true, and each belief costs them the fight.
+2. **First a yardstick, then the plain faults.** A new program lets two cars fight from hundreds of close starts and counts. The first repairs already bring an opponent from 3 s behind to right behind you.
+3. **Then the judgement.** They compare ways by metres made in 6 s, which rewards a late dive and doesn't see its bad exit. They get a score in seconds that knows what the exit is worth on the next straight.
+4. **Right of way is the heart of it.** Today whoever is behind always gives way. Real drivers go by who is beside whom when they turn in. In one study the same planner went from 29% to 96% successful passes with that rule alone.
+5. **New ways to drive:** inside or outside of a rival and back to the line, a late apex to pass on the exit, and waiting in the tow. The best one is then kept, where today they change their mind up to 22 times a minute.
+6. **They defend once, early and only where it pays,** and pass back when they are beaten.
+7. **They stay honest and fair:** the same car and physics as you, no help from behind, a car's width for whoever has earned it. All limits of `tools/check_races` keep holding.
+
+## 1. Where things stand
+
+Read in the code at 914bc5b. Measured in a copy outside the repository, with stock Rust.
+
+### Duels
+
+Two cars, 2 laps, and an opponent of strength 100 that starts behind. The person is a program that drives the practised line with less grip, and looks at nobody. The percentage is the share of the grip that it uses.
+
+| In front | How much slower alone, for each lap | The opponent gets past |
+|---|---|---|
+| A person at 98, 96, 93 or 90% | 0.3 to 2.9 s | **0 of 16** |
+| An opponent at 98 or 96% | 0.3 to 0.9 s | 0 of 8 |
+| An opponent at 93% | 1.7 to 1.8 s | 2 of 4 |
+| An opponent at 90% | 2.6 to 2.9 s | 4 of 4 |
+
+- **It doesn't even press.** Behind a person it is within 1 s for 7 to 11 s of a race of over 3 minutes, loses 4 to 8 s against driving alone, and finishes 2 to 3 s behind.
+- **It dithers:** 25 to 70 changes of mind in 2 laps, which is 8 to 22 a minute. The limit for races is 4.
+- **It can't hold a place either.** An attacker of about equal pace, 4 tries each:
+
+| The opponent in front | GT3: passed, ahead at the end | Roadster: passed, ahead at the end |
+|---|---|---|
+| 100% | 3 of 4, 1 of 4 | 2 of 4, 4 of 4 |
+| 98% | 4 of 4, 0 of 4 | 4 of 4, 1 of 4 |
+| 95% | 4 of 4, 0 of 4 | 3 of 4, 1 of 4 |
+
+- **No check sees any of this.** `races chase` asks whether a quicker opponent passes a slower *opponent*. There both tell each other what they are about to do. Nothing races one against one with a person.
+
+These are few tries with simple programs as people. They are enough to find causes, but not to judge a repair. That is what step 1 is for.
+
+### Two real races
+
+Two of the owner's GT3 races of 2026-12-27 replay exactly, with 11 opponents at strength 100.
+
+- **The safety brake drives for 12 to 13% of the time.** That is the rule that overrides the chosen way when somebody is near. Nearly all of it is following.
+- **They brake where nobody brakes,** 47 to 61 times a race, more than 60 m before any braking zone: about twice a minute for each car, for 5 to 7 m/s on average and up to 19 m/s. One car starts it and those behind brake in turn.
+- **Most of the owner's passes come from that.** One example at 1734 m, on the straight: an opponent changes its lane five times in 1.2 s, its bends add up, and so it brakes from 70 to 51 m/s where the road allows full speed. The one behind it brakes too, and the owner drives past both.
+
+### Why
+
+| | Cause | What shows it | Step |
+|---|---|---|---|
+| 1 | **A person is expected never to accelerate** (`Future::guess`). At the exit of each bend the opponent sees a car that will stay slow, and backs off. | With that alone mended, it is within 1 s of the person for 111 to 172 s instead of 8 to 11 s | 2 |
+| 2 | **Off the line it counts on up to 12% less grip** (`Circuit::grip`). The practised line finds more than 1.0 nearly everywhere, and that is cut to 1.0 a metre beside it. The physics has no such difference. | Each bend on the inside looks 0.2 to 0.3 s worse than it is. With the full grip, and 1 and 3 mended, it got beside the person for the first time. | 2 |
+| 3 | **It follows by a fixed time gap,** 0.3 s and more behind a person, with 47% of its brakes, and doesn't count on its own coming braking. That is 17.6 m at 200 km/h. | A median of 16 to 17 m between opponents in the owner's races | 2 |
+| 4 | **Changes of way add up to kinks,** and the car brakes for its own kink | The example above | 2 |
+| 5 | **A possible touch in 5 s still weighs more than half as much as one now.** Together that takes up to 440 m off a score in which the ways themselves differ by some tens of m, and it jumps by hundreds from one decision to the next. | The decisions around that example | 3 |
+| 6 | **The end of a way is worth too little.** 1 m/s at the end counts 1.2 m, whether a straight follows or a hairpin. | In a trial it got clear ahead at the hairpin, by 1.7 m from tail to nose. It then stayed on the inside at 15 m/s instead of using the whole exit, and the person drove past again. | 3, 5 |
+| 7 | **"Whoever is behind gives way"** holds up to the last centimetre, also with the inside and level at the apex | It cuts the throttle for about 1.5 s there, and the pass is gone. Passed itself, it brakes fully twice at the exit and is 10 to 14 m behind. | 4 |
+| 8 | **It only knows fixed lanes,** and none relates to the line or to the rival. There is no late apex and no waiting in the tow. | `Circuit::targets` | 5 |
+| 9 | **The rival never reacts** in its forecast | `Future::guess` | 6 |
+| 10 | **It defends only against somebody within 22 m,** for a bonus of 6 m, and hardly sees farther back than 25 m | In the race that was looked at tick by tick, the attacker was 25 to 32 m behind on the straight. So it never defended, and left the whole inside open. | 6 |
+
+**No single number mends it.** Seven changes were tried alone and together. Following got much better and getting beside became possible, but the pass was never kept. Some of the trials also had contacts of 4.7 to 8.2 m/s, with a program that turns in on whoever is there. So right of way and better ways have to come too.
+
+### What the inside costs
+
+A rough calculation, for a car that is on another lane from 100 m before the slowest place to 10 m after it. In brackets is what the opponents believe today.
+
+| Bend at | GT3 | Roadster |
+|---|---|---|
+| 2144 m, the hairpin | 0.38 s (0.60) | 0.55 s (0.84) |
+| 2807 m | 0.49 s (0.70) | 0.61 s (0.81) |
+| 3566 m | 0.21 s (0.39) | 0.25 s (0.43) |
+| 3809 m | 0.48 s (0.70) | 0.73 s (1.02) |
+| 868, 2971 and 4133 m, linked bends | 1 to 2 s | 1 to 2 s |
+
+So there are four places to pass by braking or to defend, and three where both only lose time.
+
+## 2. What good racecraft is
+
+Five searches went through coaches, rule books, papers on racing robots, and what the makers of other games say. Section 10 lists the sources that this plan rests on.
+
+### What good drivers do
+
+| | Good drivers | Ours today |
+|---|---|---|
+| **Following** | Choose the gap by the place. Close it before a big stop. Leave some before the bend onto a straight, so that they are flat out earlier and arrive with a run ([Kanga](http://www.kangamotorsports.com/blog/passing-tips), [Skip Barber](https://www.thedrive.com/accelerator/4151/five-things-i-learned-at-skip-barbers-advanced-racing-school)). | The same time everywhere |
+| **On the straight** | Stay in the tow and pull out late ([Blayze](https://blayze.io/blog/timing-the-perfect-overtake)). Who passes too early gives the tow to the other one. | Pull out as soon as a lane is free |
+| **Braking for a pass** | Aim to be *beside* the other one at the turn-in, not past them. Brake at their own marker for that line, or with the other one if that comes first. The nose is then at least level with the other driver ([Bentley](https://speedsecrets.com/q-can-you-explain-who-owns-a-corner-when-two-cars-go-into-it-side-by-side/)). | Give way |
+| **Deciding** | Decide before their own braking point. Then go through with it, or be back in line before the turn-in. The half move from too far back is the classic mistake ([Driver61](https://driver61.com/uni/how-not-to-overtake/)). | Decide anew ten times a second |
+| **When the inside is covered** | Go in wide, turn late, be on the throttle earlier and pass on the exit | Stay behind |
+| **The outside** | Seldom works, unless it is the inside of the next bend | Count any free lane as a way past |
+| **Defending** | One move, early, before the braking and before anybody is beside them, and only where a pass is possible. Then brake hard, take a late, slow apex and win the exit ([Blayze](https://blayze.io/blog/car-racing/defend-your-position-on-track)). | Hardly ever |
+| **Beside somebody** | Keep the lane, leave a car's width and no more, and stay flat until the braking. No source tells either driver to lift there. | Whoever is behind lifts |
+| **Beaten** | Let go before the turn-in and not halfway, then use the other one's bad exit to pass back at once ([Beeler](https://vscda.org/wp-content/uploads/2014/10/Racecraft-Steve-Beeler-with-Intro-and-Summary-by-VSCDA-Drivers-Committee-edited-for-2024-Drivers-School-Student-Memo-6.pdf)) | Brake twice and lose touch |
+
+### What others learned about computer drivers
+
+- **Fear of contact makes them timid.** Sony's trained driver became "very timid" when any contact cost more. The cure was a small price for contact, a large one for running into somebody, and a reward for each metre gained on a rival, with the same loss for each metre given up ([Nature](https://www.cs.utexas.edu/~pstone/Papers/bib2html-links/nature22.pdf)).
+- **None of the free racing robots that were read keeps a time gap.** They brake only if the braking distance to the other car's speed is longer than the room, and only if the paths really meet. Beside somebody the robot Shadow doesn't lift, unless the other one leads by more than about half a length ([Shadow](https://forge.a-lec.org/speed-dreams/speed-dreams-code/src/branch/main/src/drivers/shadow/src/Opponent.cpp)).
+- **Right of way was the largest single gain found:** 96% against 29% successful passes in 100 starts ([2025](https://arxiv.org/pdf/2508.20203)).
+- **Keeping to a decision matters as much.** Without it, one planner's success fell from 60 to 10% ([2026](https://arxiv.org/pdf/2607.13348)).
+- **Overrating the rival makes timid.** A planner that expected clever blocking passed a simple, slower rival in only about 30% of its races ([2018](https://arxiv.org/pdf/1801.02302)).
+- **Aim for the inside of the next braking zone,** and not for wherever there is room: that is what Automobilista 2 changed ([Reiza](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/6341720536503628185)). In rFactor 2 they pass only if they can be beside the other car before the bend, and otherwise prepare the exit ([Studio 397](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/6539831443778294461)).
+- **It is easy to overdo.** Le Mans Ultimate had to stop its drivers from braking at the last possible moment and from aiming for gaps that don't exist ([1](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/5686430301736398958), [2](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1785321795762365)).
+
+## 3. In and out
+
+**In:** following, passing, defending, side by side and passing back, against people and against each other, with both cars, on any track with a practised line. A program that measures it. Differences in character between opponents.
+
+**Out:**
+
+- **Help from behind the scenes.** Nobody is sped up, slowed down or given more grip because of where you are. That was decided in M4 and stays.
+- **A trained network.** It would have to be trained again after each change to a car or tyre, couldn't be explained when it does something silly, and would have to give the same bits on every machine. What such drivers taught is used here instead.
+- **More pace.** Strength 100 stays what it is: the practised limit.
+- **Tricks that need contact,** such as leaning on somebody or pushing them wide.
+- **Team play, fuel and tyre strategy, pit stops.**
+
+## 4. Design
+
+What stays: `Contest` asks each driver in every tick, and each decides ten times a second by comparing ways through the next 6 s. The brake that looks at others in every tick stays too, but it becomes a safety net and no longer drives the car.
+
+### The rules that they race by
+
+There is one definition of right of way, in one place, for the attacker, the defender and the logs. It follows what most rule books for GT and touring cars have in common. Formula 1 differs at the exit: there, whoever has won the inside may use the whole road.
+
+| | Rule |
+|---|---|
+| **Attacking on the inside** | It has a right to the apex if its front axle is level with the other car's mirror at the turn-in, and its own speed still makes the apex on that lane. In metres that is a middle at most about 1 m behind the other one's. A dive that can't make the bend gives no right. |
+| **Attacking on the outside** | It has a right to room at the exit if its front axle is level at the apex |
+| **Defending** | It leaves room earlier than it would claim it: as soon as the other front axle is past its own rear axle at the turn-in, or at any overlap on a straight |
+| **How much room** | A car's width and 0.3 m. **It is fixed at the moment in which the right begins,** and neither shrinks nor grows until they are clear. |
+| **Whoever has no right** | Has to avoid the contact |
+| **Whoever has the right** | Keeps lane and throttle. It lifts only for a contact that is about to happen, since being right doesn't mend a car. |
+| **One move** | For each straight, before the braking and before anybody is beside it. Going back to the line is allowed with a car's width left. No change of side after the braking has begun, except to follow the line. |
+| **A place won by contact** | Is given back at the next straight |
+
+Claiming late and granting early leaves a zone in which both hold back. That is on purpose: it is where people misjudge.
+
+### What a person will do
+
+- **Pace:** the opponent remembers how quick this person is compared with the line, over the last bends, and expects them to go on like that. So they accelerate out of a bend and brake for the next one.
+- **Place across the road:** at first the same share of the way between line and edge. Once two cars are beside each other, the same distance from the edge.
+- **Trust fades.** The forecast is firm for 1.5 s and then opens up, sideways and along the road.
+- **Somebody who breaks the rules** and moves into the room that is due counts as careless for the next 30 s. They get more room, and no right is claimed against them. It is what tells a fair driver from a wild one, and nobody has to set it.
+
+### Following
+
+The gap comes from the braking that is really needed. Both speeds count from that of the next bend, since nobody brakes to a standstill there:
+
+`gap = u × t + u² / (2 b) − w² / (2 c)`
+
+Here `u` and `w` are how much quicker the own car and the other one are than the next bend allows, `b` and `c` are how hard each can brake, and `t` is 0.15 s for reacting. At 200 km/h before a bend of 100 km/h that is 4 m between the bumpers, instead of 17.6 m. The formula is worked out from the one that [self-driving cars](https://arxiv.org/pdf/1708.06374) use.
+
+- **Against surprises:** a car that slides, stands, has left the line or counts as careless is taken to brake to a standstill. `races rude` keeps testing that.
+- **Only if the paths meet.** Somebody on another lane is no reason to brake.
+- **In a tow the air slows the car behind less,** so its own braking counts a little lower. Downforce stays in our physics, so following closely is easier than in a real GT3 car.
+
+### The score
+
+A way costs seconds, so everything can be compared with the clock:
+
+| Part | |
+|---|---|
+| Time | To the end of the way, and from there to the next braking point on the line |
+| Slow at the end | The time that each missing m/s costs over the straight that follows. A table for each place, worked out when the race loads. **This is what makes a good exit worth more than a late dive.** |
+| Off the line at the end | The time to get back to it |
+| Places | A gain for each metre won on a rival from 20 m behind to 40 m ahead, and the same loss for each metre given up. So attacking and defending are one thing. |
+| Tow | Less for a pass that leaves the other one enough straight to pass back |
+| Contact, within 1.5 s | A way that hits somebody who has the right is out, unless all do |
+| Contact, later | A price that falls to nothing at 4 s. It is charged to whoever lacks the right. |
+
+### The ways
+
+They relate to the line and to the nearest rival. All begin with the car's present place, direction and curvature, so that changes can't add up to a kink, and never take more grip than there is left.
+
+| Way | For |
+|---|---|
+| The line | Always. With nobody near it is the only one. |
+| Inside of the rival, or outside, up to the exit of the next bend | Braking for a pass, side by side |
+| The same, and back to the line after 2 or 4 s | Passing on a straight. **Using the whole road once clear ahead.** |
+| In wide, late apex | Passing on the exit when the inside is covered, and passing back |
+| In the tow, and out just before the braking | The run |
+| Inside half of the road up to the bend | Defending |
+| Today's five lanes | Only if nothing else fits: standing cars, spins, someone coming the wrong way |
+
+### Keeping to it
+
+- **What is kept is the rival and the side,** and not the number of a lane.
+- **Changing** needs a clear gain, and at least 1 s since the last change.
+- **The attack has one moment to be called off:** just before its own braking point. If it won't be level at the turn-in, it goes back in line. After that it is carried through.
+- **Safety always wins.** If the kept way would hit somebody within 1.5 s, everything is open again.
+- **It ends** when the car is clear, when the rival is gone, or at the exit of the bend.
+
+### The rival's answer
+
+One round, which is enough according to [Prignoli and others](https://research.chalmers.se/publication/555220/file/555220_Fulltext.pdf): the rival answers what this car showed last, and this car answers that. An opponent has told its way already. For a person there are three answers: goes on, covers the inside, leaves room. By the rules above, somebody whose rival has the right leaves room.
+
+### Defending and passing back
+
+- **The question** comes at the exit of the bend before, and once more before the braking: will somebody be close enough by then to get beside? For that it sees as far back as the speed difference asks, and no longer 25 m.
+- **Where** comes from the score: the inside costs what section 1 says, and the place is worth so much. That should give the hairpin and three other bends, and never the linked ones. In fast bends the line is the best defence.
+- **Then the inside half, once,** with full braking and a late apex.
+- **Level at the apex, it isn't beaten.** It keeps its lane and the throttle.
+- **Beaten, it looks for the exit at once,** and stays in the tow for the next braking zone.
+
+### Strength and character
+
+- **Everybody sees equally well.** In Automobilista 2 there is one number for aggression, and [its players say](https://forum.reizastudios.com/threads/official-general-ai-comments-discussion-topic.15512/page-99) that high makes drivers give up side by side and low makes them hit people. It seems to mix how much they see with how brave they are.
+- **Bravery varies a little** from driver to driver by the race's seed: how early to defend, how small a gain is enough to attack, how long to stay on the outside. The rules on room are the same for all.
+- **Strength** stays the pace. Below 100, pressure also brings small mistakes: braking some metres late, or missing an apex. So a slower opponent can be hurried into a fault, as a person can.
+
+### Computing time
+
+A decision takes about 150 to 180 µs today, and 99.9% of the ticks have to stay below 300 µs. More ways would break that in one tick. So **a decision is spread over up to 5 ticks,** two ways in each, and the last one compares. That is 5 ms later, which nobody can notice. With 12 cars there is room for 8 ticks each. Comparing the ways with a rival's costs next to nothing: 2 to 3 µs for six against six, measured in C.
+
+## 5. Steps
+
+Each step is a branch of its own, ends with `tools/check_races` for both cars, writes `RULES` anew, and brings its numbers into this file. A step isn't done if passes rise and contacts do too.
+
+| Step | What | Done when |
+|---|---|---|
+| **1. The yardstick** | `races duel`, see section 6. A log that says for each decision why it was taken and for each pedal who pressed it, also for recordings. **Changes nothing about the opponents,** so it can begin now. | It gives the numbers of section 1, notices a planted fault, and a full run takes a minute at most |
+| **2. The plain faults** | A person who accelerates. The real grip off the line: `simlab/lap` practises inside and outside as well, instead of a guess. Following by braking distance. Ways without kinks. | Within 1 s of a person at 96% for half of the race. Braking for nothing at most once in 10 minutes for each car. The safety brake drives for at most 4% of the time. |
+| **First test version** | "They stay with you, and they stop braking for nothing" | The owner has tried it |
+| **3. The score in seconds** | With the end's worth, and near contact hard and far contact soft | At most 4 changes of mind a minute, in duels too. No worse in any number of step 2. |
+| **4. Right of way** | One definition, the room that is due, lane and throttle beside somebody, careless people | Two cars side by side into each of the four bends: no contact above 1 m/s in 48 of 50, and no lift by whoever has the right |
+| **5. The ways, and keeping to them** | The table above, the moment to call it off, decisions over several ticks | Past a person at 90% within 3 laps and still ahead 300 m later, in 45 of 50 starts. That is what the limit asks between opponents today, for a car that is 3% quicker. |
+| **Second test version** | "They attack" | The owner has tried it |
+| **6. Defending and passing back** | The rival's answer, one move, looking back farther | Against an attacker of equal pace, ahead at the end in half of the duels, for at most 1 s a lap |
+| **7. Character, and fine tuning** | Bravery, mistakes under pressure. A program that tries out the ten or so numbers of the score over thousands of duels, and proves the result with seeds that it never saw. | No two opponents alike, and all limits hold on the fresh seeds |
+| **Third test version** | A race of 12, from the back, the middle and the front | The owner accepts it |
+
+**The goals of steps 2 to 6 are first guesses.** Step 1 shows whether they are sensible, and the owner decides if one has to get looser.
+
+**The first repairs aren't finished with the trials.** Those had 2 seeds each. Step 2 tries each repair by itself with hundreds of starts, so that one that does harm can't hide behind the others.
+
+## 6. How it is measured
+
+`races duel` lets two cars race from close starts, at speed and all around the lap, each start also with the places swapped.
+
+| The person | It finds |
+|---|---|
+| Drives the line and looks at nobody, at 90, 93, 96 and 98% | Whether the opponent presses and passes. A hit by this one after it has lost its right isn't the opponent's fault, and counts by itself. |
+| The same, but leaves room to whoever has the right | Passes under braking, side by side |
+| Covers the inside before each big stop | Passing on the exit, patience |
+| Attacks under braking, at equal pace | Defending, passing back |
+
+**Counted:** passes, and those still ahead 300 m later. Places won back within two bends. The fastest person who is still passed. Time lost against driving alone. Contacts, by speed and by who had the right. Braking for nothing. Lifting beside somebody without a reason. Changes of mind.
+
+**Time:** one second of computing drives about 26 s of a duel, measured on the busy PC. So a start with 45 s of driving takes less than 2 s, and 200 of them some 20 s on all 24 threads of a free PC.
+
+- **In `ci.sh`:** 8 starts side by side, about 2 s in all.
+- **In `tools/check_races`:** 200 starts for each car, as a new limit.
+- **`races chase` gets a person in front,** beside the opponent that it has.
+- **How people really drive:** RaceRoom compared its drivers with recordings of people, for the gap, the place where they pull out, and the room side by side. Whoever wants to can do the same with their own recordings, at home.
+
+**The owner's recordings stay on their PC.** They are played with each step to see what would have been different, but no recording and no name goes into the repository.
+
+## 7. Shared changes
+
+| | |
+|---|---|
+| `race-rules-4` | Changes the same two files, `ways.rs` and `pilot.rs`, for whoever is lapped. **It should be merged before step 2.** Its price for being in a leader's way moves into the new score, in seconds. |
+| `abs-mend` | Mends the brakes that get weak after a short lift. The opponents' braking in pulses sets that fault off. Merge it first, or step 2 measures the wrong brakes. |
+| `second-track-4`, `touring-car-2` | Bring a track and a car that need practised lanes too. Whoever comes second practises them. |
+| Judge of the races | Decides about contact by its own careful conditions and stays as it is. The logs of `races duel` show where it and the right of way disagree. |
+| `racecraft::RULES` | Changes with each step. **Races recorded before can't be played any more,** as with every change to the opponents. |
+| `.line` files | Get the grip of the inside and the outside. `ci.sh` and the game check them as before. |
+| Server | Uses the same `Contest`, so it gets all of it. People online are seen a little late, so they get 0.2 m more room. |
+| M4-OPPONENTS.md | "Racecraft" and "Limits" there are brought up to date at the end |
+
+## 8. Risks
+
+| Risk | Response |
+|---|---|
+| **They become rude.** Other games went from timid to dive bombs. | Right of way comes before the new ways of attacking. Contacts count in each step, and the limits stay: none above 5 m/s, nobody hit from behind. |
+| **Good against programs, bad against people** | Four kinds of person, three test versions, and the owner's own races played again |
+| **A person drives into them although they have the right** | They avoid what they can see coming, and remember who does it |
+| **The score's numbers fit these seeds and this track only** | Fresh seeds for each judgement, both cars, and the second track once it is in |
+| **Closer following brings pile-ups** in a train of cars | The distance counts on the hardest braking of the one ahead. `races rude` and the field of 12 test it before anything is merged. |
+| **The first bend of a race** | Keeps its own rules and its own limit |
+| **Passing gets so good that nobody can hold a place** | The tow and the worth of a place decide that. Step 6 has a goal for it. |
+| **Too slow for a tick** | Decisions over several ticks, fewer ways when nobody is near |
+| **Real grip off the line sends them off the road** | It is practised and not assumed. The limit of 1 s off the road holds. |
+
+## 9. Decisions
+
+Made by the owner on 2026-12-27, all as recommended.
+
+| | Question | Decided | Not taken |
+|---|---|---|---|
+| 1 | **How hard may they fight?** | Firm and clean: rubbing is all right, up to about 2 m/s. They never run into anybody on purpose. | Cleaner, with fewer passes. Or rougher. |
+| 2 | **The exit of a bend** | A car's width for somebody beside them, as in GT and touring cars | As in Formula 1: whoever wins the inside may use the whole road |
+| 3 | **A setting for aggression?** | No. Each opponent has a character, and strength stays the only number. After the third test version it can still come. | A row "Fights: fair, hard" on the race page |
+| 4 | **Do they fight you as they fight each other?** | Yes, with a little more room, since nobody can know what you are about to do | More careful with you |
+| 5 | **When does it begin?** | Step 1 now. Step 2 after `race-rules-4` and `abs-mend` are merged. | All of it after the second track and the touring car |
+
+## 10. Sources
+
+Read on 2026-12-27. Numbers from papers come from simulations or small cars, and none had a person as the rival. So they show what is worth trying, and the duels decide. The full notes, with some 200 links, and the code of the trials are on the owner's Linux PC in `~/.local/share/trailbrake-racecraft-lab`.
+
+**Drivers and coaches**
+
+- [Who owns a corner](https://speedsecrets.com/q-can-you-explain-who-owns-a-corner-when-two-cars-go-into-it-side-by-side/) and [how to pass and be passed](https://speedsecrets.com/racecraft-how-to-pass-be-passed-on-the-race-track/), Ross Bentley
+- [Timing the overtake](https://blayze.io/blog/timing-the-perfect-overtake) and [defending](https://blayze.io/blog/car-racing/defend-your-position-on-track), Blayze
+- [Racecraft 101](https://vscda.org/wp-content/uploads/2014/10/Racecraft-Steve-Beeler-with-Intro-and-Summary-by-VSCDA-Drivers-Committee-edited-for-2024-Drivers-School-Student-Memo-6.pdf), Steve Beeler
+- [Overtaking](https://driver61.com/uni/f1-overtaking-techniques-strategy/) and [how not to](https://driver61.com/uni/how-not-to-overtake/), Driver61
+
+**Rules**
+
+- [Appendix L](https://www.fia.com/system/files/documents/wmsc_appendix_l_2026_publie_le_10_decembre_2026_0.pdf) and [guidelines for Formula 1, 2026](https://www.fia.com/sites/default/files/2026_f1_driving_standards_guidelines.pdf), FIA
+- [Passing guidelines 2026](https://www.scca.com/wp-content/uploads/2026/08/RoadRacing_Passing-Guidelines.pdf), SCCA. [Club codes and regulations](https://members.drivenasa.com/rules/ccr.pdf), NASA. [Circuit race regulations](https://motorsport.org.au/wpblob0fe832abcb/wp-content/uploads/2023/12/8.22-2025-Circuit-Race-Standing-Regulations-V1.pdf), Motorsport Australia
+- [Sporting code](https://ir-core-sites.iracing.com/members/pdfs/iRacing_Sporting_Code.pdf), iRacing
+
+**Planning**
+
+- Right of way in the plan: [2025](https://arxiv.org/pdf/2508.20203), and one round is enough: [2026](https://research.chalmers.se/publication/555220/file/555220_Fulltext.pdf)
+- A table of ways against ways: [Liniger and Lygeros](https://arxiv.org/pdf/1712.03913)
+- Keeping to a side: [Topo-Gap](https://arxiv.org/pdf/2603.09188), [Jardali and others](https://arxiv.org/pdf/2607.13348)
+- Ways that relate to the line: [TU Munich](https://arxiv.org/pdf/2403.18643). Merging back after 2, 4 or 6 s: [KAIST](https://arxiv.org/pdf/2303.09463)
+- Firm near, soft far: [TU Munich](https://arxiv.org/pdf/2205.15979). What the other car will do: [the A2RL winner](https://arxiv.org/pdf/2602.08571)
+- The worth of the end: [α-RACER](https://arxiv.org/pdf/2412.08855). The table by place in section 4 is our own proposal, and nobody has tested it.
+- Weights that change with the situation: [Langmann and others](https://arxiv.org/pdf/2510.10567). How to measure: [Predictive Spliner](https://arxiv.org/pdf/2410.04868)
+
+**Games**
+
+- [Gran Turismo Sophy](https://www.cs.utexas.edu/~pstone/Papers/bib2html-links/nature22.pdf), and [on its manners](https://ai.sony/blog/dont-cross-that-line-how-our-ai-agent-learned-sportsmanship)
+- [RaceRoom](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/1851729137133156), which measured 30,000 drives of people and changed one thing at a time
+- [Automobilista 2](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/6341720536503628185), [rFactor 2](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/6539831443778294461), [Le Mans Ultimate](https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/5686430301736398958)
+- [An architecture for racing AI](https://www.gameaipro.com/GameAIPro/GameAIPro_Chapter38_An_Architecture_Overview_for_AI_in_Racing_Games.pdf), Game AI Pro

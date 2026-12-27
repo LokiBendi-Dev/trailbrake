@@ -4,7 +4,8 @@
 //!                                         `rules` have cars of their own
 //!     races whole CARS LAPS SEED [FILE]   a race from the grid to the end, with a person who doesn't look out for others.
 //!                                         It is recorded, into the file if there is one, and has to play back.
-//!     races play FILE                     such a file, or one of the game's
+//!     races play FILE [SEAT FROM TO]      such a file, or one of the game's. With a seat, it tells what this opponent does
+//!                                         and why, between these times in s
 //!     races check                         some short races, whose results have to make sense
 //!     races hashes [judged]               what two compilers or two systems have to agree on. `judged` is a race with the
 //!                                         rules on
@@ -18,6 +19,9 @@
 //!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one
 //!     races rude                          one that brakes hard, stands on the line, comes the wrong way, and weaves
+//!     races duel [few|KIND]               one opponent against one other car, from close starts at speed: whether it presses,
+//!                                         gets past, holds its place and drives fairly, as docs/RACECRAFT.md wants
+//!     races duel trace KIND SHARE TURN    one of them, with what the opponent does and why every 0.1 s
 //!     races judge [--few]                 the judge of `sim/stewards` against drivers who are to blame, and against traps in
 //!                                         which nobody is, by the limits of docs/RACE-RULES.md
 //!     races judged FILE...                what the judge says of recorded races
@@ -26,6 +30,7 @@
 //!                                         nothing else to do
 
 mod attacker;
+mod duel;
 mod judge;
 mod limits;
 mod rude;
@@ -49,6 +54,7 @@ fn main() -> std::process::ExitCode {
         Some("play") => whole::play(&car, &words[1..]),
         Some("chase") => rude::chase(&car, &words[1..]),
         Some("starts") => starts::starts(&car, &words[1..]),
+        Some("duel") => duel::duel(&car, &words[1..]),
         Some("rude") => rude::rude(&car),
         Some("judge") => judge::judge(&car, &words[1..]),
         Some("judged") => judge::judged(&car, &words[1..]),
