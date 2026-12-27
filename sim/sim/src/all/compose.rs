@@ -194,6 +194,7 @@ fn is_finite(feedback: &Feedback) -> bool {
     feedback.rack_force.is_finite()
         && feedback.acceleration.is_finite()
         && feedback.engine_torque.is_finite()
+        && feedback.wall_speed.is_finite()
         && a.is_finite()
         && b.is_finite()
         && c.is_finite()
@@ -209,10 +210,12 @@ fn advance<R: Road, T: Grip, D: Drive>(
     dt: f64,
 ) -> Option<Feedback> {
     let free = free(parts, road, state, input, 1.0, dt)?;
-    if free.near.is_any() {
-        touch(parts.chassis, parts.body, road, free.near, &free.before, state, dt)?;
-    }
-    Some(finish(&free, state, dt))
+    let wall = if free.near.is_any() {
+        touch(parts.chassis, parts.body, road, free.near, &free.before, state, dt)?
+    } else {
+        0.0
+    };
+    Some(finish(&free, wall, state, dt))
 }
 
 /// What a step knows once all forces have acted, but before the body has touched anything.
@@ -296,9 +299,9 @@ pub(super) fn free<R: Road, T: Grip, D: Drive>(
     })
 }
 
-/// The last part, once the body has stopped at whatever it touches.
+/// The last part, once the body has stopped at whatever it touches. `wall` is how fast it closed on a wall.
 #[inline(always)]
-pub(super) fn finish(free: &Free, state: &mut State, dt: f64) -> Feedback {
+pub(super) fn finish(free: &Free, wall: f64, state: &mut State, dt: f64) -> Feedback {
     let gained = (state.chassis.velocity - free.before.velocity) * (1.0 / dt);
     let acceleration = free.before.orientation.inverse().rotate(without_gravity(gained));
     state.aids.push_forward = acceleration.x;
@@ -309,6 +312,7 @@ pub(super) fn finish(free: &Free, state: &mut State, dt: f64) -> Feedback {
         loads: free.loads,
         acceleration,
         engine_torque: free.engine_torque,
+        wall_speed: wall,
     }
 }
 

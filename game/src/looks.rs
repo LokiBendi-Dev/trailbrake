@@ -275,8 +275,40 @@ fn hills() -> Vec<View> {
     ]
 }
 
+/// The Möwenkai: what a driver sees 44 to 105 m before each right angle, the two fast corners, and the town from above.
+fn streets() -> Vec<View> {
+    let inside = |name: &'static str, distance: f64, offset: f64| View {
+        place: at(distance, offset),
+        camera: Eye::Game(Angle::Cockpit),
+        speed: 45.0,
+        ..still(name)
+    };
+    // As in `hills`.
+    let from_above = |name: &'static str, eye: Vec3, target: Vec3| View { camera: beside(eye, target, 70.0), ..still(name) };
+    vec![
+        inside("zollhaus", 70.0, 4.0),
+        inside("rosentor", 800.0, -3.0),
+        inside("kornmarkt", 1355.0, 4.0),
+        inside("apotheke", 1604.0, -3.5),
+        inside("speicher", 2119.0, 4.0),
+        inside("slip", 2470.0, -3.0),
+        inside("leuchtturm", 2600.0, 3.0),
+        View { place: at(640.0, -3.0), speed: 50.0, ..still("burgberg") },
+        View { place: at(2920.0, 3.0), speed: 50.0, ..still("promenade") },
+        View { place: at(3250.0, 0.0), speed: 50.0, ..still("quay") },
+        View { place: at(975.0, 0.0), speed: 30.0, ..still("domplatz") },
+        View { place: at(2290.0, 0.0), speed: 30.0, ..still("docks") },
+        from_above("whole", vec3(-300.0, 330.0, 560.0), vec3(-300.0, -330.0, 0.0)),
+        from_above("harbour", vec3(-120.0, 260.0, 120.0), vec3(-330.0, -120.0, 0.0)),
+    ]
+}
+
 fn is_on_the_rabenkamm(options: &Options) -> bool {
     options.track.as_ref().is_some_and(|path| path.ends_with("rabenkamm.track"))
+}
+
+fn is_on_the_moewenkai(options: &Options) -> bool {
+    options.track.as_ref().is_some_and(|path| path.ends_with("moewenkai.track"))
 }
 
 /// The views of the options' track.
@@ -284,6 +316,8 @@ pub fn views_of(options: &Options) -> Vec<View> {
     let mut all = views();
     if is_on_the_rabenkamm(options) {
         all.extend(hills());
+    } else if is_on_the_moewenkai(options) {
+        all.extend(streets());
     }
     all
 }
@@ -296,6 +330,8 @@ fn pictures_of(options: &Options, stem: &str, common: &str) -> (Vec<View>, Strin
     } else if is_on_the_rabenkamm(options) {
         let kept = ["straight", "chapel", "weinberg", "rebstock", "hohlweg"];
         (hills().into_iter().filter(|view| kept.contains(&view.name)).collect(), String::from("rabenkamm_"))
+    } else if is_on_the_moewenkai(options) {
+        (streets(), String::from("moewenkai_"))
     } else {
         (views(), String::new())
     }

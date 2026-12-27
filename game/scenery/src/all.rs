@@ -10,11 +10,14 @@ mod canopy;
 mod country;
 mod furniture;
 mod ground;
+mod harbour;
 mod images;
 mod names;
+mod plots;
 mod posts;
 mod ribbed;
 mod scene;
+mod sea;
 mod shapes;
 mod sheet;
 mod signs;
@@ -22,6 +25,7 @@ mod speed;
 mod stands;
 #[cfg(test)]
 mod tests;
+mod town;
 mod trees;
 
 use build::Builder;
@@ -78,7 +82,8 @@ pub fn pieces(track: &Track, scene: &Scene) -> Vec<Piece> {
     let mut pieces = Vec::new();
     let stations = Stations::new(track, scene);
     ground_pieces(track, &stations, &mut pieces);
-    ground::undercoat(track, &mut pieces);
+    ground::undercoat(track, &scene.shores, &mut pieces);
+    sea::sea(track, scene, &mut pieces);
     let mut free = [0.0; 2];
     for chunk in stations.chunks() {
         barriers::walls(track, scene, &stations, chunk, &mut free, &mut pieces);
@@ -93,6 +98,9 @@ pub fn pieces(track: &Track, scene: &Scene) -> Vec<Piece> {
     country::vines(track, scene, &mut pieces);
     country::banks(track, scene, &mut pieces);
     country::chapels(track, scene, &mut pieces);
+    town::houses(track, scene, &mut pieces);
+    harbour::landmarks(track, scene, &mut pieces);
+    harbour::lamps(track, scene, &mut pieces);
     pieces
 }
 
@@ -150,6 +158,7 @@ fn ground_pieces(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) {
         for side in 0..2 {
             let mut verge = Builder::new();
             stations.verge(track, from, to, side, &mut verge);
+            verge.cut(&stations.shores);
             verge.finish_flat(pieces);
         }
     }

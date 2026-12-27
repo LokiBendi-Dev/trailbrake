@@ -154,7 +154,7 @@ pub fn laps_of(entry: &Entry, tick: u64) -> (LapTimes, Details) {
         }
     };
     let laps = LapTimes { lap, last: entry.last, best: entry.best };
-    (laps, Details { is_whole, current: entry.sectors, last: entry.last_sectors, laps: entry.timed as u64 })
+    (laps, Details { is_whole, current: entry.sectors, last: entry.last_sectors, laps: entry.timed as u64, ..Details::NONE })
 }
 
 fn seconds_left(board: &Board, tick: u64) -> Option<u64> {
@@ -168,11 +168,13 @@ pub fn table(now: &OnlineNow, race: &Option<RaceNow>) -> Option<Table> {
         Some(race) if matches!(board.phase, Phase::Race | Phase::Results) => race_rows(board, race),
         _ => practice_rows(board, now.place),
     };
-    let foot = match board.casters {
-        0 => String::new(),
-        1 => String::from("1 broadcasts"),
-        casters => format!("{casters} broadcast"),
+    let casters = match board.casters {
+        0 => None,
+        1 => Some(String::from("1 broadcasts")),
+        casters => Some(format!("{casters} broadcast")),
     };
+    let rules = board.has_rules.then(|| String::from("rules: warnings"));
+    let foot = rules.into_iter().chain(casters).collect::<Vec<_>>().join(", ");
     Some(Table { title: board.name.clone(), note: note(board, now.tick), rows, foot })
 }
 
@@ -297,6 +299,7 @@ pub(super) mod tests {
             last_sectors: Splits::NONE,
             best_sectors: Splits::NONE,
             timed: 0,
+            ruling: None,
             fate: wire::Fate::None,
         }
     }
@@ -307,7 +310,7 @@ pub(super) mod tests {
             entry(2, Stage::Present, Some(90_000)),
             entry(5, Stage::Away, Some(80_000)),
         ];
-        Board { name: String::from("Home"), phase, ends, go_at: 0, laps: 1, has_contact: false, casters: 0, players }
+        Board { name: String::from("Home"), phase, ends, go_at: 0, laps: 1, has_contact: false, has_rules: false, casters: 0, players }
     }
 
     fn now(board: Board) -> OnlineNow {
@@ -355,6 +358,8 @@ pub(super) mod tests {
         let mut empty = board(Phase::Empty, None);
         (empty.players, empty.casters) = (Vec::new(), 2);
         assert!(table(&OnlineNow { board: Some(Arc::new(empty.clone())), ..now.clone() }, &None).unwrap().foot == "2 broadcast");
+        let ruled = Board { has_rules: true, ..empty.clone() };
+        assert!(table(&OnlineNow { board: Some(Arc::new(ruled)), ..now.clone() }, &None).unwrap().foot == "rules: warnings, 2 broadcast");
         now.board = Some(Arc::new(empty));
         assert!(news_for_caster(&now).unwrap().starts_with("Nobody"));
         now.connection = Connection::Lost;
@@ -373,7 +378,7 @@ pub(super) mod tests {
         (entry.sectors, entry.last_sectors, entry.timed) = (Splits::of(&[30_000]), Splits::of(&[30_100, 60_900]), 2);
         let (laps, details) = at(&entry, 32_500);
         assert!(laps == LapTimes { lap: Lap::Timed { ticks: 31_500, sector: 1, is_valid: false }, last: entry.last, best: Some(90_000) });
-        assert!(details == Details { is_whole: true, current: entry.sectors, last: entry.last_sectors, laps: 2 });
+        assert!(details == Details { is_whole: true, current: entry.sectors, last: entry.last_sectors, laps: 2, ..Details::NONE });
         // The car in the picture is a little behind the news.
         assert!(matches!(at(&entry, 990).0.lap, Lap::Timed { ticks: 0, .. }));
     }

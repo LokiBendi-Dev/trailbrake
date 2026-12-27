@@ -81,7 +81,8 @@ pub(super) fn near<R: Road>(
 }
 
 /// Keeps the body out of what it is near to. `before` is the chassis at the start of the tick, where contacts are looked
-/// for, and `state` is at its end. `None` if the road gives numbers that aren't finite.
+/// for, and `state` is at its end. Returns how fast it closed on a wall, or `None` if the road gives numbers that aren't
+/// finite.
 pub(super) fn touch<R: Road>(
     chassis: &ChassisParams,
     body: &BodyParams,
@@ -90,12 +91,11 @@ pub(super) fn touch<R: Road>(
     before: &ChassisState,
     state: &mut State,
     dt: f64,
-) -> Option<()> {
+) -> Option<f64> {
     let stance = Stance::of(chassis, before, state);
     let mut found = find(chassis, body, road, near, before, state, &stance, dt)?;
     let count = found.count;
-    settle(&stance, &mut found.contacts[..count], before, state, dt);
-    Some(())
+    Some(settle(&stance, &mut found.contacts[..count], before, state, dt))
 }
 
 /// The car as impulses see it, in the axes of its body at the start of the tick.
@@ -198,14 +198,14 @@ impl Found {
     }
 }
 
-/// Changes nothing if no contact closes within the tick.
+/// Changes nothing if no contact closes within the tick. Returns the fastest that one closed on a wall in m/s, or 0.
 fn settle(
     stance: &Stance,
     contacts: &mut [Contact],
     before: &ChassisState,
     state: &mut State,
     dt: f64,
-) {
+) -> f64 {
     let Stance { give, free, .. } = stance;
     let (mut fastest, mut fastest_wall, mut is_touching) = (0.0_f64, 0.0_f64, false);
     // What a blow has left to go in m. It comes that much early, at most a tick's way, or it would lose its bounce.
@@ -221,7 +221,7 @@ fn settle(
         is_touching = is_touching || contact.gap < -DEPTH;
     }
     if !is_touching {
-        return;
+        return 0.0;
     }
     for contact in contacts.iter_mut() {
         contact.gap = contact.gap.min((contact.gap - early).max(0.0));
@@ -239,6 +239,7 @@ fn settle(
     if fastest_wall > BLOW_SPEED {
         note(state, fastest_wall);
     }
+    fastest_wall
 }
 
 /// Gives the car this motion in place of the free one, and moves it by `shift`, which is in the body's axes too.
