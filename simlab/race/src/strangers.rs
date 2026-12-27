@@ -26,6 +26,9 @@ const SHARES: [f64; 3] = [1.0, 0.97, 0.94];
 /// How long a trial takes in ticks.
 const EARLY: u64 = 30_000;
 const RETURNS: u64 = 12_000;
+/// What happens before this doesn't count with `Early`. A trial can begin where the stranger brakes and the others come up
+/// much too fast, which nobody drives into by themselves.
+const SETTLES: u64 = 8_000;
 /// It sets off when the first one still needs so many s to get to it: at least, and so much more.
 const SETS_OFF: (f64, f64) = (2.4, 1.6);
 
@@ -137,7 +140,9 @@ impl Lab {
             },
             |contest| contest.field().time() > lasts,
         )?;
-        Ok(found.contacts.into_iter().filter(|contact| contact.behind != STRANGER && contact.speed > 0.5).collect())
+        let first = if kind == Kind::Early { SETTLES } else { 0 };
+        let counts = |hit: &Contact| hit.behind != STRANGER && hit.speed > 0.5 && hit.last > first;
+        Ok(found.contacts.into_iter().filter(counts).collect())
     }
 }
 

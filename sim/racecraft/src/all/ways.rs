@@ -19,6 +19,8 @@ const SOON: f64 = 0.8;
 const SIDE_GAP: f64 = 0.3;
 const SIDE_TIME: f64 = 2.0;
 const FREE_TIME: f64 = 2.0;
+/// So many s before it gets to a stranger, it stays on the side of them on which it is.
+const KEEPS_ITS_SIDE: f64 = 2.5;
 /// The sideways acceleration of a move in m/s^2, for the roadster, and more by `Form::vigour`: into a bend, a GT3 car has
 /// left the braking zone before a slow move is over, beside a car that still brakes. Then a move's least and greatest time
 /// in s.
@@ -154,19 +156,26 @@ pub(super) fn sides(circuit: &Circuit, own: &Situation) -> (f64, f64) {
         let aside = rival.offset - own.offset;
         let soon = rival.gap + (rival.speed - own.speed) * SOON;
         let is_beside = rival.gap.abs().min(soon.abs()) < length + 1.0 || rival.gap * soon < 0.0;
-        if !is_beside || aside.abs() < 0.7 * width {
+        // A stranger who is ahead may turn in at any time, so it never comes nearer to them, and doesn't cross over behind
+        // them any more. It has to be free to get out of the way of one who comes towards it.
+        let is_near = rival.gap - length < KEEPS_ITS_SIDE * (own.speed - rival.speed);
+        let is_soon_beside = is_near && aside.abs() > width && rival.speed >= 0.0;
+        let keeps_away = rival.future.is_guess && rival.gap > 0.0 && (is_beside || is_soon_beside);
+        if !(is_beside || keeps_away) || aside.abs() < 0.7 * width {
+            continue;
+        }
+        if keeps_away {
+            (low, high) = if aside > 0.0 { (low, high.min(own.offset.max(right))) } else { (low.max(own.offset.min(left)), high) };
+        }
+        if !is_beside {
             continue;
         }
         let middle = own.offset + 0.5 * aside;
-        // A stranger who is ahead may turn in at any time, so it never comes nearer to them.
-        let keeps_away = rival.future.is_guess && rival.gap > 0.0;
         // Nobody is pushed off the road.
         if aside > 0.0 {
-            let most = middle.min(left - half).max(right + half) - half;
-            high = high.min(if keeps_away { most.min(own.offset.max(right)) } else { most });
+            high = high.min(middle.min(left - half).max(right + half) - half);
         } else {
-            let least = middle.max(right + half).min(left - half) + half;
-            low = low.max(if keeps_away { least.max(own.offset.min(left)) } else { least });
+            low = low.max(middle.max(right + half).min(left - half) + half);
         }
     }
     (low, high)
