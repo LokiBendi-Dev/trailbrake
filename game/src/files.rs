@@ -143,22 +143,22 @@ pub fn start_building(track: NewTrack, images: &str) -> Making<Built> {
     let folder = String::from(images);
     Making {
         thread: thread::spawn(move || {
-            let mut pieces = scenery::pieces(&track.track, &track.scene);
-            if pieces.len() > MOST_PIECES {
-                complain(&format!("the track's scene has {} parts, which is too many, so there is little beside it", pieces.len()));
-                pieces = scenery::pieces(&track.track, &scenery::Scene::default());
-            }
             let images = read_images(&folder);
             // Without the holes of their sheets, leaves and people would be solid squares.
             let has_sheets = images.iter().any(|file| file.kind == Images::Sheet && file.layers == scenery::SHEETS);
+            let shapes = if has_sheets { read_trees(&folder) } else { None };
+            let woods = shapes.map(|shapes| NewWoods { shapes, trees: scenery::trees(&track.track) });
+            let mut plain = if woods.is_none() { scenery::plain_trees(&track.track) } else { Vec::new() };
+            let mut pieces = scenery::pieces(&track.track, &track.scene);
+            let count = pieces.len() + plain.len();
+            if count > MOST_PIECES {
+                complain(&format!("the track has {count} parts, which is too many, so there is little beside it"));
+                pieces = scenery::pieces(&track.track, &scenery::Scene::default());
+            }
             if !has_sheets {
                 scenery::leave_out_sheets(&mut pieces);
             }
-            let shapes = if has_sheets { read_trees(&folder) } else { None };
-            let woods = shapes.map(|shapes| NewWoods { shapes, trees: scenery::trees(&track.track) });
-            if woods.is_none() {
-                pieces.append(&mut scenery::plain_trees(&track.track));
-            }
+            pieces.append(&mut plain);
             Built { track, pieces, images, woods }
         }),
     }

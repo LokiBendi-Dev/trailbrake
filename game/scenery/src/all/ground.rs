@@ -6,7 +6,7 @@ use track::parts::KERB_RAMP;
 use super::Piece;
 use track::parts::{Land, Parts};
 use super::build::{Builder, Coat, noise};
-use super::canopy::Canopy;
+use super::canopy::{self, Canopy};
 use super::trees;
 use super::CHUNK;
 use super::speed::Pace;
@@ -41,7 +41,7 @@ const COLUMNS: usize = 8;
 pub(super) const PROFILE: [f64; 10] = [0.0, 0.15, 0.30, 0.45, 0.60, 0.75, 0.8125, 0.875, 0.9375, 1.0];
 /// Points across the verge, from the asphalt's edge in m.
 const ACROSS: [f64; 13] = [0.7, 1.5, 2.5, 4.0, 5.5, 7.0, 8.5, 10.0, 11.5, 13.0, 15.0, 18.0, 22.0];
-/// From one to the next after those. It is as fine as the grid below trees, so that both have the same shade.
+/// From one to the next after those. That is about as fine as the grid below trees, so that the shade looks alike.
 const FURTHER: f64 = 5.0;
 /// The strip along the track goes on for so many m where only land is left. It is more than a cell of the grid needs.
 const OVERLAP: f64 = 24.0;
@@ -564,8 +564,8 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
     // Below trees, the light changes within a cell.
     let is_shaded = |column: usize, row: usize| {
         let (x, y) = corner(column, row);
-        // Every 8 m or less, which no tree's shade fits between.
-        let steps = (land.cell / 8.0).ceil() as usize;
+        // As fine as the canopy itself, so that no small tree on its own is missed.
+        let steps = (land.cell / canopy::CELL).ceil() as usize;
         (0..(steps + 1) * (steps + 1)).any(|i| {
             let (across, along) = ((i % (steps + 1)) as f64 / steps as f64, (i / (steps + 1)) as f64 / steps as f64);
             stations.canopy.open_at(x + across * land.cell, y + along * land.cell) < 0.97
