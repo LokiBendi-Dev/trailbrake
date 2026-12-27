@@ -7,6 +7,8 @@ use super::*;
 fn ribs_are_drawn_in_blocks_with_dark_valleys() {
     for track in [ribbed_oval(), ribbed_pins("0.008, 0.45")] {
         let (length, lay) = (track.info().length, track.parts().lay);
+        // Trees and stands take light from the kerbs too.
+        let canopy = canopy::Canopy::new(&track.parts(), &trees(&track));
         let (pieces, colours) = only_ribs(&track);
         let mut blocks = [0, 0];
         let mut darkest: f64 = 1.0;
@@ -53,7 +55,7 @@ fn ribs_are_drawn_in_blocks_with_dark_valleys() {
                     let shade = 1.0 - 0.12 * depth;
                     darkest = darkest.min(shade);
                     let open = (vertex.surface >> 8) as f64 / 255.0;
-                    assert!((open - (1.0 - 0.45 * depth)).abs() < 0.03);
+                    assert!((open - (1.0 - 0.45 * depth) * canopy.open_at(at.x, at.y)).abs() < 0.03);
                     for part in 0..3 {
                         assert!((vertex.colour[part] as f64 - shade * colours[block][part]).abs() < 0.01);
                     }

@@ -4,7 +4,8 @@ use track::parts::{SIGNS, side_of};
 use super::Piece;
 use track::parts::Parts;
 use super::build::{Builder, chance, noise};
-use math::{UP, Vec3, vec3};
+use super::canopy::Canopy;
+use math::{UP, Vec3, blend, vec3};
 use std::f64::consts::TAU;
 use tb_types::{Finish, Material};
 
@@ -120,6 +121,12 @@ pub(super) fn grown(track: &Parts) -> Vec<Tree> {
             trees.push(Tree { kind, foot, turn: dice(use_of + 6) * TAU, size: 0.7 + 0.7 * dice(use_of + 7), tint: [bright; 3] });
         }
     });
+    // The trees shade each other, and what is low below them.
+    let canopy = Canopy::new(track, &trees);
+    for tree in &mut trees {
+        let shade = blend(0.62, 1.0, canopy.open_at(tree.foot.x, tree.foot.y));
+        tree.tint = tree.tint.map(|part| part * shade);
+    }
     trees
 }
 
@@ -142,6 +149,12 @@ pub(super) fn plain(track: &Parts, pieces: &mut Vec<Piece>) {
     for square in squares {
         square.finish(pieces);
     }
+}
+
+/// How far its crown goes to each side, in m. The low ones have none.
+pub(super) fn reach(tree: &Tree) -> f64 {
+    let wide = if tree.kind < PINES { 2.8 } else if tree.kind < BROAD { 2.6 } else if tree.kind < BUSHES { 4.0 } else { 0.0 };
+    wide * tree.size
 }
 
 fn land_height(track: &Parts, x: f64, y: f64) -> f64 {

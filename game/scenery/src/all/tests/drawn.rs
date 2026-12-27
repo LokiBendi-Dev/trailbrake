@@ -185,7 +185,11 @@ fn nothing_is_missing_between_two_stretches() {
 #[test]
 fn pieces_are_sound() {
     let track = oval();
-    let pieces = super::pieces(&track);
+    let scene = read_scene(super::scene::FULL, track.info().length).unwrap();
+    let pieces = super::pieces(&track, &scene);
+    for flags in [0, Draw::LEAVES, Draw::GLASS] {
+        assert!(pieces.iter().any(|piece| piece.flags == flags));
+    }
     let (mut triangles, mut vertices, mut mixed) = (0, 0, 0);
     for piece in &pieces {
         let shape = &piece.shape;
@@ -231,8 +235,8 @@ fn pieces_are_sound() {
 fn walls_and_stands_look_to_the_track() {
     let track = oval();
     let (mut walls, mut seats) = (0, 0);
-    for piece in pieces(&track) {
-        assert!(piece.casts || piece.shape.vertices.iter().all(|vertex| vertex.normal().z > 0.5));
+    for piece in pieces(&track, &Scene::default()) {
+        assert!(piece.casts || piece.flags != 0 || piece.shape.vertices.iter().all(|vertex| vertex.normal().z > 0.5));
         for corners in piece.shape.indices.chunks(3) {
             let mut point = piece.origin;
             for &index in corners {
@@ -255,8 +259,8 @@ fn walls_and_stands_look_to_the_track() {
                     }
                 }
             }
-            // People lean back a little. Trunks, which are of the same material, stand upright.
-            if material == Material::Plain as u32 && normal.z > 0.05 {
+            // People lean back a little. Boards stand upright.
+            if piece.flags == Draw::LEAVES && normal.z > 0.05 {
                 assert!(normal.dot(inward) > 0.0);
                 seats += 1;
             }
