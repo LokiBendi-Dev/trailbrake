@@ -220,6 +220,8 @@ pub fn shows() -> Vec<View> {
         show("two from behind", Show::Fight { other: 8, is_ahead: false }),
         show("two from ahead", Show::Fight { other: 2, is_ahead: true }),
         show("beside the track", Show::Beside { other: None }),
+        // A long lens, with 750 trees behind the cars.
+        View { place: at(1100.0, 0.0), ..show("beside the forest", Show::Beside { other: None }) },
         show("two from beside", Show::Beside { other: Some(5) }),
         show("helicopter", Show::Air),
         show("fixed", Show::Fixed { behind: 35.0 }),

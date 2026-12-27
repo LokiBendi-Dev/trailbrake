@@ -130,8 +130,9 @@ void tb_gfx_images_bind(VkDescriptorSet set) {
     VkWriteDescriptorSet writes[TB_IMAGE_KINDS];
     for (uint32_t kind = 0; kind < TB_IMAGE_KINDS; kind++) {
         const TbImage *image = tb_gfx.images[kind].handle ? &tb_gfx.images[kind] : &tb_gfx.no_image;
+        // Leaves lean every way and lie behind each other by the dozen, so theirs is the quick one.
         images[kind] = (VkDescriptorImageInfo){
-            .sampler = tb_gfx.image_samplers[tb_gfx.used.quality],
+            .sampler = kind == TB_IMAGES_SHEET ? tb_gfx.image_samplers[TB_QUALITY_LOW] : tb_gfx.image_samplers[tb_gfx.used.quality],
             .imageView = image->view,
             .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
         };

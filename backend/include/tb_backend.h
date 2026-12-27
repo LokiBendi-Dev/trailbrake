@@ -215,12 +215,14 @@ int32_t tb_stats(TbStats *out);
 typedef struct TbVertex {
     float position[3];
     float colour[3]; // linear RGB
-    float place[2];  // where on its material this is, in m, for what goes along with the surface
+    float place[2];  // where on its material this is, in m, for what goes along with the surface; see shaders/light.glsl
     // A direction of any length: x and y of the octahedron |x| + |y| + |z| = 1, times 32767. Its lower half is folded out
     // into the corners of the square, so (0, 0) is up and (32767, 32767) down. Any numbers are safe.
     int16_t packed_normal[2];
     // Bits 0 to 7: TB_MATERIAL_*, the same at all corners of a triangle. Bits 8 to 15: how much of the sky the surface
-    // sees, where 255 is all of it. Bits 16 to 23, for TB_DRAW_LEAVES: the layer of TB_IMAGES_SHEET. Any number is safe.
+    // sees, where 255 is all of it. Bits 16 to 23, for TB_DRAW_LEAVES: the layer of TB_IMAGES_SHEET. Else a second material
+    // that lies over the first, the same at all corners of a triangle, and in bits 24 to 31 how much of it there is: rubber,
+    // gravel or dirt, in colours of their own. Any number is safe.
     uint32_t surface;
 } TbVertex;
 
@@ -237,7 +239,7 @@ typedef struct TbLineVertex {
 // What shows the things behind it, with at most one of these. It is drawn after all others, in the scene's order, so what
 // is further away has to come first. It isn't in anything's way, except that a ghost hides what comes after it.
 #define TB_DRAW_GHOST 16u     // as solid as the tint's alpha says. Ghosts in a row are one thing without insides.
-#define TB_DRAW_GLASS 32u     // it has the look of TB_MATERIAL_GLASS, whatever its vertices say
+#define TB_DRAW_GLASS 32u     // it has the look of TB_MATERIAL_GLASS, unless its material is TB_MATERIAL_NET
 #define TB_DRAW_MAP_CABIN 64u // [3]
 #define TB_DRAW_SEE_THROUGH (TB_DRAW_GHOST | TB_DRAW_GLASS)
 // It has the holes of a sheet, and its colours times its own. `place` of a vertex goes from (0, 0) at the sheet's top left
@@ -247,7 +249,8 @@ typedef struct TbLineVertex {
 
 typedef struct TbDraw {
     float transform[16]; // model to camera-relative world
-    float tint[4];       // multiplies the vertex colour; its alpha counts only for a ghost, from 0 to 1
+    float tint[4];       // multiplies the vertex colour; its alpha, from 0 to 1, counts for a ghost, and for leaves:
+                         // they cover at most that share of each pixel
     int32_t mesh;
     uint32_t flags;      // TB_DRAW_*
 } TbDraw;

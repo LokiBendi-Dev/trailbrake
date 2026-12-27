@@ -1,38 +1,59 @@
-//! Forests of simple trees, each of at most 26 triangles.
+//! Where trees stand, and simple shapes for them, each of at most 26 triangles.
 
 use track::parts::{SIGNS, side_of};
 use super::Piece;
 use track::parts::Parts;
-use super::build::{Builder, chance};
+use super::build::{Builder, chance, noise};
 use math::{UP, Vec3, vec3};
+use std::f64::consts::TAU;
 use tb_types::{Finish, Material};
 
 /// Of all forests together. A larger number is thinned out evenly.
 const MOST: f64 = 7000.0;
 /// Trees of one square of this size in m are one mesh.
 const SQUARE: f64 = 75.0;
+/// From a wall's face to the trunk behind it, in m. The crowns begin above most walls, so they may hang over them.
+const WALL_GAP: f64 = 4.0;
+/// And to a bush or a fern, of which the largest is 2.8 m wide to each side.
+const LOW_GAP: f64 = 3.0;
 
 const BARK: Finish = Finish::new(Material::Plain, [0.085, 0.050, 0.028]);
 const NEEDLES: Finish = Finish::new(Material::Leaves, [0.018, 0.068, 0.028]);
 const LEAVES: Finish = Finish::new(Material::Leaves, [0.055, 0.125, 0.022]);
 const AUTUMN: Finish = Finish::new(Material::Leaves, [0.150, 0.130, 0.022]);
 
-pub(super) fn forests(track: &Parts, pieces: &mut Vec<Piece>) {
+/// How many kinds there are: two each of spruces, pines, beeches and oaks, then two bushes and a fern, as in
+/// `assets/trees/shapes.py`.
+pub const KINDS: usize = 11;
+const PINES: usize = 2;
+const BROAD: usize = 4;
+const BUSHES: usize = 8;
+const FERN: usize = 10;
+
+/// A tree, a bush or a fern.
+#[derive(Clone, Copy, Debug)]
+pub struct Tree {
+    /// Below `KINDS`.
+    pub kind: usize,
+    /// In the world, on the ground.
+    pub foot: Vec3,
+    /// About the vertical, in rad.
+    pub turn: f64,
+    /// How many times as large as its kind's shape it is.
+    pub size: f64,
+    /// Its colours are times this.
+    pub tint: [f64; 3],
+}
+
+/// Where a tree may stand: its foot, the row of the forest, from 0 at the track, and dice of its own, which give a number
+/// from 0 to 1 for each use.
+fn places(track: &Parts, mut each: impl FnMut(Vec3, i64, &dyn Fn(u64) -> f64)) {
     let line = &track.lay.line;
     let mut wanted = 0.0;
     for forest in track.forests {
         wanted += forest.range.reach * forest.depth * forest.density;
     }
     let share = (MOST / wanted.max(1.0)).min(1.0);
-
-    let land = &track.lay.land;
-    let (end_x, end_y) = land.end();
-    let columns = ((end_x - land.x) / SQUARE) as usize + 1;
-    let rows = ((end_y - land.y) / SQUARE) as usize + 1;
-    let mut squares: Vec<Builder> = Vec::new();
-    for _ in 0..columns * rows {
-        squares.push(Builder::new());
-    }
     for (number, forest) in track.forests.iter().enumerate() {
         let density = forest.density * share;
         if density <= 0.0 {
@@ -49,19 +70,75 @@ pub(super) fn forests(track: &Parts, pieces: &mut Vec<Piece>) {
                 let out = (j as f64 + chance(i, j, use_of + 1)) / across * forest.depth;
                 let at = line.frame_at(forest.range.from + past);
                 let (x, y) = at.point(SIGNS[forest.side] * (forest.offset + out) * at.level);
-                let column = (x - land.x) / SQUARE;
-                let row = (y - land.y) / SQUARE;
-                if !(column >= 0.0 && row >= 0.0 && column < columns as f64 && row < rows as f64) {
-                    continue;
-                }
-                if has_room(track, x, y) {
-                    let foot = vec3(x, y, land_height(track, x, y));
-                    let builder = &mut squares[row as usize * columns + column as usize];
-                    tree(foot, |use_of| chance(i, j, 200 + 16 * number as u64 + use_of), builder);
+                if has_room(track, x, y, WALL_GAP) {
+                    let dice = |use_of: u64| chance(i, j, 200 + 64 * number as u64 + use_of);
+                    each(vec3(x, y, land_height(track, x, y)), j, &dice);
                 }
             }
         }
     }
+}
+
+pub(super) fn grown(track: &Parts) -> Vec<Tree> {
+    let mut trees = Vec::new();
+    places(track, |foot, row, dice| {
+        // Each stretch of the forest has more of one sort.
+        let grove = noise(foot.x, foot.y, 70.0, 31) + 0.35 * (dice(2) - 0.5);
+        let sort = if grove < 0.42 {
+            0
+        } else if grove < 0.52 {
+            PINES
+        } else if noise(foot.x, foot.y, 45.0, 32) + 0.5 * (dice(3) - 0.5) < 0.5 {
+            BROAD
+        } else {
+            BROAD + 2
+        };
+        let kind = sort + if dice(4) < 0.5 { 0 } else { 1 };
+        let bright = 0.82 + 0.36 * dice(5);
+        // A few broadleaf trees turn yellow.
+        let warm = if sort >= BROAD { 0.45 * dice(6) * dice(7) * dice(8) } else { 0.12 * dice(6) };
+        let tint = [bright * (1.0 + 2.2 * warm), bright * (1.0 + 0.5 * warm), bright];
+        trees.push(Tree { kind, foot, turn: dice(0) * TAU, size: 0.72 + 0.50 * dice(1), tint });
+        // What is below them shows at the forest's edge alone.
+        if row > 1 {
+            return;
+        }
+        for i in 0..3 {
+            let use_of = 10 + 10 * i;
+            if dice(use_of) > if row == 0 { 0.85 } else { 0.4 } {
+                continue;
+            }
+            let (sine, cosine) = elementary::sin_cos(dice(use_of + 1) * TAU);
+            let far = 1.2 + 3.0 * dice(use_of + 2);
+            let (x, y) = (foot.x + far * cosine, foot.y + far * sine);
+            if !has_room(track, x, y, LOW_GAP) {
+                continue;
+            }
+            let kind = if dice(use_of + 3) < 0.45 { FERN } else { BUSHES + if dice(use_of + 4) < 0.5 { 0 } else { 1 } };
+            let bright = 0.8 + 0.4 * dice(use_of + 5);
+            let foot = vec3(x, y, land_height(track, x, y));
+            trees.push(Tree { kind, foot, turn: dice(use_of + 6) * TAU, size: 0.7 + 0.7 * dice(use_of + 7), tint: [bright; 3] });
+        }
+    });
+    trees
+}
+
+pub(super) fn plain(track: &Parts, pieces: &mut Vec<Piece>) {
+    let land = &track.lay.land;
+    let (end_x, end_y) = land.end();
+    let columns = ((end_x - land.x) / SQUARE) as usize + 1;
+    let rows = ((end_y - land.y) / SQUARE) as usize + 1;
+    let mut squares: Vec<Builder> = Vec::new();
+    for _ in 0..columns * rows {
+        squares.push(Builder::new());
+    }
+    places(track, |foot, _, dice| {
+        let column = (foot.x - land.x) / SQUARE;
+        let row = (foot.y - land.y) / SQUARE;
+        if column >= 0.0 && row >= 0.0 && column < columns as f64 && row < rows as f64 {
+            tree(foot, dice, &mut squares[row as usize * columns + column as usize]);
+        }
+    });
     for square in squares {
         square.finish(pieces);
     }
@@ -72,8 +149,8 @@ fn land_height(track: &Parts, x: f64, y: f64) -> f64 {
     track.lay.lie(&found.at, found.across).height
 }
 
-/// Not on a road, its run-off, a wall or a stand, of whichever stretch is there.
-fn has_room(track: &Parts, x: f64, y: f64) -> bool {
+/// Not on a road, its run-off, a wall or a stand, of whichever stretch is there. `wall_gap` is from a wall's face, in m.
+fn has_room(track: &Parts, x: f64, y: f64, wall_gap: f64) -> bool {
     let line = &track.lay.line;
     let found = line.search(x, y);
     let at = &found.at;
@@ -86,7 +163,7 @@ fn has_room(track: &Parts, x: f64, y: f64) -> bool {
     }
     if let Some(wall) = track.walls.at(at.segment, distance, side, line.length) {
         let face = wall.offset_at(wall.range.past(distance, line.length)).0;
-        if offset < face + 3.5 {
+        if offset < face + wall_gap {
             return false;
         }
     }
@@ -101,7 +178,7 @@ fn has_room(track: &Parts, x: f64, y: f64) -> bool {
 }
 
 /// `dice` gives a number from 0 to 1 for each use.
-fn tree(foot: Vec3, dice: impl Fn(u64) -> f64, builder: &mut Builder) {
+fn tree(foot: Vec3, dice: &dyn Fn(u64) -> f64, builder: &mut Builder) {
     let turn = dice(0) * std::f64::consts::TAU;
     let size = 0.75 + 0.55 * dice(1);
     if dice(2) < 0.62 {
@@ -125,7 +202,7 @@ fn tree(foot: Vec3, dice: impl Fn(u64) -> f64, builder: &mut Builder) {
     let mut upper = [foot; 5];
     let mut lower = [foot; 5];
     for i in 0..5 {
-        let angle = turn + std::f64::consts::TAU * i as f64 / 5.0;
+        let angle = turn + TAU * i as f64 / 5.0;
         let far = radius * (0.85 + 0.3 * dice(6 + i as u64));
         let (sine, cosine) = elementary::sin_cos(angle);
         lower[i] = middle + vec3(far * cosine, far * sine, -0.42 * radius);
@@ -146,7 +223,7 @@ fn tree(foot: Vec3, dice: impl Fn(u64) -> f64, builder: &mut Builder) {
 /// Calls `each` with every side's two ends, counterclockwise from above.
 fn ring(middle: Vec3, radius: f64, turn: f64, sides: usize, mut each: impl FnMut(Vec3, Vec3)) {
     let at = |i: usize| {
-        let (sine, cosine) = elementary::sin_cos(turn + std::f64::consts::TAU * i as f64 / sides as f64);
+        let (sine, cosine) = elementary::sin_cos(turn + TAU * i as f64 / sides as f64);
         middle + vec3(radius * cosine, radius * sine, 0.0)
     };
     for i in 0..sides {

@@ -28,14 +28,15 @@ pub struct Vertex {
     /// In m, in the mesh's own axes.
     pub position: [f32; 3],
     pub colour: [f32; 3],
-    /// Where on its material this is, in m, for what goes along with the surface: along the road and to its left, say. On
-    /// most surfaces nothing does, and it is 0.
+    /// Where on its material this is, in m, for what goes along with the surface: along the road and to its left. On
+    /// grass, the second one is how evenly it is mown, and on a wall how dirty it is, 0 to 1. On most surfaces nothing goes along, and both are 0.
     pub place: [f32; 2],
     /// Out of the surface, as `packed` gives it. `normal` unpacks it.
     pub packed_normal: [i16; 2],
     /// Bits 0 to 7 are the `Material`, which is the same at all corners of a triangle. Bits 8 to 15 say how much of the
-    /// sky the surface sees: 255 is all of it. `Finish::vertex` fills these in. Bits 16 to 23 are the sheet of leaves, and
-    /// the rest is 0.
+    /// sky the surface sees: 255 is all of it. `Finish::vertex` fills these in. Bits 16 to 23 are the sheet of leaves. On
+    /// anything else, they are a second `Material` that lies over the first one, the same at all corners of a triangle,
+    /// and bits 24 to 31 say how much of it there is, up to 255. `under` fills these in.
     pub surface: u32,
 }
 
@@ -52,6 +53,21 @@ impl Vertex {
 
     pub fn facing(self, normal: Vec3) -> Vertex {
         Vertex { packed_normal: packed(normal), ..self }
+    }
+
+    pub fn placed(self, place: [f64; 2]) -> Vertex {
+        Vertex { place: [place[0] as f32, place[1] as f32], ..self }
+    }
+
+    /// With `share` of another material over it, 0 to 1: `Rubber`, `Gravel` or `Dirt`, which bring their own colours.
+    pub fn under(self, other: Material, share: f64) -> Vertex {
+        let share = (clamp(share, 0.0, 1.0) * 255.0 + 0.5) as u32;
+        Vertex { surface: self.surface & 0xffff | (other as u32) << 16 | share << 24, ..self }
+    }
+
+    /// For `Draw::LEAVES`: at this place of a sheet, from its top left corner to (1, 1). Of `sheet`, the lowest 8 bits count.
+    pub fn on_sheet(self, sheet: u32, place: [f64; 2]) -> Vertex {
+        Vertex { surface: self.surface & 0xffff | (sheet & 0xff) << 16, ..self.placed(place) }
     }
 }
 
@@ -101,6 +117,10 @@ pub enum Material {
     Steel = 14,
     /// The sky in the direction where it is, whatever its colour.
     Sky = 15,
+    /// Bare soil, where grass is worn away.
+    Dirt = 16,
+    /// A fence of wire, for `Draw::GLASS`. `place` is where on the fence a point is in m: along it, and up.
+    Net = 17,
 }
 
 /// The images that surfaces are made of, in `Backend::set_images`. `tb_backend.h` says what is in them. The numbers are
@@ -185,7 +205,8 @@ pub struct LineVertex {
 pub struct Draw {
     /// From the mesh's axes to the world's, with the camera at the origin.
     pub transform: [f32; 16],
-    /// Multiplies the vertices' colour. Its alpha says how solid a ghost is, from 0 to 1, and else nothing.
+    /// Multiplies the vertices' colour. Its alpha goes from 0 to 1. It says how solid a ghost is, and of
+    /// `LEAVES`, the share of each pixel that they cover at most, so that a tree can come and go. Else it says nothing.
     pub tint: [f32; 4],
     pub mesh: Mesh,
     /// Any of `MAPS`, `UNSEEN`, and one of `GHOST`, `GLASS` and `LEAVES`.
@@ -200,7 +221,7 @@ impl Draw {
     /// It shows what is behind it. Such things are drawn after all others, in their order here, so what is further away has
     /// to come first. Ghosts in a row are one thing, whose insides don't show. A ghost hides what comes after it.
     pub const GHOST: u32 = 16;
-    /// The same, with the look of glass.
+    /// The same, with the look of glass, unless its material is `Net`.
     pub const GLASS: u32 = 32;
     /// It has the holes of a sheet of `Images::Sheet`, and its colours times its own. `place` goes from 0 at the sheet's top
     /// left corner to 1. Without sheets it is solid.
