@@ -69,7 +69,7 @@ fn follow(car: &Car, driver: &mut Driver, state: &State) -> ControlInput {
         // About 0.8 g, where three quarters of the pedal lock the wheels.
         (0.0, 0.55)
     } else {
-        (driver.accelerate(state), 0.0)
+        (driver.accelerate_safely(state), 0.0)
     };
     if brake > 0.0 || along > STRAIGHT {
         driver.shift_down_if_due(state);

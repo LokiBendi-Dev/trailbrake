@@ -9,8 +9,8 @@ model drives them too, from the same car file. It exits with 1 if they differ by
 The model starts from the textbooks and from what the car file's numbers mean. It shares two conventions with the code,
 which no textbook settles: a tyre rolls on its radius less a third of what it sinks, and its friction falls in a
 straight line with load. So it can't tell whether those two are right. It has a car that slides and yaws on a plane, a
-body that heaves, rolls and pitches by small angles on four sprung wheels, tyres by the Magic Formula, and a
-differential with dry friction. What it leaves out: large angles, the lift that uneven side forces give through the
+body that heaves, rolls and pitches by small angles on four sprung wheels, wheels that resist being turned with the car
+as they spin, tyres by the Magic Formula, and a differential with dry friction. What it leaves out: large angles, the lift that uneven side forces give through the
 links, the weight that shifts as the body moves sideways over the wheels as it rolls (only its roll inertia counts it),
 and the engine, whose torque is what holds the speed.
 """
@@ -45,7 +45,13 @@ def read_car(path):
         if ":" in value:
             section[key] = [tuple(float(n) for n in pair.split(":")) for pair in value.split(",")]
         else:
-            numbers = [float(n) for n in value.split(",")]
+            try:
+                numbers = [float(n) for n in value.split(",")]
+            except ValueError:
+                if key != "drive":
+                    raise
+                section[key] = value
+                continue
             section[key] = numbers[0] if len(numbers) == 1 else numbers
     return car
 
@@ -139,12 +145,14 @@ class Model:
         self.spin = [speed / self.radius(i, self.sink[i // 2]) for i in range(4)]
         self.loads = [0.0] * 4
         self.gathered = 0.0
+        # The left one of the wheels that the engine turns.
+        self.driven = 0 if self.power.get("drive", "rear") == "front" else 2
 
     def radius(self, i, sink):
         return self.axles[i // 2]["tyre_radius"] - sink / 3
 
     def advance(self, steering, drive, brake):
-        """One step. `drive` is on the rear axle and `brake` on all wheels, in N m."""
+        """One step. `drive` is on the driven axle and `brake` on all wheels, in N m."""
         dt, vx, turning = STEP, self.vx, self.yaw_rate
         travel, rate = [], []
         for i in range(4):
@@ -186,16 +194,17 @@ class Model:
         inertia = self.power["wheel_inertia"]
         for i in range(4):
             radius = self.radius(i, self.sink[i // 2] - self.wheel[i][0])
-            self.spin[i] += ((drive / 2 if i > 1 else 0.0) - along[i] * radius) * dt / inertia
+            self.spin[i] += ((drive / 2 if i // 2 == self.driven // 2 else 0.0) - along[i] * radius) * dt / inertia
             bias = self.power["brake_bias"] if i < 2 else 1 - self.power["brake_bias"]
             friction = brake * bias / 2 + self.tyres[i // 2].data["rolling_resistance"] * loads[i] * radius
             most = friction * dt / inertia
             self.spin[i] -= max(-most, min(most, self.spin[i]))
         ramp = self.power["differential_ramp" if drive > 0 else "differential_coast_ramp"]
         most = (self.power["differential_preload"] + ramp * abs(drive)) / 2 * dt / inertia
-        given = max(-most, min(most, (self.spin[2] - self.spin[3]) / 2))
-        self.spin[2] -= given
-        self.spin[3] += given
+        left_one, right_one = self.driven, self.driven + 1
+        given = max(-most, min(most, (self.spin[left_one] - self.spin[right_one]) / 2))
+        self.spin[left_one] -= given
+        self.spin[right_one] += given
 
         # The plane.
         pressure = vx * vx
@@ -220,6 +229,8 @@ class Model:
             self.wheel[i][1] += acceleration * dt
             self.wheel[i][0] += self.wheel[i][1] * dt
         rolling = body * self.arm * (ay + GRAVITY * self.roll[0]) + sum(y * s for y, s in zip(self.y, springs))
+        # Spinning wheels don't want to turn with the car, which leans it out of the bend.
+        rolling += self.power["wheel_inertia"] * sum(self.spin) * self.yaw_rate
         self.roll[1] += rolling / (self.chassis["inertia"][0] + body * self.arm ** 2) * dt
         self.roll[0] += self.roll[1] * dt
         pitching = -height * sum(forward) - sum(x * s for x, s in zip(self.x, springs))
@@ -233,7 +244,7 @@ class Model:
         self.loads = loads
 
     def hold(self, target):
-        """The torque on the rear axle that holds a speed."""
+        """The torque on the driven axle that holds a speed."""
         off = target - self.vx
         self.gathered += off * STEP
         return 3000 * off + 3000 * self.gathered

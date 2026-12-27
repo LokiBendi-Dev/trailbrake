@@ -2,7 +2,8 @@
 //!
 //! Its sections and their names are the fields of `Car` and of its parts. `[setup]` and the sections after it say what a
 //! player may change, and a car may lack them. It may lack `[power_steering]` too, and then has none. Without
-//! `drive` in `[powertrain]`, the engine turns the rear wheels.
+//! `drive` in `[powertrain]`, the engine turns the rear wheels, and without `first_apart` in `[abs]`, that is
+//! `aids::FIRST_APART`.
 
 use aids::{AidsParams, Slips};
 use chassis::{AxleParams, ChassisParams};
@@ -67,7 +68,11 @@ fn car(file: &mut Reader<'_>) -> Car {
         front_tyre: tyre(file, "front_tyre"),
         rear_tyre: tyre(file, "rear_tyre"),
         rubber: rubber(file),
-        aids: AidsParams { abs: slips(file, "abs"), traction_control: slips(file, "traction_control") },
+        aids: AidsParams {
+            abs: slips(file, "abs"),
+            traction_control: slips(file, "traction_control"),
+            first_apart: file.number_or("abs", "first_apart", aids::FIRST_APART, aids::LEAST_APART, 1.0),
+        },
         held: None,
     }
 }
@@ -111,6 +116,7 @@ fn chassis(file: &mut Reader<'_>) -> ChassisParams {
         steering_arm: file.number(section, "steering_arm"),
         // In a section of its own, since best laps and practised lines don't depend on it.
         steering_feel: file.number_or("power_steering", "feel", 1.0, 0.0, 1.0),
+        steering_offset: file.number_or("power_steering", "offset", 0.0, 0.0, 0.1),
         drag: file.number(section, "drag"),
         side_drag: file.number(section, "side_drag"),
         drag_height: file.number(section, "drag_height"),

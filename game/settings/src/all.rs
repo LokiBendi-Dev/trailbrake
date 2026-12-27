@@ -14,7 +14,7 @@ mod tracks;
 mod tests;
 mod values;
 
-pub use cars::{Car, CARS};
+pub use cars::{name_of_car, Car, CARS};
 pub use keeper::{Keeper, Opened};
 pub use names::Names;
 pub use sheet::{change, race_items, Sheet, WHEEL};

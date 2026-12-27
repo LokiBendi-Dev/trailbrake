@@ -53,11 +53,16 @@ pub fn speed(state: &State) -> f64 {
     state.chassis.orientation.inverse().rotate(state.chassis.velocity).x
 }
 
-/// Speed of a loaded tyre's tread for each rad/s. It follows a third of what the tyre sinks.
+/// The left one of the driven wheels. The right one is the next.
+pub fn driven(car: &Car) -> usize {
+    if car.powertrain.is_front_driven { 0 } else { 2 }
+}
+
+/// Speed of a driven, loaded tyre's tread for each rad/s. It follows a third of what the tyre sinks.
 pub fn rolling_radius(car: &Car) -> f64 {
-    let (_, rear) = chassis::loads_at_rest(&car.chassis);
-    let axle = &car.chassis.rear;
-    axle.tyre_radius - rear / axle.tyre_stiffness / 3.0
+    let (front, rear) = chassis::loads_at_rest(&car.chassis);
+    let (axle, load) = if car.powertrain.is_front_driven { (&car.chassis.front, front) } else { (&car.chassis.rear, rear) };
+    axle.tyre_radius - load / axle.tyre_stiffness / 3.0
 }
 
 /// Of one wheel, positive if it drives. Below 3 m/s it goes by 3 m/s.

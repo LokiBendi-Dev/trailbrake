@@ -18,7 +18,8 @@ const TYRE_SHARE: f64 = 0.4;
 const TYRE_LAG: f64 = 0.15;
 /// Seconds over which the torque on a wheel is averaged.
 const AVERAGED: f64 = 0.008;
-/// The most by which a cap changes in 1/s.
+/// The most by which a cap changes in 1/s. The rear brakes of a front-driven car open as fast as they close: they are small
+/// and soon full, and their light wheels, which no engine steadies, would hardly brake between the ribs of a kerb.
 const OPENS: f64 = 12.0;
 const CLOSES: f64 = 40.0;
 
@@ -27,10 +28,9 @@ const CLOSES: f64 = 40.0;
 const LOOSE: (f64, f64) = (0.9, 1.9);
 const LOOKS: f64 = 0.10;
 
-/// How far apart the front brakes may be when they begin to differ, how quickly they may part in 1/s, and how much that
-/// goes back for each rad/s by which they turn the car.
+/// The front brakes differ from here on. How quickly they may part in 1/s, and how much that goes back for each rad/s by
+/// which they turn the car.
 const BEGINS_APART: f64 = 0.03;
-const FIRST_APART: f64 = 0.15;
 const PARTS: f64 = 0.6;
 const TURNS_BACK: f64 = 10.0;
 /// By how much a car's nose runs wide of its front wheels, in s^2/m.
@@ -115,7 +115,7 @@ pub(super) fn advance(
         state.apart = clamp(state.apart + dt * (PARTS - TURNS_BACK * turned), 0.0, 1.0);
         caps[further] = caps[further].min(less + state.apart);
     } else {
-        state.apart = FIRST_APART;
+        state.apart = params.first_apart;
     }
     if settings.has_abs && state.probing > 0.0 {
         return [1.0, 1.0, 0.0, 0.0];
@@ -125,7 +125,8 @@ pub(super) fn advance(
     }
     for wheel in 0..4 {
         let before = state.caps.brakes[wheel].min(sensors.brake);
-        let cap = clamp(caps[wheel], before - CLOSES * dt, before + OPENS * dt);
+        let opens = if build.is_front_driven && wheel >= 2 { CLOSES } else { OPENS };
+        let cap = clamp(caps[wheel], before - CLOSES * dt, before + opens * dt);
         // A foot that lets up and comes down again finds the brake as open as at first.
         caps[wheel] = if cap < sensors.brake { cap } else { 1.0 };
     }

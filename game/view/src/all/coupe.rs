@@ -11,7 +11,7 @@ use super::mesh::{slice, Builder, Side};
 
 const LINING: Finish = Finish::new(Material::Plain, [0.020, 0.020, 0.023]);
 
-/// The roof is flat between these, from the centre of mass.
+/// The roof is flat between these, from the centre of mass of a car whose axles are as far from it as `MIDDLE` says.
 const ROOF: (f64, f64) = (-0.62, 0.02);
 const ROOF_HEIGHT: f64 = 1.21;
 const ROOF_HALF: f64 = 0.50;
@@ -26,11 +26,20 @@ const BEHIND: f64 = 0.52;
 const PILLAR: f64 = -0.47;
 const COLUMNS: usize = 14;
 
-/// A car whose `CarInfo::turning_grip_by_square` is above this has a wing, and is a closed racing car.
-const WINGED: f64 = 0.001;
+/// A car whose tyres are only warm above this many degrees Celsius has slicks, and is a closed racing car. The roadster's are
+/// warm from 35, the touring car's from 49 and the GT3 car's from 70.
+const SLICKS: f64 = 43.0;
+/// The middle between the axles, from the centre of mass, where the roof and all that is inside are made for: the GT3 car's.
+const MIDDLE: f64 = 0.053;
 
 pub(super) fn is_racing(car: &CarInfo) -> bool {
-    car.turning_grip_by_square > WINGED
+    car.front.warm_from.min(car.rear.warm_from) > SLICKS
+}
+
+/// How far ahead of the usual place a closed car's cabin is. A heavy engine over the driven front wheels moves the centre of
+/// mass, and not the driver.
+pub(super) fn ahead(car: &CarInfo) -> f64 {
+    if is_racing(car) { 0.5 * (car.front.position + car.rear.position) - MIDDLE } else { 0.0 }
 }
 
 /// The greenhouse, whose lower edge lies on the skin.

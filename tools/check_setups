@@ -67,6 +67,11 @@ MISSES_OF = {"gt3": [
     ("skidpad", r"peak at \d+ km/h", None, 0.1, "the calculation gives a loose car's rear axle a little too little"),
     ("hills", r"full throttle: slides", MOST, 1.1, "a loose car slides further before traction control holds it"),
     ("reverse", r"on a quarter of the brakes", None, 0.25, "with more brake in front, even a quarter locks the front wheels backwards"),
+], "touring": [
+    ("skidpad", r"the same, against the car as it is", MOST, 1.02, "with the stiffest rear bar the rear tyres give way first, and a stiffer front bar helps them"),
+    ("abs", r"change of lane", LEAST, 0.98, "the softest rear and the stiffest front bar make it turn in a little less"),
+    ("abs", r"switched on with locked wheels", MOST, 1.2, "with more brake in front, its wheels take longer to roll again"),
+    ("traction", r"and its stop", MOST, 1.2, "backwards the rear wheels do most of the braking, and with a long final ratio the car gets faster first"),
 ]}
 # Its engine turns it round so quickly in second gear that only a driver who steers well within 0.15 s catches it in
 # every setup. Standard is caught after 0.2 s, or 0.25 s with one press. Traction control, which `traction` checks,
@@ -89,11 +94,19 @@ KERB_MISSES = [
     (r"outer wheels +[\d.]+ m off the line", r"wheels +([\d.]+) m off.*sliding by ([\d.]+) deg.*smooth ([\d.]+) m", lambda off, slid, smooth: off <= smooth + 0.2 and slid <= 8,
      "a calm car has hardly more than the 0.9 g of this bend, and runs wide on a smooth kerb too"),
 ]
+# What only setups of this car may miss there.
+KERB_MISSES_OF = {"touring": [
+    (r"outer wheels +[\d.]+ km/h", r"wheels +([\d.]+) km/h, sliding by ([\d.]+) deg; smooth ([\d.]+)", lambda speed, slid, smooth: speed >= 0.98 * smooth and slid <= 10,
+     "a car whose front wheels pull runs a little wide at full throttle, and so off the kerb"),
+]}
 MOST_TAIL = 20.0
+# In m, with one side on grass: what MISSES leaves a setup.
+MOST_ASIDE = 1.05 * 1.5
 # The speeds in km/h at which a car may spin that brakes into a bend, by aids and road. Standard has 90, 85, 110, 100.
 SPINS = {"none level": 85, "none downhill": 80, "ABS level": 100, "ABS downhill": 90}
-# The GT3 car doesn't spin up to 185 as it is, where the lab ends for it.
-SPINS_OF = {"gt3": {"none level": 160, "none downhill": 145, "ABS level": 180, "ABS downhill": 175}}
+# The GT3 car doesn't spin up to 185 as it is, where the lab ends for it. The touring car doesn't with any setup.
+SPINS_OF = {"gt3": {"none level": 160, "none downhill": 145, "ABS level": 180, "ABS downhill": 175},
+            "touring": {"none level": 185, "none downhill": 185, "ABS level": 185, "ABS downhill": 185}}
 # Of the cars just outside the limits, at least this share is worse than that, or the limits are too tight.
 WORSE_OUTSIDE = 0.25
 # Tyres that are driven hard differ. The rear ones have this much of their grip, for Standard and Steady.
@@ -122,6 +135,24 @@ SENTENCES = [
     ("BrakeBias", "tail", -1), ("BrakeBias", "tail with ABS", -1),
     ("FinalRatio", "time to 100 km/h", -1),
 ]
+# The same for a car with driven front wheels. Its rear is so stiff that one step changes little.
+SAID_OF_FRONT = {
+    "Stiffer: the tail helps to turn. Softer: it stays put, and you can go on the throttle earlier.":
+        "Stiffer: the car turns in more when you lift. Softer: it stays calmer.",
+    "More: both rear wheels push alike, and the car runs wide out of corners. Less: it turns better under power.":
+        "More: both front wheels push alike, and the car runs wide under power. Less: it turns better on the throttle.",
+}
+SENTENCES_OF_FRONT = [
+    ("FrontBar", "turning after a lift", -1), ("FrontBar", "turning on the throttle", -1), ("FrontBar", "lean", -1),
+    ("RearBar", "turning after a lift", 1), ("RearBar", "turning on the throttle", 1), ("RearBar", "lean", -1),
+    ("FrontSpring", "turning after a lift", -1), ("FrontSpring", "lean", -1),
+    ("RearSpring", "turning after a lift", 1), ("RearSpring", "lean", -1),
+    ("PowerRamp", "turning on the throttle", -1),
+    ("CoastRamp", "turning after a lift", -1), ("CoastRamp", "tail", -1), ("CoastRamp", "tail with ABS", -1),
+    # With ABS one step makes no difference to the tail.
+    ("BrakeBias", "tail", -1),
+    ("FinalRatio", "time to 100 km/h", -1),
+]
 
 
 def numbers(text):
@@ -135,8 +166,10 @@ class Check:
         self.spins = SPINS_OF.get(name, SPINS)
         self.misses = MISSES + MISSES_OF.get(name, [])
         self.lab_misses = LAB_MISSES + LAB_MISSES_OF.get(name, [])
+        self.kerb_misses = KERB_MISSES + KERB_MISSES_OF.get(name, [])
         self.with_keys = GRIP_WITH_KEYS.get(name, [])
         self.is_whole = is_whole
+        self.is_front_driven = bool(re.search(r"^drive = front$", (TOP / car).read_text(), re.M))
         self.failed = 0
         self.missed = collections.Counter()
 
@@ -186,7 +219,7 @@ class Check:
                 self.fail(f"{name}: kerbs: {line.strip()}")
             if not line.startswith("  FAIL  "):
                 continue
-            for what, row, holds, _ in KERB_MISSES:
+            for what, row, holds, _ in self.kerb_misses:
                 found = re.search(row, line)
                 if re.search(what, line) and found and holds(*map(float, found.groups())):
                     self.missed[f"kerbs: {what}"] += 1
@@ -246,7 +279,14 @@ class Check:
         traction = self.run("simlab", "traction", self.path(name))
         pad = self.run("simlab", "skidpad", self.path(name))
         wide = plane.split("circle of 150 m")[1]
+        lifted = {}
+        if self.is_front_driven:
+            # The lab's rows by speed: turning before the driver lifts, and the most after it.
+            rows = self.run("lab", "slide", self.path(name)).split("shut in a bend")[1].splitlines()[1:4]
+            before, after = ({numbers(row)[0]: numbers(row)[at] for row in rows} for at in (1, 2))
+            lifted = {"turning on the throttle": before[100.0], "turning after a lift": after[150.0]}
         return {
+            **lifted,
             "tail": trail["none level"][1],
             "tail with ABS": trail["ABS level"][1],
             "grip on a circle": float(re.search(r"peak lateral acceleration +([\d.]+)", pad).group(1)),
@@ -257,16 +297,18 @@ class Check:
         }
 
     def sentences(self, pool, names):
-        values = sorted({value for value, _, _ in SENTENCES})
+        sentences = SENTENCES_OF_FRONT if self.is_front_driven else SENTENCES
+        values = sorted({value for value, _, _ in sentences})
         cars = [f"{side}-{value}" for value in values for side in ("more", "less")]
         missing = [car for car in cars if car not in names]
         self.require(not missing, f"no such steps from Standard: {missing}")
         words = (TOP / WORDS).read_text()
         for said in SAID:
+            said = SAID_OF_FRONT.get(said, said) if self.is_front_driven else said
             self.require(f'"{said}"' in words, f"{WORDS} no longer says: {said}")
         cars = [car for car in cars if car in names]
         told = dict(zip(cars, pool.map(self.told, cars)))
-        for value, what, sign in SENTENCES:
+        for value, what, sign in sentences:
             if f"more-{value}" in told and f"less-{value}" in told:
                 more, less = told[f"more-{value}"][what], told[f"less-{value}"][what]
                 print(f"  {value:12} {what:22} {less:8.3f} to {more:8.3f}")
@@ -281,6 +323,10 @@ class Check:
         self.require(tails and max(tails) < MOST_TAIL, f"{name} with 1.3% less grip behind: the tail comes round: {tails}")
 
     def is_worse(self, name):
+        if self.is_front_driven:
+            # Its limits hold how far it goes aside when it brakes with one side on grass, for it doesn't spin.
+            aside = re.search(r"steered: most turned.*\n.*furthest aside +([\d.]+) m", self.run("simlab", "abs", self.path(name)))
+            return float(aside.group(1)) > MOST_ASIDE
         lines = self.run("lab", "hairpin", self.path(name)).splitlines() + self.run("lab", "trail", self.path(name)).splitlines()
         return max(hairpin(lines)) >= MOST_TAIL or any(speed < self.spins[way] for way, (speed, _) in spins(lines).items())
 

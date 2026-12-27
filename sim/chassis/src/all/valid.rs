@@ -25,6 +25,7 @@ impl ChassisParams {
             && is_within(self.steering_trail, -0.5, 0.5)
             && is_within(self.steering_arm, 0.01, 1.0)
             && is_within(self.steering_feel, 0.0, 1.0)
+            && is_within(self.steering_offset, 0.0, 0.1)
             && is_within(self.drag, 0.0, 100.0)
             && is_within(self.side_drag, 0.0, 100.0)
             && is_within(self.drag_height, 0.0, 3.0)

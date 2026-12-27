@@ -118,11 +118,11 @@ mod tests {
     #[test]
     fn a_file_has_one_number() {
         let cars = cars("content/cars/gt3.car", &["mine/fast.car", "content/cars/roadster.car", "mine/fast.car"]);
-        assert!(cars.count() == 3 && cars.given() == Some(1) && cars.compared == [2, COMMON, 2]);
-        assert!(cars.name(1) == "GT3" && cars.stem(1) == "gt3" && cars.name(2) == "fast");
-        assert!(cars.is_shipped(1) && !cars.is_shipped(2));
+        assert!(cars.count() == CARS.len() + 1 && cars.given() == Some(1) && cars.compared == [CARS.len(), COMMON, CARS.len()]);
+        assert!(cars.name(1) == "GT3" && cars.stem(1) == "gt3" && cars.name(CARS.len()) == "fast");
+        assert!(cars.is_shipped(1) && !cars.is_shipped(CARS.len()));
         // Another file may have the name of one that comes with the game.
-        assert!(cars.wanted_by_server("gt3", 0, false) == Some(1) && cars.wanted_by_server("roadster", 2, false) == Some(0));
+        assert!(cars.wanted_by_server("gt3", 0, false) == Some(1) && cars.wanted_by_server("roadster", CARS.len(), false) == Some(0));
         assert!(cars.wanted_by_server("gt3", 1, false).is_none() && cars.wanted_by_server("fast", 0, false).is_none());
         assert!(cars.wanted_by_server("gt3", 0, true).is_none());
     }
@@ -135,10 +135,10 @@ mod tests {
             // The track before had lines for all.
             cars.go_to(|_| true);
             cars.go_to(|path| lines.contains(&stem(path)));
-            [0, 1, 2].map(|number| cars.rivals_of(number))
+            [0, 1, CARS.len()].map(|number| cars.rivals_of(number))
         };
         assert!(rivals(&["roadster", "gt3"]) == [Some(0), Some(1), Some(0)]);
-        assert!(rivals(&["roadster", "own"]) == [Some(0), Some(0), Some(2)]);
+        assert!(rivals(&["roadster", "own"]) == [Some(0), Some(0), Some(CARS.len())]);
         assert!(rivals(&["gt3"]) == [None, Some(1), None] && rivals(&[]) == [None; 3]);
     }
 
@@ -147,9 +147,10 @@ mod tests {
         let alone = cars("", &[]);
         assert!(alone.after(1, 1) == 1 && alone.after(0, 0) == 0);
         let cars = cars("mine/own.car", &["mine/a.car", "mine/b.car"]);
-        assert!(cars.given() == Some(2));
-        for base in [2, 1] {
-            assert!(cars.after(base, base) == 3 && cars.after(3, base) == 4 && cars.after(4, base) == base);
+        let own = CARS.len();
+        assert!(cars.given() == Some(own));
+        for base in [own, 1] {
+            assert!(cars.after(base, base) == own + 1 && cars.after(own + 1, base) == own + 2 && cars.after(own + 2, base) == base);
         }
     }
 }

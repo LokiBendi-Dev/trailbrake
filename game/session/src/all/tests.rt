@@ -85,6 +85,7 @@ fn car() -> Car {
             steering_trail: 0.02,
             steering_arm: 0.13,
             steering_feel: 1.0,
+            steering_offset: 0.0,
             drag: 0.4,
             side_drag: 0.0,
             drag_height: 0.46,
@@ -128,6 +129,7 @@ fn car() -> Car {
         aids: AidsParams {
             abs: Slips { slip: 0.1, slip_turning: 0.05 },
             traction_control: Slips { slip: 0.14, slip_turning: 0.085 },
+            first_apart: 0.15,
         },
         rubber: Rubber {
             reference: Tread { surface: 45.0, core: 55.0, wear: 0.0 },
