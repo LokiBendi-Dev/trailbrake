@@ -251,7 +251,7 @@ Each ran to the end of the next corner, so that arriving there too fast costs wh
 | Limit across the wall | Quicker with the wall | Which |
 |---|---|---|
 | None | Roadster 0.22 s, touring car 0.38 s, GT3 car never | Slip, with hits of 81 and 76 km/h |
-| 70 km/h | Touring car 0.04 s, the others never | Slip, with a hit of 61 km/h |
+| 70 km/h | Touring car 0.04 s, roadster 0.01 s, GT3 car never | Slip, with hits of 61 and 65 km/h |
 | 60 km/h and less | Never | |
 | **15 km/h** | Never | The nearest is 0.04 s slower: the GT3 car at Domplatz, with a touch at 3.5 km/h |
 
