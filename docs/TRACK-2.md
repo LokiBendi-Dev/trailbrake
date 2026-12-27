@@ -1,6 +1,6 @@
 # A second track
 
-Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 are done, and "As built in step 2" in section 4 has what the menu does. The owner likes the layout as it is, so step 4 has begun: "Step 4 so far" in section 4 has what it found. Section 8 has what was decided that night, for the owner to confirm.
+Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 and 6 are done and in `main`. "As built in step 2" and "As built in step 6" in section 4 have what was made. The owner accepted the scenery on 2026-12-27, after pictures and a drive. Step 4 has begun: "Step 4 so far" in section 4 has what it found, and the rest waits for the drivers' repair. Section 8 has what was decided that night, for the owner to confirm.
 
 ## Overview
 
@@ -263,7 +263,7 @@ What one sees is as for the car, whose pattern is in `main`:
 
 From the names of the corners: rows of vines at Weinberg and Rebstock, a chapel at Kapelle, steep banks at Hohlweg, open meadow at Lichtung, and forest on the ridge. It goes into `content/tracks/rabenkamm.scene`, the file that [TRACK-LOOKS.md](TRACK-LOOKS.md) brings, so laps, lines and recordings stay valid. Until then, the track has the trees, stands and walls that a track file can have, and these look like those of the Falkenbruchring.
 
-**As built in step 6,** after the owner had seen pictures of a trial:
+**As built in step 6.** The owner said yes to pictures of a trial, then drove the finished track and accepted it on 2026-12-27: "the track looks very good."
 
 - **Banks** (`[banks]`) raise the ground behind a wall, only in the picture. No car gets there, so the track's file stays as it is, and so does all that depends on it. At Hohlweg they are 7 and 8 m high and steep, with trees on them. At Weinberg and Rebstock they are gentle slopes, since vines on flat land are only a green strip. At Lichtung nothing stands.
 - **Vines** (`[vines]`) stand in straight rows. Their leaves begin right above the ground, and no post stands at the end of a row: from the road one looks up at them, and they looked like small trees. A row ends before its slope gets flat, or it bends over the top and stands as an arch against the sky. The leaves are the oak's, from the sheet of the trees.
@@ -285,8 +285,8 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 | 3. The grid's side | nothing | `pole` in `sim/track`, `sim/race` and the painted boxes, with proofs and a small track for the test | The first car stands on the right where the file says so, and `races rules check` finds races on its track, whose file says nothing of it, unchanged. The Falkenbruchring's file stays the same to the byte. |
 | 4. Races | 1 to 3, the owner's yes to the layout, and GT3 step 4 | Two lines. `races` and the others take a track. The test downhill, and its repair if it is needed. | `check_races` keeps its limits on both tracks with both cars, `starts` and `rude` included. A recorded race plays back for each. **Second test version.** |
 | 5. Server | 2 and 4, and GT3 step 4 with its new packet | The track's name in the server's answer, and the new beginning that joins | `online.py` joins a server with the other car on the other track, and gets the right words in each of the cases above. |
-| 6. Scenery of its own | 1, and the things beside the track with their `.scene` file | Vines, chapel, banks | The owner accepts pictures and a drive. Images stay within the limits of `TRACK-LOOKS.md`. **Third test version.** Then players get the track. |
-| 7. Finish | all | Cameras for replays, with `rabenkamm.cameras` in the tests of `game/src/cameras.rs`; `tools/looks`, `TRACK.md`, `CONVENTIONS.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
+| 6. Scenery of its own | 1, and the things beside the track with their `.scene` file | Vines, chapel, banks | The owner accepts pictures and a drive. Images stay within the limits of `TRACK-LOOKS.md`. **Third test version.** Players get the track after steps 4 and 5: see section 8. |
+| 7. Finish | all | Cameras for replays: `rabenkamm.cameras` is made, and still has to get into the tests of `cameras.rs`. `tools/looks`, `TRACK.md`, `CONVENTIONS.md`, `NEWS.md` | Merged. A release needs its own go-ahead. |
 
 **Side by side:** 1 with 3, then 2 with 3, and 4 with 6.
 
@@ -306,7 +306,7 @@ One branch for each step. Each leaves the game whole, so it can land by itself.
 | Check | Finds | Time |
 |---|---|---|
 | `track.py --check` for each track, in `ci.sh` as now | A crest that throws the car, steep ground, pits without room, a wall too close | 13 s for the whole tool with its drawings, beside other parts |
-| `lap check` on the new track, by hand until step 4 puts it into `ci.sh laps` | A layout or physics that the cars can't drive | 14 to 20 s for each car, beside the laps that run there already |
+| `lap check` on the new track with each car, in `ci.sh laps` | A layout or physics that the cars can't drive | About 8 s more on a busy PC, since it runs beside the laps there: 84 s instead of 76. It is 300 s more work for the processor, over all its threads. |
 | A test of the grid with `pole = right` | The first place, or its painted box, on the wrong side | none to speak of |
 | `races slope` | Following too closely from high speed, on the level or on a slope | 30 s for each car on a busy PC, by hand |
 | `check_races` on the new track | Opponents that race badly there | Minutes, so only after changes to them, as now. The four races of `ci.sh` stay on the first track. |
@@ -328,9 +328,9 @@ The times are from a busy PC, and what counts is how much longer the whole run t
 
 ## 8. Decided overnight, for the owner to confirm
 
-**One promise of the plan didn't hold.** It said that no car that goes straight on hits a wall faster than 60 km/h. That holds for the roadster. The GT3 car may now hit as hard as at the worst place of the Falkenbruchring, 167 km/h. On the Rabenkamm its worst places are Schmiede with 158, Kapelle with 136, Talsohle with 130 and Kamm with 124. Instead, the GT3 car could get tyre barriers that take more, or the fast bends could get slower.
+**One promise of the plan didn't hold.** It said that no car that goes straight on hits a wall faster than 60 km/h. That holds for the roadster. The GT3 car may now hit as hard as at the worst place of the Falkenbruchring, 167 km/h. On the Rabenkamm its worst places are Schmiede with 158, Kapelle with 136, Talsohle with 130 and Kamm with 124. The owner decided on 2026-12-27 that these walls stay as they are.
 
-The owner has since agreed to the layout and to when players get it, and the others stay as decided. The owner was asleep, so the option that seemed best was taken for each. All of them can still be changed, the first six at the least cost before step 4.
+The owner has since agreed to the layout and decided when players get it, and the others stay as decided. The owner was asleep, so the option that seemed best was taken for each. All of them can still be changed, the first six at the least cost before step 4.
 
 | | Decided | Instead |
 |---|---|---|
@@ -342,4 +342,4 @@ The owner has since agreed to the layout and to when players get it, and the oth
 | 6. Pits later | Best times on this track then begin again | Build the lane, its entry and exit and the final walls now, which nobody uses yet |
 | 7. Changing the track | The game begins anew in the same window, with the bar for a moment | Only from the next start on, which is less work, but clumsy |
 | 8. The server's car and track | Only for that visit, and the player's own choice stays | They become the player's choice |
-| 9. When players get it | After step 6, with its own scenery. Until then only test versions show it. **The owner agreed on 2026-12-27.** | After step 5, with trees and stands like those of the first track |
+| 9. When players get it | Once all that is being worked on is in, so after the races and the server (steps 4 and 5), with a release that the owner announces. Until then only test versions show it. **The owner decided this on 2026-12-27.** Before, it was planned for after step 6. | After step 5, with trees and stands like those of the first track |

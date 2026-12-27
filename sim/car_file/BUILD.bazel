@@ -16,5 +16,6 @@ rattle_library(
 rattle_test(
     name = "test",
     crate = ":car_file",
+    o3 = True,
     proved = False,
 )

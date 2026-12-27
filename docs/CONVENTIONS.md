@@ -84,7 +84,7 @@ A tyre that warms and wears changes the car during a test. So `simlab`, its prog
 
 `content/tracks/NAME.cameras` has the fixed cameras of `NAME.track` for whoever watches a race, and says itself how it is written. A camera that doesn't show the car all along its stretch is left out, and the log names its line. The game's tests want none left out for the Falkenbruchring, so run them after a change to it.
 
-`content/tracks/NAME.scene` says what stands beside `NAME.track`: what the walls are made of, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels and more trees. Its comments explain each section. It belongs to how things look, never to how a car drives, since recordings and records hold the hash of `.track`. Without it, all walls are of concrete. A bank raises the ground only in the picture, and only behind a wall: trees, vines and chapels stand on it, and marshals, masts, boards and stands don't, so they have to be elsewhere. It needs a wall all along.
+`content/tracks/NAME.scene` says what stands beside `NAME.track`: the track's name on the gantry and some boards, what the walls are made of, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels and more trees. Its comments explain each section. It belongs to how things look, never to how a car drives, since recordings and records hold the hash of `.track`. Without it, all walls are of concrete. A bank raises the ground only in the picture, and only behind a wall: trees, vines and chapels stand on it, and marshals, masts, boards and stands don't, so they have to be elsewhere. It needs a wall all along.
 
 ## Setups of the car
 
@@ -94,7 +94,7 @@ A tyre that warms and wears changes the car during a test. So `simlab`, its prog
 
 1. Copy the shape of `sim/tyre`: `BUILD.bazel`; `src/lib.rt`, which only names the target and exports `all`; the code in `src/all.rs` and `src/all/*.rs`. The crate has the target's name, which can't be `core`, `alloc`, `std`, `os`, `access`, `heap` or `global`.
 2. Put it into `sim/` if the simulation or `simlab` uses it, and else into `game/`. Each also needs `src/stock.rs`, for stock Rust, and a place in the list of `sim/stock.sh`. If it is in `game/`, it needs one in each of four lists instead: `tools/windows/build`, `tools/release/stock-linux-inside`, `tools/macos/common.sh` and `tools/macos/check`. `tools/check_packages.py` finds a missing one.
-3. Add a `rattle_test`, with `proved = False` as everywhere. Rattle doesn't find tests by itself. A program that links the backend needs `cc_deps = []` and `foreign_stack = 4 << 20`.
+3. Add a `rattle_test`, with `proved = False` as everywhere. Rattle doesn't find tests by itself. If they take more than about 20 s, give it `o3 = True`, which mostly halves that. If they still take a minute, use `rattle_sharded_test` from [tools/shards](../tools/shards/shards.bzl), which runs them side by side and says so if one gets no result. A program that links the backend needs `cc_deps = []` and `foreign_stack = 4 << 20`.
 4. Keep a crate near 1,000 lines without its tests.
 5. **An `.rs` root** is only for what was once part of the program `game` and reads clocks, files or the net, such as `game/content`. With `src/lib.rs` in place of `src/lib.rt`, no function has to say `#[unconfined]`, so nothing says any more which of them do that. The proof of memory safety is the same. `MAY_HAVE_RS_ROOT` in `tools/check_packages.py` lists these packages.
 6. Run `tools/rbuild test //PACKAGE:test` often, and `./ci.sh` before you report.

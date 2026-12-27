@@ -1,4 +1,5 @@
-load("@rattle//bazel:rules.bzl", "rattle_library", "rattle_test")
+load("@rattle//bazel:rules.bzl", "rattle_library")
+load("//tools/shards:shards.bzl", "rattle_sharded_test")
 
 # The server without its sockets and its clock.
 rattle_library(
@@ -20,8 +21,10 @@ rattle_library(
     ],
 )
 
-rattle_test(
+rattle_sharded_test(
     name = "test",
     crate = ":host",
+    o3 = True,
     proved = False,
+    shards = 12,
 )

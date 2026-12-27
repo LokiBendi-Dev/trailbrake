@@ -130,7 +130,9 @@ def problems(package, text, folder):
     own, allowed = next((own, allowed) for own, allowed in RULES if is_in(package, own))
     if own and not own.endswith("/"):
         allowed = (own, *allowed)
-    for label in sorted(set(re.findall(r'"//([^":]*)', text))):
+    # A macro from elsewhere could hide what a package depends on, so only this one may be loaded.
+    labels = set(re.findall(r'"//([^"]*)"', text)) - {"tools/shards:shards.bzl"}
+    for label in sorted({label.partition(":")[0] for label in labels}):
         if label not in (package, "visibility") and not any(is_in(label, prefix) for prefix in allowed):
             yield f"can't depend on //{label}"
 
@@ -148,7 +150,7 @@ def problems(package, text, folder):
         yield "its root has to be lib.rt"
     # Rattle doesn't find tests by itself, so they would pass without being run.
     sources = [f for f in (folder / "src").rglob("*") if f.suffix in (".rs", ".rt")] if (folder / "src").is_dir() else []
-    if "rattle_test" not in names and any("#[test]" in f.read_text() for f in sources):
+    if not {"rattle_test", "rattle_sharded_test"} & set(names) and any("#[test]" in f.read_text() for f in sources):
         yield "has tests, but no rattle_test"
 
 

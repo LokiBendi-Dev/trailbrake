@@ -27,12 +27,12 @@ wheels        2  500
 setups        9 1000 build
 gt3           6 1000 build
 touring       5 1000 build
-laps          4  500 build
+laps          7 1500 build
 conditions    5  300 build
 opponents     4  500 build
 judge         2  500 build
 races         2  500 build
-tests         2 4000 build
+tests         8 4000 build
 input         1  300 build
 wheel         2  300 build stock
 kerbs         3  300 build stock
@@ -121,14 +121,21 @@ step() {
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
             local track=content/tracks/falkenbruch
-            last lap-kerbs bazel-bin/simlab/lap/lap $track.track kerbs laps 4 check &
-            last lap bazel-bin/simlab/lap/lap $track.track check line target/falkenbruch.roadster.line
+            local lap=bazel-bin/simlab/lap/lap car job jobs=()
+            last lap-kerbs $lap $track.track kerbs laps 4 check & jobs+=($!)
+            # Whether each car can be driven on the Rabenkamm, with its hills.
+            for car in roadster gt3 touring; do
+                last lap-rabenkamm-$car $lap content/tracks/rabenkamm.track car content/cars/$car.car check & jobs+=($!)
+            done
+            last lap $lap $track.track check line target/falkenbruch.roadster.line
             # The opponents drive this line, so it has to be the one of today's track, car and driver.
             cmp target/falkenbruch.roadster.line $track.roadster.line || {
                 echo "the practised line has changed: copy target/falkenbruch.roadster.line to content/tracks/ and commit it"
                 return 1
             }
-            wait $!
+            for job in "${jobs[@]}"; do
+                wait "$job"
+            done
             ;;
         # Whether recorded races can still be played. If not, it says what to do.
         rules) bazel-bin/simlab/race/races rules check ;;
