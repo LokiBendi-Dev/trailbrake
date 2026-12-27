@@ -175,7 +175,7 @@ def diffuser(add, panels):
     pipe = lathe([(0.041, 0.06), (0.0425, 0.0), (0.0445, -0.003), (0.0470, 0.0), (0.0480, 0.012), (0.0480, 0.14)], 24, 40)
     pipe = pipe.turned([[0, 1, 0], [1, 0, 0], [0, 0, 1]]).flipped_winding()
     add("body", "alloy", pipe.moved((-2.315, 0.068, 0.445)))
-    add("body", "dark plastic", facing(grid([ring((-2.258, 0.068, 0.445), (0, size, 0), (0, 0, size), 2, 16) for size in (0.0, 0.042)], closed=True), (-1, 0, 0)))
+    add("body", "dark plastic", facing(grid([ring((-2.290, 0.068, 0.445), (0, size, 0), (0, 0, size), 2, 16) for size in (0.0, 0.042)], closed=True), (-1, 0, 0)))
     lamp = slab(rounded([(-0.055, -0.014), (0.055, -0.014), (0.055, 0.014), (-0.055, 0.014)], 0.006, 0.02), 0.0, 0.012, 0.002)
     add("brake_lamps", "brake lamp", creased(lamp.turned([[0, 0, -1], [-1, 0, 0], [0, 1, 0]]), 30).moved((-2.300, 0, 0.560)), False)
 

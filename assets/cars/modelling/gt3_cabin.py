@@ -122,8 +122,8 @@ def display(car, add):
     # Its foot.
     add("cabin", "dark plastic", loft([ring(place - 0.02 * out + (ahead, 0, z), (0.012, 0, 0), (0, 0.045, 0), 4, 8) for ahead, z in ((0.0, -0.045), (0.020, -0.075))]), False)
 
-    def field(material, low, high, bottom, top):
-        corners = [(low, bottom, 0.0055), (high, bottom, 0.0055), (high, top, 0.0055), (low, top, 0.0055)]
+    def field(material, low, high, bottom, top, over=0.0055):
+        corners = [(low, bottom, over), (high, bottom, over), (high, top, over), (low, top, over)]
         add("cabin", material, at(Mesh(corners, [(0, 1, 2), (0, 2, 3)])), False)
 
     for i in range(10):
@@ -135,7 +135,7 @@ def display(car, add):
         low = 0.086 - 0.0108 * i
         field("belt" if i > 13 else "marking", low - 0.0090, low, 0.0185, 0.0285)
     field("marking", -0.014, 0.014, -0.026, 0.010)
-    field("instrument", -0.0105, 0.0105, -0.0225, 0.0065)
+    field("instrument", -0.0105, 0.0105, -0.0225, 0.0065, 0.0065)
     for low, high, bottom, top, material in ((0.034, 0.084, 0.000, 0.010, "marking"), (0.034, 0.066, -0.016, -0.007, "mark"), (0.034, 0.075, -0.031, -0.022, "marking"),
                                              (-0.084, -0.034, 0.000, 0.010, "marking"), (-0.084, -0.050, -0.016, -0.007, "belt"), (-0.084, -0.042, -0.031, -0.022, "marking"), (-0.084, 0.084, -0.044, -0.0415, "mark")):
         field(material, low, high, bottom, top)
@@ -209,10 +209,10 @@ def cage(add, house):
     smooth_bar = lambda path, pieces, radius=TUBE: add("cabin", "steel", bar(path, radius, 8, pieces))
     smooth_bar(side, 9)
     add("cabin", "steel", bar([*over, *[p * (1, -1, 1) for p in over[-2::-1]]], TUBE, 8), False)
-    # Over the doors, and down the pillar beside the windscreen.
+    # Over the doors, and down the pillar beside the windscreen. The bar over it is thinner, so that its ends are inside.
     front = [corner, under(-0.35, 0.512, 0.052), under(-0.10, 0.514, 0.052), under(0.08, 0.518), under(0.24, 0.532), under(0.44, 0.562), under(0.62, 0.592), (0.690, 0.600, 0.70), (0.690, 0.615, FLOOR)]
     add("cabin", "steel", bar(front, 0.0165, 8))
-    add("cabin", "steel", bar([under(0.030, y, 0.044) for y in (0.512, 0.25, 0.0)], 0.0165, 8))
+    add("cabin", "steel", bar([under(0.030, 0.516, 0.051), under(0.030, 0.25, 0.044), under(0.030, 0.0, 0.044)], 0.0150, 8))
     # Stays, and the crosses.
     add("cabin", "steel", bar([corner, (-1.42, 0.420, 0.840)], TUBE, 8))
     add("cabin", "steel", bar([corner * (1, -1, 1), (hoop - 0.02, 0.590, 0.50)], 0.0165, 8), False)

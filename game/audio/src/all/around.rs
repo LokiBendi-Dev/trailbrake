@@ -21,7 +21,7 @@ pub struct Around {
     whine: f64,
     whine_pace: Ramp,
     whine_gain: Ramp,
-    /// The same of the gearbox's first gear.
+    /// The same of the gear at the gearbox's entrance.
     first: f64,
     first_pace: Ramp,
     first_gain: Ramp,

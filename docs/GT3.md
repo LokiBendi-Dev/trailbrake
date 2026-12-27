@@ -1,6 +1,6 @@
 # A GT3 car
 
-Status: the owner made the decisions in section 8 on 2026-12-26. Nothing is built yet.
+Status: the owner made the decisions in section 8 on 2026-12-26. Steps 1 to 5 are built.
 
 ## Overview
 
@@ -151,7 +151,7 @@ What the trials showed:
 **As built in step 5:**
 
 - **`assets/cars/gt3.py`** builds the car from numbers, as `roadster.py` does, and both share `modelling/file.py`. Pedals, driver and the ways to draw, cut and roll the skin are the roadster's. It takes about a minute, and [assets/cars/README.md](../assets/cars/README.md) lists what is on the car.
-- **What a closed car has to let its driver see:** the roadster's limits compare with an open cockpit, so this car has its own. A pillar may hide 6° of the horizon on each side, and pillar and mirror together 14° of the road. The roof begins at least 8° above the horizon.
+- **What a closed car has to let its driver see:** the roadster's limits compare with an open cockpit, so this car has its own. A pillar may hide 6° of the horizon on each side, and pillar and mirror together 14° of the road. Nothing nearer than about 13 m is judged, which is 4.5° below the horizon. Within 10° of straight ahead, the roof begins at least 8° above it.
 - **`tools/model/convert.py`** makes the models of all cars that have a `.glb`, and takes a car's name for one of them.
 - **The sound of a racing car** goes to every car that holds more than 12 m/s² in a slow turn, since such a car stands on slicks: a catalyst and a silencer that let the rasp out, stronger bangs on lifting, and gears with straight teeth. The roadster's sound is the same to the last bit.
 - **`tools/looks`** draws every car that has a model. Those of the GT3 are eight views of the car, with `gt3_` before their names.

@@ -398,6 +398,15 @@ fn a_racing_car_is_louder_and_brighter_and_its_gears_whine() {
     for teeth in [41.0 * 40.0 / 0.3 / std::f64::consts::TAU, 19.0 * turn] {
         assert!(band(&whine, teeth) > 5.0 * band(&calm, teeth), "{teeth}");
     }
+    // What bursts in its exhaust once the driver has lifted gains more than the engine does.
+    let lifted = |car: &CarInfo| {
+        let mut voice = Voice::new(car, RATE);
+        voice.set_volumes(Volumes { engine: 1.0, tyres: 0.0, around: 0.0 });
+        play(&mut voice, Some(&shot(6000.0, 200.0, 1.0, 40.0)), 0.5);
+        play(&mut voice, Some(&shot(6000.0, -40.0, 0.0, 40.0)), 1.0)[9600..].iter().fold(0.0_f32, |most, x| most.max(x.abs()))
+    };
+    let bursts = lifted(&racing) / lifted(&CarInfo { turning_grip: 9.4, ..racing.clone() });
+    assert!(bursts > 1.1 * louder.sqrt() as f32, "{bursts}");
 }
 
 #[test]

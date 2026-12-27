@@ -20,7 +20,8 @@ const FASTEST: f64 = 150.0;
 /// is burnt too, so a torque of 0 is still some gas.
 const FRICTION: f64 = 0.04;
 const FRICTION_BY_SPEED: f64 = 0.21;
-/// A car that holds more than this in m/s^2 in a slow turn stands on slicks, so it is a racing car.
+/// A car that holds more than this in m/s^2 in a slow turn stands on slicks, so it is a racing car, with a wing
+/// or without. The body that the game makes up goes by the wing instead.
 const SLICKS: f64 = 12.0;
 
 /// What the sound needs to know of the car for good, in ranges that are safe to divide by.

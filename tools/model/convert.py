@@ -57,6 +57,8 @@ VERSION = 2
 # The file's own numbers, which the reader turns into the game's. Livery is the paint that each car has in its own colour.
 MATERIALS = {"Plain": 0, "Glow": 1, "Paint": 2, "Plastic": 3, "Rubber": 4, "Metal": 5, "Glass": 6, "Steel": 7, "Livery": 8}
 # The reader refuses more.
+# The cars with a roof, as in assets/cars/modelling/dimensions.py. All others are open.
+CLOSED = ("gt3",)
 MOST_BYTES, MOST_VERTICES, MOST_INDICES = 20_000_000, 300_000, 1_000_000
 
 
@@ -99,17 +101,24 @@ def agree(nodes):
     refuse_if(gltf.dot(axis[0], wheel[0]) < 0.99999, "the steering wheel doesn't turn round the steering axis")
 
 
-def convert(glb, car):
+def convert(glb, car, is_closed=False):
     """The model's bytes, and the fit that the caller has to look at. `car` is the text of a car file."""
     nodes = gltf.read(glb, LOOKS)
     agree(nodes)
-    return encode(nodes), fit.check(nodes, fit.read_car(car))
+    return encode(nodes), fit.check(nodes, fit.read_car(car), is_closed)
+
+
+def names():
+    """Of all cars that have a file from Blender or a model. One without the other is a fault."""
+    found = {path.stem for path in (TOP / "assets/cars").glob("*.glb")} | {path.stem for path in (TOP / "content/cars").glob("*.model")}
+    refuse_if(not found, "there is no car with a model")
+    return sorted(found)
 
 
 def make(name, is_check, is_report):
     """The model of one car, or what is wrong with it."""
     glb, car, out = TOP / f"assets/cars/{name}.glb", TOP / f"content/cars/{name}.car", TOP / f"content/cars/{name}.model"
-    data, own = convert(glb.read_bytes(), car.read_text())
+    data, own = convert(glb.read_bytes(), car.read_text(), name in CLOSED)
     if is_report:
         print("\n".join([f"{name}:", *own.said]))
     if own.faults:
@@ -129,11 +138,11 @@ def main():
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--report", action="store_true")
     options = parser.parse_args()
-    for name in options.car or sorted(path.stem for path in (TOP / "assets/cars").glob("*.glb")):
-        try:
+    try:
+        for name in options.car or names():
             make(name, options.check, options.report)
-        except (ModelError, OSError) as error:
-            sys.exit(f"convert.py: {error}")
+    except (ModelError, OSError) as error:
+        sys.exit(f"convert.py: {error}")
 
 
 if __name__ == "__main__":

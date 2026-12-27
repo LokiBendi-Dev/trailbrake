@@ -17,7 +17,7 @@ Both are our own inventions: a small open two-seater with a hoop behind each sea
 **The GT3 car,** where it differs:
 
 - **Outside:** a closed roof with a window on each side, one in front, one behind and two small ones; a splitter, two small wings on each corner of the nose, louvres over the front wheels, a skirt, a wing on two struts, a diffuser with fins, two pipes and a lamp for rain; slim lamps, and wheels with a single nut.
-- **Inside:** a bare tub with a roll cage, one racing seat with belts, a dashboard with a display, a console with switches, and a steering wheel with grips and buttons but no rim at the top. The driver is the roadster's.
+- **Inside:** a bare tub with a roll cage, one racing seat with belts, a dashboard with a display, a console with switches, and a steering wheel with grips and buttons, flat at the top. The driver is the roadster's.
 
 ## Running it
 
@@ -106,8 +106,8 @@ It reads the car file each time, and writes nothing if one of these fails.
 
 - **Triangles** are within the limits of [docs/M2-LOOKS.md](../../docs/M2-LOOKS.md), section 3. All numbers are finite, and all normals have length 1.
 - **Wheels:** centres, radii and widths to 5 mm.
-- **Outline** against `[body]`, to 30 mm: nose, tail, width, floor, deck and hoops, or the painted roof of a closed car. The mirrors stick out further and don't count. The car file has one height for the deck, but the skin curves, so it is measured where the car meets a wall: over the front wheels, and at the tail. The humps behind the seats are higher.
+- **Outline** against `[body]`, to 30 mm: nose, tail, width, floor, deck and hoops, or the painted roof of a closed car. Nothing reaches more than 10 cm above that. The mirrors stick out further and don't count. The car file has one height for the deck, but the skin curves, so it is measured where the car meets a wall: over the front wheels, and at the tail. The humps behind the seats are higher.
 - **Tyres** stay more than 3 mm clear of body and cabin, over the whole suspension travel and from lock to lock, with the simulation's own toe, camber and caster.
-- **View:** from the driver's eyes, nothing solid hides more of the road than on the car that `game/view` generated at dbe19d0, give or take half a degree. It counts what the cockpit camera shows: 48° to either side and 33° down. Nothing solid is within 15 cm of the eyes. In a closed car, the horizon may be hidden only by pillars, at most 6° wide on each side, and the road by them and the mirror over 14° on each side. The roof begins at least 8° above the horizon.
+- **View:** from the driver's eyes, nothing solid hides more of the road than on the car that `game/view` generated at dbe19d0, give or take half a degree. It counts what the cockpit camera shows: 48° to either side and 33° down. Nothing solid is within 15 cm of the eyes. In a closed car, the horizon may be hidden only by pillars, at most 6° wide on each side, and the road by them and the mirror over 14° on each side. What is lower than 4.5° below the horizon isn't judged, which is the road nearer than about 13 m. Within 10° of straight ahead, the roof begins at least 8° above the horizon.
 - **Holes:** seen from outside, less than one ray in 10,000 meets the back of a triangle.
 - **Windscreen:** cabin, driver and steering wheel stay more than 2 mm away from the glass.

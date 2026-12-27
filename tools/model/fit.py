@@ -25,10 +25,13 @@ VIEW = (
 VIEW_STEP = 2
 WIDEST = 48
 
+# What is above the roof, such as an aerial, reaches at most so much higher in m.
+AERIAL = 0.10
+
 # In a closed car, only a pillar may hide the horizon, and it may be so many degrees wide. Together with the mirror it may
-# hide so much of the road, which is free from so many degrees below the horizon elsewhere. Straight ahead, the roof begins
-# so many degrees above it at least. assets/cars/modelling/fit.py has the same numbers.
-PILLAR, MIRROR, ROAD, SKY = 6, 14, -4.5, 8.0
+# hide so much of the road, which is free from so many degrees below the horizon elsewhere. What is lower than that isn't
+# judged. Within `AHEAD` degrees of straight ahead, the roof begins so many degrees above it at least. assets/cars/modelling/fit.py has the same numbers.
+PILLAR, MIRROR, ROAD, SKY, AHEAD = 6, 14, -4.5, 8.0, 10
 
 
 class Fit:
@@ -120,15 +123,16 @@ def lowest(points, axis, what):
     return -highest([tuple(-v for v in p) for p in points], axis, what)
 
 
-def check(nodes, car):
-    """Everything, on the nodes that `gltf.read` gives."""
+def check(nodes, car, is_closed):
+    """Everything, on the nodes that `gltf.read` gives. A closed car has a painted roof and other rules for the view."""
     fit = Fit()
     counts(nodes, fit)
     windings(nodes, fit)
     wheels(nodes, car, fit)
     skin = triangles(nodes["body"], car.mass_height, ("paint", "stripe"))
     # Nothing that is painted reaches as high on an open car, whose hoops are bare. At the tail is a wing.
-    is_closed = highest([p for t in skin for p in t if p[0] > car.body.tail + 0.8], 2, "a skin") > car.body.roof - 0.1
+    has_roof = highest([p for t in skin for p in t if p[0] > car.body.tail + 0.8], 2, "a skin") > car.body.roof - 0.1
+    fit.say(has_roof == is_closed, f"the car is {'closed' if is_closed else 'open'}, and its paint {'reaches' if has_roof else 'ends below'} the roof")
     outline(nodes, car, skin, is_closed, fit)
     for name, axle in (("front", car.front), ("rear", car.rear)):
         arches(nodes, car, name, axle, fit)
@@ -193,6 +197,8 @@ def outline(nodes, car, skin, is_closed, fit):
     fit.near("left side below the deck", highest(low, 1, "a left side"), 0.5 * own.width, 0.5 * slack)
     fit.near("right side below the deck", -lowest(low, 1, "a right side"), 0.5 * own.width, 0.5 * slack)
     under = points + corners(triangles(nodes["cabin"], car.mass_height)) + corners(triangles(nodes["driver"], car.mass_height))
+    top = highest(under, 2, "a top")
+    fit.say(top <= own.roof + AERIAL, f"all of it is below {own.roof + AERIAL:.2f} m: {top:.3f} m")
     fit.near("floor", lowest(under, 2, "a floor"), own.floor, slack)
     # The file has one height for the deck, and a skin curves. So this measures where the car meets a wall: over the front
     # wheels, and at the tail.
@@ -359,9 +365,9 @@ def past_pillars(solid, fit):
         for name, own in (("right", [d for d in hides if d < 0]), ("left", [d for d in hides if d > 0])):
             where = f", from {own[0]:+d} to {own[-1]:+d}" if own else ""
             fit.say(len(own) <= most, f"the {what} is hidden over {len(own)} degrees on the {name}, at most {most}{where}")
-        fit.say(all(abs(d) > 10 for d in hides), f"the {what} is free within 10 degrees of straight ahead")
-    roof = min((least for least, high in spans[0] if high > 0), default=9.0)
-    fit.say(roof >= tangent(SKY), f"straight ahead, the roof begins {roof:.3f} m higher for each metre away, at least {tangent(SKY):.3f}")
+        fit.say(all(abs(d) > AHEAD for d in hides), f"the {what} is free within {AHEAD} degrees of straight ahead")
+    roof = min((least for d in range(-AHEAD, AHEAD + 1) for least, high in spans[d] if high > 0), default=9.0)
+    fit.say(roof >= tangent(SKY), f"within {AHEAD} degrees of straight ahead, the roof begins {roof:.3f} m higher for each metre away, at least {tangent(SKY):.3f}")
 
 
 def hidden(triangle, cos, sin):

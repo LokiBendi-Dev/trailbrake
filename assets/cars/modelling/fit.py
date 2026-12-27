@@ -91,6 +91,8 @@ def outline(parts, car, report):
     report.near("tail", p[:, 0].min(), own.tail, 0.030)
     box = p[p[:, 2] < own.deck + 0.03]
     report.near("width below the deck, so without the mirrors", 2 * np.abs(box[:, 1]).max(), own.width, 0.030)
+    top = max(parts.whole(part).points[:, 2].max() for part in ("body", "cabin", "driver"))
+    report.say(f"all of it is below {own.roof + 0.10:.2f} m: {top:.3f} m", top <= own.roof + 0.10)
     report.near("floor", min(parts.whole(part).points[:, 2].min() for part in ("body", "cabin", "driver")), own.floor, 0.030)
     paint = parts.by_material("body")["paint"].points
     # The deck is what a wall meets in front and behind: the fenders over the front wheels, and the boot's end.
@@ -204,8 +206,9 @@ def view(parts, car, report):
 
 
 # In a closed car, only a pillar may hide the horizon, and it may be so many degrees wide. Together with the mirror it may
-# hide so much of the road, which is free from so many degrees below the horizon elsewhere. Above it is sky up to the roof.
-PILLAR, MIRROR, ROAD, SKY = 6, 14, -4.5, 8.0
+# hide so much of the road, which is free from so many degrees below the horizon elsewhere. What is lower than that isn't
+# judged. Above it is sky up to the roof, within `AHEAD` degrees of straight ahead.
+PILLAR, MIRROR, ROAD, SKY, AHEAD = 6, 14, -4.5, 8.0, 10
 
 
 def past_pillars(parts, car, report):
@@ -216,9 +219,9 @@ def past_pillars(parts, car, report):
         hidden = [d for d in range(-SEEN, SEEN + 1) if any(hit(math.radians(d), math.radians(up)) is not None for up in np.arange(low, 0.1, 0.5))]
         for name, own in (("right", [d for d in hidden if d < 0]), ("left", [d for d in hidden if d > 0])):
             report.say(f"the {what} is hidden over {len(own)} degrees on the {name}, at most {most}" + (f", from {own[0]:+d} to {own[-1]:+d}" if own else ""), len(own) <= most)
-        report.say(f"the {what} is free within 10 degrees of straight ahead", all(abs(d) > 10 for d in hidden))
-    top = next((up for up in np.arange(0, 40, 0.25) if hit(0.0, math.radians(up)) is not None), 40)
-    report.say(f"straight ahead, the roof begins {top:.1f} degrees above the horizon, at least {SKY}", top >= SKY)
+        report.say(f"the {what} is free within {AHEAD} degrees of straight ahead", all(abs(d) > AHEAD for d in hidden))
+    top = next((up for up in np.arange(0, 40, 0.25) if any(hit(math.radians(d), math.radians(up)) is not None for d in range(-AHEAD, AHEAD + 1))), 40)
+    report.say(f"within {AHEAD} degrees of straight ahead, the roof begins {top:.1f} degrees above the horizon, at least {SKY}", top >= SKY)
     _, _, _, far = tree.find_nearest(car.eyes)
     report.say(f"nothing solid within 15 cm of the driver's eyes: {100 * far:.0f} cm", far > 0.15)
 
