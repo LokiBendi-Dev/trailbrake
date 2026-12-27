@@ -133,3 +133,18 @@ fn trees_behind_are_in_the_mirror() {
     assert!(mirrored.len() == 1 && mirrored[0].mesh == MIDDLE && mirrored[0].flags == Draw::LEAVES);
     assert!(place_of(mirrored[0]).x < 0.0);
 }
+
+/// The low quality is for slow graphics cards, and trees are what takes them the longest.
+#[test]
+fn the_low_quality_has_simpler_trees_and_no_undergrowth() {
+    let mut viewer = on_scenery();
+    let mut shapes = |quality: Quality, kind: usize, ahead: f64| -> Vec<Mesh> {
+        viewer.set_quality(quality);
+        seen(&mut viewer, kind, ahead).iter().map(|draw| draw.mesh).collect()
+    };
+    for (ahead, usual, low) in [(4.0, NEAR, NEAR), (22.0, NEAR, MIDDLE), (80.0, MIDDLE, FAR), (900.0, FAR, FAR)] {
+        assert!(shapes(Quality::Medium, 0, ahead) == [usual] && shapes(Quality::High, 0, ahead) == [usual]);
+        assert!(shapes(Quality::Low, 0, ahead) == [low]);
+    }
+    assert!(shapes(Quality::Medium, 1, 5.0) == [BUSH] && shapes(Quality::Low, 1, 5.0).is_empty());
+}

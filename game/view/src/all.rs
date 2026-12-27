@@ -46,7 +46,7 @@ pub use car::{generated, lit, split, CarShapes, Part, Places, FRONT, REAR};
 pub use others::Other;
 pub use shot::Shot;
 pub use woods::{Kind, Tree, Woods, DISTANCES};
-use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Mirror, Plane, Road, Segment, Shape, Snapshot};
+use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Mirror, Plane, Quality, Road, Segment, Shape, Snapshot};
 
 /// Towards the sun: (-6, 6, 7) / 11, whose length is 1. It stands 40 degrees high in the afternoon, so that slopes and
 /// the car's sides differ in brightness.
@@ -151,6 +151,7 @@ pub struct Viewer {
     landmarks: Vec<Landmark>,
     scenery: Vec<Placed>,
     woods: Woods,
+    quality: Quality,
     /// Of the land around the scenery.
     land_height: f64,
     has_motion: bool,
@@ -185,6 +186,7 @@ impl Viewer {
             landmarks: landmarks::all(),
             scenery: Vec::new(),
             woods: Woods::default(),
+            quality: Quality::Medium,
             land_height: 0.0,
             has_motion: true,
             ghost: None,
@@ -207,6 +209,11 @@ impl Viewer {
     /// The trees of the scenery.
     pub fn set_woods(&mut self, woods: Woods) {
         self.woods = woods;
+    }
+
+    /// How finely trees are drawn, from now on. It is `Medium` at first.
+    pub fn set_quality(&mut self, quality: Quality) {
+        self.quality = quality;
     }
 
     /// Whether the driver's head gives way to the acceleration, and kerbs shake the chase camera. They do at first.
@@ -439,7 +446,7 @@ impl Viewer {
             }
         } else {
             scenery::draws(&mut draws, &self.scenery, eye, lens, Some(shadows));
-            woods::draws(&mut draws, &self.woods, eye, lens, Some(shadows));
+            woods::draws(&mut draws, &self.woods, self.quality, eye, lens, Some(shadows));
         }
         self.far_draws(&mut draws, eye.position);
         self.see_through_draws(&mut draws, pose, others, eye.position);

@@ -2,7 +2,7 @@
 //! other, so that no tree jumps.
 
 use math::{Mat3, Mat4, Quat, UP, Vec3, clamp, vec3};
-use tb_types::{Draw, Mesh};
+use tb_types::{Draw, Mesh, Quality};
 
 use super::camera::{Eye, Lens};
 use super::scenery::is_seen;
@@ -19,6 +19,13 @@ pub struct Kind {
     /// Of its shapes above the foot, and to all sides, in m.
     pub height: f64,
     pub reach: f64,
+}
+
+impl Kind {
+    /// Undergrowth, which isn't drawn from afar.
+    fn is_low(&self) -> bool {
+        self.meshes[DISTANCES - 1].is_none()
+    }
 }
 
 /// A tree of the scenery.
@@ -56,8 +63,26 @@ const FADE: f64 = 0.12;
 const USUAL_PIXELS: f64 = 540.0 * USUAL;
 /// How near a zoomed camera brings things, as a share of their distance, from where on it counts as a long lens.
 const LONG_LENS: f64 = 0.5;
-/// For each change, no lens brings trees nearer than this. They are behind the car then, and many deep.
-const NEAREST: [f64; DISTANCES - 1] = [0.25, 0.45];
+
+/// What a level of quality makes of trees.
+struct Detail {
+    /// Trees look as if they were so many times as far away.
+    further: f64,
+    /// For each change, no lens brings trees nearer than this. They are behind the car then, and many deep.
+    nearest: [f64; DISTANCES - 1],
+    /// Bushes and ferns are there.
+    has_undergrowth: bool,
+}
+
+impl Detail {
+    fn of(quality: Quality) -> Detail {
+        match quality {
+            Quality::Low => Detail { further: 2.0, nearest: [0.6, 0.6], has_undergrowth: false },
+            Quality::Medium | Quality::High => Detail { further: 1.0, nearest: [0.25, 0.45], has_undergrowth: true },
+        }
+    }
+}
+
 /// So many of the nearest trees are drawn before the others, whatever their kinds, and then all up to the second number.
 /// What is in front hides much of the rest, and equal ones are still drawn at once.
 const FIRST: usize = 24;
@@ -65,15 +90,14 @@ const SECOND: usize = 120;
 
 /// The shape for a tree at this distance, and how far it has faded into the next one, from 0 to 1. `None` if it is too far
 /// away to be drawn. The distance is in heights of the tree, and `zoom` is how much nearer or further the lens makes it.
-fn shape_at(kind: &Kind, distance: f64, zoom: f64) -> Option<(usize, f64)> {
-    let is_low = kind.meshes[DISTANCES - 1].is_none();
+fn shape_at(kind: &Kind, distance: f64, zoom: f64, detail: &Detail) -> Option<(usize, f64)> {
     for i in 0..DISTANCES {
         kind.meshes[i]?;
         if i + 1 == DISTANCES {
             return Some((i, 0.0));
         }
-        let change = if is_low { LOW_CHANGES[i] } else { CHANGES[i] / TALL };
-        let seen_from = distance * zoom.max(NEAREST[i]);
+        let change = if kind.is_low() { LOW_CHANGES[i] } else { CHANGES[i] / TALL };
+        let seen_from = distance * detail.further * zoom.max(detail.nearest[i]);
         let past = clamp((seen_from / change - (1.0 - FADE)) / (2.0 * FADE), 0.0, 1.0);
         if past < 1.0 {
             return Some((i, past));
@@ -97,7 +121,15 @@ struct Shown<'a> {
 
 /// Those that the camera sees, and those that throw a shadow on what it sees. In a mirror there are no `shadows`, since
 /// those are thrown already.
-pub(super) fn draws(draws: &mut Vec<Draw>, woods: &Woods, eye: &Eye, lens: &Lens, shadows: Option<&Shadows>) {
+pub(super) fn draws(
+    draws: &mut Vec<Draw>,
+    woods: &Woods,
+    quality: Quality,
+    eye: &Eye,
+    lens: &Lens,
+    shadows: Option<&Shadows>,
+) {
+    let detail = Detail::of(quality);
     let zoom = match shadows {
         Some(_) => USUAL / lens.upward.max(1e-6),
         None => USUAL_PIXELS / lens.pixels.max(1.0),
@@ -105,6 +137,9 @@ pub(super) fn draws(draws: &mut Vec<Draw>, woods: &Woods, eye: &Eye, lens: &Lens
     let mut shown: Vec<Shown> = Vec::new();
     for tree in &woods.trees {
         let Some(kind) = woods.kinds.get(tree.kind) else { continue };
+        if kind.is_low() && !detail.has_undergrowth {
+            continue;
+        }
         let (height, reach) = (kind.height * tree.size, kind.reach * tree.size);
         let place = tree.foot - eye.position;
         let middle = place + UP * (0.5 * height);
@@ -135,7 +170,7 @@ pub(super) fn draws(draws: &mut Vec<Draw>, woods: &Woods, eye: &Eye, lens: &Lens
             flags = 0;
         }
         if !is_unseen || flags != 0 {
-            if let Some((shape, faded)) = shape_at(kind, heights, zoom) {
+            if let Some((shape, faded)) = shape_at(kind, heights, zoom, &detail) {
                 add(flags, shape, faded);
             }
         }

@@ -1187,6 +1187,7 @@ impl<'a> Game<'a> {
         self.notice_jumps(backend, reading)?;
         self.notice_lost_recording();
         self.notice_lack_of_memory(stats);
+        self.painter.quality = stats.quality();
         self.session.take_notes(&mut self.notes);
         log_laps(&self.notes);
         self.laps.hear(&self.notes, &recording::now());

@@ -145,7 +145,7 @@ impl Setting {
                 tab: Tab::Display,
                 name: "quality",
                 label: "Quality",
-                help: "Shadows and surfaces. Automatic is medium, or low without a graphics card.",
+                help: "Shadows, surfaces and trees. Automatic is medium, or low without a graphics card.",
                 range: Range::Choice {
                     names: &["automatic", "low", "medium", "high"],
                     labels: &["Automatic", "Low", "Medium", "High"],
