@@ -487,7 +487,12 @@ impl<'a> Game<'a> {
     }
 
     fn ask(&mut self, wish: Wish) -> bool {
-        self.rejoins = false;
+        // A car on its way comes first, since the session of a server takes none.
+        self.rejoins = self.is_changing_car();
+        if self.rejoins {
+            (self.wish, self.online) = (Some(wish), None);
+            return true;
+        }
         let setup = &self.setups.dressed().setup;
         let invitation = online::invitation(&wish, self.options, self.car, self.painter.track(), setup);
         self.wish = Some(wish);
@@ -512,10 +517,7 @@ impl<'a> Game<'a> {
     /// The server has said what everybody drives there. A drive alone takes the session's place, since only that can get
     /// another car.
     fn follow_server(&mut self, car: &str) {
-        let Some(number) = self.options.garage.named(car) else { return };
-        if number == self.car || self.changed_for == Some(number) {
-            return;
-        }
+        let Some(number) = self.options.garage.wanted_by_server(car, self.car, self.changed_for.is_some()) else { return };
         say(&format!("Everybody drives the {car} there, so the car changes to it"));
         self.begin_drive();
         self.choose_car(number);
@@ -636,20 +638,21 @@ impl<'a> Game<'a> {
         let (session, writer) = match next {
             Next::Race(prepared) => {
                 let Prepared { contest, header } = *prepared;
-                self.dress_opponents(backend);
+                self.dress_opponents(backend, self.has_rivals_car());
                 let (tape, writer) =
                     recording::start_race(&self.options.recordings, &self.label.track_name, &header);
                 (Session::start_race(contest, tape, self.wheel.way(), true), writer)
             }
             // Nobody could watch its recording, since that holds only what people did.
             Next::Show(contest) => {
-                self.dress_opponents(backend);
+                self.dress_opponents(backend, true);
                 self.players = (0..contest.race().count()).map(|number| (number, racing::name_of(number, NOBODY))).collect();
                 (Session::start_show(*contest, self.wheel.way(), true), None)
             }
             // Nothing of it is recorded, and its laps stay on the server.
+            // Everybody has the server's car there, whoever has practised with it.
             Next::Online(invitation) => {
-                self.dress_opponents(backend);
+                self.dress_opponents(backend, true);
                 (Some(Session::start_online(*invitation, self.wheel.way())), None)
             }
             Next::Drive => {
@@ -676,8 +679,7 @@ impl<'a> Game<'a> {
 
     /// The others look and sound like the player's car, unless they have another one. That is uploaded before the first race
     /// with such a car.
-    fn dress_opponents(&mut self, backend: &mut Backend) {
-        let are_like_own = self.has_rivals_car();
+    fn dress_opponents(&mut self, backend: &mut Backend, are_like_own: bool) {
         if !are_like_own && self.rivals.is_none() {
             let garage = &self.options.garage;
             let path = garage.rivals_of(self.car).map_or("", |number| garage.path(number));
@@ -1036,6 +1038,10 @@ impl<'a> Game<'a> {
     /// the old car drives on.
     pub fn go_on_with_reload(&mut self, backend: &mut Backend) -> Result<(), String> {
         self.follow_choice();
+        // Only a drive alone can take another car. The others wait for one that is on its way, so this is never the case.
+        if self.is_race || self.is_show || self.is_online {
+            return Ok(());
+        }
         let is_read = match &self.reload {
             // Without waiting, a file would take a fast drive some of its seconds, and never the same.
             Reload::Reading { making, .. } => making.is_done() || self.options.is_fast,
@@ -1166,6 +1172,10 @@ impl<'a> Game<'a> {
         let is_practice = now.phase() == OnlinePhase::Practice;
         let named = match &now.connection {
             Connection::Over(End::Because(guest::Why::OtherCar(car))) => Some(car.clone()),
+            // The car has the name of the server's. If it doesn't come with the game, the one that does may be the same.
+            Connection::Over(End::Because(guest::Why::OtherContent)) if !self.options.garage.is_shipped(self.car) => {
+                Some(String::from(self.options.garage.stem(self.car)))
+            }
             _ => None,
         };
         if self.is_ready && !is_practice {

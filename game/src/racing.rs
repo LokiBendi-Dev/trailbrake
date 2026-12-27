@@ -42,6 +42,15 @@ pub fn line_of(track: &str, car: &str) -> String {
     format!("{}.{}.line", track.strip_suffix(".track").unwrap_or(track), files::stem(car))
 }
 
+/// Whether the opponents can drive this car on this track: there is a line for it, and it was practised with these very
+/// files. A car that only has the name of another one has none.
+pub fn is_practised(track: &str, car: &str) -> bool {
+    let Ok(line) = read(&line_of(track, car)) else { return false };
+    let (Ok(track), Ok(car)) = (read(track), read(car)) else { return false };
+    let of = Origin::of(&track, &car);
+    [format!("track = {:016x}", of.track), format!("car = {:016x}", of.car)].iter().all(|told| line.lines().any(|line| line == told))
+}
+
 /// It has all the memory that it needs, and no tick has run.
 pub struct Prepared {
     pub contest: Contest,

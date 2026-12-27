@@ -386,11 +386,9 @@ pub fn limits(car: &str, words: &[String]) -> Result<(), String> {
         println!("  Of a greatest number, the middle one of the groups counts, and none may be over {MOST_ALONE} times the limit.");
         limits = judged(&whole, races);
         for (at, limit) in limits.iter_mut().enumerate().filter(|(_, limit)| limit.is_greatest) {
-            let mut each: Vec<f64> = groups.iter().map(|group| group[at].found).collect();
-            each.sort_by(f64::total_cmp);
+            let each: Vec<f64> = groups.iter().map(|group| group[at].found).collect();
             println!("  --     {each:.2?} {}", limit.what);
-            let greatest = each[each.len() - 1];
-            limit.found = if greatest > MOST_ALONE * limit.most { greatest } else { each[each.len() / 2] };
+            limit.found = middle(&each, limit.most);
         }
     }
     let mut broken = 0;
@@ -400,6 +398,14 @@ pub fn limits(car: &str, words: &[String]) -> Result<(), String> {
         println!("  {} {found:.2} {what}, and {most} are allowed", if is_kept { "ok    " } else { "BROKEN" });
     }
     if broken > 0 { Err(format!("{broken} limits are broken")) } else { Ok(()) }
+}
+
+/// What counts of the greatest numbers of several groups: the middle one, or the greatest if that is far too much.
+fn middle(each: &[f64], most: f64) -> f64 {
+    let mut each = each.to_vec();
+    each.sort_by(f64::total_cmp);
+    let greatest = each[each.len() - 1];
+    if greatest > MOST_ALONE * most { greatest } else { each[each.len() / 2] }
 }
 
 fn trace(found: &Findings, seed: u64) {
@@ -526,4 +532,30 @@ fn race_times(ring: &Ring) -> Result<Vec<f64>, String> {
         times.push(began.elapsed().as_secs_f64() * 1e6);
     }
     Ok(times)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One group by itself may be over the limit by chance, but neither two of three nor one by far. Of two, both count.
+    #[test]
+    fn of_the_greatest_numbers_the_middle_one_counts() {
+        assert!(middle(&[6.0, 4.0, 3.0], 5.0) == 4.0 && middle(&[6.0, 5.5, 3.0], 5.0) == 5.5);
+        assert!(middle(&[10.1, 4.0, 3.0], 5.0) == 10.1 && middle(&[4.0, 6.0], 5.0) == 6.0);
+    }
+
+    /// What may never happen counts in every group, and all else is a mean.
+    #[test]
+    fn only_the_two_greatest_numbers_are_judged_by_group() {
+        let hit = Contact { behind: 3, ahead: STRANGER, at: 900.0, speed: 3.0, is_from_behind: true, was_beside: false, last: 0 };
+        let found = Findings { contacts: vec![hit], worst_off: 0.5, time: 60.0, ..Findings::default() };
+        let limits = judged(&found, 1);
+        let greatest: Vec<f64> = limits.iter().filter(|limit| limit.is_greatest).map(|limit| limit.found).collect();
+        assert!(greatest == [3.0, 0.5]);
+        assert!(limits.iter().any(|limit| limit.most == 0.0 && limit.found == 1.0 && !limit.is_greatest));
+        let mut two = found.clone();
+        two.add(found);
+        assert!(judged(&two, 2).iter().any(|limit| limit.most == 0.0 && limit.found == 2.0));
+    }
 }

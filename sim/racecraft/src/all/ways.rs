@@ -19,7 +19,9 @@ const SOON: f64 = 0.8;
 const SIDE_GAP: f64 = 0.3;
 const SIDE_TIME: f64 = 2.0;
 const FREE_TIME: f64 = 2.0;
-/// The sideways acceleration of a move in m/s^2, and its least and greatest time in s.
+/// The sideways acceleration of a move in m/s^2, for the roadster, and more by `Form::vigour`: into a bend, a GT3 car has
+/// left the braking zone before a slow move is over, beside a car that still brakes. Then a move's least and greatest time
+/// in s.
 const MOVE_PUSH: f64 = 2.5;
 const MOVE_TIMES: (f64, f64) = (1.3, 3.5);
 /// For each m across, a slow car goes at least so many m forward.
@@ -79,7 +81,7 @@ impl Way {
         let middle = (near + (speed / spacing) as usize) % count;
         let to = &circuit.targets[target];
         let across = (to[middle] - from.offsets[middle]).abs();
-        let time = clamp((5.8 * across / MOVE_PUSH).sqrt(), MOVE_TIMES.0, MOVE_TIMES.1);
+        let time = clamp((5.8 * across / (MOVE_PUSH * circuit.form.vigour)).sqrt(), MOVE_TIMES.0, MOVE_TIMES.1);
         let length = (speed * time).max(STEEPEST * across);
         self.offsets.copy_from_slice(&from.offsets);
         for k in lag..count * 3 / 4 {

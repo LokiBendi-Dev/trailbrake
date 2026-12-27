@@ -402,7 +402,7 @@ A car that is 3% quicker gets past in 48 of 50 runs without a contact, where 45 
 - **Limits:** the whole of `tools/check_races` passes. In the 50 races from seed 101 there are 0.20 contacts a race after the first bend, the hardest at 4.57 m/s, and 15 of 1175 pairs hit each other in a bend. In 50 more from seed 401, on which nothing was chosen, it is 0.14, 3.54 m/s and 11 of 1184.
 - `tools/check_races` now fails if the attacker wins more than 1.5 places on average over 100 starts.
 
-**Limits for step 6.** `tools/check_races` drives 50 races of 12 cars over 5 laps, with fixed seeds, mixed grids and live tyres. That is about half an hour of computing, so races run side by side. `ci.sh` drives four. In each race, one car is a stranger: it has another line and brakes earlier, and the others know as little about it as about the player.
+**Limits for step 6.** `tools/check_races` drives 150 races of 12 cars over 5 laps with each car, 50 from each of three seeds, mixed grids and live tyres. That is hours of computing on one core, so races run side by side. What is a mean or never allowed is judged over all 150. The hardest contact and the longest time off the road grow with the number of races, so the middle one of the three groups counts, and none may be above twice the limit. `ci.sh` drives four. In each race, one car is a stranger: it has another line and brakes earlier, and the others know as little about it as about the player.
 
 | | Limit |
 |---|---|

@@ -136,9 +136,9 @@ What the trials showed:
 
 **As built in step 4:**
 
-- **The opponents drive the player's car if the track has a line for it,** and else the roadster, so a car from `--car` and one that nobody has practised with yet can race too. If the track has no line for the roadster either, "Race" says why there is none. "Multiplayer" is always open, since the game changes to the server's car anyway.
-- **What depends on the car in `racecraft`:** a car that brakes twice as hard gains and loses twice as many metres by each way through the next seconds. So changing one's mind costs more metres (`Form::vigour`: how much harder than the roadster it brakes at 60 m/s, 1.78 for the GT3), and a driver looks as many times further ahead. At the start, the throttle stays down until past the car's own first shift. For the roadster all three are what they were, to the last bit, so its races from before still play back.
-- **The names of the server's car and track are in its answer to the first packet,** together with the checksum. The game only goes by the car's so far. A game with another car becomes a drive alone for a moment, reads the car, and asks once more. It does so once for each attempt to join, so no fault can make it go in circles.
+- **The opponents drive the player's car if the track has a line that was practised with it,** and else the roadster, so a car from `--car` and one that nobody has practised with yet can race too. If the track has no line for the roadster either, "Race" says why there is none. "Multiplayer" is always open, since the game changes to the server's car anyway.
+- **What depends on the car in `racecraft`:** a car that brakes twice as hard gains and loses twice as many metres by each way through the next seconds. So changing one's mind costs more metres (`Form::vigour`: how much harder than the roadster it brakes at 60 m/s, 1.78 for the GT3), and a driver looks as many times further ahead. A move to the side goes with as many times the push, since a GT3 car has left the braking zone before a slow move is over: without that, the hardest contact was at 6.0 m/s, and 5 are allowed. At the start, the throttle stays down until past the car's own first shift. For the roadster all of them are what they were, to the last bit. `races rules` now has a race with a quicker car as well, since it noticed none of them before.
+- **The names of the server's car and track are in its answer to the first packet,** together with the checksum. The game only goes by the car's so far. A game with another car becomes a drive alone for a moment, reads the car, and asks once more. It does so once for each attempt to join, so a server that names another car each time can't keep it busy.
 
 ### Model and sound
 
@@ -202,7 +202,7 @@ Made after the first test drive, on 2026-12-26, when the owner accepted steps 1 
 
 On 2026-12-27, while the owner slept, by their wish to go on with what is recommended:
 
-1. **Several seeds together (decision 8):** `check_races` drives 50 races from each of the seeds 101, 201 and 501, 150 in all, with each car. Rates and what may never happen are judged over all 150. The hardest contact and the longest time off the road are the greatest of all races, which grow with their number, so of these the middle one of the three groups counts, and no group may be over twice the limit. The limits are unchanged.
+1. **Several seeds together (decision 8):** `check_races` drives 50 races from each of the seeds 101, 201 and 501, 150 in all, with each car. Rates and what may never happen are judged over all 150. The hardest contact and the longest time off the road are the greatest of all races, which grow with their number, so of these the middle one of the three groups counts, and no group may be over twice the limit. So the numbers stay, but one group of three may now go beyond two of them.
 2. **After a visit to a server with another car, that car stays chosen,** as if the player had chosen it on the start screen. Its setup is the one that they had last for it.
 3. **A car without a practised line races against roadsters,** as a car from `--car` did before, instead of not at all.
 
