@@ -10,6 +10,7 @@ handed by-pad --data "$player"
 finish by-pad 0
 is_set "abs = off" "by the gamepad"
 is_set "volume = 90" "by the gamepad"
+is_set "cockpit_gauges = screen" "without a choice"
 # With the keys: cold tyres, the quality, the scale and the unit of speed, and the fourth control, the throttle, on the
 # space bar. Then it drives by that, and 1 switches ABS on, since it was off.
 { taps 3300:key:81 3350:key:81 3400:key:81 3450:key:81 3500:key:81 3600:key:40 3650:key:81 3700:key:81 3750:key:81 \
@@ -17,11 +18,14 @@ is_set "volume = 90" "by the gamepad"
       3900:key:81 3950:key:79 4000:key:81 4050:key:79 4100:key:81 4150:key:79 4200:key:78 4250:key:78 4300:key:81 4350:key:81 \
       4400:key:81 4450:key:81 4500:key:81 4600:key:40 4800:key:44 5000:key:19 6500:key:30
   printf '%s\n' "5200 key 44 1" "7000 quit 0 0"; } > "$out/by-keys.hands"
+# The roadster has no display of its own, so the gauges stay on the screen.
+sed -i "s/^cockpit_gauges = screen$/cockpit_gauges = car/" "$player/settings.txt"
 handed by-keys --data "$player" --recordings "$out/recordings"
 finish by-keys 1700
 replays by-keys 0
 expect "$(state "$(recording_of by-keys)" 1500 y) > -39" "the new key for the throttle doesn't drive"
 [ "$(switches by-keys ABS)" = "on " ] || late "ABS went $(switches by-keys ABS)"
+grep -qx "livery: Orange, gauges on the screen" "$out/by-keys" || late "a car without a display has lost its gauges"
 grep -qx "quality: low, at a scale of 50%" "$out/by-keys" || late "the picture hasn't the quality of the settings"
 before="20 0" after=$(tyre "$(recording_of by-keys)" 1)
 holds "a > 19.9 && a < 20.5" "a first drive after cold tyres were set"
@@ -31,7 +35,7 @@ done
 # The mouse: "Settings", the switch of traction control, the tab of the sound, and the middle of the bar for the engine.
 # A picture of each page by --picture shows where these are.
 mouse=()
-for spot in 3500:125:351 4000:665:195 4500:460:115 5000:542:195; do
+for spot in 3500:125:370 4000:665:195 4500:460:115 5000:542:195; do
     IFS=: read -r at x y <<< "$spot"
     mouse+=("$at point $x $y" "$((at + 20)) point $((x + 10)) $y" "$((at + 40)) click 1 1" "$((at + 60)) click 1 0")
 done

@@ -13,6 +13,7 @@ import numpy as np
 from mathutils import Matrix, Vector
 
 from .dimensions import ROOT, along
+from .paint import ZONES
 
 SIZE = (1600, 900)
 # In the game's axes, from the ground: where the camera is, what it looks at, and its field of view in degrees.
@@ -60,7 +61,7 @@ def from_the_eye(eyes):
 
 
 GREY = {
-    "paint": ((0.43, 0.43, 0.43), 0.36, 0.0),
+    **{zone: ((0.43, 0.43, 0.43), 0.36, 0.0) for zone in ZONES},
     "dark plastic": ((0.025, 0.025, 0.027), 0.55, 0.0),
     "glass": ((0.04, 0.05, 0.06), 0.05, 0.0),
     "lamp": ((0.85, 0.85, 0.85), 0.15, 0.0),

@@ -19,7 +19,7 @@ def build(car, level=4):
     touring_fittings.build(car, parts.add, panels, ground, lamp_frame, house)
     wiper.build(parts, ground, (0.545, -0.28), 0.10)
     driver.build(lambda part, material, mesh, is_mirrored=True: parts.add(part, material, mesh.moved(car.moved), is_mirrored))
-    touring_cabin.build(car, parts.add, house)
+    parts.markers = touring_cabin.build(car, parts.add, house)
     gt3_cabin.steering_wheel(parts.add)
     for name, axle in (("front", car.front), ("rear", car.rear)):
         place = (axle.x, axle.y, axle.z)

@@ -8,6 +8,20 @@ const HINT_THROTTLE: f64 = 0.3;
 /// The bar goes on beyond the limiter by at least this share.
 const BEYOND: f64 = 1.04;
 
+/// The limiter counts from this share of its speed on.
+const AT_LIMIT: f64 = 0.995;
+/// Where each pair of lamps in the car comes on but the last, as shares of the speed at which to shift.
+const STEPS: [f64; 4] = [0.80, 0.85, 0.90, 0.95];
+
+/// The lamps for the shift, which come on in pairs from both ends to the middle.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum ShiftRow {
+    /// So many pairs are lit, 0 to 4.
+    Pairs(usize),
+    /// All five are: it is time.
+    Shift,
+}
+
 pub(super) struct Revs {
     /// All in revolutions per minute.
     pub(super) idle: f64,
@@ -41,5 +55,22 @@ impl Revs {
         }
         let index = (car.gear - 1) as usize;
         index < self.hints.len() && RPM_PER_RAD_S * car.engine_speed >= self.hints[index]
+    }
+
+    pub(super) fn is_at_limiter(&self, car: &Snapshot) -> bool {
+        // The engine hangs about the limit, so a little less counts too, or the colour would flicker.
+        RPM_PER_RAD_S * car.engine_speed >= AT_LIMIT * self.limit
+    }
+
+    /// What the row of lamps in the car shows. During a shift, it goes by the gear to come.
+    pub(super) fn row(&self, car: &Snapshot) -> ShiftRow {
+        let is_top = car.gear > self.hints.len() as i32 && car.next_gear == car.gear && !car.is_stalled;
+        if self.wants_shift(car) || (is_top && self.is_at_limiter(car)) {
+            return ShiftRow::Shift;
+        }
+        let index = (car.next_gear as i64 - 1) as usize;
+        let shift = self.hints.get(index).copied().unwrap_or(AT_LIMIT * self.limit);
+        let rpm = RPM_PER_RAD_S * car.engine_speed;
+        ShiftRow::Pairs(STEPS.iter().filter(|step| rpm >= **step * shift).count())
     }
 }

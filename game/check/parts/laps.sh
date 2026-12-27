@@ -52,15 +52,17 @@ taps 3300:key:81 3350:key:81 3400:key:81 3450:key:40 3800:key:40 4100:key:40 500
     6100:key:79 6200:key:79 6300:key:79 6500:key:6 7000:key:19 7500:key:41 7800:key:81 7850:key:81 7950:key:40 8700:key:81 \
     8800:key:40 > "$out/watch.hands"
 echo "9500 quit 0 0" >> "$out/watch.hands"
+printf '[driving]\nlivery = green\n' > "$out/players/laps/settings.txt"
 handed watch --data "$out/players/laps" --track "$out/ring.track"
 finish watch 0
 [ "$(saved)" = $((before - 1)) ] || late "$before laps became $(saved) by deleting one"
 [ "$(as_good)" = $((equals - 1)) ] || late "another lap than the best was deleted"
-grep -q "^body: .*, 21 meshes of cars" "$out/watch" || fail "the watched lap's car left meshes behind"
+grep -qx "watched: Green" "$out/watch" || late "the watched lap has the livery $(sed -n "s/^watched: //p" "$out/watch")"
+grep -q "^body: .*, 28 meshes of cars" "$out/watch" || fail "the watched lap's car left meshes behind"
 # "Laps", the best one, and "Watch", but the graphics card has no room for its car. The page says so, and closes.
 { taps 3300:key:81 3350:key:81 3400:key:81 3450:key:40 3800:key:40 4100:key:40 6000:key:41; echo "7000 quit 0 0"; } > "$out/full-card.hands"
 handed full-card --data "$out/players/laps" --track "$out/ring.track" --fail-upload 7
 finish full-card 0
 [ "$(grep -c "graphics card doesn't take the picture of the car to show" "$out/full-card.err")" = 1 ] ||
     late "a watched car that the graphics card refuses isn't told once"
-grep -q "^body: .*, 21 meshes of cars" "$out/full-card" || fail "a refused car left meshes behind"
+grep -q "^body: .*, 28 meshes of cars" "$out/full-card" || fail "a refused car left meshes behind"

@@ -8,11 +8,12 @@ import bpy
 import numpy as np
 
 from . import dimensions, fit, pictures, shade, steering
+from .paint import ZONES
 from .surface import Mesh, joined
 
 # Colour, roughness and metal of each material. The game has its own; these are for whoever opens the file.
 MATERIALS = {
-    "paint": ((0.80, 0.36, 0.015), 0.30, 0.0),
+    **{zone: ((0.80, 0.36, 0.015), 0.30, 0.0) for zone in ZONES},
     "dark plastic": ((0.030, 0.030, 0.034), 0.60, 0.0),
     "glass": ((0.10, 0.12, 0.14), 0.05, 0.0),
     "lamp": ((0.90, 0.90, 0.88), 0.15, 0.0),
@@ -44,6 +45,8 @@ class Parts:
 
     def __init__(self):
         self.meshes, self.places, self.turns = {}, {}, {}
+        # Places without a mesh that only some cars have, as {name: (place, turn)}.
+        self.markers = {}
         # How much of the sky each point sees, as `shade` fills it in. The lists are like those of `meshes`.
         self.opens = {}
 
@@ -139,6 +142,7 @@ def export(parts, car, path):
         "driver_eye": (car.eyes, np.eye(3)),
         "bonnet_camera": (car.bonnet_camera, np.eye(3)),
         "steering_axis": (car.steering_wheel, steering.lean()),
+        **parts.markers,
     }
     for name, (place, turn) in markers.items():
         empty = bpy.data.objects.new(name, None)

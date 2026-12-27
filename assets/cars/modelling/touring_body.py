@@ -8,6 +8,7 @@ import numpy as np
 from . import gt3_body, surface
 from .body import SEAM, Arch, Form, Panels, deeper
 from .fittings import Skin
+from .paint import Zones
 from .surface import FROM_ABOVE, FROM_AHEAD, FROM_THE_SIDE, Outline, clip, rounded, rounded_edge, smooth
 
 # From the middle of the car over the bonnet to the shoulder, and down the side to the sill, as in `gt3_body.py`.
@@ -145,10 +146,6 @@ FORM.down[:] = [drawn_in(line, k == 0) for k, line in enumerate(FORM.down)]
 PANELS = ("body", "bonnet", "front door", "rear door", "hatch")
 
 
-def painted(add, mesh):
-    gt3_body.painted(add, mesh, STRIPES, STRIPES_END)
-
-
 def lamp_frame(whole):
     """The plane that touches the skin in the middle of the headlamp: its place, right along the car, up and out."""
     skin = Skin(whole, (-1, 0, 0))
@@ -167,7 +164,11 @@ def heed(mesh):
     return np.clip(np.clip(0.015 * surface.turning(mesh), 0, 1) ** 0.7 * np.where(is_rear_arch, 1.3, 1.0), 0, 1)
 
 
-def build(car, add, level=4, share=1.0):
+# The panels get so many of the triangles that they had before the paint had zones, whose cuts add the rest again.
+SHARE = 0.893
+
+
+def build(car, add, level=4, share=SHARE):
     """Adds the skin, the roof and the glass, as `gt3_body.build`."""
     whole = skin(car, level)
     ground = surface.Ground(whole)
@@ -183,20 +184,21 @@ def build(car, add, level=4, share=1.0):
     # The panels turn slowly all over, so nearly alike everywhere.
     for name, most, care in (("bonnet", 340, 0.0015), ("front door", 490, 0.0015), ("rear door", 430, 0.0015), ("hatch", 360, 0.005), ("lamp", 60, 0.0015), ("tail lamp", 60, 0.0015)):
         panels.thin({name: most * share}, 0.0006, lambda mesh: np.clip(care * surface.turning(mesh), 0, 1))
+    zones = Zones(car, STRIPES, STRIPES_END, 0.43, 0.65)
     for name in PANELS:
         mesh = panels.pieces[name]
-        painted(add, mesh)
+        zones.add(add, mesh)
         for line_name, line in panels.borders(name):
             if "arch" in line_name:
-                painted(add, surface.roll(mesh, line, rounded_edge(0.006, 0.028), down=(0, -1, 0)))
+                zones.add(add, surface.roll(mesh, line, rounded_edge(0.006, 0.028), down=(0, -1, 0)))
             elif line_name == "bottom":
-                painted(add, surface.roll(mesh, line, rounded_edge(0.008, 0.03)))
+                zones.add(add, surface.roll(mesh, line, rounded_edge(0.008, 0.03)))
             elif line_name in WALLS:
                 radius = 0.0025 if "handle" in line_name else 0.0035
-                painted(add, surface.roll(mesh, line, rounded_edge(radius)))
+                zones.add(add, surface.roll(mesh, line, rounded_edge(radius)))
                 add("body", "dark plastic", surface.roll(mesh, line, [(radius, radius, 90), (radius, WALLS[line_name], 90)]))
             else:
-                painted(add, surface.roll(mesh, line, rounded_edge(0.0035)))
+                zones.add(add, surface.roll(mesh, line, rounded_edge(0.0035)))
                 add("body", "dark plastic", surface.roll(mesh, line, [(0.0035, 0.0035, 60), (0.0035 + 0.6 * SEAM, 0.010, 30)]))
     for name, most in (("mouth", 60), ("slot", 30), ("corner", 24), ("diffuser", 60), ("lamp", 40), ("tail lamp", 70), ("bonnet vent", 40), ("front handle", 16), ("rear handle", 16)):
         add("body", "dark plastic", deeper(surface.thin(panels.beyond[name], int(most * share)), WALLS[name] - 0.002))
@@ -206,5 +208,5 @@ def build(car, add, level=4, share=1.0):
         if len(behind.triangles):
             add("body", "dark plastic", deeper(surface.thin(behind, int(60 * share)), 0.012))
     glasses = {"body": 1350, "windscreen": 50, "front window": 18, "rear side window": 18, "rear window": 30}
-    roof = gt3_body.roof(add, ground, level, share, gt3_body.house(level, HOUSE, 18, 0.0), windows(), glasses, painted)
+    roof = gt3_body.roof(add, ground, level, share, zones, gt3_body.house(level, HOUSE, 18, 0.0), windows(), glasses)
     return panels, ground, lamp_frame(whole), surface.Ground(roof)

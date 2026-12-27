@@ -155,8 +155,8 @@ fn no_file_makes_it_panic() {
 /// A name in the file never gets another meaning, and neither do the defaults change by chance.
 #[test]
 fn the_names_and_defaults_are_these() {
-    let standard = "[driving]\ncar = roadster\ntrack = falkenbruch\nabs = on\ntraction_control = on\nautomatic_shifting = on\nnew_tyres = warm\n\n\
-        [display]\nfullscreen = on\nquality = automatic\nscale = automatic\nspeed_unit = km/h\ncamera = cockpit\nghost = on\nframe_rate = on\nwheel_force = on\nradar = on\nmirror = on\n\n\
+    let standard = "[driving]\ncar = roadster\nlivery = orange\ntrack = falkenbruch\nabs = on\ntraction_control = on\nautomatic_shifting = on\nnew_tyres = warm\n\n\
+        [display]\nfullscreen = on\nquality = automatic\nscale = automatic\nspeed_unit = km/h\ncamera = cockpit\nghost = on\nframe_rate = on\nwheel_force = on\nradar = on\nmirror = on\ncockpit_gauges = screen\n\n\
         [sound]\nvolume = 100\nengine = 100\ntyres = 100\n\n\
         [controls]\nrumble = 100\nmouse_speed = 100\n\n\
         [race]\nopponents = 7\nlaps = 3\nstrength = 70\ngrid = back\nrules = warnings\n\n\

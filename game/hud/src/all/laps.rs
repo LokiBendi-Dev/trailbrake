@@ -1,7 +1,7 @@
 //! The clock at the top left: this lap, the last one and the best one, and which lap the ghost drives. Below it, a strip appears for some seconds when a
 //! lap is complete, and says how good it was.
 
-use canvas::{faded, Align, Canvas, Grid};
+use canvas::{faded, Align, Canvas, Colour, Grid};
 use super::gauges::{AMBER, CORNER, DARK, GREEN, INK, LABEL, MARGIN, PAD, PANEL, QUIET};
 use canvas::{clock, difference, fixed, NO_TIME};
 use super::race::Rival;
@@ -58,6 +58,21 @@ pub(super) fn finished(before: &LapTimes, now: &LapTimes, counts: Option<(u64, u
     }
 }
 
+/// The present lap's time. One that doesn't count is grey, as everything is that matters less.
+pub(super) fn present(times: &LapTimes) -> (String, Colour) {
+    match times.lap {
+        Lap::None | Lap::Out => (String::from(NO_TIME), QUIET),
+        Lap::Timed { ticks, is_valid, .. } => (clock(ticks), if is_valid { INK } else { QUIET }),
+    }
+}
+
+pub(super) fn last(times: &LapTimes) -> (String, Colour) {
+    match times.last {
+        Some(lap) => (clock(lap.ticks), if lap.is_valid { INK } else { QUIET }),
+        None => (String::from(NO_TIME), QUIET),
+    }
+}
+
 pub(super) fn draw(
     canvas: &mut Canvas<'_>,
     times: &LapTimes,
@@ -69,17 +84,14 @@ pub(super) fn draw(
     canvas.panel(grid.area(0.0, 0.0, WIDTH, HEIGHT), scale * CORNER, PANEL);
     let (left, right) = (grid.across(PAD), grid.across(WIDTH - PAD));
 
-    // A lap that doesn't count is grey, as everything is that matters less, and a tag says why.
-    let (state, time, colour) = match times.lap {
-        Lap::None => (String::from("READY"), String::from(NO_TIME), QUIET),
-        Lap::Out => (String::from("OUT LAP"), String::from(NO_TIME), QUIET),
-        Lap::Timed { ticks, sector, is_valid } => {
-            let mut state = String::from("SECTOR ");
-            state.push_str(&fixed(sector as f64 + 1.0, 0, 99.0));
-            (state, clock(ticks), if is_valid { INK } else { QUIET })
-        }
+    let state = match times.lap {
+        Lap::None => String::from("READY"),
+        Lap::Out => String::from("OUT LAP"),
+        Lap::Timed { sector, .. } => format!("SECTOR {}", fixed(sector as f64 + 1.0, 0, 99.0)),
     };
+    let (time, colour) = present(times);
     canvas.text(left, grid.down(33.0), Align::Left, scale * LABEL, &state, QUIET);
+    // A tag says why the time is grey.
     if let Lap::Timed { is_valid: false, .. } = times.lap {
         let word = "INVALID";
         let width = canvas.measure(word, scale * LABEL) / scale + 16.0;
@@ -92,10 +104,7 @@ pub(super) fn draw(
     let capital = canvas.fitting(&time, scale * TIME, right - left);
     canvas.text(left, grid.down(92.0), Align::Left, capital, &time, colour);
 
-    let (last, last_colour) = match times.last {
-        Some(lap) => (clock(lap.ticks), if lap.is_valid { INK } else { QUIET }),
-        None => (String::from(NO_TIME), QUIET),
-    };
+    let (last, last_colour) = last(times);
     let (best, best_colour) = match times.best {
         Some(ticks) => (clock(ticks), INK),
         None => (String::from(NO_TIME), QUIET),

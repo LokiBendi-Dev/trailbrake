@@ -85,6 +85,7 @@ impl Host {
                 place: place as u8,
                 stage: player.stage,
                 name: player.name.clone(),
+                livery: player.livery,
                 setup: player.setup,
                 setup_number: player.setup_number,
                 is_ready: player.is_ready,

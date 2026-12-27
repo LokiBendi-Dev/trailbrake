@@ -3,7 +3,6 @@
 use hud::{clock, Row, Table, Tag};
 use math::{smooth_step, Vec3, UP};
 use race::Fate;
-use settings::name_of_car;
 use session::{Connection, End, Invitation, OnlineNow, OtherCar, RaceNow};
 use std::path::Path;
 use std::sync::Arc;
@@ -13,8 +12,11 @@ use track::Track;
 use view::in_window;
 use wire::{clean_name, content_of, Board, Drive, Entry, Phase, Refusal, Role, Stage, MOST_CODE, MOST_NAME, MOST_TEXT};
 
+use content::cars::Cars;
 use content::files::stem;
+use content::places::{place_of, told};
 use content::racing::read;
+use content::tracks::Tracks;
 
 /// Whom to join, and as whom.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -29,13 +31,14 @@ pub struct Wish {
 const DEVELOPMENT: &str = "development";
 
 /// All that the server wants to know. `car_path` is the file of the car that the player brings along, `cars` the folder of
-/// all of them, and `setup` the car's setup, as in `setups::Dressed`. The track comes with the path of its file.
+/// all of them, `setup` the car's setup, as in `setups::Dressed`, and `livery` the one that the player has chosen. The track comes with the path of its file.
 pub fn invitation(
     wish: &Wish,
     car_path: &str,
     cars: &str,
     track: Option<(&str, &Track)>,
     setup: &str,
+    livery: usize,
 ) -> Result<Invitation, String> {
     let Some((track_path, track)) = track else {
         return Err(String::from("there is no track to drive on"));
@@ -47,12 +50,12 @@ pub fn invitation(
     }
     let (car, track_text) = (read(car_path)?, read(track_path)?);
     let garage = car_file::parse_garage(&car).map_err(|error| format!("{car_path}: {error}"))?;
+    let driver = || Role::Driver { setup: values(setup), livery: livery as u8 };
     let request = guest::Request {
         name,
         version: version(cars),
-        car: String::from(stem(car_path)),
         content: content_of(&car, &track_text),
-        role: wish.casts.as_ref().map_or(Role::Driver(values(setup)), |code| Role::Caster(clean_name(code, MOST_CODE))),
+        role: wish.casts.as_ref().map_or_else(driver, |code| Role::Caster(clean_name(code, MOST_CODE))),
     };
     Ok(Invitation { request, world: guest::World { garage, track: Arc::new(track.clone()) }, place })
 }
@@ -70,8 +73,9 @@ fn version(cars: &str) -> String {
     if version.is_empty() { String::from(DEVELOPMENT) } else { version }
 }
 
-/// Why there is no connection any more, or never was one.
-pub fn reason(end: &End) -> String {
+/// Why there is no connection any more, or never was one. `has_it` if the game has the server's car and track, and
+/// `has_tried` if it couldn't change to them.
+pub fn reason(end: &End, has_it: bool, has_tried: bool, cars: &Cars, tracks: &Tracks) -> String {
     match end {
         End::NotFound(message) => format!("There is no such server: {message}."),
         End::Because(why) => match why {
@@ -96,14 +100,12 @@ pub fn reason(end: &End) -> String {
             guest::Why::OtherVersion(version) => {
                 format!("The server has another version of the game: {version}. Both need the same one.")
             }
-            // The game has tried to change to it by now.
-            guest::Why::OtherCar(car) => {
-                let name = name_of_car(car);
-                format!("Everybody drives the {name} there, and your game couldn't change to it.")
-            }
-            guest::Why::OtherContent => {
-                String::from("The server has another car or track than your game, though the version is the same.")
-            }
+            guest::Why::Elsewhere { car, track, .. } => match place_of(cars, tracks, car, track) {
+                _ if has_tried => format!("{}, and your game couldn't change to that.", told(car, track)),
+                _ if has_it => format!("{} now. Try again, and your game changes to that.", told(car, track)),
+                Ok(_) => String::from("The server has another car or track than your game, though the version is the same."),
+                Err(missing) => format!("{}, and your game has no {missing}.", told(car, track)),
+            },
         },
     }
 }
@@ -274,16 +276,17 @@ pub fn tags(names: &[(usize, String)], cars: &[OtherCar], share: f64, camera: &C
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
     use tb_types::LapTime;
     use timing::Splits;
 
-    fn entry(place: u8, stage: Stage, best: Option<u64>) -> Entry {
+    pub(in crate::all) fn entry(place: u8, stage: Stage, best: Option<u64>) -> Entry {
         Entry {
             place,
             stage,
             name: format!("P{place}"),
+            livery: 0,
             setup: [None; 8],
             setup_number: 0,
             is_ready: place == 2,
@@ -298,7 +301,7 @@ mod tests {
         }
     }
 
-    fn board(phase: Phase, ends: Option<u64>) -> Board {
+    pub(in crate::all) fn board(phase: Phase, ends: Option<u64>) -> Board {
         let players = vec![
             entry(0, Stage::Present, None),
             entry(2, Stage::Present, Some(90_000)),
@@ -385,5 +388,21 @@ mod tests {
         assert!(version(&cars) == "alpha 2026-12-24 abc");
         std::fs::remove_dir_all(&folder).unwrap();
         assert!(version("nowhere/content/cars") == DEVELOPMENT && version("content/cars") == DEVELOPMENT);
+    }
+
+    /// The game says what it lacks, or that it couldn't change, and not only that something is wrong.
+    #[test]
+    fn who_is_elsewhere_learns_where() {
+        let cars = Cars::new("content/cars", None, Vec::new());
+        let tracks = Tracks::new("content/tracks", None, false);
+        let of = |car: &str, track: &str, has_it: bool, has_tried: bool| {
+            let (car, track) = (String::from(car), String::from(track));
+            reason(&End::Because(guest::Why::Elsewhere { car, track, content: 1 }), has_it, has_tried, &cars, &tracks)
+        };
+        let could = "Everybody drives the GT3 on the track Falkenbruchring there, and your game couldn't change to that.";
+        assert!(of("gt3", "falkenbruch", true, true) == could);
+        assert!(of("gt3", "falkenbruch", true, false).ends_with("there now. Try again, and your game changes to that."));
+        assert!(of("gt3", "falkenbruch", false, false).ends_with("though the version is the same."));
+        assert!(of("gt3", "oval", false, false) == "Everybody drives the GT3 on the track oval there, and your game has no oval.");
     }
 }

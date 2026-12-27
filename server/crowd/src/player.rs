@@ -14,7 +14,6 @@ use track::Track;
 use wire::{Phase, Role, MOST_BYTES};
 
 pub struct World {
-    pub car: String,
     pub content: u64,
     pub garage: Garage,
     pub track: Arc<Track>,
@@ -110,7 +109,7 @@ pub fn play(world: &World, place: &Place, number: usize, time: Duration, is_read
     let line = Line::open(place)?;
     let version = version();
     let name = format!("Robot {}", number + 1);
-    let request = Request { name: name.clone(), version, car: world.car.clone(), content: world.content, role: Role::Driver([None; 8]) };
+    let request = Request { name: name.clone(), version, content: world.content, role: Role::Driver { setup: [None; 8], livery: 0 } };
     let start = Instant::now();
     let micros = || start.elapsed().as_micros() as u64;
     let common = guest::World { garage: world.garage.clone(), track: Arc::clone(&world.track) };

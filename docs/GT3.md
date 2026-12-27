@@ -227,7 +227,7 @@ So one limit is kept only because the middle one counts: the GT3's hardest conta
 
 ### Open: limits that the races break
 
-**`tools/check_races` fails with both cars,** and that is right: the limits and the seeds stay as they are. There were two faults behind it. The one in the ABS is mended. The one in the drivers is still there, and its repair comes next, on a branch of its own.
+**Both cars keep every limit on the Falkenbruchring now.** They didn't, and there were two faults behind it, one in the ABS and one in the drivers. Both are mended, and the limits and the seeds stayed as they are. What is left is the question of point 1 above: with the GT3 and seed 501, the hardest contact is 5.74 m/s, and only the middle one of the three groups counts.
 
 **The ABS, mended on 2026-12-27** by the owner's decision, in `sim/aids/src/all/reference.rs`:
 
@@ -248,7 +248,7 @@ From 250 km/h without a lift, the GT3 stops in 119.4 m, where it needed 121.9 m,
 - **What it doesn't cure:** a pedal that is just too light for ABS lets the wheels slip by some 5%, and the control unit takes them for rolling ones. After 1.8 s it is up to 2 m/s too low, with more brake in front than usual. A full stop after that takes up to 2 m longer.
 - **The tests:** `a_short_lift_is_no_slope` and `it_knows_how_far_the_car_dives` in `sim/aids`, `a_car_dives_as_its_control_unit_believes` in `sim/sim`, and "letting go for a moment" in `simlab abs`.
 
-**The races since then,** 50 for each seed, with the drivers of step 4. Nobody has driven 701 and 801 without a mend of the ABS:
+**The races between the two repairs,** 50 for each seed, with the drivers of step 4. Nobody has driven 701 and 801 without a mend of the ABS:
 
 | Seed | 101 | 201 | 501 | 701 | 801 |
 |---|---|---|---|---|---|
@@ -263,12 +263,23 @@ From 250 km/h without a lift, the GT3 stops in 119.4 m, where it needed 121.9 m,
 
 With the roadster, the stranger was also hit from behind twice, with the seeds 501 and 801, which may never happen. With the GT3 that never happened, but its middle one of the seeds 101, 201 and 501 is now 5.30 m/s, so it breaks the limit of 5 m/s that it kept before. All its contacts above 4.5 m/s were with the stranger, most of them side by side.
 
-**The drivers are the second fault.** In each of the races below the brakes worked, with 10 to 12 m/s², and the control unit had the speed right to 1.5 m/s:
+**The drivers were the second fault.** In each of the races below the brakes worked, with 10 to 12 m/s², and the control unit had the speed right to 1.5 m/s:
 
 - **Race 531:** the stranger had spun, stood 8.4 m beside the middle of the road, and drove back across it at walking pace. A driver came at 20 m/s, meant to pass where there had been room, and pressed the pedal fully only 0.3 s before the hit, at 14.45 m/s.
 - **Race 819:** before the bend at 2100 m, a driver came up to the stranger 12 m/s too quick, and braked fully all the way into it. Race 506 of an earlier trial was the same, at 7.70 m/s.
 - **Race 727:** the stranger hit a driver in the first bend, who spun and was off the road for 1.3 s. Whether another driver could have avoided that is open.
 - **Tried and out** (`b269836`, taken back in `2a6c5bb`): a way whose next bend comes too soon for the brakes cost more. It kept everybody on the road, but broke two other limits. That was with the old ABS.
+
+**The drivers, mended on 2026-12-27.** What they do now stands in [M4-OPPONENTS.md](M4-OPPONENTS.md), and what it costs in duels in [RACECRAFT.md](RACECRAFT.md). The same 500 races with them:
+
+| Seed | 101 | 201 | 501 | 701 | 801 |
+|---|---|---|---|---|---|
+| Roadster, hardest contact in m/s, 5 allowed | 3.46 | 4.32 | 3.87 | 4.09 | 4.04 |
+| Roadster, longest time off the road in s, 1 allowed | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 |
+| GT3, hardest contact | 4.41 | 3.47 | **5.74** | 0.00 | 4.05 |
+| GT3, longest time off the road | 0.64 | 0.00 | 0.00 | 0.00 | 0.00 |
+
+Nobody hit the stranger from behind. On the Rabenkamm, opponents still drive into a stranger who brakes hard or stands in the way, so nobody should race there before that is mended too.
 
 **The GT3 doesn't pass `tools/check_setups --all`,** and didn't before the ABS was mended. `ci.sh` only drives the roadster's setups. In four of its checks (`simlab abs`, `simlab traction`, kerbs, and laps without practice), 75 of 189 setups missed a limit before, and 83 do now, counted before the few misses that `check_setups` allows. The new ones are over kerbs, 39 instead of 4: it stops sooner there than before, in 7.32 m instead of 7.40 m, but a smooth kerb, by which that is judged, gained more. Elsewhere it got better: 17 instead of 19 run wide without practice, none instead of 7 lock a wheel with both pedals down in a bend, and none instead of 28 lose the car's speed. A few setups also spin without aids sooner than the check allows. Standard passes all of it. With the roadster, two random setups miss a limit by a little, before and after.
 

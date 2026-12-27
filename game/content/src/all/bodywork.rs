@@ -8,7 +8,7 @@ use model::{mirrored, Model};
 use std::io::ErrorKind;
 use std::sync::Arc;
 use tb_types::{CarInfo, Shape};
-use view::{Part, Places, FRONT, REAR};
+use view::{Display, Part, Places, FRONT, REAR};
 
 /// For cars that have none of their own.
 const COMMON: &str = "roadster.model";
@@ -161,6 +161,13 @@ fn shapes_of(model: &Model) -> view::CarShapes<Shape> {
         (Part::Lamps { are_lit: true }, view::lit(&parts.brake_lamps)),
         (Part::Glass, parts.glass.clone()),
     ];
+    for (zone, shape) in (0..).zip(&model.paint.zones) {
+        pieces.push((Part::Livery(zone), shape.clone()));
+    }
+    // A driver may wear none.
+    if !model.paint.driver.indices.is_empty() {
+        pieces.push((Part::DriverLivery, model.paint.driver.clone()));
+    }
     for (wheel, axle) in [(&parts.front, FRONT), (&parts.rear, REAR)] {
         // Left and right take turns in the order of the wheels.
         let (left, right) = ([axle[0], false, axle[2], false], [false, axle[1], false, axle[3]]);
@@ -171,11 +178,13 @@ fn shapes_of(model: &Model) -> view::CarShapes<Shape> {
         pieces.push((Part::Calipers(left), wheel.caliper.clone()));
         pieces.push((Part::Calipers(right), mirrored(&wheel.caliper)));
     }
+    let display = model.places.display.map(|glass| Display { middle: glass.middle, right: glass.right, up: glass.up, half: glass.half });
     let places = Places {
         eye: model.places.eye,
         bonnet_camera: model.places.bonnet_camera,
         steering_wheel: model.places.steering_wheel,
         steering_axis: model.places.steering_axis,
+        display,
     };
-    view::split(view::CarShapes { pieces, places, livery: model.livery }, model.livery)
+    view::CarShapes { pieces, places }
 }
