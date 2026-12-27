@@ -55,7 +55,13 @@ fn random_setup(garage: &Garage, random: &mut Random) -> Setup {
 fn is_allowed(garage: &Garage, setup: &Setup) -> bool {
     let car = garage.car_with(setup);
     let (own, now) = (garage.balance(&Setup::new("")), garage.balance(setup));
-    let least = garage.limits.unwrap().least;
+    let limits = garage.limits.unwrap();
+    let mut least = limits.least;
+    if let Some((ratio, share)) = limits.short_drive {
+        if car.powertrain.final_ratio > ratio + 1e-6 {
+            least.on_brakes = least.on_brakes.max(share);
+        }
+    }
     car.chassis.is_valid()
         && car.powertrain.is_valid()
         && now.on_throttle > least.on_throttle.min(own.on_throttle) - 1e-9
@@ -127,7 +133,9 @@ fn fits_under_any_rules() {
             garage.ranges[value as usize] = if step >= 1e-4 { Some(Range { least, most, step }) } else { None };
         }
         let least = Balance { on_throttle: random.share(), on_brakes: random.share() };
-        garage.limits = Some(Limits { least, bias_weight: random.share(), coast_weight: random.share() });
+        let own = Value::FinalRatio.of(&garage.car);
+        let short_drive = if random.next() % 3 == 0 { None } else { Some((own * (0.5 + random.share()), random.share())) };
+        garage.limits = Some(Limits { least, bias_weight: random.share(), coast_weight: random.share(), short_drive });
         let wild = random_setup(&garage, &mut random);
         let fitted = garage.fit(&wild);
         assert!(is_allowed(&garage, &fitted) && garage.fit(&fitted) == fitted, "{fitted:?}");
@@ -156,6 +164,39 @@ fn a_slider_stops_before_the_tail_comes_round() {
     let (helped, _) = garage.moved(&standard, Value::BrakeBias, 0.73);
     assert!(garage.balance(&helped).on_brakes > garage.balance(&standard).on_brakes);
     assert!(garage.balance(&helped).on_throttle == garage.balance(&standard).on_throttle);
+}
+
+#[test]
+fn a_short_final_drive_asks_for_a_calmer_car() {
+    let limits = ROADSTER.lines().find(|line| line.starts_with("limits = ")).unwrap();
+    let old = roadster();
+    let ratio = Value::FinalRatio;
+    let own = ratio.of(old.car());
+    let step = old.range(ratio).unwrap().step;
+    // Loose bars, as far as the old limit lets them go.
+    let (mut loose, _) = old.moved(&Setup::new("Loose"), Value::FrontBar, 8000.0);
+    loose = old.moved(&loose, Value::RearBar, 6000.0).0;
+    let share = old.balance(&loose).on_brakes;
+    let strict = format!("{limits}\nshort_drive = {own}, {}", share + 0.001);
+    let garage = parse_garage(&ROADSTER.replace(limits, &strict)).unwrap();
+
+    // Up to the ratio nothing changes. One step above it, the same bars aren't allowed.
+    assert!(garage.fit(&loose) == loose && garage.stepped(&loose, ratio, false).is_ok());
+    assert!(garage.stepped(&loose, ratio, true) == Err(Stop::Brakes) && old.stepped(&loose, ratio, true).is_ok());
+    // A saved one that has both goes to the nearest that is allowed.
+    let mut saved = loose.clone();
+    saved.values[ratio as usize] = Some(tidy(own + step));
+    let fitted = garage.fit(&saved);
+    assert!(old.fit(&saved) == saved && fitted != saved && is_allowed(&garage, &fitted), "{fitted:?}");
+    assert!(garage.margin(&saved) < 0.0 && garage.margin(&fitted) > -1e-9);
+    // With more brake in front it may have the short drive, and then the bars stop at the new limit.
+    let (calm, _) = garage.moved(&loose, Value::BrakeBias, 0.72);
+    let short = garage.stepped(&calm, ratio, true).unwrap();
+    assert!(garage.moved(&short, Value::BrakeBias, own_bias(&garage)).1 == Some(Stop::Brakes));
+}
+
+fn own_bias(garage: &Garage) -> f64 {
+    Value::BrakeBias.of(garage.car())
 }
 
 #[test]
@@ -262,6 +303,8 @@ fn refuses_rules_that_make_no_sense() {
         (limits, ""),
         (limits, "limits = 0.4, 0.4, 0.4"),
         (limits, "limits = 0.4, 0.4, 0.4, -1"),
+        (limits, "limits = 0.4, 0.4, 0.4, 0.1\nshort_drive = 4"),
+        (limits, "limits = 0.4, 0.4, 0.4, 0.1\nshort_drive = 4, -1"),
         ("[steady]", "[calm]"),
     ] {
         assert!(ROADSTER.contains(line));
