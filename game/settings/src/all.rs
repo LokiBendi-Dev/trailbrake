@@ -21,5 +21,5 @@ pub use liveries::LIVERIES;
 pub use names::Names;
 pub use sheet::{change, race_items, Sheet, WHEEL};
 pub use table::Setting;
-pub use tracks::{Track, TRACKS};
+pub use tracks::{name_of_track, Track, TRACKS};
 pub use values::{Settings, Values};

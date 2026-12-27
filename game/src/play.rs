@@ -113,7 +113,7 @@ fn driven(
     let painter = Painter::new(backend, &info, shapes)?;
     let mut devices = Devices::new();
     let wheel = Wheel::new(backend, &store, &options.name);
-    let mut kept = Kept { store, keeper, settings, servers, wheel };
+    let mut kept = Kept { store, keeper, settings, servers, wheel, joins: None };
     let mut round = Round { of_run, base: of_run, own: Worn { car, file, info }, number, setups, painter, track: None, complaint };
     let mut looks = None;
     let mut frames = Frames::new();
@@ -307,7 +307,8 @@ impl Next<'_> {
         let Some(loaded) = loaded else {
             return Ok(None);
         };
-        if complaint.is_none() {
+        // Where a server drives is no choice of the player's.
+        if complaint.is_none() && self.kept.joins.is_none() {
             self.options.tracks.remember(number, &mut self.kept.settings);
         }
         say(&format!("track: {}, {} meshes", self.options.track.as_deref().map_or("", stem), loaded.scenery.len()));
@@ -361,7 +362,7 @@ struct Run<'r, 'o> {
 /// Why a game ends.
 enum Over {
     End,
-    /// The player has chosen another track, by its number in `Tracks`.
+    /// The player has chosen another track, or joins a server that has another one. By its number in `Tracks`.
     Track(usize, Built),
 }
 
@@ -420,7 +421,7 @@ impl Run<'_, '_> {
                 self.game.session.provoke_fault();
             }
             self.game.go_on_with_reload(backend)?;
-            if self.pages.is_at_start() {
+            if self.pages.is_at_start() || self.game.joins().is_some() {
                 match self.game.take_track() {
                     Some((number, Some(built))) => return Ok(Over::Track(number, built)),
                     Some((_, None)) => self.pages.forget_drive(),

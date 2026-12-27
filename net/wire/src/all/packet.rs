@@ -116,7 +116,7 @@ pub struct Proof {
     pub content: u64,
     /// The car that everybody has there: its file's name without the ending. A game with another one can change to it.
     pub car: String,
-    /// The track, in the same way. So far it is only told.
+    /// The track, in the same way.
     pub track: String,
     pub name: String,
     pub players: u8,
