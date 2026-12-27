@@ -73,7 +73,7 @@ const FOLLOW_GAP: f64 = 0.9;
 const FOLLOW_GUESS: (f64, f64) = (0.3, 1.5);
 const FOLLOW_TOLD: (f64, f64) = (0.15, 0.7);
 /// Behind somebody quick who says nothing, it counts on more of its brakes, this many times `FOLLOWS`, and keeps less, in s.
-/// With `FOLLOWS` it braked long before them for each bend and was near a person for a third of a race. With 0.8 of the
+/// With `FOLLOWS` it braked long before them for each bend, and was near a slower person for an eighth of a race. With 0.8 of the
 /// brakes it hit cars that stopped, and stood behind them for good. That begins at the first of these speeds of the other
 /// car in m/s and holds in full from the second one on, since a slow one may stand soon.
 const FOLLOWS_QUICK: f64 = 0.65 / FOLLOWS;
