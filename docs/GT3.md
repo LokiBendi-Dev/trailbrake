@@ -253,8 +253,9 @@ Three sets of drivers, each over the same 150 races with the roadster. The three
   | 201 | 0 s | 4.79 m/s |
   | 501 | 0 s | **7.70 m/s** |
 
-  The middle one of the three would keep all limits, but the coordinator of the night had asked for every group to do so. So it wasn't built.
+  **`check_races` would have passed this,** since the middle one of the three is 4.79 m/s and none is over 10. So its rule lets one hit from behind at 7.70 m/s through. The coordinator of the night had asked for every group to keep the limits, so it wasn't built.
+- **The whole trial is one condition,** in `advance` of `sim/aids/src/all/reference.rs`. Before `state.slope` learns from wheels that roll freely, `if !is_braked && error.abs() < 2.0` becomes `if !is_braked && is_freed && error.abs() < 2.0`. A test for it: full brakes for 1.8 s, the pedal let go for 0.1 s, and full brakes again. The stop from there may take no more road than one that begins at that speed.
 - **A second fault is in the drivers.** The contact at 7.70 m/s, in race 506, had good brakes, at 10 to 12 m/s² all the time. The driver took a way for which the car was some 4 m/s too quick, and ran into the one ahead. The third row above was meant for that. The two changes haven't been tried together.
-- **To decide:** whether to mend the ABS, and then the drivers. For the ABS, lap times differ by 0.002 s at most, and both practised lines stay the same to the last byte. But the reference drives change, so best times begin again and older recordings can't be played. `RULES` and the setups weren't checked.
+- **To decide:** whether to mend the ABS, and then the drivers. For the ABS, lap times differ by 0.002 s at most, and both practised lines stay the same to the last byte. But the reference drives change, so best times begin again and older recordings can't be played. `RULES` and the setups weren't checked. Recommended: both, one after the other, each on its own branch, and judged over seeds that nothing was tuned on.
 
 None are open besides these.
