@@ -1,8 +1,8 @@
 //! The judge of a race: flags, who is see-through, and who drove into whom or gained time off the road.
 //!
 //! `Stewards::see` gets each car after each tick as a `Seen`, and the blows of that tick. The judge knows neither the
-//! track's shape nor the cars' physics, and asks for no practised line: what is usual at a place is what the cars of this
-//! race did there. docs/RACE-RULES.md has the rules and the reasons for each number.
+//! track's shape nor the cars' physics: what is usual at a place is what the cars of this race did there. Only a car
+//! without a clean lap of its own is compared with a `Reference`, if there is one. docs/RACE-RULES.md has the rules and the reasons for each number.
 //!
 //! **A wrong ruling is worse than none.** So whatever isn't clear is a racing incident, and its `Excuse` says why.
 //!
@@ -14,6 +14,7 @@ mod detour;
 mod flags;
 mod pace;
 mod past;
+mod reference;
 mod shield;
 mod sum;
 #[cfg(test)]
@@ -22,6 +23,7 @@ mod tests;
 pub use contact::{Contact, Excuse};
 pub use detour::Outing;
 pub use flags::Flag;
+pub use reference::{pieces, Reference};
 pub use shield::Reasons;
 
 use contact::Contacts;
@@ -158,8 +160,9 @@ const OWN: f64 = 0.95;
 const LOOK: u64 = 40;
 
 impl Stewards {
-    /// `length` is the track's in m. A car's number is its place among the builds.
-    pub fn new(length: f64, builds: &[Build]) -> Stewards {
+    /// `length` is the track's in m. A car's number is its place among the builds. A reference that doesn't fit them is
+    /// none.
+    pub fn new(length: f64, builds: &[Build], reference: Option<&Reference>) -> Stewards {
         let count = builds.len().min(MOST_CARS);
         let known = Known {
             last: Seen::NOWHERE,
@@ -171,12 +174,13 @@ impl Stewards {
             was_at_wall: 0,
             saw_yellow: 0,
         };
+        let length = if length > 1.0 { length } else { 1.0 };
         Stewards {
-            length: if length > 1.0 { length } else { 1.0 },
+            length,
             builds: builds[..count].to_vec(),
             time: 0,
             known: vec![known; count],
-            pace: Pace::new(length, count),
+            pace: Pace::new(length, count, reference.filter(|reference| reference.fits(length, count))),
             contacts: Contacts::new(),
             detours: vec![Detour::NONE; count],
             shields: vec![Shield::new(); count],

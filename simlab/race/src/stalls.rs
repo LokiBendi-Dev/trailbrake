@@ -73,7 +73,7 @@ fn race(ring: &Ring, trick: Trick, has_rules: bool, seed: u64) -> Result<Found, 
     let start = Start { seats, grid, laps: 2, tyres: Tyres::Warm, seed };
     let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
     if has_rules {
-        contest = contest.with_rules();
+        contest = contest.with_rules().map_err(|refusal| refusal.to_string())?;
     }
     let mut stranger = Stranger::new(ring);
     let (mut found, mut last_stall, mut before) = (Found::default(), 0, None);

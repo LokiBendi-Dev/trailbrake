@@ -10,6 +10,10 @@ use super::Seen;
 const AFTER: f64 = 100.0;
 /// In s. The computer's drivers were quicker than the least times by up to 0.17 s without leaving the road.
 const LEAST: f64 = 0.3;
+/// The same against the reference, which nobody has driven, and at least this share of its time. Clean drivers in the first
+/// lap were quicker than it by up to 0.4 s, and one person by 0.47 s later on.
+const BEST: f64 = 0.5;
+const BEST_SHARE: f64 = 0.05;
 /// Nobody drives faster in m/s, so whoever did has jumped across the infield.
 const JUMP: f64 = 100.0;
 
@@ -122,12 +126,19 @@ impl Detour {
     fn judge(&mut self, stretch: Stretch, to: f64, time: u64, car: usize, pace: &Pace) -> Option<f64> {
         let took = time.saturating_sub(stretch.began) as f64 * DT;
         let jumped = (to - stretch.from) / JUMP - took;
-        let least = if stretch.is_excused { None } else { pace.least(car, stretch.from, to) };
-        self.compared = least.map(|least| least - took).or(self.compared);
-        let gained = least.map_or(0.0, |least| least - took);
-        let is_gain = gained > LEAST || jumped > 0.0;
+        // What it is compared with, and how much of a gain is free.
+        let measure = if stretch.is_excused {
+            None
+        } else if let Some(least) = pace.least(car, stretch.from, to) {
+            Some((least, LEAST))
+        } else {
+            pace.best(car, stretch.from, to).map(|best| (best, BEST.max(BEST_SHARE * best)))
+        };
+        self.compared = measure.map(|(usual, _)| usual - took).or(self.compared);
+        let (gained, free) = measure.map_or((0.0, LEAST), |(usual, free)| (usual - took, free));
+        let is_gain = gained > free || jumped > 0.0;
         if stretch.is_long {
-            self.cleared = if least.is_some() && !is_gain { time } else { 0 };
+            self.cleared = if measure.is_some() && !is_gain { time } else { 0 };
         }
         if is_gain { Some(gained.max(jumped)) } else { None }
     }

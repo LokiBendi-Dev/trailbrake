@@ -1,0 +1,51 @@
+//! The lap that the judge compares cars with that have none of their own yet: the opponents' line, at the limit of each
+//! kind of car.
+
+use driver::{Limits, Plan};
+use race::Reference;
+use sim::Car;
+
+use super::circuit::Circuit;
+use super::contest::Contest;
+
+/// Slower than this in m/s, no plan drives.
+const SLOWEST: f64 = 0.1;
+
+impl Contest {
+    /// Cars that differ only in their setup are of one kind. The opponents' car is as it comes with the game. Of any other,
+    /// the first one in the race counts with its setup, since nobody here knows the car without it.
+    pub fn reference(&self) -> Reference {
+        let own = &self.circuit.car;
+        let mut cars: Vec<&Car> = Vec::new();
+        let mut kinds = Vec::with_capacity(self.race.count());
+        for place in 0..self.race.count() {
+            // Nobody asks about an empty place.
+            let car = self.race.car(place).filter(|car| !car_file::is_same_but_for_setup(car, own)).unwrap_or(own);
+            let known = cars.iter().position(|other| car_file::is_same_but_for_setup(car, other));
+            kinds.push(known.unwrap_or(cars.len()));
+            if known.is_none() {
+                cars.push(car);
+            }
+        }
+        Reference { times: cars.iter().map(|car| self.circuit.times(car, self.race.pieces())).collect(), kinds }
+    }
+}
+
+impl Circuit {
+    /// How long a car needs for each of so many equal pieces of the lap in s, on the line and with the grip of its file.
+    fn times(&self, car: &Car, pieces: usize) -> Vec<f64> {
+        let marks = Plan::along(&self.course, &Limits::of(car), &self.line.offsets, 1.0).marks;
+        // When it comes to each mark, and to the line again.
+        let mut since = vec![0.0; marks.len() + 1];
+        for (i, mark) in marks.iter().enumerate() {
+            let next = marks[(i + 1) % marks.len()].speed;
+            since[i + 1] = since[i] + 2.0 * mark.spacing / (mark.speed + next).max(2.0 * SLOWEST);
+        }
+        let at = |piece: usize| {
+            let place = piece as f64 / pieces as f64 * marks.len() as f64;
+            let mark = (place as usize).min(marks.len() - 1);
+            math::blend(since[mark], since[mark + 1], place - mark as f64)
+        };
+        (0..pieces).map(|piece| at(piece + 1) - at(piece)).collect()
+    }
+}

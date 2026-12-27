@@ -33,7 +33,7 @@ pub use shell::BodyParams;
 pub use standing::{has_rolled_over, standing};
 pub use together::{Presence, Together, Touch};
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Car {
     pub chassis: ChassisParams,
     pub body: BodyParams,

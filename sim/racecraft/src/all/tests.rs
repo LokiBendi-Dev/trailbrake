@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use race::{Fate, Flag, Order, Phase, Refusal, Wish};
+use race::{Fate, Flag, Order, Phase, Reference, Refusal, Wish};
 use sim::Car;
 use tb_types::{Aids, ControlInput, DT};
 
@@ -784,7 +784,7 @@ fn is_blue(contest: &Contest, seat: usize) -> bool {
 fn rules_alone_change_nothing() {
     let start = start(&[0.9, 0.85, 0.88], 2);
     let (mut one, mut other) =
-        (Contest::new(&oval(), &start).unwrap(), Contest::new(&oval(), &start).unwrap().with_rules());
+        (Contest::new(&oval(), &start).unwrap(), Contest::new(&oval(), &start).unwrap().with_rules().unwrap());
     while one.field().phase() != Phase::Over {
         drive(&mut one);
         drive(&mut other);
@@ -823,7 +823,7 @@ fn who_lets_somebody_by() {
 #[test]
 fn a_leader_gets_past() {
     let start = Start { grid: vec![2, 1, 0], ..start(&[0.68, 1.0], 30) };
-    let mut contest = Contest::new(&oval(), &start).unwrap().with_rules();
+    let mut contest = Contest::new(&oval(), &start).unwrap().with_rules().unwrap();
     let length = contest.race().track().info().length;
     let (mut came, mut past, mut far, mut lifted, mut hurries) = (None, None, 0, 0, 0);
     while past.is_none_or(|past| contest.field().runners()[2].progress().metres() < past + 500.0) {
@@ -861,7 +861,7 @@ fn a_leader_gets_past() {
 fn through_a_see_through_car() {
     let through = |has_rules: bool| {
         let contest = Contest::new(&oval(), &Start { grid: vec![0, 1], ..start(&[0.9], 3) }).unwrap();
-        let mut contest = if has_rules { contest.with_rules() } else { contest };
+        let mut contest = if has_rules { contest.with_rules().unwrap() } else { contest };
         // The person drives 200 m and stops on the line.
         let mut nearest = f64::MAX;
         while contest.field().runners()[1].progress().laps() < 2 {
@@ -887,7 +887,7 @@ fn through_a_see_through_car() {
 /// A car whose reason to be see-through is over may be solid in any tick, so the drivers see it before that.
 #[test]
 fn a_car_that_waits_to_be_solid_is_seen() {
-    let mut contest = Contest::new(&oval(), &Start { grid: vec![0, 1], ..start(&[0.9], 3) }).unwrap().with_rules();
+    let mut contest = Contest::new(&oval(), &Start { grid: vec![0, 1], ..start(&[0.9], 3) }).unwrap().with_rules().unwrap();
     let mut waited = 0;
     while contest.field().time() < 10_000 {
         // Nobody steers the car in front until the one behind it is on its way.
@@ -1100,4 +1100,31 @@ fn getting_away() {
     }
     let ahead = standing(place.distance + 4.5, place.offset);
     assert!(asked(&mut contest, 0, false, &[ahead]).input.throttle == 0.0);
+}
+
+/// The judge's first lap: a kind for each car, whatever its setup, and the time that it needs at each place.
+#[test]
+fn each_kind_of_car_has_a_reference_lap() {
+    let (mut dressed, mut heavy) = (car(), car());
+    dressed.powertrain.final_ratio *= 1.05;
+    dressed.chassis.front.anti_roll *= 1.2;
+    heavy.chassis.sprung_mass *= 1.3;
+    let mut other = heavy.clone();
+    other.powertrain.final_ratio *= 1.05;
+    let mut seats: Vec<Seat> = [dressed, heavy, other].map(Seat::Person).to_vec();
+    seats.extend([Seat::Empty, Seat::Driver(0.8)]);
+    let contest = Contest::new(&oval(), &Start { seats, grid: vec![0, 1, 2, 4], ..start(&[], 1) }).unwrap();
+    let Reference { times, kinds } = contest.reference();
+    assert!(kinds == [0, 1, 1, 0, 0] && times.len() == 2);
+    for (times, car) in times.iter().zip([&contest.circuit.car, contest.race().car(1).unwrap()]) {
+        let circuit = &contest.circuit;
+        let plan = driver::Plan::along(&circuit.course, &Limits::of(car), &circuit.line.offsets, 1.0);
+        assert!((times.iter().sum::<f64>() - plan.time).abs() < 0.01);
+        for (piece, time) in times.iter().enumerate() {
+            let middle = &plan.marks[(piece * 2 + 1) * plan.marks.len() / (2 * times.len())];
+            let way = circuit.course.length / times.len() as f64 * middle.spacing / circuit.spacing();
+            assert!((time * middle.speed / way - 1.0).abs() < 0.03, "{piece}: {time} s at {} m/s", middle.speed);
+        }
+    }
+    assert!(times[1].iter().sum::<f64>() > times[0].iter().sum::<f64>() + 0.5);
 }

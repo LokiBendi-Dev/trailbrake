@@ -118,7 +118,7 @@ impl Made {
 
 fn record(ticks: usize) -> Made {
     let header = header();
-    let mut contest = Contest::new(&circuit(), &header.start().unwrap()).unwrap().with_rules();
+    let mut contest = Contest::new(&circuit(), &header.start().unwrap()).unwrap().with_rules().unwrap();
     let mut recorder = Recorder::new(&header);
     let mut people = People::new();
     let mut made = Made { blocks: Vec::new(), hashes: Vec::new() };
@@ -186,7 +186,7 @@ fn odd_inputs_come_back() {
     let header = header();
     let numbers = [f64::NAN, -0.0, f64::INFINITY, 1e-310, -1.0, f64::MAX, 0.0];
     let mut recorder = Recorder::new(&header);
-    let mut contest = Contest::new(&circuit(), &header.start().unwrap()).unwrap().with_rules();
+    let mut contest = Contest::new(&circuit(), &header.start().unwrap()).unwrap().with_rules().unwrap();
     let mut bytes = Vec::new();
     let order = |tick: usize, person: usize| {
         let number = |i: usize| numbers[(tick * (person + 3) + i) % 7];
@@ -220,7 +220,7 @@ fn odd_inputs_come_back() {
 #[test]
 fn opponents_alone_can_be_recorded() {
     let header = Header { places: vec![Place::Driver(0.9), Place::Driver(0.8)], grid: vec![0, 1], ..header() };
-    let mut contest = Contest::new(&circuit(), &header.start().unwrap()).unwrap().with_rules();
+    let mut contest = Contest::new(&circuit(), &header.start().unwrap()).unwrap().with_rules().unwrap();
     let mut recorder = Recorder::new(&header);
     let mut bytes = Vec::new();
     for _ in 0..6_500 {

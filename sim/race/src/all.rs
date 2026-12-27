@@ -45,7 +45,7 @@ pub use progress::Progress;
 pub use race::{Entry, Race, Refusal};
 pub use rules::Judged;
 /// What the judge shows a driver.
-pub use stewards::{Flag, Kind, Outing, Ruling};
+pub use stewards::{Flag, Kind, Outing, Reference, Ruling};
 
 use tb_types::ControlInput;
 
