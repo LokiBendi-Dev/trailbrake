@@ -151,7 +151,7 @@ One attribute in `rattle_binary(name = "game")`. It only tells Bazel what may ru
 - **The figure is larger than what a step takes.** The comment has to say why: the 8 GB that Bazel hands out are more than the tree has. With 4,500, another crate's contracts would run beside the proof with the tests, and together with Bazel's server that is 6.2 of the tree's 6.3 GB.
 - **What it costs:** in a build of everything, other proofs wait for the 50 to 95 s that `game` takes. The last such build took 480 s on a busy PC.
 
-**`TREE_STEPS_MB = 7000` in `tools/rbuild` can't take its place.** Then no two proofs of any crate run side by side in a tree, but two crates' contracts could still run beside the proof of `game` with its tests, which is too much. It would cover `host` beside `server`, and slow down every build of many crates, by how much isn't measured. It is worth measuring if one of those two grows.
+**`TREE_STEPS_MB = 7000` in `tools/rbuild`** came in at the same time, so that no two proofs of any crate run side by side in a tree. It doesn't take the attribute's place, since two crates' contracts could still run beside a proof of `game`. Going back to 8,000 brought nothing: after a real change in `types`, `build //...` took 1,043 s with 8,000 and 939 s with 7,000, with peaks of 5.1 and 5.3 GB. Other work kept the PC busy during both, so the difference says little. It stays at 7,000.
 
 This step moves no file and can be merged at once.
 
