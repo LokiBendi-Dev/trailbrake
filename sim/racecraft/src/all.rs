@@ -77,7 +77,7 @@ const FOLLOW_TOLD: (f64, f64) = (0.15, 0.7);
 /// brakes it hit cars that stopped, and stood behind them for good. That begins at the first of these speeds of the other
 /// car in m/s and holds in full from the second one on, since a slow one may stand soon.
 const FOLLOWS_QUICK: f64 = 0.65 / FOLLOWS;
-const FOLLOW_QUICK: f64 = 0.2;
+const FOLLOW_QUICK: f64 = 0.25;
 const QUICK: (f64, f64) = (5.0, 15.0);
 
 impl Form {

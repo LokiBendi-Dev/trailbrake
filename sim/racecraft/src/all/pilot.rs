@@ -34,11 +34,17 @@ const MOVES_OVER: [f64; 4] = [0.0, 0.3, 0.6, 0.9];
 const BESIDE: f64 = 1.8;
 /// Behind another car, it looks at so many steps of 0.2 s ahead, and this is close in m.
 const CLOSE: f64 = 12.0;
-/// A stranger is also close whom it would reach in so many s, if they stood. That counts from bumper to bumper.
+/// A stranger who comes the wrong way is also close whom it would reach in so many s, if they stood. That counts from bumper
+/// to bumper.
 const CLOSE_GUESSED: f64 = 0.2;
-/// Somebody close is let in who would turn in within so many s: an opponent, which tells what it is up to, and a stranger.
+/// Somebody is let in who would turn in within so many s: an opponent that is close, which tells what it is up to, and a
+/// stranger who goes the same way, at any distance. `Form::follow` knows from where on that matters. As long as strangers had to be close too, it
+/// went for the inside 10 m/s quicker than somebody who came across to the apex and braked: it had 13 m then, and needed 30.
 const TURNS_IN_TOLD: f64 = 1.3;
-const TURNS_IN_GUESSED: f64 = 1.7;
+pub(super) const TURNS_IN_GUESSED: f64 = 1.7;
+/// Behind a stranger in a bend, it keeps so many s more for the whole of the brakes that the bend takes. Both brake as hard
+/// as they can then, but the one behind is quicker, so it has less left for it: a tenth less in a bend at 45 m/s.
+const BENDS: f64 = 0.2;
 const TURNS_IN: usize = 12;
 /// It goes backwards only with so much room behind it, in m, and a car's width and some more to the side.
 const ROOM_BEHIND: f64 = 10.0;
@@ -531,7 +537,9 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
         let time = clamp(gap / speed.max(5.0), 0.0, 1.0);
         let mut least = (rival.offset + rival.drift(time) - offsets[view.circuit.station(place.distance + gap)]).abs();
         let (close, far) = if rival.future.is_guess {
-            (CLOSE.max(length + CLOSE_GUESSED * speed), TURNS_IN_GUESSED)
+            // Whoever stops for somebody who comes the wrong way is hit all the same. It goes round them.
+            let close = if rival.speed > 0.0 { f64::MAX } else { CLOSE.max(length + CLOSE_GUESSED * speed) };
+            (close, TURNS_IN_GUESSED)
         } else {
             (CLOSE, TURNS_IN_TOLD)
         };
@@ -553,6 +561,8 @@ fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64], own: &Fu
         if rival.stands || least < width + 0.2 + rival.future.wide {
             // Behind one who stands it stops where it can still turn out.
             let gap = if rival.stands { gap - TURNS_OUT } else { gap };
+            let takes = if rival.future.is_guess { view.circuit.turn_takes(place.distance, speed) } else { 0.0 };
+            let gap = gap - BENDS * takes * speed;
             look.allow(form.follow(gap, its_speed, speed, rival.future.is_guess), Yields::Behind(i));
         }
     }

@@ -7,6 +7,7 @@ use math::{blend, clamp, divide_or, vec3, Vec3, FORWARD};
 
 use super::circuit::{bend, Circuit, TARGETS};
 use super::future::{Future, Rival, STEP, STEPS};
+use super::pilot::TURNS_IN_GUESSED;
 use super::Form;
 
 /// Between two cars that are beside each other, between their sides in m, while neither moves across and while one does.
@@ -87,6 +88,9 @@ const CUT_GAP: f64 = 2.0;
 const CUT_TIME: f64 = 0.6;
 /// What it costs for each m/s to have to brake harder than `Form::gentle` for the car that one moves behind.
 const HURRY: f64 = 2.0;
+/// Behind somebody whose future is a guess, braking so many times as hard as `Form::gentle` costs nothing yet, since
+/// `Form::follow` counts on more of the brakes there too.
+const HURRY_LATER: f64 = 1.32;
 /// What each step costs for each m/s² that a stranger close behind would have to brake harder than `Form::gentle`, because
 /// this way is slower than theirs. They count if there is no more room than this in m between the sides, since they may
 /// come over.
@@ -380,7 +384,7 @@ impl Desk {
             let push = (limits.forces(gear, speed).0 / mass).min(row.push) - resistance;
             let mut wanted = planned.min(speed + push.max(0.0) * STEP);
             // What is left of the speed if it brakes for others without any hurry.
-            let gentle = speed - form.gentle * STEP;
+            let gentle = |is_guess: bool| speed - if is_guess { HURRY_LATER } else { 1.0 } * form.gentle * STEP;
             for rival in own.rivals {
                 let (its, its_offset, its_speed) = rival.after(time);
                 let (gap, aside) = (its - made, (its_offset - offset).abs());
@@ -396,12 +400,14 @@ impl Desk {
                 }
                 let apart = if is_moving || rival.future.is_moving { APART_MOVING } else { APART };
                 if aside > width + apart + rival.future.wide {
-                    // `pilot::look` will brake for a stranger who turns in, so there is no way past them here.
+                    // `pilot::look` will brake for a stranger who turns in, so there is no way past them here. It begins with
+                    // that before it is there, and those behind it have to know.
                     let turns_in = |&soon: &f64| {
                         let (its, its_offset, _) = rival.after(time + soon);
                         let there = made + speed * soon;
                         let offset = way.offsets[(near + (there / spacing) as usize) % count];
-                        its - there < length + 1.0 && (its_offset - offset).abs() < width + 0.2 + rival.future.wide
+                        (soon < TURNS_IN_GUESSED && rival.speed > 0.0 || its - there < length + 1.0)
+                            && (its_offset - offset).abs() < width + 0.2 + rival.future.wide
                     };
                     if rival.future.is_guess && gap > 0.6 * length && TURNS_IN.iter().any(turns_in) {
                         wanted = wanted.min(form.follow(gap, its_speed, speed, true));
@@ -425,7 +431,7 @@ impl Desk {
                 } else if gap > 0.0 {
                     let most = form.follow(gap, its_speed, speed, rival.future.is_guess);
                     if (rival.offset - own.offset).abs() > width {
-                        cost += HURRY * (gentle.min(planned) - most).max(0.0);
+                        cost += HURRY * (gentle(rival.future.is_guess).min(planned) - most).max(0.0);
                     }
                     wanted = wanted.min(most);
                 } else if gap > -(length + CUT_GAP + CUT_TIME * (its_speed - speed).max(0.0))

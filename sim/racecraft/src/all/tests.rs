@@ -735,6 +735,55 @@ fn it_does_not_brake_hard_in_front_of_a_stranger() {
     assert!(hurried < told - 20.0 && beside == told, "{hurried} {told} {beside}");
 }
 
+/// On a straight, somebody slower is 20 m ahead and comes across to its lane. It gets slower before they are there, and says
+/// so. If they keep to their side, it goes on.
+#[test]
+fn it_lets_a_stranger_come_across() {
+    let circuit = oval();
+    let caps = circuit.caps(0.9);
+    let lap = circuit.plan(&circuit.limits, 0.9);
+    let book = Book { circuit: &circuit, limits: &circuit.limits, lap: &lap, caps: &caps };
+    let (distance, speed) = (400.0, 38.0);
+    let offset = circuit.targets[1][circuit.station(distance)];
+    let told = |across: f64| {
+        let aside = circuit.form.width + 2.5;
+        let mut future = Future { is_guess: true, ..Future::standing(0, offset + aside) };
+        for step in 0..STEPS + 1 {
+            let time = step as f64 * STEP;
+            (future.way[step], future.offset[step]) = (33.0 * time, offset + (aside - across * time).max(0.0));
+        }
+        let rivals = [Rival::of(&Sight { speed: 33.0, ..standing(0.0, offset + aside) }, 20.0, &future, 0)];
+        let own = Situation {
+            tick: 0,
+            distance,
+            offset,
+            speed,
+            gear: 3,
+            air: 1.0,
+            share: 0.9,
+            rivals: &rivals,
+            is_lapped: false,
+            lets_by: false,
+        };
+        // On the lane furthest to the right it can't go anywhere else.
+        let mut way = Way { left: 1.0, ..Way::along(&circuit, 1) };
+        Desk::new(&circuit).choose(&book, &own, &mut way, &mut lap.clone()).at(0.5).2
+    };
+    let (across, beside) = (told(1.8), told(0.0));
+    assert!(across < speed - 2.0 && beside > speed - 1.0, "{across} {beside}");
+}
+
+/// A bend takes brakes from whoever is quick in it, and a straight takes none.
+#[test]
+fn what_a_turn_takes() {
+    let circuit = oval();
+    let caps = circuit.caps(0.95).swap_remove(0);
+    let slowest = (0..circuit.count()).min_by(|&a, &b| caps[a].total_cmp(&caps[b])).unwrap();
+    let bend = |share: f64| circuit.turn_takes(slowest as f64 * circuit.spacing(), share * caps[slowest]);
+    assert!(circuit.turn_takes(500.0, 40.0) < 0.05, "{}", circuit.turn_takes(500.0, 40.0));
+    assert!(bend(1.0) > 0.2 && bend(0.6) < 0.5 * bend(1.0) && bend(2.0) <= 1.0, "{} {}", bend(1.0), bend(0.6));
+}
+
 /// Behind a car that is a little slower, on a straight.
 #[test]
 fn whom_it_passes() {
