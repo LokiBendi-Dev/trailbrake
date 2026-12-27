@@ -1,8 +1,9 @@
 """Everything on and beside the track, worked out from the layout, as the rows of the file."""
 import math
 
-import layout
+import parts
 from geometry import LEFT, RIGHT, Blend, Centreline, Heights, LayoutError
+from ground import Ground
 
 # On a straight, water has to run off: 1 degree is a fall of 1.7%, to the inside of the next corner.
 CROSSFALL = 1.0
@@ -20,11 +21,12 @@ SIDES = (LEFT, RIGHT)
 
 
 class Circuit:
-    def __init__(self):
-        self.line = Centreline(layout.ELEMENTS, layout.HEADING)
+    def __init__(self, layout):
+        self.layout, self.targets = layout, layout.TARGETS
+        self.line = Centreline(layout.ELEMENTS, layout.HEADING, self.targets.turns)
         self.length = self.line.length
         self.corners = self.line.corners
-        at = self.at = layout.Places(self.line)
+        at = self.at = parts.Places(self.line)
         self.heights = Heights(layout.heights(at), self.length)
         self.sectors = layout.sectors(at)
         self.profile = Blend(self._profile(), self.length)
@@ -37,6 +39,8 @@ class Circuit:
         self.trees = [(a % self.length, b % self.length, *rest) for a, b, *rest in layout.trees(at)]
         count = round(self.length / SPACING)
         self.stations = [i * self.length / count for i in range(count)]
+        self._rooms = None
+        self.lie = Ground(self)
 
     def _profile(self):
         """Rows of distance, width in all, and lean to the left in rad.
@@ -73,12 +77,12 @@ class Circuit:
             apex = (corner.arc_start + 0.1 * arc, corner.arc_end + 0.25 * (corner.end - corner.arc_end), inside)
             if corner.features.get("kerbs") == "apex":
                 # A bend so long and fast needs one only where the line touches.
-                rows.append((corner.middle - 40, corner.middle + 40, inside, *kerb, *layout.ribs(kerb, "apex"), f"{name}, apex"))
+                rows.append((corner.middle - 40, corner.middle + 40, inside, *kerb, *parts.ribs(kerb, "apex"), f"{name}, apex"))
                 continue
-            rows.append((*apex, *kerb, *layout.ribs(kerb, "apex"), f"{name}, apex"))
+            rows.append((*apex, *kerb, *parts.ribs(kerb, "apex"), f"{name}, apex"))
             turn_in = corner.start + 0.4 * (corner.arc_start - corner.start)
-            rows.append((corner.start - 25, turn_in, -inside, *kerb, *layout.ribs(kerb, "entry"), f"{name}, entry"))
-            rows.append((corner.arc_end - 0.1 * arc, corner.end + 25, -inside, *kerb, *layout.ribs(kerb, "exit"), f"{name}, exit"))
+            rows.append((corner.start - 25, turn_in, -inside, *kerb, *parts.ribs(kerb, "entry"), f"{name}, entry"))
+            rows.append((corner.arc_end - 0.1 * arc, corner.end + 25, -inside, *kerb, *parts.ribs(kerb, "exit"), f"{name}, exit"))
         result = []
         for side in SIDES:
             row = None
@@ -131,7 +135,7 @@ class Circuit:
                     steps = [part for a, b, o in steps for part in ((a, min(b, start), o), (max(a, end), b, o)) if part[0] < part[1]]
                     steps = sorted([*steps, (start, end, offset)])
             for a, b, offset in steps:
-                rows.append((a, b, side, offset, layout.WALL_HEIGHT))
+                rows.append((a, b, side, offset, parts.WALL_HEIGHT))
         return rows
 
     def is_within(self, s, start, end):
@@ -175,7 +179,7 @@ class Circuit:
             rest -= width
             if rest <= 0:
                 return kind
-        return layout.GRASS
+        return parts.GRASS
 
     def wall_at(self, s, side):
         for start, end, nose_side, offset in self.noses:
@@ -190,6 +194,8 @@ class Circuit:
     def rooms(self):
         """For each station the way to the left and right until another place of the centreline is as near: the radius
         of the largest circle that touches the centreline there and has nothing of it inside."""
+        if self._rooms:
+            return self._rooms
         places = [self.line.at(s) for s in self.stations]
         result = []
         for x, y, angle, _ in places:
@@ -202,6 +208,7 @@ class Circuit:
                     bend = (dx * left_x + dy * left_y) / square
                     most, least = max(most, bend), max(least, -bend)
             result.append({LEFT: 0.5 / most, RIGHT: 0.5 / least})
+        self._rooms = result
         return result
 
     def height(self, s):

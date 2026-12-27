@@ -4,7 +4,7 @@
 use track::parts::{Frame, SIGNS, side_of};
 use track::parts::KERB_RAMP;
 use super::Piece;
-use track::parts::Parts;
+use track::parts::{Land, Parts};
 use super::build::{Builder, Coat, noise};
 use super::canopy::{self, Canopy};
 use super::trees;
@@ -24,7 +24,7 @@ const GRAVEL: Finish = Finish::new(Material::Gravel, [0.46, 0.37, 0.24]);
 const GRASS: Finish = Finish::new(Material::Grass, [0.090, 0.168, 0.034]);
 const MEADOW: Finish = Finish::new(Material::Grass, [0.135, 0.205, 0.045]);
 
-/// A cell of the land below trees has so many parts along each side.
+/// A cell of the land below trees or on a hillside has so many parts along each side.
 const FINER: usize = 4;
 /// How much earth and old leaves lie on the grass of a dense forest.
 const FLOOR: f64 = 0.8;
@@ -137,33 +137,39 @@ impl Stations {
 
     fn find_ends(&mut self, track: &Parts) {
         let count = self.distances.len();
-        let mut widest: f64 = 0.0;
+        for frame in &self.frames {
+            self.bare.push([bare_from(track, frame, 0), bare_from(track, frame, 1)]);
+        }
+        // What begins nearby counts too, since the grid leaves out whole cells.
+        let mut near = Vec::with_capacity(count);
         for i in 0..count {
-            let bare = [bare_from(track, &self.frames[i], 0), bare_from(track, &self.frames[i], 1)];
-            widest = widest.max(bare[0]).max(bare[1]);
-            self.bare.push(bare);
+            let mut most = self.bare[i];
+            for step in 1..40 {
+                for j in [(i + step) % count, (i + count * 40 - step) % count] {
+                    let away = (self.distances[j] - self.distances[i]).abs();
+                    if away.min(track.lay.line.length - away) < 35.0 {
+                        most = [most[0].max(self.bare[j][0]), most[1].max(self.bare[j][1])];
+                    }
+                }
+            }
+            near.push(most);
         }
         for i in 0..count {
             let at = &self.frames[i];
             let pieces = &track.lay.line.pieces;
+            let piece = &pieces[at.segment];
             let mut ends = [0.0; 2];
             for side in 0..2 {
-                // What begins nearby counts too, since the grid leaves out whole cells.
-                let mut most = self.bare[i][side];
-                for step in 1..40 {
-                    for j in [(i + step) % count, (i + count * 40 - step) % count] {
-                        let away = (self.distances[j] - self.distances[i]).abs();
-                        if away.min(track.lay.line.length - away) < 35.0 {
-                            most = most.max(self.bare[j][side]);
-                        }
-                    }
-                }
                 let next = (at.segment + 1) % pieces.len();
-                let share = at.past / track.lay.line.step;
-                let room = blend(pieces[at.segment].room[side], pieces[next].room[side], share);
-                // A little further than to where the next stretch's strip comes, if that is anywhere near.
-                let end = if room < most + widest + 3.0 * OVERLAP { room + 0.3 } else { most + OVERLAP };
-                ends[side] = end / at.level;
+                let room = blend(piece.room[side], pieces[next].room[side], at.past / track.lay.line.step);
+                // The next stretch, on either of its sides.
+                let there = piece.beyond[side] as f64 * track.lay.line.step;
+                let other = near[self.distances.partition_point(|&distance| distance < there).min(count - 1)];
+                let reach = near[i][side] + OVERLAP;
+                // A little further than to where the next stretch's strip comes, if that is anywhere near, or if the grid
+                // leaves out cells there because of what is beside that stretch.
+                let is_shared = room < reach.max(other[0].max(other[1]) + OVERLAP);
+                ends[side] = if is_shared { room + 0.3 } else { reach } / at.level;
             }
             self.ends.push(ends);
         }
@@ -546,26 +552,16 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
         builder.coated(point, vec3(-lie.x, -lie.y, 1.0).normalized_or(UP), Coat { finish, place: [0.0; 2], over })
     };
     let vertex = |x: f64, y: f64, builder: &mut Builder| vertex_at(x, y, None, builder);
-    // Below trees, the light changes within a cell. On its edges, the points stay on the line between the corners, where the
-    // next cell's edge is.
-    let finer = |column: usize, row: usize, builder: &mut Builder| {
-        let (x, y) = corner(column, row);
-        let ends = [(0.0, 0.0), (1.0, 0.0), (0.0, 1.0), (1.0, 1.0)].map(|(i, j)| land.at(x + i * land.cell, y + j * land.cell).height);
-        let mut points = [[0; FINER + 1]; FINER + 1];
-        for j in 0..FINER + 1 {
-            for i in 0..FINER + 1 {
-                let (across, along) = (i as f64 / FINER as f64, j as f64 / FINER as f64);
-                let is_edge = i == 0 || j == 0 || i == FINER || j == FINER;
-                let height = blend(blend(ends[0], ends[1], across), blend(ends[2], ends[3], across), along);
-                points[j][i] = vertex_at(x + across * land.cell, y + along * land.cell, is_edge.then_some(height), builder);
-            }
+
+    // On a hillside a cell bends too much for two triangles.
+    let mut is_bent = vec![false; columns * rows];
+    for row in 0..rows {
+        for column in 0..columns {
+            is_bent[row * columns + column] = bend(land, corner(column, row)) > MOST_BEND;
         }
-        for j in 0..FINER {
-            for i in 0..FINER {
-                builder.quad(points[j][i], points[j][i + 1], points[j + 1][i + 1], points[j + 1][i]);
-            }
-        }
-    };
+    }
+    let bends = |column: usize, row: usize| column < columns && row < rows && is_bent[row * columns + column];
+    // Below trees, the light changes within a cell.
     let is_shaded = |column: usize, row: usize| {
         let (x, y) = corner(column, row);
         // As fine as the canopy itself, so that no small tree on its own is missed.
@@ -575,6 +571,34 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
             stations.canopy.open_at(x + across * land.cell, y + along * land.cell) < 0.97
         })
     };
+    let finer = |column: usize, row: usize, builder: &mut Builder| {
+        let (x, y) = corner(column, row);
+        let height = |across: f64, along: f64| land.at(x + across * land.cell, y + along * land.cell).height;
+        // An edge follows the ground only between two cells that bend, since both are split. Any other one goes straight from
+        // corner to corner, as the edge of a cell in one piece does.
+        let is_curved = |next: usize, row_of_next: usize| bends(column, row) && bends(next, row_of_next);
+        let (before, after) = (is_curved(column.wrapping_sub(1), row), is_curved(column + 1, row));
+        let (below, above) = (is_curved(column, row.wrapping_sub(1)), is_curved(column, row + 1));
+        let mut points = [[0; FINER + 1]; FINER + 1];
+        for j in 0..FINER + 1 {
+            for i in 0..FINER + 1 {
+                let (across, along) = (i as f64 / FINER as f64, j as f64 / FINER as f64);
+                let straight = if (j == 0 && !below) || (j == FINER && !above) {
+                    Some(blend(height(0.0, along), height(1.0, along), across))
+                } else if (i == 0 && !before) || (i == FINER && !after) {
+                    Some(blend(height(across, 0.0), height(across, 1.0), along))
+                } else {
+                    None
+                };
+                points[j][i] = vertex_at(x + across * land.cell, y + along * land.cell, straight, builder);
+            }
+        }
+        for j in 0..FINER {
+            for i in 0..FINER {
+                builder.quad(points[j][i], points[j][i + 1], points[j + 1][i + 1], points[j + 1][i]);
+            }
+        }
+    };
     for first_row in (0..rows).step_by(BLOCK) {
         for first_column in (0..columns).step_by(BLOCK) {
             let mut builder = Builder::new();
@@ -583,7 +607,7 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
                     if !is_free(column, row) {
                         continue;
                     }
-                    if is_shaded(column, row) {
+                    if bends(column, row) || is_shaded(column, row) {
                         finer(column, row, &mut builder);
                     } else {
                         let ((x, y), (end_x, end_y)) = (corner(column, row), corner(column + 1, row + 1));
@@ -616,6 +640,22 @@ pub(super) fn land(track: &Parts, stations: &Stations, pieces: &mut Vec<Piece>) 
 }
 
 const HORIZON: f64 = 6000.0;
+
+/// A cell of the grid may be so far from the land in m, or else it is split into `FINER` by `FINER`.
+const MOST_BEND: f64 = 0.06;
+
+/// How far the land is from a flat cell over it in m, at the middles of its sides and its own.
+fn bend(land: &Land, (x, y): (f64, f64)) -> f64 {
+    let height = |across: f64, along: f64| land.at(x + across * land.cell, y + along * land.cell).height;
+    let corners = [height(0.0, 0.0), height(1.0, 0.0), height(0.0, 1.0), height(1.0, 1.0)];
+    let mut most: f64 = 0.0;
+    for (across, along) in [(0.5, 0.0), (0.5, 1.0), (0.0, 0.5), (1.0, 0.5), (0.5, 0.5)] {
+        let flat = blend(blend(corners[0], corners[1], across), blend(corners[2], corners[3], across), along);
+        most = most.max((height(across, along) - flat).abs());
+    }
+    // One side of the two triangles goes through the middle, from the first corner to the last.
+    most.max(0.25 * (corners[0] + corners[3] - corners[1] - corners[2]).abs())
+}
 
 /// Grass under everything, so that a gap of a hair between two parts of the ground doesn't show the sky.
 pub(super) fn undercoat(track: &Parts, pieces: &mut Vec<Piece>) {
