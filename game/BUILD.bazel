@@ -5,6 +5,7 @@ _DEPS = [
     "//game/audio",
     "//game/canvas",
     "//game/caption",
+    "//game/content",
     "//game/hud",
     "//game/input",
     "//game/laps",
@@ -49,6 +50,9 @@ rattle_binary(
     const_eval = True,
     foreign_stack = 4 << 20,
     o3 = True,
+    # More than a step takes, so that no other proof runs beside one of them. The proof with the tests takes 4,400 MB
+    # of the 5,300 that a tree has beside Bazel's server, and Bazel would hand out more than that.
+    proof_megabytes = 6500,
     deps = _DEPS,
 )
 
