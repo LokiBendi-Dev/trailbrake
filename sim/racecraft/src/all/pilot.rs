@@ -15,7 +15,7 @@ use super::Form;
 /// So many ticks lie between two decisions of a driver.
 pub(super) const THINKS: u64 = 100;
 /// How far ahead and behind others count, in m. Ahead it is for the roadster, and more by `Form::vigour`: a GT3 car met one that
-/// came the wrong way too late to get out of its way.
+/// came the wrong way too late to get out of its way. `sees` has the whole rule.
 const FAR: f64 = 120.0;
 const FAR_BEHIND: f64 = 25.0;
 /// The same for whoever comes to lap it. That is as far as `COMES` reaches at 80 m/s.
@@ -521,8 +521,9 @@ pub(super) fn is_wrong_way(speed: f64) -> bool {
 }
 
 /// How many m ahead a car with this speed sees another one. If that one hardly moves, it has to be able to stop for it, and to
-/// go round it with the slowest move across the road. From `FAR`, a roadster at 52 m/s could do neither. Whoever drives is
-/// further on by then, and it would only brake too early for them.
+/// go round it with the slowest move across the road. From `FAR`, a roadster at 52 m/s could do neither. The same holds for
+/// whoever comes the wrong way, at any speed. Whoever drives is further on by then, and it would only brake too early for them.
+/// That is a little short for a car just above `CRAWLS`, but the trials with 6 and 9 m/s had no hits.
 pub(super) fn sees(form: &Form, speed: f64, its_speed: f64) -> f64 {
     let far = FAR * form.vigour;
     if its_speed < CRAWLS { far.max(form.last_room(speed, 0.0, 0.0)).max(MOVE_TIMES.1 * speed) } else { far }
