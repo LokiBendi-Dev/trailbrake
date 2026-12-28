@@ -5,7 +5,7 @@ use super::land::Land;
 use super::line::{Frame, Line, SIGNS, side_of};
 use super::range::{Range, Touching};
 use super::ribs::Ribs;
-use math::{Vec3, vec3};
+use math::{Vec3, clamp, vec3};
 use tb_types::{Surface, SurfaceKind};
 
 /// Painted concrete. Nobody seems to publish a value for dry kerbs, so this is a guess: a little less than asphalt.
@@ -103,7 +103,7 @@ pub(super) fn surface(kind: SurfaceKind) -> Surface {
 /// From 0 to 1 and level at both ends, as `math::smooth_step`, with its slope. `x` is held to 0 to 1.
 #[inline]
 fn step(x: f64) -> (f64, f64) {
-    let x = math::clamp(x, 0.0, 1.0);
+    let x = clamp(x, 0.0, 1.0);
     (x * x * (3.0 - 2.0 * x), 6.0 * x * (1.0 - x))
 }
 
@@ -244,6 +244,13 @@ impl Ground {
             slope_x: share * whole.slope_x + whole.height * (at.ahead_x * along_s - at.ahead_y * along_n),
             slope_y: share * whole.slope_y + whole.height * (at.ahead_y * along_s + at.ahead_x * along_n),
         })
+    }
+
+    /// How strong the bumps are at a place, from 0 to 1.
+    pub fn bumps_at(&self, at: &Frame, across: f64) -> f64 {
+        let Some(bumps) = &self.bumps else { return 0.0 };
+        let inside = self.line.pieces[at.segment].width[side_of(across)].value(at.past) - across.abs() / at.level;
+        clamp(bumps.strength[at.segment].value(at.past), 0.0, 1.0) * step(inside / FADE).0
     }
 
     /// How high the ribs are at a place, and the way across them, which is as long as there are ribs in a metre. `None`

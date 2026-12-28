@@ -163,11 +163,12 @@ impl Road for Track {
     fn under(&self, point: Vec3, near: &mut Segment) -> Under {
         if !point.is_finite() {
             *near = Segment::UNKNOWN;
-            return Under { surface: surface::surface(SurfaceKind::Grass), rib_height: 0.0, ribs: math::ZERO };
+            return Under { surface: surface::surface(SurfaceKind::Grass), rib_height: 0.0, ribs: math::ZERO, bumps: 0.0 };
         }
         let found = self.locate(line::held(point.x), line::held(point.y), near);
         let (rib_height, ribs) = self.lay.ribs(&found.at, found.across).unwrap_or((0.0, math::ZERO));
-        Under { surface: surface::surface(self.lay.kind(&found.at, found.across)), rib_height, ribs }
+        let bumps = self.lay.bumps_at(&found.at, found.across);
+        Under { surface: surface::surface(self.lay.kind(&found.at, found.across)), rib_height, ribs, bumps }
     }
 
     /// Walls stand upright and have no upper end, so that nothing flies over them. They are blocks 1 m thick. The

@@ -97,6 +97,11 @@ fn bumps_are_where_the_file_says() {
     // None where the strength is 0, and none on the kerb, the grass and the gravel.
     assert!(mean(455.0, 545.0, 0.0) < 1e-6);
     assert!(mean(640.0, 1190.0, 14.0) == 0.0 && mean(640.0, 1190.0, -14.0) == 0.0);
+    // A wheel is told of it too.
+    let told = |distance: f64, offset: f64| track.under(beside(&track, distance, offset), &mut Segment::UNKNOWN.clone()).bumps;
+    assert!((told(700.0, 0.0) - 1.0).abs() < 1e-3 && (told(350.0, 0.0) - 0.5).abs() < 1e-3 && told(500.0, 0.0) < 1e-3);
+    let width = track.centre(700.0).width_left;
+    assert!((told(700.0, width - 0.5 * FADE) - 0.5).abs() < 1e-3 && told(700.0, width + 0.01) == 0.0);
     // Half way it is half as strong.
     let half = mean(345.0, 355.0, 0.0);
     assert!(half > 0.25 * whole && half < 0.85 * whole);

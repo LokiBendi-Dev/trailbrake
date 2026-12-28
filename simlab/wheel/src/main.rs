@@ -5,6 +5,7 @@
 //!                        motor, and laps; with another car than the roadster, only what depends on the car, without laps
 //!     wheel road [CAR [TRACK]]  what small bumps in the asphalt do to the rim, laps, stops and a rim that nobody holds; CAR is
 //!                        roadster, gt3 or touring
+//!     wheel stops        how much longer bumps make stops with ABS, all around the three tracks
 //!     wheel time         how long the wheel's own part of a tick takes
 //!
 //! It exits with 1 if a limit isn't met. The limits are in docs/M3-WHEELS.md, section 4.
@@ -25,6 +26,10 @@ use wheel::Steering;
 fn main() -> ExitCode {
     if std::env::args().nth(1).as_deref() == Some("road") {
         road::road(&std::env::args().nth(2).unwrap_or("roadster".into()), &std::env::args().nth(3).unwrap_or("falkenbruch".into()));
+        return ExitCode::SUCCESS;
+    }
+    if std::env::args().nth(1).as_deref() == Some("stops") {
+        road::stops_everywhere();
         return ExitCode::SUCCESS;
     }
     let word = std::env::args().nth(1).unwrap_or_default();
@@ -50,7 +55,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         _ => {
-            eprintln!("usage: wheel check [CAR]|road [CAR]|time");
+            eprintln!("usage: wheel check [CAR]|road [CAR [TRACK]]|stops|time");
             ExitCode::from(2)
         }
     }

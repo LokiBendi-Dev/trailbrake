@@ -97,33 +97,46 @@ fn lap(car: &Car, track: &Track, plan: &Plan, limits: &Limits) -> Felt {
 
 /// A full pedal from this speed in m/s, on the longest straight, mean and worst of 12 places: m to 1 m/s.
 fn stops(car: &Car, track: &Track, speed: f64, from: f64, aids: Aids) -> (f64, f64) {
-    let (mut sum, mut worst) = (0.0, 0.0_f64);
-    for place in 0..12 {
-        let at = TrackPoint { distance: from + 3.7 * place as f64, offset: 1.0 };
-        let centre = track.centre(at.distance);
-        let mut state = sim::standing(car, track, track.ground_at(at).point, centre.forward);
-        state.chassis.velocity = centre.forward * speed;
-        let radius = [car.chassis.front.tyre_radius, car.chassis.front.tyre_radius, car.chassis.rear.tyre_radius, car.chassis.rear.tyre_radius];
-        state.powertrain.wheel_spin = radius.map(|radius| speed / radius);
-        state.powertrain.gear = 0;
-        state.powertrain.next_gear = 0;
-        let mut way = 0.0;
-        for tick in 0..20_000 {
-            let brake = if tick < 300 { 0.0 } else { 1.0 };
-            if sim::step(car, track, &mut state, &ControlInput { brake, aids, ..ControlInput::NONE }).is_err() {
-                way = f64::NAN;
-                break;
-            }
-            let now = state.chassis.velocity.length();
-            way += if tick < 300 { 0.0 } else { now * DT };
-            if now < 1.0 {
-                break;
-            }
+    let ways: Vec<f64> = (0..12).map(|place| stop(car, track, speed, from + 3.7 * place as f64, aids)).collect();
+    (ways.iter().sum::<f64>() / 12.0, ways.iter().fold(0.0, |most: f64, &way| most.max(way)))
+}
+
+/// The way in m that a stop takes with a full pedal, which comes 0.3 s after this place.
+fn stop(car: &Car, track: &Track, speed: f64, distance: f64, aids: Aids) -> f64 {
+    stop_after(car, track, speed, distance, 300, aids)
+}
+
+/// The same after so many ticks in which the car rolls along the centreline without a gear.
+fn stop_after(car: &Car, track: &Track, speed: f64, distance: f64, before: i32, aids: Aids) -> f64 {
+    let lock = steering_of(car).lock;
+    let at = TrackPoint { distance, offset: 1.0 };
+    let centre = track.centre(at.distance);
+    let mut state = sim::standing(car, track, track.ground_at(at).point, centre.forward);
+    state.chassis.velocity = centre.forward * speed;
+    let radius = [car.chassis.front.tyre_radius, car.chassis.front.tyre_radius, car.chassis.rear.tyre_radius, car.chassis.rear.tyre_radius];
+    state.powertrain.wheel_spin = radius.map(|radius| speed / radius);
+    state.powertrain.gear = 0;
+    state.powertrain.next_gear = 0;
+    let mut way = 0.0;
+    let mut near = tb_types::Segment::UNKNOWN;
+    for tick in 0..20_000 {
+        let brake = if tick < before { 0.0 } else { 1.0 };
+        let (at, going) = (state.chassis.position, state.chassis.velocity);
+        let place = tb_types::Road::place(track, at, &mut near).unwrap_or(TrackPoint { distance, offset: 0.0 });
+        let ahead = track.centre(place.distance + 0.15 * speed);
+        let heading = going.dot(ahead.left).atan2(going.dot(ahead.forward));
+        let steering = if before > 300 { ((2.5 * ahead.curvature - 0.5 * heading - 0.01 * place.offset) / lock).clamp(-1.0, 1.0) } else { 0.0 };
+        if sim::step(car, track, &mut state, &ControlInput { steering, brake, aids, ..ControlInput::NONE }).is_err() {
+            way = f64::NAN;
+            break;
         }
-        sum += way;
-        worst = worst.max(way);
+        let now = state.chassis.velocity.length();
+        way += if tick < before { 0.0 } else { now * DT };
+        if now < 1.0 {
+            break;
+        }
     }
-    (sum / 12.0, worst)
+    way
 }
 
 /// Lets go of a rim at a speed on the straight. How far it goes from the middle in the last of 4 s, in degrees.
@@ -165,6 +178,54 @@ fn with_bumps(text: &str, rows: &str) -> String {
         result.push_str(&format!("\n[bumps]\npattern = 1\ncolumns = distance, strength\n{rows}\n"));
     }
     result
+}
+
+/// Stops from places all around each track, wherever it is straight for long enough, after 2.5 s of rolling there, so that ABS
+/// knows the slope as well as it can: by how much bumps make them longer.
+pub fn stops_everywhere() {
+    const BEFORE: f64 = 2.5;
+    let read = |path: &str| std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{path}: {error}"));
+    println!("stops all around the lap: how many | on a smooth road, mean and longest in m | longer than those in %, mean and most, on the track's own bumps | with the strongest");
+    let mut threads = Vec::new();
+    for place in ["falkenbruch", "rabenkamm", "moewenkai"] {
+        for name in ["roadster", "gt3", "touring"] {
+            let text = read(&format!("content/tracks/{place}.track"));
+            let car = garage::load("", &read(&format!("content/cars/{name}.car"))).unwrap();
+            threads.push(std::thread::spawn(move || {
+                let [even, own, full] = [with_bumps(&text, ""), text.clone(), with_bumps(&text, "0, 1")].map(|text| track::parse_track(&text).unwrap());
+                let mut words = String::new();
+                for speed in [60.0, 100.0, 160.0] {
+                    let speed: f64 = speed / 3.6;
+                    let reach = (speed * speed / 14.0) as usize + 5;
+                    let run_up = BEFORE * speed;
+                    let (mut count, mut mean, mut longest, mut sums, mut most) = (0.0, 0.0, 0.0_f64, [0.0; 2], [0.0_f64; 2]);
+                    for i in 0..(even.info().length / 17.3) as usize {
+                        let distance = i as f64 * 17.3;
+                        let bend = |ahead: f64| even.centre(distance + ahead).curvature.abs();
+                        if (0..run_up as usize).any(|ahead| bend(ahead as f64) * speed * speed > 4.0)
+                            || (0..reach).any(|ahead| bend(run_up + ahead as f64) > 2e-4) {
+                            continue;
+                        }
+                        let ticks = (BEFORE / DT) as i32;
+                        count += 1.0;
+                        let way = stop_after(&car, &even, speed, distance, ticks, Aids::ALL);
+                        mean += way;
+                        longest = longest.max(way);
+                        for (k, track) in [&own, &full].iter().enumerate() {
+                            let longer = 100.0 * (stop_after(&car, track, speed, distance, ticks, Aids::ALL) / way - 1.0);
+                            sums[k] += longer;
+                            most[k] = most[k].max(longer);
+                        }
+                    }
+                    words += &format!(" {:.0}: {count:3} | {:.1} {longest:.1} | {:+.1} {:+.1} | {:+.1} {:+.1} ;", speed * 3.6, mean / count, sums[0] / count, most[0], sums[1] / count, most[1]);
+                }
+                format!("{place:11} {name:8}{words}")
+            }));
+        }
+    }
+    for thread in threads {
+        println!("{}", thread.join().unwrap());
+    }
 }
 
 pub fn road(name: &str, place: &str) {
