@@ -62,15 +62,15 @@ On 2026-12-28, a Quest 3 over Wi-Fi with WiVRn 26.11, Khronos's `hello_xr` and t
 | | |
 |---|---|
 | Size of each eye | 2476x2594 wished for, 4952x5188 at most |
-| Rates | 72, 80, 90 and 120 Hz can be had. Which one it runs at isn't known: it said 0 while nobody wore it. |
+| Rates | 72, 80, 90 and 120 Hz can be had. Which one it runs at isn't known: it said 0 before the session began, with nobody wearing it. |
 | Colours | `R8G8B8A8_SRGB` and `B8G8R8A8_SRGB` among others, and depth as `D32_SFLOAT` |
-| Video | Two streams of 1280x1344 at 24.6 Mbit/s each, probably one for each eye. So small text may be less sharp than the eyes' size promises. |
+| Video | Two streams of 1280x1344 at 24.6 Mbit/s each, probably one for each eye, and a small third one. So small text may be less sharp than the eyes' size promises. |
 
 **Three things that the game must be ready for:**
 
-- **`xrCreateInstance` can wait for ever.** WiVRn's service always runs on the owner's PC. If no headset has connected since it started, that call waits for an answer that doesn't come. With the service off, it fails at once.
-- **"In use" can be untrue.** After the headset had disconnected, WiVRn's session lived on, here for at least 90 s. A program that started then got everything it asked for, and the state "in use", with no headset there. Only `XR_EXT_user_presence` told the truth: nobody wears it.
-- **The eyes can be nothing but zeros.** While nobody wore the headset, `xrLocateViews` succeeded, but all angles and even the rotation were 0. The program didn't read the flags that say whether they count.
+- **`xrCreateInstance` can wait for ever.** WiVRn's service always runs on the owner's PC. No headset had connected since it started, and `hello_xr` hung until it was stopped. A stand-in for the service that never answers showed that this call is what waits. If the service can't be reached at all, the call fails at once.
+- **"In use" can be untrue.** After the headset had disconnected, WiVRn's session lived on, here for more than two minutes. `hello_xr`, started then, got everything it asked for, and the state "in use", with no headset there. Only `XR_EXT_user_presence` told the truth, to a program of our own: nobody wears it.
+- **The eyes can be nothing but zeros.** A small program asked `xrLocateViews` right after its session began, while nobody wore the headset. The call succeeded, but all angles and all four numbers of the rotation were 0. Whether that came from the headset or from asking so early isn't known, and the program didn't read the flags that say whether they count.
 
 **Still open:** the angles of the eyes, the rate, how even it is, and how much of the graphics card WiVRn needs. The first test version writes them down.
 
@@ -88,7 +88,7 @@ The patches, the times and the pictures are in `~/.local/share/trailbrake-vr` on
 | On the big screen | The cameras behind and above the car, beside the track, watching a race or a server, another drive's car, and loading |
 | "Centre the view" | A control as any other, so also for a button on the steering wheel, and a line on the VR page. V and the D-pad's lower key at first, which have other jobs only while one watches. It puts the eyes where the driver's are, whichever way the player sits. The game also does it when the first drive begins. |
 | Headset taken off | The same as Escape: the page for the pause opens, the controls let go, and only the player goes on from there. Online, the car then rolls on without a driver, as it does now. |
-| No headset there | The game starts as always, with a notice that says why |
+| No headset there | The game starts as always, with a notice that says why. If the headset's software says yes but nobody has worn the headset yet, the window says "Put the headset on" and offers to go on without VR. |
 | The window | What the left eye sees, cut to its shape, with the display and pages flat on top. While the big screen is on, just what is on that. It never holds the headset up: if the window isn't ready, that image is left out. |
 
 **A page "VR" below Display** has these. They count at once.
@@ -113,8 +113,8 @@ The patches, the times and the pictures are in `~/.local/share/trailbrake-vr` on
 
 - **OpenXR needs its loader,** a small library by Khronos that finds the headset's software. The backend loads it at run time, and only if VR is on. So the game still starts on a PC without it. The downloads for Windows and Linux bring it along, pinned by its hash and loaded by its full path. On Linux the system's own goes first. Its [licence is Apache 2.0 or MIT](https://github.com/KhronosGroup/OpenXR-SDK).
 - **Vulkan through `XR_KHR_vulkan_enable2`.** The library of the installed WiVRn 26.11 names it. The headset's software says which graphics card to use and makes instance and device. The backend asks for the needed version first, checks both results of each call, and that this card can do all that the game needs, the window included.
-- **A thread of its own calls `xrCreateInstance`,** since that can wait for ever, see section 2. After 10 s the game goes on in the window, with a notice to connect the headset first and start again. The thread is left as it is. If its call still comes back, nobody uses the result. The 10 s are a guess, since starting SteamVR may take longer. A tester has to tell.
-- **If anything there fails,** all of it is taken down and made anew the usual way, within the same `tb_init`. The player gets the window and the reason.
+- **A thread of its own calls `xrCreateInstance`,** since that can wait for ever, see section 2. After 10 s the game goes on in the window, with a notice to connect the headset first and start again. The thread is left as it is, and the loader stays loaded until the program ends. If its call still comes back, nobody uses the result. The 10 s are a guess, since starting SteamVR may take longer. A tester has to tell.
+- **If anything there fails,** all of it, except what a hanging thread may still use, is taken down and made anew the usual way, within the same `tb_init`. The player gets the window and the reason.
 - **All of it is in one new file, `backend/src/vr.c`.** It turns OpenXR's axes into ours, so nothing above it knows OpenXR. On macOS it only says that there is no VR.
 
 | New in the interface | What it does |
@@ -139,7 +139,7 @@ That makes 31 functions instead of 28, which `game/check.sh` counts.
 
 **No wait is without a limit.**
 
-- **A thread of its own calls `xrWaitFrame`,** since that has [no time limit](https://registry.khronos.org/OpenXR/specs/1.1/man/html/xrWaitFrame.html), and input and sound hang on the main thread. The specification allows it, and says that this call [never touches the graphics queue](https://registry.khronos.org/OpenXR/specs/1.1/man/html/XR_KHR_vulkan_enable-concurrency.html). At most one call is under way. All other calls stay on the main thread, which owns the queue.
+- **A thread of its own calls `xrWaitFrame`,** since that has [no time limit](https://registry.khronos.org/OpenXR/specs/1.1/man/html/xrWaitFrame.html), and input and sound hang on the main thread. The specification allows it, and says that this call [never touches the graphics queue](https://registry.khronos.org/OpenXR/specs/1.1/man/html/XR_KHR_vulkan_enable-concurrency.html). At most one call is under way. All other calls, except `xrCreateInstance` at the start, stay on the main thread, which owns the queue.
 - **`tb_frame_wait` waits for that thread for 0.1 s at most.** Then the game goes on without an image, and after 1 s it pauses.
 - **If the thread never comes back,** the session is left as it is and the game goes on in the window. At the end, nothing that the thread may still use is freed, as `wheel.c` does with a motor that hangs.
 - **Waiting for an image to draw into has the same limit.** If it isn't free by then, it stays ours for the next frame.
@@ -155,12 +155,13 @@ That makes 31 functions instead of 28, which `game/check.sh` counts.
 | Wakes up | Begins the session. The player goes on from the pause. |
 | Runs, but nobody sees it | Pauses, and hands in empty frames |
 | Seen, with a menu of its software in front | Pauses, but goes on drawing, and the head still moves |
-| In use | Plays |
+| In use, and somebody wears it | Plays |
+| In use, but nobody has worn it yet | Pauses, and the window offers to go on without VR. That does the same as when the headset is lost. |
 | Wants to stop | Ends the session, and is asleep then |
 | Lost, by itself or with its software | Pauses, frees the images of the eyes, and goes on in the window. It calls nothing of OpenXR any more, so VR comes back with the next start. If the graphics device is lost too, it saves and ends, as now. |
 | The player ends the game from the headset | As when the window closes, so all is saved. Both at once are one end. |
 
-"Taken off" comes from `XR_EXT_user_presence`, which WiVRn names. It decides, also while the session is "in use", since that can be untrue. Until it has said that somebody wears the headset, the headset counts as taken off. Where it is missing, losing "in use" stands for it. The window's focus no longer pauses the game in VR, but still lets go of keys and mouse, and gamepads work without it.
+"Taken off" comes from `XR_EXT_user_presence`, which WiVRn names. It decides, also while the session is "in use", since that can be untrue. Until it has said that somebody wears the headset, the headset counts as taken off. Where it is missing, or `supportsUserPresence` says that the headset can't tell, losing "in use" stands for it. The window's focus no longer pauses the game in VR, but still lets go of keys and mouse, and gamepads work without it.
 
 ### The time of the car
 
@@ -175,7 +176,7 @@ The picture must show the car where it is at an even pace of the headset's clock
 
 - **The place is OpenXR's "local" space,** made for sitting. Centring sets the game's own offset in place and direction only, so a head that nods stays nodding. If the player centres by the headset's own button, the game's offset goes.
 - **The headset gets the eyes back exactly as it gave them,** for the same moment. Then it can correct for the last movement of the head.
-- **If the headset doesn't know where it is,** the last known place counts, and centring waits. The flags of `xrLocateViews` tell, and a rotation or angles of 0 count as not known, whatever they say. Until a first place is known, the game hands in empty frames.
+- **If the headset doesn't know where it is,** the last known place counts, and centring waits. The flags of `xrLocateViews` tell, and a rotation whose four numbers are all 0, or four angles that are all 0, count as not known, whatever the flags say. Until a first place is known, the game hands in empty frames.
 - **Nothing else moves the eyes:** no tilt, no sway, no wider view at speed, and no lift to 0.3 m above the ground, which would pull the eyes apart after a roll-over.
 
 ### Drawing
@@ -192,7 +193,7 @@ The picture must show the car where it is at an even pace of the headset's clock
 
 ### Files
 
-Paths are those of today's `main`. The split of the game's code moves some of them, and new code goes into the packages below `game/src`, which gets a limit of 10,000 lines.
+Paths are those of fe20993. The split of the game's code has moved some of them since, and new code goes into the packages below `game/src`, which gets a limit of 10,000 lines.
 
 | File | Change |
 |---|---|
