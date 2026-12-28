@@ -238,6 +238,26 @@ fn each_reason_against_it() {
     assert!(of(true, true, 1) == Some(NoLesson::OtherTrack));
 }
 
+/// After a reset the car often drives as after the one before, for a while. The search mustn't stay with the first run.
+#[test]
+fn the_right_one_of_two_runs_that_begin_alike() {
+    let mut old = stage(ROADSTER);
+    drive(&mut old, 3500);
+    // Another tick for the driver, and so another way. It goes on until the start would be forgotten.
+    drive(&mut old, 24_000);
+    old.shared.orders.wants_reset = true;
+    step(&mut old, RawInput::NONE);
+    drive(&mut old, 3000);
+    let from = spot(&old);
+    for tick in 3000..6000 {
+        let raw = by_stick(&old.latest(), tick);
+        step(&mut old, raw);
+    }
+    let to = spot(&old);
+    pause(&mut old);
+    assert!(find(&old.runner.tape, &from, &to).is_ok());
+}
+
 /// The ghost comes of the samples, so they have to be there before the note of the first drive.
 #[test]
 #[unconfined]

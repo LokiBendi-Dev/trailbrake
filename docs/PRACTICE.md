@@ -257,7 +257,7 @@ What an observer adds, such as the angle of the wheels in the picture, isn't par
 **Step 4 as built,** where it differs from the plan above:
 
 - **It is exact, and no estimate.** The recording of a drive has every input, so the game drives it again without a picture, and the button of the exercise is pressed at the two moments that were chosen. All the rules of an exercise in a drive hold by that. `game/session/src/all/lesson.rs` does it, on a thread of its own.
-- **Measured with laps of the owner** (2026-12-28): a piece of 5 s was looked for every 2 s around a lap of the Möwenkai and one of the Rabenkamm. All 91 were found, in 1.7 s at most, in a drive of 6 minutes. It takes 3 to 5 microseconds for each tick of the drive.
+- **Measured with laps of the owner** (2026-12-28): a piece of 5 s was looked for every 2 s around a lap of the Möwenkai and one of the Rabenkamm. All 91 were found, in 1.7 s at most, in a drive of 6 minutes. It takes 3 to 5 microseconds for each tick of the drive, so 10 to 20 s after an hour of driving.
 - **Without a recording there is no exercise,** and the player reads why. The game keeps the last 100 drives. The estimate from the path alone, with its limits of 0.5 m, 1 m/s and 3°, isn't built. Whether anybody misses it is still to be decided.
 - The bar has a line "Practise" with "From here", "Until here", "0.1 s back" and "0.1 s on". The last two also stop the film. The slider keeps its 2 s in the pause.
 - It works from the start screen as well, and the drive begins with the exercise then.

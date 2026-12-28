@@ -374,22 +374,19 @@ fn make_room(folder: &str, new: &str, ending: &str) {
     }
 }
 
-/// The drives on this track that began no later than this time, in seconds since 1970, and the latest ones first. A lap that
-/// ended then is in the first one, unless two games were running.
-pub fn drives_before(folder: &str, track: &str, time: u64) -> Vec<String> {
-    let Ok(entries) = fs::read_dir(folder) else { return Vec::new() };
+/// The recording of the drive on this track in which a lap ended then, in seconds since 1970: the last one that had begun.
+pub fn drive_at(folder: &str, track: &str, time: u64) -> Option<String> {
     let last = name(time, track, DRIVES);
     let ending = &last[stamp(time).len()..];
-    let mut names = Vec::new();
-    for entry in entries.flatten() {
+    let mut found = String::new();
+    for entry in fs::read_dir(folder).ok()?.flatten() {
         let Ok(name) = entry.file_name().into_string() else { continue };
         // By their names, which begin with the time.
-        if is_our_name(&name, ending) && name.len() == last.len() && name <= last {
-            names.push(name);
+        if is_our_name(&name, ending) && name.len() == last.len() && name <= last && name > found {
+            found = name;
         }
     }
-    names.sort_unstable();
-    names.iter().rev().map(|name| format!("{folder}/{name}")).collect()
+    if found.is_empty() { None } else { Some(format!("{folder}/{found}")) }
 }
 
 fn seconds_since_1970() -> u64 {

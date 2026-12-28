@@ -51,6 +51,8 @@ pub struct Player {
     why_not: Option<String>,
     /// What the player reads of it.
     told: String,
+    /// The game looks for it.
+    is_looking: bool,
 }
 
 impl Player {
@@ -82,6 +84,7 @@ impl Player {
             start: None,
             why_not: None,
             told: String::new(),
+            is_looking: false,
         }
     }
 
@@ -93,7 +96,13 @@ impl Player {
     /// What became of the exercise that was wanted.
     pub fn tell(&mut self, text: &str) {
         self.told = String::from(text);
+        self.is_looking = false;
         self.idle = 0.0;
+    }
+
+    /// Whether the player still waits for the exercise that was wanted last.
+    pub fn is_looking(&self) -> bool {
+        self.is_looking
     }
 
     fn begin(&mut self, film: Film) {
@@ -232,8 +241,13 @@ impl Player {
                 playing.leap(playing.time() + if *at == 2 { -NUDGE } else { NUDGE });
             }
             Answer::Cell(PRACTISE, at) => return self.practise(*at == 0),
-            // The focus or the gamepad is gone.
-            Answer::Asked(Command::Pause) => playing.stop(),
+            // The focus or the gamepad is gone, so nothing may begin to drive.
+            Answer::Asked(Command::Pause) => {
+                playing.stop();
+                if self.is_looking {
+                    self.tell("Choose the end once more to begin the exercise.");
+                }
+            }
             Answer::Asked(Command::NextCamera) => return Step::Do(Command::NextCamera),
             _ => {}
         }
@@ -252,6 +266,7 @@ impl Player {
         if is_start {
             self.start = Some((at, here));
             self.told.clear();
+            self.is_looking = false;
             return Step::Stay;
         }
         let Some((begins, from)) = self.start else {
@@ -264,6 +279,7 @@ impl Player {
         }
         playing.stop();
         self.told = String::from("The game looks for this moment in the recording of the drive.");
+        self.is_looking = true;
         Step::Practise(Wanted { lap: self.lap.clone(), from, to: here })
     }
 
@@ -475,7 +491,16 @@ mod tests {
         let Step::Practise(wanted) = press(&mut player, 1) else { panic!() };
         assert!(wanted.lap.is_none() && wanted.from.snapshot.tick == 5_000 && wanted.to.snapshot.tick == 9_100);
         player.tell("No.");
-        assert!(player.page().text == "No.");
+        assert!(player.page().text == "No." && !player.is_looking());
+        // Neither another beginning nor a window that has lost the focus lets the car drive off.
+        for stops in [Answer::Cell(PRACTISE, 0), Answer::Asked(Command::Pause)] {
+            player.answer(&Answer::Moved(PLACE, 12.0));
+            press(&mut player, 1);
+            assert!(player.is_looking());
+            player.answer(&Answer::Moved(PLACE, 9.0));
+            player.answer(&stops);
+            assert!(!player.is_looking());
+        }
         player.refuse_practice(String::from("Never."));
         assert!(matches!(press(&mut player, 1), Step::Stay) && player.page().text == "Never.");
     }

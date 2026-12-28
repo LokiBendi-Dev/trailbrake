@@ -88,18 +88,20 @@ struct Which {
 
 /// On a thread of its own, which ends early if this is dropped.
 struct Search {
-    making: Option<Making<Result<Lesson, NoLesson>>>,
-    is_wanted: Arc<AtomicBool>,
+    making: Making<Result<Lesson, NoLesson>>,
+    /// The number of the car that it is for.
+    car: u64,
+    _wish: Wished,
 }
 
-impl Drop for Search {
+/// Holds as long as somebody has it.
+struct Wished(Arc<AtomicBool>);
+
+impl Drop for Wished {
     fn drop(&mut self) {
-        self.is_wanted.store(false, Ordering::Relaxed);
+        self.0.store(false, Ordering::Relaxed);
     }
 }
-
-/// A lap is looked for in so many recordings.
-const MOST_RECORDINGS: usize = 3;
 
 /// Why there can't be a race.
 pub const NOBODY_PRACTISED: &str = "the computer's drivers haven't practised on this track";
@@ -1397,47 +1399,32 @@ impl<'a> Game<'a> {
     /// Looks for an exercise in the recording of what a page shows. `take_lesson` says what came of it.
     pub fn look_for(&mut self, wanted: Wanted) {
         let Some(track) = self.painter.track().clone() else { return };
-        let paths = match &wanted.lap {
-            None => self.writer.as_ref().and_then(|writer| writer.path()).into_iter().collect(),
+        let path = match &wanted.lap {
+            None => self.writer.as_ref().and_then(|writer| writer.path()),
             Some(name) => {
                 let time = self.laps.list().lines.iter().find(|line| line.name == *name).map(|line| line.time);
-                match (&self.options.recordings, time) {
-                    (Some(folder), Some(time)) => recording::drives_before(folder, &self.label.track_name, time),
-                    _ => Vec::new(),
-                }
+                let folder = self.options.recordings.as_ref();
+                folder.zip(time).and_then(|(folder, time)| recording::drive_at(folder, &self.label.track_name, time))
             }
         };
         let (hash, car) = (self.label.track.hash, self.laps.last_car().number);
         let is_wanted = Arc::new(AtomicBool::new(true));
-        let still = is_wanted.clone();
+        let wish = Wished(is_wanted.clone());
         let making = making(move || {
-            let mut why = NoLesson::NotThere;
-            for path in paths.iter().take(MOST_RECORDINGS) {
-                let recording = std::fs::read(path).ok().and_then(|bytes| Recording::open(bytes).ok());
-                let Some(recording) = recording else { continue };
-                let suits = |file: &CarFile| laps::number_of_car(file.text()) == car;
-                let spots = (&wanted.from, &wanted.to);
-                match Lesson::find(recording, hash, track.clone(), spots, suits, || still.load(Ordering::Relaxed)) {
-                    Err(NoLesson::NotThere) => {}
-                    Err(NoLesson::OtherTrack) => why = NoLesson::OtherTrack,
-                    outcome => return outcome,
-                }
-            }
-            Err(why)
+            let bytes = path.and_then(|path| std::fs::read(&path).ok());
+            let Some(recording) = bytes.and_then(|bytes| Recording::open(bytes).ok()) else { return Err(NoLesson::NotThere) };
+            let suits = |file: &CarFile| laps::number_of_car(file.text()) == car;
+            Lesson::find(recording, hash, track, (&wanted.from, &wanted.to), suits, || is_wanted.load(Ordering::Relaxed))
         });
-        self.search = Some(Search { making: Some(making), is_wanted });
+        self.search = Some(Search { making, car, _wish: wish });
     }
 
     /// `None` while the game still looks for it, or if nobody wants one. The exercise begins once no page is open any more.
     pub fn take_lesson(&mut self) -> Option<Result<(), String>> {
-        let search = self.search.as_mut()?;
-        if !search.making.as_ref()?.is_done() {
-            return None;
-        }
-        let made = search.making.take()?.take();
-        self.search = None;
-        Some(match made {
-            Ok(Ok(_)) if self.is_changing() => Err(String::from("The car or the track is still on its way. Choose the end once more.")),
+        let Search { making, car, .. } = self.search.take_if(|search| search.making.is_done())?;
+        let is_other_car = self.is_changing() || car != self.laps.last_car().number;
+        Some(match making.take() {
+            Ok(Ok(_)) if is_other_car => Err(String::from("The car or the track has just changed. Choose the end once more.")),
             Ok(Ok(lesson)) => {
                 self.session.practise_lesson(lesson);
                 let text = String::from("The car has the setup and the driving aids of that drive until the exercise is over");

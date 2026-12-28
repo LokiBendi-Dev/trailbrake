@@ -59,7 +59,7 @@ pub struct Lesson {
 
 impl Lesson {
     /// The piece goes `from` one moment `to` a later one. `suits` says whether a car's file is one of the present car. This
-    /// takes a few seconds for an hour of driving.
+    /// takes about 15 s for an hour of driving.
     pub fn find<C: Course>(
         recording: Recording,
         track: FileHash,
@@ -75,7 +75,8 @@ impl Lesson {
         let mut hands = Hands::new(&sim::info(player.car()));
         let mut notes = Vec::new();
         let mut is_begun = false;
-        // The first reason is that of the drive itself. Attempts of an exercise may come by there again.
+        // The first reason counts, but the search goes on: two runs from the start can be the same for a while, and attempts of
+        // an exercise come by there again.
         let mut why = NoLesson::NotThere;
         let mut blame = |reason| if why == NoLesson::NotThere { why = reason };
         loop {
@@ -105,7 +106,9 @@ impl Lesson {
             practice.see(&seen, &raw, &mut notes);
             if is_begun {
                 if let Some(Note::Practice(PracticeNote::Forgotten(reason))) = notes.last() {
-                    return Err(NoLesson::Forgotten(*reason));
+                    blame(NoLesson::Forgotten(*reason));
+                    is_begun = false;
+                    continue;
                 }
                 if !to.is_at(&seen) {
                     continue;

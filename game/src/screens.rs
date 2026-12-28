@@ -119,6 +119,9 @@ impl Screen {
                 if let Some(name) = player.put_off().map(String::from) {
                     player.ask_again(game.film(&name));
                 }
+                if !player.is_looking() {
+                    game.forget_lesson();
+                }
                 match game.take_lesson() {
                     Some(Ok(())) => return Step::Drive(None),
                     Some(Err(why)) => player.tell(&why),
