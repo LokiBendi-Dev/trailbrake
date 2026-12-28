@@ -1,0 +1,311 @@
+//! One lap or one attempt, by where the car was.
+
+use std::fmt::Write;
+
+use tb_types::{Snapshot, KMH_PER_M_S};
+use trace::{Path, View};
+
+use crate::places::Corner;
+
+/// A look at the car so often, in ticks of 1 ms.
+const EVERY: u64 = 10;
+/// Less than this on a pedal is a foot that rests on it.
+const PRESSED: f64 = 0.05;
+const FULL: f64 = 0.95;
+/// Braking that stops for no longer goes on, in looks.
+const PAUSE: usize = 25;
+/// So far before a corner its braking is looked for, in m.
+const BEFORE: f64 = 400.0;
+/// No table has more numbers, or the agent's app would cut it off.
+const MOST_NUMBERS: usize = 6000;
+const S: f64 = 0.001;
+
+#[derive(Clone, Copy)]
+struct Look {
+    /// Along the track in m. It goes on growing over the start line.
+    place: f64,
+    /// Since the start of the path, in ticks.
+    ticks: f64,
+    speed: f64,
+    throttle: f64,
+    brake: f64,
+    gear: i32,
+    offset: f64,
+}
+
+pub struct Drive {
+    view: View,
+    looks: Vec<Look>,
+    /// Of the track once round.
+    round: f64,
+}
+
+/// What there is to see at each place besides the usual, with its digits after the point.
+pub const CHANNELS: [(&str, usize, fn(&Snapshot) -> f64); 21] = [
+    ("engine_rpm", 0, |car| car.engine_speed * 60.0 / std::f64::consts::TAU),
+    ("acceleration_ahead_g", 2, |car| car.acceleration.x / G),
+    ("acceleration_left_g", 2, |car| car.acceleration.y / G),
+    ("grip_used_front", 2, |car| car.wheels[0].grip_used.max(car.wheels[1].grip_used)),
+    ("grip_used_rear", 2, |car| car.wheels[2].grip_used.max(car.wheels[3].grip_used)),
+    ("slip_ratio_front", 3, |car| widest(car.wheels[0].slip_ratio, car.wheels[1].slip_ratio)),
+    ("slip_ratio_rear", 3, |car| widest(car.wheels[2].slip_ratio, car.wheels[3].slip_ratio)),
+    ("slip_angle_front", 1, |car| widest(car.wheels[0].slip_tangent, car.wheels[1].slip_tangent).atan().to_degrees()),
+    ("slip_angle_rear", 1, |car| widest(car.wheels[2].slip_tangent, car.wheels[3].slip_tangent).atan().to_degrees()),
+    ("load_front_left", 0, |car| car.wheels[0].load),
+    ("load_front_right", 0, |car| car.wheels[1].load),
+    ("load_rear_left", 0, |car| car.wheels[2].load),
+    ("load_rear_right", 0, |car| car.wheels[3].load),
+    ("tyre_temperature_front", 0, |car| 0.5 * (car.wheels[0].tread_temperature + car.wheels[1].tread_temperature)),
+    ("tyre_temperature_rear", 0, |car| 0.5 * (car.wheels[2].tread_temperature + car.wheels[3].tread_temperature)),
+    ("tyre_condition_front", 3, |car| car.wheels[0].condition.min(car.wheels[1].condition)),
+    ("tyre_condition_rear", 3, |car| car.wheels[2].condition.min(car.wheels[3].condition)),
+    ("turning_deg_s", 1, |car| car.body.angular_velocity.z.to_degrees()),
+    ("abs_works", 0, |car| if car.aids.brakes.iter().any(|cap| *cap < car.control.brake) { 1.0 } else { 0.0 }),
+    ("traction_control_works", 0, |car| if car.aids.throttle < car.control.throttle { 1.0 } else { 0.0 }),
+    ("height", 1, |car| car.body.position.z),
+];
+const G: f64 = 9.81;
+
+/// The one that is further from 0.
+fn widest(one: f64, other: f64) -> f64 {
+    if one.abs() > other.abs() { one } else { other }
+}
+
+/// What a corner was like. Places are along the track.
+struct Passage {
+    /// Where braking for it began, and how fast the car was there.
+    braking: Option<(f64, f64)>,
+    into: f64,
+    lowest: f64,
+    lowest_at: f64,
+    gear: i32,
+    /// Where the pedal was all the way down again.
+    full_throttle: Option<f64>,
+    out: f64,
+    /// In m to the left: into it, at the lowest speed, and out of it.
+    offsets: [f64; 3],
+    seconds: f64,
+}
+
+impl Drive {
+    /// `None` if the path isn't on a track.
+    pub fn new(path: Path, round: f64) -> Option<Drive> {
+        let (start, end) = (path.start(), path.end());
+        let mut view = View::new(path);
+        let mut looks: Vec<Look> = Vec::new();
+        let mut raw = 0.0;
+        let mut ticks = 0;
+        loop {
+            let car = view.at((start + ticks) as f64).snapshot;
+            if let Some(place) = car.place {
+                let along = match looks.last() {
+                    // A lap may begin a few cm before the line.
+                    None if place.distance > round - 5.0 => place.distance - round,
+                    None => place.distance,
+                    Some(last) => {
+                        let step = (place.distance - raw).rem_euclid(round);
+                        last.place + if step > 0.5 * round { step - round } else { step }
+                    }
+                };
+                raw = place.distance;
+                looks.push(Look {
+                    place: along,
+                    ticks: ticks as f64,
+                    speed: car.body.velocity.length() * KMH_PER_M_S,
+                    throttle: car.control.throttle,
+                    brake: car.control.brake,
+                    gear: car.gear,
+                    offset: place.offset,
+                });
+            }
+            if start + ticks >= end {
+                break;
+            }
+            ticks = (ticks + EVERY).min(end - start);
+        }
+        if looks.len() < 2 { None } else { Some(Drive { view, looks, round }) }
+    }
+
+    fn first(&self) -> f64 {
+        self.looks[0].place
+    }
+
+    fn last(&self) -> f64 {
+        self.looks.iter().fold(self.first(), |last, look| last.max(look.place))
+    }
+
+    /// A place of the track as this drive counts them.
+    fn along(&self, place: f64) -> f64 {
+        let along = self.first() + (place - self.first()).rem_euclid(self.round);
+        // A little before its beginning, and not nearly once round later.
+        if along > self.last() && along - self.round > self.first() - 5.0 { self.first() } else { along }
+    }
+
+    /// The first look that is as far along, and how far between the one before and it that place is.
+    fn at(&self, along: f64) -> Option<(usize, f64)> {
+        let after = self.looks.iter().position(|look| look.place >= along)?;
+        if after == 0 {
+            return Some((0, 1.0));
+        }
+        let (a, b) = (self.looks[after - 1].place, self.looks[after].place);
+        Some((after, if b > a { (along - a) / (b - a) } else { 1.0 }))
+    }
+
+    /// In ticks since the start.
+    fn ticks_at(&self, along: f64) -> Option<f64> {
+        let (after, share) = self.at(along)?;
+        let b = self.looks[after].ticks;
+        let a = if after == 0 { b } else { self.looks[after - 1].ticks };
+        Some(a + share * (b - a))
+    }
+
+    /// In s since the start, at a place of the track.
+    pub fn time_at(&self, place: f64) -> Option<f64> {
+        self.ticks_at(self.along(place)).map(|ticks| ticks * S)
+    }
+
+    pub fn seconds(&self) -> f64 {
+        self.looks[self.looks.len() - 1].ticks * S
+    }
+
+    /// Both as this drive counts places: all of it without an end or a beginning.
+    fn stretch(&self, from: Option<f64>, to: Option<f64>) -> (f64, f64) {
+        let begin = from.map_or(self.first(), |from| self.along(from)).max(self.first());
+        let end = to.map_or(self.last(), |to| {
+            let end = begin + (to - begin).rem_euclid(self.round);
+            if end == begin { self.last() } else { end.min(self.last()) }
+        });
+        (begin, end)
+    }
+
+    /// A line every few metres. `other` is one to compare it with.
+    pub fn table(&mut self, from: Option<f64>, to: Option<f64>, every: f64, channels: &[usize], mut other: Option<&mut Drive>) -> String {
+        let (begin, end) = self.stretch(from, to);
+        let mut text = String::from("place, time, speed, throttle, brake, steering, gear, offset");
+        for channel in channels {
+            let _ = write!(text, ", {}", CHANNELS[*channel].0);
+        }
+        if other.is_some() {
+            text.push_str(", gap, other_speed, other_throttle, other_brake, other_gear, other_offset");
+        }
+        text.push('\n');
+        let columns = 8 + channels.len() + if other.is_some() { 6 } else { 0 };
+        let most = MOST_NUMBERS / columns;
+        // Even places are easier to compare. The first and the last one are as asked for.
+        let mut along = begin;
+        for row in 0.. {
+            if row >= most {
+                let _ = writeln!(text, "This is as much as fits. Go on with from = {:.1}, or ask for fewer places.", self.on_track(along));
+                break;
+            }
+            let Some(ticks) = self.ticks_at(along) else { break };
+            let start = self.view.path().start() as f64;
+            let car = self.view.at(start + ticks).snapshot;
+            let control = car.control;
+            let place = self.on_track(along);
+            let _ = write!(
+                text,
+                "{place:.1}, {:.3}, {:.1}, {:.2}, {:.2}, {:.2}, {}, {:.2}",
+                ticks * S,
+                car.body.velocity.length() * KMH_PER_M_S,
+                control.throttle,
+                control.brake,
+                control.steering,
+                car.gear,
+                car.place.map_or(0.0, |place| place.offset),
+            );
+            for channel in channels {
+                let (_, digits, value) = CHANNELS[*channel];
+                let _ = write!(text, ", {:.digits$}", value(&car));
+            }
+            if let Some(other) = other.as_deref_mut() {
+                let its = other.along(place);
+                if let Some(theirs) = other.ticks_at(its) {
+                    let car = other.view.at(other.view.path().start() as f64 + theirs).snapshot;
+                    let (speed, offset) = (car.body.velocity.length() * KMH_PER_M_S, car.place.map_or(0.0, |place| place.offset));
+                    let (throttle, brake) = (car.control.throttle, car.control.brake);
+                    let _ = write!(text, ", {:+.3}, {speed:.1}, {throttle:.2}, {brake:.2}, {}, {offset:.2}", (ticks - theirs) * S, car.gear);
+                }
+            }
+            text.push('\n');
+            if along >= end {
+                break;
+            }
+            along = (((along / every + 1e-6).floor() + 1.0) * every).min(end);
+        }
+        text
+    }
+
+    fn on_track(&self, along: f64) -> f64 {
+        along.rem_euclid(self.round)
+    }
+
+    /// `None` if the drive has only a part of it. `before` is where the corner before it ends.
+    fn passage(&self, corner: &Corner, before: Option<f64>) -> Option<Passage> {
+        let from = self.along(corner.from);
+        let to = from + (corner.to - corner.from).rem_euclid(self.round);
+        let (into, out) = (self.at(from)?.0, self.at(to)?.0);
+        if from < self.first() - 1.0 || out <= into {
+            return None;
+        }
+        let slowest = (into..=out).min_by(|a, b| self.looks[*a].speed.total_cmp(&self.looks[*b].speed))?;
+        let least = before.map_or(from - BEFORE, |before| self.along(before).min(from).max(from - BEFORE));
+        let is_near = |look: &Look| look.place >= least;
+        let last = (0..=slowest).rev().take_while(|at| is_near(&self.looks[*at])).find(|at| self.looks[*at].brake > PRESSED);
+        let braking = last.map(|last| {
+            let mut first = last;
+            let mut at = last;
+            while at > 0 && is_near(&self.looks[at]) && first - at < PAUSE {
+                if self.looks[at].brake > PRESSED {
+                    first = at;
+                }
+                at -= 1;
+            }
+            (self.on_track(self.looks[first].place), self.looks[first].speed)
+        });
+        let full = (slowest..self.looks.len()).take_while(|at| self.looks[*at].place < to + BEFORE).find(|at| self.looks[*at].throttle >= FULL);
+        let of = |at: usize| &self.looks[at];
+        Some(Passage {
+            braking,
+            into: of(into).speed,
+            lowest: of(slowest).speed,
+            lowest_at: self.on_track(of(slowest).place),
+            gear: of(slowest).gear,
+            full_throttle: full.map(|at| self.on_track(of(at).place)),
+            out: of(out).speed,
+            offsets: [of(into).offset, of(slowest).offset, of(out).offset],
+            seconds: (self.ticks_at(to)? - self.ticks_at(from)?) * S,
+        })
+    }
+
+    /// A line for each corner of a stretch, and a second one for the `other` drive, with the time that this one loses there.
+    pub fn corners(&self, corners: &[Corner], from: Option<f64>, to: Option<f64>, other: Option<&Drive>) -> String {
+        let (begin, end) = self.stretch(from, to);
+        let mut text = String::new();
+        let mut before = None;
+        for corner in corners {
+            let at = self.along(corner.from);
+            let passage = if at >= begin - 1.0 && at < end { self.passage(corner, before) } else { None };
+            if let Some(passage) = passage {
+                let _ = writeln!(text, "{}: {}", corner.name, told(&passage));
+                if let Some(theirs) = other.and_then(|other| other.passage(corner, before)) {
+                    let lost = passage.seconds - theirs.seconds;
+                    let _ = writeln!(text, "  the other: {} This one takes {lost:+.3} s compared with it.", told(&theirs));
+                }
+            }
+            before = Some(corner.to);
+        }
+        text
+    }
+}
+
+fn told(passage: &Passage) -> String {
+    let Passage { braking, into, lowest, lowest_at, gear, full_throttle, out, offsets, seconds } = passage;
+    let braking = braking.map_or(String::from("no braking"), |(at, speed)| format!("braking from {at:.0} m at {speed:.0} km/h"));
+    let full = full_throttle.map_or(String::from("no full throttle after it"), |at| format!("full throttle from {at:.0} m"));
+    let [first, middle, last] = offsets;
+    format!(
+        "{braking}, in at {into:.0} km/h, lowest {lowest:.1} km/h at {lowest_at:.0} m in gear {gear}, {full}, out at {out:.0} km/h, \
+         offsets {first:.1} / {middle:.1} / {last:.1} m, {seconds:.3} s."
+    )
+}
