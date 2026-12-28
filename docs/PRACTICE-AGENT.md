@@ -176,24 +176,29 @@ Opponents after the new drivers, with a plan of their own, follow from the work 
 
 ### Measured
 
-By `simlab/wishes` on 2026-12-28, on the three tracks with the three cars, with the driver's own speed and 5 and 10 km/h above and below, on its line and 1.5 m to each side:
+By `simlab/wishes` on 2026-12-28, on the three tracks with the three cars, with the driver's own speed and 5 and 10 km/h above and below, on its line and 1.5 m to each side. As the buttons do, it asks for the usual gear first, and then for any:
 
 | Wishes | Got there |
 |---|---|
-| At the driver's own speed or slower | 735 of 750, 98% |
-| Faster, while the driver brakes | 87 of 104, 84% |
-| Together | 822 of 854, 96% |
+| At the driver's own speed or slower | 738 of 750, 98% |
+| Faster, while the driver brakes | 89 of 104, 86% |
+| These two together | 827 of 854, 97% |
+| Faster elsewhere | 52 of 396, 13% |
+| Where the car would be off the road | 0 of 190 |
 
 - **It is above the nine of ten of section 2,** but two things differ from what was fixed there. The places are 400 m apart and not 200. And after the first run, "faster" counts only where the driver brakes. The plan's rule, where the car could be quicker at full throttle, also took in places after the slowest point of a corner, where no way leads to more speed.
-- **"Faster" elsewhere mostly can't be done,** since the driver is as fast there as the car goes. The player is then told which speed the car gets to.
+- **"Faster" elsewhere mostly can't be done,** since the driver is as fast there as the car goes. The player is then told which speed the car gets to. So the 97% are about wishes that can be met. A player whose start is slower than the computer's has more room for "Faster" than this table says.
 - **Most misses** are deep in the braking zone of Köhlerkehre.
-- **Time:** 0.35 s for the median wish, and 0.84 s at most. So it needs no states kept beforehand.
+- **Gear:** 877 of the 879 that got there had the usual one.
+- **Time:** on a busy PC, a median of 0.4 to 0.7 s for each track and car, and 7.2 s at most, where both gears were tried. On a calmer one, a single try took 0.84 s at most. The player drives on meanwhile, so it needs no states kept beforehand.
 
 ### How it differs from the plan
 
 - **The usual drive comes first.** The driver goes round to the place once, and a state is kept 8 s before it. Up to nine changed plans start from there. What one misses by goes into the next, between the nearest that were too much and too little.
 - **"Got there" is 0.5 m, 0.5 m/s and the gear if one is wished.** The angle and the sliding aren't looked at, and neither is whether the drive through the piece stayed on the road. If it didn't, there is just no first ghost.
 - **"Faster" and "Slower"** try it with the gear of the present start first, and then with the driver's own.
+- **Each press counts from the exercise's first start,** so the small misses don't add up, and "Slower" after "Faster" leads back.
+- **The tyres** are put on some 8 s before the place and not as the lead-in begins, so they are about 5.5 s of driving older than at the first start. That doesn't add up either.
 - **They change the speed by 3 mph** for a player who reads miles.
 - **They are only in the pause so far,** and not on the gamepad's exercise menu.
 - **The player's own first ghost is gone** after "Faster": the computer's drive takes its place, since the old one began at another speed.
