@@ -76,7 +76,7 @@ fn a_wrong_line_is_told_and_the_rest_counts() {
     values.set(Setting::Abs, 0.0);
     values.set(Setting::Camera, 2.0);
     assert!(found.values == values);
-    for text in ["abs = on", "[driving]\nabs\n", "[driving]\nabs = yes", "[driving]\nabs = on\nabs = on", "\u{0}"] {
+    for text in ["abs = on", "[monitors]\nwidth = 0", "[monitors]\ndistance = -65", "[monitors]\nangle = 91", "[driving]\nabs\n", "[driving]\nabs = yes", "[driving]\nabs = on\nabs = on", "\u{0}"] {
         let found = read_text(text);
         assert!(found.values == Values::standard() && found.complaint.is_some());
     }
@@ -161,7 +161,8 @@ fn no_file_makes_it_panic() {
 #[test]
 fn the_names_and_defaults_are_these() {
     let standard = "[driving]\ncar = roadster\nlivery = orange\ntrack = falkenbruch\nabs = on\ntraction_control = on\nautomatic_shifting = on\nnew_tyres = warm\n\n\
-        [display]\nfullscreen = on\nquality = automatic\nscale = automatic\nspeed_unit = km/h\ncamera = cockpit\nghost = on\nattempts = on\nframe_rate = on\nwheel_force = on\nradar = on\nmirror = on\ncockpit_gauges = screen\n\n\
+        [display]\nfullscreen = on\nquality = automatic\nscale = automatic\nspeed_unit = km/h\ncamera = cockpit\nmonitors = one\nghost = on\nattempts = on\nframe_rate = on\nwheel_force = on\nradar = on\nmirror = on\ncockpit_gauges = screen\n\n\
+        [monitors]\nwidth = 60\nframe = 10\ndistance = 65\nangle = 45\nview = 100\n\n\
         [sound]\nvolume = 100\nengine = 100\ntyres = 100\n\n\
         [controls]\nrumble = 100\nmouse_speed = 100\n\n\
         [race]\nopponents = 7\nlaps = 3\nstrength = 70\ngrid = back\nrules = penalties\n\n\
@@ -175,7 +176,7 @@ fn the_names_and_defaults_are_these() {
     for (words, setting, place) in [("speed_unit = mph", Setting::SpeedUnit, 1), ("quality = low", Setting::Quality, 1),
         ("quality = medium", Setting::Quality, 2), ("quality = high", Setting::Quality, 3), ("scale = 50", Setting::Scale, 1),
         ("scale = 70", Setting::Scale, 3), ("scale = 100", Setting::Scale, 6), ("camera = cockpit", Setting::Camera, 1),
-        ("camera = bonnet", Setting::Camera, 2), ("camera = above", Setting::Camera, 3)]
+        ("camera = bonnet", Setting::Camera, 2), ("camera = above", Setting::Camera, 3), ("monitors = three", Setting::Monitors, 1)]
     {
         let found = read_text(&format!("[display]\n{words}\n"));
         assert!(found.complaint.is_none() && found.values.choice(setting) == place);
@@ -183,6 +184,10 @@ fn the_names_and_defaults_are_these() {
     let found = read_text("[race]\nopponents = 11\nlaps = 20\nstrength = 0\ngrid = front\nrules = off\n");
     let race = [Setting::Opponents, Setting::RaceLaps, Setting::Strength, Setting::GridPlace, Setting::Rules];
     assert!(found.complaint.is_none() && race.map(|setting| found.values.number(setting)) == [11.0, 20.0, 0.0, 2.0, 0.0]);
+    let found = read_text("[monitors]\nwidth = 70.5\nframe = 0\ndistance = 200\nangle = 90\nview = 50\n");
+    let measures =
+        [Setting::MonitorWidth, Setting::MonitorFrame, Setting::MonitorDistance, Setting::MonitorAngle, Setting::MonitorView];
+    assert!(found.complaint.is_none() && measures.map(|setting| found.values.number(setting)) == [70.5, 0.0, 200.0, 90.0, 50.0]);
     let found = read_text("[race]\nrules = warnings\n");
     assert!(found.complaint.is_none() && found.values.choice(Setting::Rules) == 1);
     let found = read_text("[driving]\ncar = gt3\n");

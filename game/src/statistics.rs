@@ -96,6 +96,23 @@ impl GpuTimes {
     }
 }
 
+/// How long the processor took to say what is in each image, in ms. It isn't the backend's part.
+pub struct ListTimes(Histogram);
+
+impl ListTimes {
+    pub fn new() -> ListTimes {
+        ListTimes(Histogram::new(0.01))
+    }
+
+    pub fn add(&mut self, seconds: f64) {
+        self.0.add(1000.0 * seconds);
+    }
+
+    pub fn report(&self) -> String {
+        format!("processor: median {:.2} ms, 99% {:.2} ms", self.0.quantile(0.5), self.0.quantile(0.99))
+    }
+}
+
 /// What the picture showed in one frame.
 struct Shown {
     epoch: u64,
