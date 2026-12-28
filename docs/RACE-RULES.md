@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, as messages. Step 5 brings them to servers, and isn't in `main` yet. Step 6a is built too, on a branch: alone in the game, time gained can cost seconds, if one chooses "Penalties". See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
 
 ## Overview
 
@@ -144,7 +144,7 @@ Judged in the tick of the blow. **All of these must hold,** or it is a racing in
 | 3 | They weren't beside each other in the last 2 s | Two who fight for a bend |
 | 4 | The car ahead didn't come more than 0.7 m towards the other's lane in the last 2 s, from more than 0.85 of its width beside it. From nearer, it was in front already, and all move that much along a line through a bend. | Moving over in front of somebody |
 | 5 | The car ahead was on the road for 3 s, touched no wall, doesn't slide, wasn't just put back, and is faster than 5 m/s | Spins, coming back onto the road, obstacles |
-| 6 | It was no slower than 0.8 of what is usual there, and in the last 4 s it lost no more than 2% of its own speed there a lap earlier. That speed counts as at least 0.95 of what is usual, or else the same trick in each lap would pass for a habit. | Braking for nothing, also lightly |
+| 6 | It was no slower than 0.8 of what is usual there, and in the last 4 s it lost no more than 2% of its own speed there a lap earlier. What it had above that speed doesn't count. That speed counts as at least 0.95 of what is usual, or else the same trick in each lap would pass for a habit. | Braking for nothing, also lightly |
 | 7 | Neither was hit by a third car in the last 1.5 s | Being pushed into somebody |
 | 8 | Both were racing before that tick, somebody steered both, and the lights went out 8 s ago or more | The start, the lap after the finish, a stalled connection |
 | 9 | Neither was shown a yellow flag in the last 3 s | Braking for a crash ahead |
@@ -222,7 +222,7 @@ This is how it is built, since step 4c with the reference lap of section 9, and 
 | `warnings` | Yes | Yes | Yes | |
 | `penalties`, alone in the game only | Yes | Yes | Yes | Yes |
 
-- **Alone** it is the row "Rules" on the race page, where "Warnings" is the usual one. **On a server** it is `rules = warnings` in `server.txt`, for all, and the table shows it.
+- **Alone** it is the row "Rules" on the race page, where "Penalties" is the usual one since the owner tried them on 2026-12-28. **On a server** it is `rules = warnings` in `server.txt`, for all, and the table shows it.
 - **The numbers can't be set.** They are tested as they are.
 
 ### Strangers on a server
@@ -511,7 +511,7 @@ On 2026-12-27 the owner was asleep and had asked for the recommended choice to b
 | | Decided | Instead |
 |---|---|---|
 | 1 | **Messages first.** Seconds are step 6, and need your word after both test versions. | Seconds from the first test version on |
-| 2 | **"Warnings" is the usual level,** alone and on servers | Off, until somebody switches it on |
+| 2 | **"Warnings" is the usual level,** alone and on servers. Since 2026-12-28 "Penalties" is, alone | Off, until somebody switches it on |
 | 3 | **After the second judged hit a car is see-through for 30 s,** then for 60 s each time | For the rest of the race, or never for hits |
 | 4 | **Blue and yellow flags only inform** | Seconds for whoever holds up a leader |
 | 5 | **Qualifying alone waits** for race weekends | A step of its own after step 4 |
@@ -751,7 +751,7 @@ If the same time off gained time as well, only the higher one of the two counts.
 - **What a player sees:** "You gained 1.2 s off the road: 3 s penalty". From then on "+3 s" stands beside their place in the panel. **Alone in the game there is no list of all cars during a race.** The results say "1:42.310, with 3 s penalty".
 - **The results open 3 s after one's finish, as today,** and go by the time with the seconds. As long as somebody on the road can still get by, they say "Your place can still change". So nobody waits, and nothing about the race's end changes.
 - **At the line** an open time off the road is judged, as today. So no seconds come after one's finish.
-- **"Rules" gets a third choice, "Penalties".** "Warnings" says the same without seconds, and stays the usual one until the owner has tried both. The recording has to keep which it was, as a third value where today there are two.
+- **"Rules" gets a third choice, "Penalties".** "Warnings" says the same without seconds, and stayed the usual one until the owner had tried both. The recording has to keep which it was, as a third value where today there are two.
 
 ### A count [Decision 38]
 
@@ -788,7 +788,7 @@ It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it p
 | 4b. "Off the track" | `sim/stewards` says how each time off ended. `game` shows it. | Each row of its table has a test, and a script brings it up in the game. The owner has tried it. |
 | 4c. The reference, as messages. Cases of places in `races judged`. | `sim/racecraft` makes it, `sim/race` passes it on, `sim/stewards` uses it. Least times for each kind of car. | The tables above come out again with new seeds: no wrong ruling in clean driving. A cut in the first lap that is slower than a jump gets its message, and one that wins nothing doesn't. The same on the Rabenkamm, with the quickest setup of each car, and over up to 800 m. The owner's two races give the list above. |
 | 6a. Seconds for time gained, alone in the game | The third choice, results, panel, recording | Each has a test: overtaken by the clock, lapped, tied, two penalties, a time off that is open at the line. A race plays back the same with "Warnings" and with "Penalties". |
-| 6b. Places | The table of states above, and the computer's drivers | Its list was right in the owner's races and in the trials |
+| 6b. Places | The table of states above, and the computer's drivers | Its list was right in the owner's races and in the trials. **Before anybody is told of a hit,** in this step or a later one, braking for nothing has to excuse the car behind also if the one ahead was slower a lap earlier: see "Two findings before 6b". |
 | With step 5 | The server makes the references too | As step 5 says |
 
 - **4b came at once,** since it touches nothing of the opponents. 4c came with their repairs.
@@ -816,7 +816,7 @@ It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it p
 So in the first lap none of 564,913 was wrong, and at least 0.5 s are free there. The Rabenkamm was driven on the practised lines that come with the races there.
 
 - **A race never sees a car without its setup.** Neither does a recording: both have only the car as it is driven. So two cars are of one kind if they differ at most in the eight values of a setup, and the opponents' car stands for its kind as it comes with the game. Only a kind that no opponent drives, today the touring car among roadsters, has the reference of the first such car with its setup. **Settled since then:** see "After step 4c".
-- **A cut in the first lap gets its message.** In `races judge`, somebody drives straight on over a meadow where the road goes round. At the speed that should gain 2 s against the reference, the judge says 2.0 s. At the speed that should gain nothing, it says 0.0 s, and there is no ruling. The first one also wins a place, and is listed for it.
+- **A cut in the first lap gets its message.** In `races judge`, somebody drives straight on over a meadow where the road goes round. At the speed that should gain 2 s against the reference, the judge says 2.0 s. At the speed that should gain nothing, it says 0.0 s, and there is no ruling. The first one also wins a place, and is listed for it, but not with each car: see "Two findings before 6b".
 - **The owner's races: no ruling and no place won.** In the two of section 9, the judge gives the list above, to the last tenth of a second but for two that differ by 0.1 s. In a third one, of the same afternoon, they were off four times and 0.2 to 2.1 s slower each time.
 - **There is no switch for recordings of another `JUDGE`.** Its idea was to play for as long as the hashes agree. But the hash of a race has all in it that the judge remembers, so they part in the first second whenever that changes, as in 4b and 4c. The two races also have older opponents. So their list was made once, with the new judge in a copy of the program that recorded them. The cars were the same there in every second.
 - **"No penalty" comes in the first lap now.** The owner would have seen it in place of a line that only goes away.
@@ -898,7 +898,7 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 
 ### What step 6a found
 
-**"Penalties" is the third choice of "Rules", alone in the game.** Servers have flags and warnings only, and "Warnings" stays the usual choice until the owner has tried both.
+**"Penalties" is the third choice of "Rules", alone in the game.** Servers have flags and warnings only. **The owner tried it on 2026-12-28, found that it feels right, and made it the usual choice.** Whoever has a file of settings with `rules = warnings` keeps that: the file has all settings, so nobody can tell whether it was chosen.
 
 - **The seconds go by the tenths that the driver is shown.** A gain of 1.54 s is shown as 1.5 and costs 3 s, not 4. So everybody can work the sum out from the message.
 - **All times in the results have the penalty in them:** "1:42.310, with 3 s penalty" for the winner, and "+0.310, with 3 s penalty" for others. The captions for whoever watches a race use the same sums, but don't name the penalty. The panel shows "+3 s" beside "PLACE".
@@ -909,6 +909,13 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 - **What came after this section was planned changes nothing here.** The rule for walls makes a lap of the time trial invalid and isn't part of a race. The third track has a reference lap like the others.
 - **Clean drivers aren't blamed, also with the new opponents and on the third track.** `races clean` with the three cars on the three tracks, 8 races each on the Möwenkai and 4 each on the others: 0 of 641,562 stretches wrong, in the first lap and later. The greatest gain was 0.10 s, where at least 0.3 s are free. The Möwenkai had never been measured before.
 - **No bend of the tracks in the game is known to be worth a penalty** (see "Overview" of this plan), so a player who tries it on the Falkenbruchring sees "No penalty". On a made-up track whose road goes 60 m round a meadow, driving straight on with full throttle costs 8 to 10 s with each car. With half a heart it costs 2 s or nothing, since the grass is slow.
+
+### Two findings before 6b, and before anybody is told of a hit
+
+Both came up with the touring car in `races judge`, and neither shows in the game, which tells of no places and no hits yet. The first one was the trial's fault, and is mended. The second one is open. The judge is as it was.
+
+- **`Cut` expected a place that wasn't won.** It took a gain of 2 s and a won place for the same thing. The touring car is quicker on the straight than the roadster, so the computer's driver brakes for the way round long before the person, who simply goes straight on. So the person is by on the road before the grass begins. The list of places is right to have none. In the slow trials the place can really be won over the grass, although no time was gained: the computer's driver needed longer than the reference. So now the trial goes by who was ahead before the grass, and who after it, and the time is checked apart from that. All three cars have 12 of 12. With the touring car only one of the 12 wins a place, since the opponent is slow there. At least one has to, or the trial fails: otherwise an empty list would pass without a word.
+- **Braking for nothing excuses the car behind only if the one ahead gets slower than it was there a lap earlier.** In trial `Dabs 9018` on the Rabenkamm the car ahead was 4.9% quicker than a lap earlier, braked for 0.48 s to the speed of that lap, and was still 1.9% quicker than then when it was hit 1.2 s after that, at 6.2 m/s. Condition 6 of "Contact from behind" counts only what is lost below the own lap, so it found no excuse. Without that limit, the same race has no wrong ruling. The rule is meant so, since a car that merely loses a tow or its quicker line hasn't braked. What is missing is a way to tell the two apart, such as how quickly the speed was lost. A test of the judge has each side of it: `whoever_was_slower_a_lap_earlier_can_brake_for_nothing`, and `quicker` in `braking_for_nothing_is_no_ones_fault_behind`, which loses its speed at once and would need another look too.
 
 ### Decided
 
