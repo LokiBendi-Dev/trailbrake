@@ -154,7 +154,7 @@ impl Player {
     pub fn notice(&mut self, event: &Event) {
         let is_touch = match event {
             Event::Key { .. } | Event::MouseMove { .. } | Event::MouseButton { .. } | Event::MouseWheel { .. } => true,
-            Event::PadButton { .. } => true,
+            Event::PadButton { .. } | Event::WheelButton { .. } => true,
             // Not a stick that never quite rests.
             Event::PadAxis { value, .. } => value.abs() > 0.5,
             _ => false,

@@ -27,6 +27,9 @@ fn buttons() -> WheelButtons {
     let mut buttons = WheelButtons::NONE;
     buttons.set(Control::ShiftUp, Some(WheelButton { wheel: WheelId(3), button: 4 }));
     buttons.set(Control::Pause, Some(WheelButton { wheel: WheelId(12), button: 127 }));
+    for (i, control) in MenuControl::ALL.into_iter().enumerate() {
+        buttons.set_menu(control, Some(WheelButton { wheel: WheelId(3), button: 135 + i as u32 }));
+    }
     buttons
 }
 
@@ -92,7 +95,9 @@ fn one_mistake_refuses_the_file() {
     assert!(!refuses(text()));
     for line in text().lines().filter(|line| line.contains(" = ")) {
         // Left out, twice, with another name, and without a sense.
-        assert!(refuses(text().replacen(&format!("{line}\n"), "", 1)) || line.starts_with("shift up") || line.starts_with("pause"));
+        let is_button = BUTTONS.iter().map(|(_, name)| name).chain(MENU_BUTTONS.iter().map(|(_, name)| name));
+        let is_button = is_button.into_iter().any(|name| line.starts_with(&format!("{name} = ")));
+        assert!(refuses(text().replacen(&format!("{line}\n"), "", 1)) || is_button);
         assert!(refuses(text().replacen(line, &format!("{line}\n{line}"), 1)));
         assert!(refuses(text().replacen(line, &format!("x{line}"), 1)));
         let (name, _) = line.split_once(" = ").unwrap();

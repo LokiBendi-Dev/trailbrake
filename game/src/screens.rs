@@ -439,7 +439,18 @@ impl Pages {
         if let Some(screen) = self.stack.top() {
             let page = screen.page(game);
             let mut answers = Vec::new();
-            is_used = self.stack.menu.handle(event, &page, &mut answers);
+            is_used = match *event {
+                Event::WheelButton { wheel, button, down: true } => match game.wheel.desk.press_of(wheel, button) {
+                    Some(press) => {
+                        let hints = game.wheel.desk.hints();
+                        self.stack.menu.press_on_wheel((wheel, button), press, hints, &page, &mut answers);
+                        // Also if the page has no use for it, or it would do its job on the road.
+                        true
+                    }
+                    None => false,
+                },
+                _ => self.stack.menu.handle(event, &page, &mut answers),
+            };
             goes_on = self.act(&answers, game, commands);
         } else {
             self.stack.menu.watch(event);

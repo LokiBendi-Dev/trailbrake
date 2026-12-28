@@ -1,6 +1,6 @@
 use super::*;
 use input::{label, AxisAt, PedalAxis, Rig, RimAxis};
-use menu::{Id, Kind};
+use menu::{Id, Kind, Press};
 use tb_types::{PadId, WheelAxes};
 
 const BASE: WheelId = WheelId(3);
@@ -373,6 +373,41 @@ fn a_button_waits_for_a_while_and_can_be_taken_back() {
     assert!(cells.kind == Kind::Cells(vec![String::from("1 on device 2")]));
     player.desk.answer(&Answer::Second(pause));
     assert!(button(&player).is_none());
+}
+
+/// Hands belong off the rim while its motor is tested, so no button of the wheel may lead there.
+#[test]
+fn the_menus_follow_the_wheel_but_the_setup_does_not() {
+    let mut player = Player::fitted(None);
+    let give = |player: &mut Player, name: &str, button: u32| {
+        let id = player.id_of(name);
+        player.desk.answer(&Answer::Cell(id, 0));
+        assert!(player.desk.handle(&Event::WheelButton { wheel: BASE, button, down: true }));
+    };
+    give(&mut player, "Choose", 4);
+    give(&mut player, "Back", 5);
+    give(&mut player, "Shift up", 4);
+    let buttons = [4, 5, 128];
+    let presses = |player: &Player| buttons.map(|button| player.desk.press_of(BASE, button));
+    assert!(presses(&player) == [Some(Press::Choose), Some(Press::Back), Some(Press::Up)]);
+    assert!(player.desk.hints().choose == Some(4) && player.desk.hints().second.is_none());
+    assert!(player.desk.buttons().button(Control::ShiftUp) == Some(WheelButton { wheel: BASE, button: 4 }));
+
+    player.choose("Test the motor");
+    assert!(presses(&player) == [None, Some(Press::Back), None]);
+    player.start_test();
+    assert!(presses(&player) == [None, Some(Press::Back), None]);
+    player.desk.answer(&Answer::Back);
+    player.desk.answer(&Answer::Back);
+    player.choose("Set up the wheel");
+    assert!(presses(&player) == [None, Some(Press::Back), None]);
+    player.desk.answer(&Answer::Back);
+
+    let choose = player.id_of("Choose");
+    player.desk.answer(&Answer::Second(choose));
+    assert!(presses(&player) == [None, Some(Press::Back), Some(Press::Up)]);
+    player.desk.meet(Vec::new());
+    assert!(presses(&player) == [None; 3]);
 }
 
 #[test]

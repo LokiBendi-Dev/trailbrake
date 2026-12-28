@@ -130,6 +130,7 @@ impl<S: Stacked> Stack<S> {
                 | Event::Key { down: true, .. }
                 | Event::MouseButton { down: true, .. }
                 | Event::PadButton { down: true, .. }
+                | Event::WheelButton { down: true, .. }
         );
         if has_waited && is_back {
             self.is_waiting = false;
