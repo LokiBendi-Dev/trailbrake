@@ -776,7 +776,11 @@ static XRAPI_ATTR XrResult XRAPI_CALL WaitFrame(XrSession session, const XrFrame
     const int64_t now = clock_ns();
     int64_t next = last + made.period_ns;
     if (next < now) next += (now - next + made.period_ns - 1) / made.period_ns * made.period_ns;
-    sleep_ns(next - now);
+    // Real software wakes the game now and then some ms earlier than as a rule, though the pictures are seen at even times.
+    static uint32_t chance;
+    chance = chance * 1664525u + 1013904223u;
+    const int64_t early = folder && chance >> 28 == 0 ? 4000000 : 0;
+    sleep_ns(next - early - now);
     last = next;
     pthread_mutex_lock(&lock);
     waited_time = next + 2 * made.period_ns + CLOCK_OFFSET;

@@ -7,20 +7,20 @@ use tb_types::{Phase, Snapshot, DT};
 const BUCKETS: usize = 5000;
 
 /// Counts values by size, so that hours of play take no more room than seconds.
-struct Histogram {
+pub struct Histogram {
     counts: Vec<u64>,
     /// The size of a bucket, in the unit of the values.
     step: f64,
     total: u64,
-    most: f64,
+    pub most: f64,
 }
 
 impl Histogram {
-    fn new(step: f64) -> Histogram {
+    pub fn new(step: f64) -> Histogram {
         Histogram { counts: vec![0; BUCKETS], step, total: 0, most: 0.0 }
     }
 
-    fn add(&mut self, value: f64) {
+    pub fn add(&mut self, value: f64) {
         // The last bucket has all that are too large.
         let bucket = ((value / self.step) as usize).min(BUCKETS - 1);
         self.counts[bucket] += 1;
@@ -29,7 +29,7 @@ impl Histogram {
     }
 
     /// The upper end of the bucket below which `share` of the values are, or the largest value if that is the last bucket.
-    fn quantile(&self, share: f64) -> f64 {
+    pub fn quantile(&self, share: f64) -> f64 {
         let wanted = (self.total as f64 * share).ceil() as u64;
         let mut seen = 0;
         for bucket in 0..BUCKETS {

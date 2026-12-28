@@ -352,34 +352,72 @@ fn a_picture_of_the_past_never_lies_between_two_drives() {
     assert!(stage.shared.reading_at(45_000).0.phase == Phase::Paused);
 }
 
+/// Some software wakes the game several ms earlier for one picture in 100. The world must not stand still for that.
+#[test]
+fn pictures_that_the_game_works_on_early_are_even_too() {
+    let period = 11_111;
+    let mut stage = Stage::new();
+    let mut lag = Lag::NEW;
+    let (mut last, mut before) = (0, None);
+    let (mut bad, mut most) = (0, 0.0);
+    for frame in 0..3000u64 {
+        let seen = 60_000 + frame * period;
+        let chance = (frame + 1).wrapping_mul(2_654_435_761) >> 7;
+        let now = seen - 2 * period + chance % 700 - if chance % 60 == 0 { 4500 } else { 0 };
+        stage.run_to(now);
+        let behind = lag.behind((seen - now) as f64 * 1e-6, (now - last) as f64 * 1e-6);
+        let shown = shown_at(&stage, now - (behind * 1e6).round() as u64);
+        if let Some(before) = before {
+            let step: f64 = shown - before;
+            // It learns of them in the first seconds.
+            if frame > 500 && !near(step, period as f64 / 1000.0, 0.05) {
+                bad += 1;
+            }
+        }
+        most = behind.max(most);
+        (last, before) = (now, Some(shown));
+    }
+    // It was 100 before, two for each such picture.
+    assert!(bad <= 4, "{bad}");
+    // And not at the cost of a world that is much older than it has to be.
+    assert!(most < 0.0082, "{most}");
+}
+
 #[test]
 fn the_lag_goes_with_the_pictures_slowly() {
     let frame = 1.0 / 90.0;
     let mut lag = Lag::NEW;
-    let first = lag.behind(0.020, 0.0);
-    assert!(near(first, 0.003, 1e-12));
+    // It begins with more to spare than it needs.
+    assert!(near(lag.behind(0.020, 0.0), 0.007, 1e-12));
     // One that the game is late for is of the same moment.
-    let late = lag.behind(0.017, frame);
-    assert!(near(late, 0.006, 0.000_02));
-    // It takes 1 s to follow by 1 ms.
-    for _ in 0..90 {
-        lag.behind(0.021, frame);
-    }
-    assert!(near(lag.behind(0.021, 0.0), 0.003, 0.000_05));
-    // If all of them take much less or more from now on, it doesn't creep there. One that is early is no reason.
+    assert!(near(lag.behind(0.017, frame), 0.010, 0.000_02));
+    let settle = |lag: &mut Lag, seen_in: f64, pictures: u32| {
+        for _ in 0..pictures {
+            lag.behind(seen_in, frame);
+        }
+        lag.behind(seen_in, 0.0)
+    };
+    // It changes by 1 ms in a second. One that is far ahead is no reason.
+    assert!(near(settle(&mut lag, 0.020, 90), 0.006, 0.000_05));
+    assert!(lag.behind(0.050, frame) == 0.0);
+    assert!(near(settle(&mut lag, 0.020, 360), 0.0025, 0.000_05));
+    // Two of them are, for about 6 s.
+    assert!(near(settle(&mut lag, 0.021, 45), 0.002, 0.000_05));
+    assert!(near(settle(&mut lag, 0.019, 300), 0.0045, 0.000_05));
+    assert!(near(settle(&mut lag, 0.019, 500), 0.0025, 0.000_05));
+    // If all of them take much less or more from now on, it doesn't creep there.
     let jumps_after = |lag: &mut Lag, seen_in: f64| {
         let mut steps = 0;
-        while !near(lag.behind(seen_in, frame), 0.003, 0.000_1) {
+        while !near(lag.behind(seen_in, frame), 0.007, 0.000_1) {
             steps += 1;
             assert!(steps < 40);
         }
         steps
     };
-    assert!(lag.behind(0.024, frame) < 0.001 && near(lag.behind(0.022, frame), 0.002, 0.000_1));
-    assert!(jumps_after(&mut lag, 0.012) >= 20);
+    assert!(jumps_after(&mut lag, 0.007) >= 20);
     assert!((3..10).contains(&jumps_after(&mut lag, 0.035)));
     // After a pause it begins anew.
-    assert!(near(lag.behind(0.012, 0.5), 0.003, 1e-12));
+    assert!(near(lag.behind(0.012, 0.5), 0.007, 1e-12));
 }
 
 #[test]
