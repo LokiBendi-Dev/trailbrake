@@ -1,6 +1,6 @@
 # Incident points, the black flag, and other judges
 
-Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. Nothing of it is built. Section 8 has what the owner still has to decide. It builds on [RACE-RULES.md](RACE-RULES.md), whose judge, flags, see-through cars and seconds stay as they are.
+Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. The owner agreed to it that day, with the decisions in section 8. Step 1 is being built. It builds on [RACE-RULES.md](RACE-RULES.md), whose judge, flags, see-through cars and seconds stay as they are.
 
 ## Overview
 
@@ -211,7 +211,7 @@ By the prices of Anthropic's models on 2026-12-10. The 10,000 tokens for case an
 
 - **Each step is reviewed and merged by itself.** After step 3 all works without any AI, and 4 to 6 can wait for as long as the owner likes.
 - **Step 2 changes `JUDGE`,** so races recorded with the rules on before it can't be played. With the rules off nothing changes, and `races hashes` proves it. The racecraft thread is about to change `RULES` and `JUDGE` as well, so whoever merges second writes them again.
-- **Who builds it:** the race rules thread, which owns `sim/stewards`, is finished. So the thread of this plan takes that over, if the owner agrees.
+- **Who builds it:** the race rules thread, which owns `sim/stewards`, is finished. So the thread of this plan has taken that over.
 - **Step 3 brings the seconds for time gained to servers too,** which RACE-RULES.md has as a part of its step 6.
 
 ### Tests
@@ -237,9 +237,11 @@ By the prices of Anthropic's models on 2026-12-10. The 10,000 tokens for case an
 | An AI says something else each time, or judges wrongly | The exam, then watching, then small steps. The table is always there. |
 | The maker of a model changes it | The script names one model, and the exam is run again before another |
 
-## 8. For the owner to decide
+## 8. Decided by the owner on 2026-12-28
 
-| | Recommended | Instead |
+All six as recommended. The exam of step 5 still needs a yes of its own, since it costs money.
+
+| | Decided | Instead |
 |---|---|---|
 | 1 | **Who gets the points of a contact:** both cars, as in iRacing, with the cap of half the limit from one other car. After step 1 you see how well an exception for a hit from behind would work. | None for who was hit from behind, from the start. Fairer when it is right, but by today's judge it would often go to somebody who braked for nothing. |
 | 2 | **What else gives points:** leaving the road 1, a spin 2, a wall 2, only as a number in the panel | Contact alone. You had taken out the lines about leaving the road, and decided against a penalty for doing it often. |
