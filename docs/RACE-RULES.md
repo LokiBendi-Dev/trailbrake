@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. The lines "Off the track" and "No penalty" were taken out again on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
 
 ## Overview
 
@@ -239,7 +239,7 @@ Anybody can join, and there are no accounts. Seconds don't impress somebody who 
 | Being see-through | A line under one's place: "Others can't touch you" |
 | Sound | One short tone for a new flag or ruling, made like the other sounds, with the overall volume. No voice. |
 
-- **One at a time:** wrong way, yellow, blue, ruling, "Off the track", then all other notices. A ruling waits up to 5 s for its turn.
+- **One at a time:** wrong way, yellow, blue, ruling, then all other notices. A ruling waits up to 5 s for its turn.
 - **In a pause** notices have to wait, which they don't do today.
 
 ### Server and packets
@@ -248,11 +248,11 @@ As built in step 5. What changed since the plan is in "What step 5 found".
 
 | Where | What |
 |---|---|
-| News, 31 times a second | One byte: the player's flag, whether it is the wrong way, and "Off the track". One more says how far it is to a yellow, in steps of 10 m, and four since when the car is back or without a ruling. The see-through mark was there already, and the server takes it from the race in each tick. |
+| News, 31 times a second | One byte: the player's flag, whether it is the wrong way, and whether the car is off the road. One more says how far it is to a yellow, in steps of 10 m, and four since when the car is back or without a ruling. The see-through mark was there already, and the server takes it from the race in each tick. |
 | Board | Whether there are rules. In each player's own row the last ruling about them: its tick, and the time gained. It begins afresh with each race. |
 | Who joins or comes back | Gets no notices of rulings that are older |
 | `server.txt` | `rules = warnings` or `off`, written out in the file that we ship. A missing line means "warnings". **An older server refuses a file with this line,** so `SERVER.md` says to take it out before going back a version. |
-| The server's log | A line for each stretch off the road that is long enough for "Off the track", or has a ruling: race time, player, lap, from where to where, how long it took, what it was compared with, and the ruling. It has no address. A computer driver gets one only with a ruling. Another line for a player's first five stalls in a race, and then for every fifth, with its number. There are only so many lines of each kind in a minute, and rulings have the most room. |
+| The server's log | A line for each stretch off the road that lasts 0.3 s or more, or has a ruling: race time, player, lap, from where to where, how long it took, what it was compared with, and the ruling. It has no address. A computer driver gets one only with a ruling. Another line for a player's first five stalls in a race, and then for every fifth, with its number. There are only so many lines of each kind in a minute, and rulings have the most room. |
 
 ### Broadcasters
 
@@ -405,7 +405,7 @@ Each stall of 0.3 s is worth about 3 s without contact, since the car only gets 
 
 **A server has the rules now, as messages only,** and they are on unless `server.txt` says `rules = off`. The server judges, and the players' games show what it ruled. So nobody's own picture of the race counts, which is up to 235 ms old.
 
-- **A player gets the same as alone:** flags, "Wrong way", "Off the track", the message about time gained, the tone, and "Others can't touch you".
+- **A player gets the same as alone:** flags, "Wrong way", the message about time gained, the tone, and "Others can't touch you".
 - **The reference lap is the server's.** It takes the setups that the players have when the race begins, and works for races of people alone too. It needs the practised line, so the server reads that now also without the computer's drivers. On a track of one's own there is none. Then the server says so when it starts, and judges a player only where they have driven cleanly before.
 - **A see-through car looks half clear from any distance in a race.** Before, on a server, it looked solid until it was within 8 m. In practice that stays.
 - **Nothing had to be left out.** The rules take at most 12 bytes of the news, and the longest still fits into a packet.
@@ -468,7 +468,7 @@ These connections are made up, and nobody has measured the players' real ones. T
 | Six tests in `net/host` with real guests on the made-up net, where one packet in five gets lost, and one of which times off the road get a line in the log | A ruling or a flag that doesn't arrive or goes to somebody else, a car that others don't see through, `rules = off` that is ignored, a reference that is missing, stalls that are counted wrongly, a line in the log for each time that a computer driver is off the road, and anything of a race that goes over into the next one | About 35 s of work in all, spread over the 12 parts of that test, so a few seconds more in `ci.sh`. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
 | Tests in `game/session` with a made-up board | A ruling that is told again with each board, or to somebody who has joined since | None that one could measure |
 | Tests of `sim/race` in `penalties.rs`, and one each in the recording, the panel and the results | Seconds that are added twice, with "Warnings" or not at the line, an order that leaves them out or puts them before the laps, a recording that forgets the level, and a sum that isn't shown | Under a second |
-| `game/check.sh rules`, with `--fast` and `rules = penalties`: goes backwards, is lapped, cuts across over the grass, and plays the recording back | A flag, "Off the track", a ruling or its penalty that doesn't reach the driver, and a recording that leaves the rules out | 27 s, beside three other parts. So about 7 s more in all. |
+| `game/check.sh rules`, with `--fast` and `rules = penalties`: goes backwards, is lapped, cuts across over the grass, and plays the recording back | A flag, a ruling or its penalty that doesn't reach the driver, and a recording that leaves the rules out | 27 s, beside three other parts. So about 7 s more in all. |
 
 **Bugs to plant:** the two cars of a blow exchanged, a reason that never ends, "in the way" counted from the lights coming on, the reference taken from cars off the road, a level that is ignored on a server, a blue flag for whoever fights for a place, a ruling shown again with each board.
 
@@ -586,6 +586,8 @@ While step 4 was built, these came up:
 | Flags | They came into no situation that has one |
 
 ### "Off the track" [Decision 33]
+
+**Both lines, "Off the track" and "No penalty", are gone again,** by the owner's word on 2026-12-28. Of being off the road, the game tells only a ruling, with its penalty. The judge still knows each state below, and a server still sends them. The rest of this section is as it was built then.
 
 | State | Shown | Becomes |
 |---|---|---|
@@ -785,7 +787,7 @@ It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it p
 
 | Step | Work | Done when |
 |---|---|---|
-| 4b. "Off the track" | `sim/stewards` says how each time off ended. `game` shows it. | Each row of its table has a test, and a script brings it up in the game. The owner has tried it. |
+| 4b. "Off the track" | `sim/stewards` says how each time off ended. `game` shows it. | Each row of its table has a test, and a script brings it up in the game. The owner has tried it, and took both lines out again. |
 | 4c. The reference, as messages. Cases of places in `races judged`. | `sim/racecraft` makes it, `sim/race` passes it on, `sim/stewards` uses it. Least times for each kind of car. | The tables above come out again with new seeds: no wrong ruling in clean driving. A cut in the first lap that is slower than a jump gets its message, and one that wins nothing doesn't. The same on the Rabenkamm, with the quickest setup of each car, and over up to 800 m. The owner's two races give the list above. |
 | 6a. Seconds for time gained, alone in the game | The third choice, results, panel, recording | Each has a test: overtaken by the clock, lapped, tied, two penalties, a time off that is open at the line. A race plays back the same with "Warnings" and with "Penalties". |
 | 6b. Places | The table of states above, and the computer's drivers | Its list was right in the owner's races and in the trials. **Before anybody is told of a hit,** in this step or a later one, braking for nothing has to excuse the car behind also if the one ahead was slower a lap earlier: see "Two findings before 6b". |
@@ -793,7 +795,7 @@ It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it p
 
 - **4b came at once,** since it touches nothing of the opponents. 4c came with their repairs.
 - **`JUDGE` changes with 4b, 4c, the limits after it and 6a,** and recordings with the rules on from before can't be played then, also the owner's two. Those with the rules off stay. The switch that was planned for the owner's list can't work: see "What step 4c found".
-- **Checks:** unit tests with a made-up reference: just below and above both limits, a grid before the line, over the line, two kinds of car. `races judge --few` gets a cut in the first lap **that is no jump, since the 18 cuts of today would be found without any reference,** and one that wins nothing: about 2 s more. `game/check.sh rules` waits for "Off the track" on its way, in the same time as before. With 6a it drives with "Penalties".
+- **Checks:** unit tests with a made-up reference: just below and above both limits, a grid before the line, over the line, two kinds of car. `races judge --few` gets a cut in the first lap **that is no jump, since the 18 cuts of today would be found without any reference,** and one that wins nothing: about 2 s more. With 6a it drives with "Penalties".
 - **Bugs to plant:** the reference of another car, one that is shifted by a piece, the 5% left out, a quicker kind of car that excuses, an older ending shown for this time off, seconds added twice.
 
 ### What step 4c found
@@ -908,7 +910,7 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 - **A race with "Warnings" has the same hash as before,** and the same race with "Penalties" differs only from the first penalty on. Races recorded with the rules on before this step can't be played, since `JUDGE` is another.
 - **What came after this section was planned changes nothing here.** The rule for walls makes a lap of the time trial invalid and isn't part of a race. The third track has a reference lap like the others.
 - **Clean drivers aren't blamed, also with the new opponents and on the third track.** `races clean` with the three cars on the three tracks, 8 races each on the Möwenkai and 4 each on the others: 0 of 641,562 stretches wrong, in the first lap and later. The greatest gain was 0.10 s, where at least 0.3 s are free. The Möwenkai had never been measured before.
-- **No bend of the tracks in the game is known to be worth a penalty** (see "Overview" of this plan), so a player who tries it on the Falkenbruchring sees "No penalty". On a made-up track whose road goes 60 m round a meadow, driving straight on with full throttle costs 8 to 10 s with each car. With half a heart it costs 2 s or nothing, since the grass is slow.
+- **No bend of the tracks in the game is known to be worth a penalty** (see "Overview" of this plan), so a player who tries it on the Falkenbruchring gets no message. On a made-up track whose road goes 60 m round a meadow, driving straight on with full throttle costs 8 to 10 s with each car. With half a heart it costs 2 s or nothing, since the grass is slow.
 
 ### Two findings before 6b, and before anybody is told of a hit
 
@@ -923,7 +925,7 @@ Both came up with the touring car in `races judge`, and neither shows in the gam
 
 | | Decided | Instead |
 |---|---|---|
-| 33 | **"Off the track" from 0.3 s on, and "No penalty" after it,** without a tone. As the next step, before all others. | No line, or only one with a ruling |
+| 33 | **"Off the track" from 0.3 s on, and "No penalty" after it,** without a tone. As the next step, before all others. On 2026-12-28 the owner took both out again. | No line, or only one with a ruling |
 | 34 | **The reference is worked out when the race loads, from the opponents' line, and judges where there is no clean lap yet,** with 0.5 s and 5% free. Later laps go by today's rule, until decision 40. | The reference in all laps, which finds less in later ones |
 | 35 | **It isn't scaled to slower drivers,** so small gains in the first lap go unpunished | Scaled, with more than 1 s free |
 | 36 | **Places won off the road are only listed at first,** and cost 5 s later unless one gives them back | A message in the game at once. Or only time counts, and the crowd of the first lap stays open to abuse. |
