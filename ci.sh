@@ -27,7 +27,7 @@ wheels        2  500
 setups        9 1000 build
 gt3           6 1000 build
 touring       6 1000 build
-laps          8 1500 build
+laps          9 1500 build
 conditions    5  300 build
 opponents     4  500 build
 judge         2  500 build
@@ -123,13 +123,9 @@ step() {
             local tracks=content/tracks lap=bazel-bin/simlab/lap/lap car line job jobs=() failed=
             last lap-kerbs $lap $tracks/falkenbruch.track kerbs laps 4 check & jobs+=($!)
             last lap $lap $tracks/falkenbruch.track check line target/falkenbruch.roadster.line & jobs+=($!)
-            # Whether each car can be driven on the Rabenkamm, with its hills.
-            for car in roadster gt3 touring; do
-                last lap-rabenkamm-$car $lap $tracks/rabenkamm.track car content/cars/$car.car check line target/rabenkamm.$car.line & jobs+=($!)
-            done
-            # Only the lines of the Möwenkai, until the owner has decided on the limits for its laps.
-            for car in roadster gt3 touring; do
-                last lap-moewenkai-$car $lap $tracks/moewenkai.track car content/cars/$car.car line target/moewenkai.$car.line & jobs+=($!)
+            # Whether each car can be driven on the Rabenkamm, with its hills, and on the Möwenkai, between its walls.
+            for line in {rabenkamm,moewenkai}.{roadster,gt3,touring}; do
+                last lap-$line $lap $tracks/${line%.*}.track car content/cars/${line#*.}.car check line target/$line.line & jobs+=($!)
             done
             for job in "${jobs[@]}"; do
                 wait "$job" || failed=1

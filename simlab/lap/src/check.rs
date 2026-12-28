@@ -16,22 +16,53 @@ const MOST_SPREAD: f64 = 0.002;
 const MOST_LOSS: f64 = 0.04;
 /// Half the timestep changes a lap by less than this share.
 const MOST_CHANGE: f64 = 0.01;
-/// With ABS and traction control, a driver who needs neither loses less than this in s, and one with keys for pedals
-/// comes this near to the first.
-const MOST_LOST_TO_AIDS: f64 = 0.3;
-const MOST_LOST_TO_KEYS: f64 = 2.5;
 /// Tyres that warm and wear in normal driving change a flying lap by less than this in s, of which the driver's own
 /// scatter at the least change of grip is 0.1 s.
 const MOST_CHANGED_BY_TYRES: f64 = 0.2;
 /// Where all four treads stay in the flying laps in degrees Celsius, and what one lap wears off of the fastest.
 const TREADS: (f64, f64) = (35.0, 70.0);
 const WEAR: (f64, f64) = (0.003, 0.007);
-/// What a start on tyres as cold as the air costs in the first lap, in s.
-const COLD_START: (f64, f64) = (0.3, 1.2);
-/// On the Rabenkamm the bends of the climb warm the front tyres before the first hard braking. docs/TRACK-2.md has the reasons.
-const COLD_START_RABENKAMM: f64 = 0.03;
 /// Every trouble costs less than this in s.
 const MOST_DELAY: f64 = 30.0;
+
+/// What depends on the track, too.
+struct Bounds {
+    /// With ABS and traction control, a driver who needs neither loses less than this in s, and one with keys for pedals
+    /// comes this near to the first.
+    aids: f64,
+    keys: f64,
+    /// What a start on tyres as cold as the air costs in the first lap, in s, and how many of two laps are clean then. With
+    /// none, the second one has to be quicker than the first.
+    cold: (f64, f64),
+    clean: usize,
+    /// How long a driver who means to use the kerbs is on ribs in each lap, in s.
+    ribs: f64,
+}
+
+impl Bounds {
+    /// `track` is the name of the track's file.
+    fn of(car: &Car, style: &Style, track: &str) -> Bounds {
+        // Slicks as cold as the air have nearly a fifth less grip, and a driver whose plan doesn't know that runs wide in the
+        // first lap. The game never starts on such: blankets warm them to 75 degrees. One that holds in full from 55 degrees,
+        // as behind driven front wheels, loses less.
+        let is_front = car.powertrain.is_front_driven;
+        let least = if is_front { 1.0 } else { garage::expected(car, 0.3, 2.0) };
+        let cold = (least, garage::expected(car, 1.2, 6.0));
+        let common = Bounds { aids: 0.3, keys: 2.5, cold, clean: garage::expected(car, 2.0, 1.0) as usize, ribs: 5.0 };
+        match track {
+            // The bends of the climb warm the front tyres before the first hard braking. docs/TRACK-2.md has the reasons.
+            "rabenkamm" if !is_front && !garage::is_racing(car) => Bounds { cold: (0.03, cold.1), ..common },
+            // The owner decided these on 2026-12-28. docs/TRACK-3.md has the reasons.
+            "moewenkai" if is_front => Bounds { keys: 3.0, cold: (0.5, cold.1), ribs: 2.5, ..common },
+            "moewenkai" if garage::is_racing(car) => Bounds { aids: 0.45, cold: (cold.0, 15.0), clean: 0, ribs: 2.5, ..common },
+            "moewenkai" => {
+                let least = if style.uses_kerbs { 0.2 } else { cold.0 };
+                Bounds { aids: 0.45, cold: (least, cold.1), ribs: 2.5, ..common }
+            }
+            _ => common,
+        }
+    }
+}
 
 pub struct Report {
     checks: u32,
@@ -78,6 +109,7 @@ pub fn more<L: Layout + Sync>(
     driven: &Drive,
     track: &str,
 ) {
+    let bounds = &Bounds::of(car, style, track);
     let parts: Vec<Option<Report>> = std::thread::scope(|scope| {
         let parts: Vec<_> = (0..4 + SHOVES.len() * PLACES.len())
             .map(|part| {
@@ -86,8 +118,8 @@ pub fn more<L: Layout + Sync>(
                     match part {
                         0 => determinism(&mut report, car, layout, practised),
                         1 => timestep(&mut report, car, layout, practised),
-                        2 => aids(&mut report, car, layout, style, practised, driven),
-                        3 => tyres(&mut report, car, layout, practised, driven, track),
+                        2 => aids(&mut report, car, layout, style, practised, driven, bounds),
+                        3 => tyres(&mut report, car, layout, practised, driven, bounds),
                         _ => trouble(&mut report, car, layout, practised, part - 4),
                     }
                     report
@@ -135,11 +167,13 @@ pub fn laps(report: &mut Report, count: usize, plan: &Plan, driven: &Drive) {
     report.holds("slowest flying lap", most > 0 && loss <= MOST_LOSS, &text);
 }
 
-/// A driver who means to use the kerbs does: at least 5 s in each lap, and as much on ribs. Many kerbs have none.
-pub fn kerbs(report: &mut Report, driven: &Drive) {
+/// A driver who means to use the kerbs does: at least 5 s in each lap, and on most tracks as much on ribs. Many kerbs have
+/// none.
+pub fn kerbs(report: &mut Report, car: &Car, style: &Style, driven: &Drive, track: &str) {
     let each = |ticks: u64| ticks as f64 * DT / driven.laps.len().max(1) as f64;
-    for (what, seconds) in [("time on kerbs", each(driven.kerb_ticks)), ("time on ribs", each(driven.rib_ticks))] {
-        report.holds(what, seconds >= 5.0, &format!("{seconds:.1} s in each lap, at least 5 s"));
+    let ribs = Bounds::of(car, style, track).ribs;
+    for (what, seconds, least) in [("time on kerbs", each(driven.kerb_ticks), 5.0), ("time on ribs", each(driven.rib_ticks), ribs)] {
+        report.holds(what, seconds >= least, &format!("{seconds:.1} s in each lap, at least {least} s"));
     }
     let share = math::divide_or(driven.rib_ticks as f64, driven.kerb_ticks as f64, 1.0);
     report.holds("smooth kerbs, too", share <= 0.8, &format!("{:.0}% of the time on kerbs is on ribs, at most 80%", 100.0 * share));
@@ -172,6 +206,7 @@ fn aids<L: Layout>(
     style: &Style,
     practised: &Practised,
     driven: &Drive,
+    bounds: &Bounds,
 ) {
     let slowest = |driven: &Drive| driven.laps.iter().skip(1).map(|lap| lap.ticks).max().unwrap_or(0) as f64 * DT;
     let bare = slowest(driven);
@@ -181,17 +216,17 @@ fn aids<L: Layout>(
         let lost = slowest(&driven) - bare;
         let clean = driven.laps.iter().filter(|lap| is_clean(lap)).count();
         let is_met = driven.fault.is_none() && driven.laps.len() == 4 && clean == 4 && lost < most;
-        report.holds(name, is_met, &format!("{clean} of 4 laps clean, and the slowest {lost:+.3} s, at most {most:.1} s"));
+        report.holds(name, is_met, &format!("{clean} of 4 laps clean, and the slowest {lost:+.3} s, at most {most} s"));
     };
-    lap("with both aids", practised, Pedals { aids: Aids::ALL, are_keys: false }, MOST_LOST_TO_AIDS);
+    lap("with both aids", practised, Pedals { aids: Aids::ALL, are_keys: false }, bounds.aids);
     let keys = Pedals { aids: Aids::ALL, are_keys: true };
     let with_keys = practise(car, layout, style, keys, true);
-    lap("with both aids and keys for pedals", &with_keys, keys, MOST_LOST_TO_KEYS);
+    lap("with both aids and keys for pedals", &with_keys, keys, bounds.keys);
 }
 
 /// Driven as planned for tyres that never change, the car laps as fast on live ones, and a cold start costs a little.
 /// `driven` is on held tyres.
-fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised, driven: &Drive, track: &str) {
+fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Practised, driven: &Drive, bounds: &Bounds) {
     let plan = &practised.plan;
     let (Some(live), Some(cold)) = (garage::fitted(car, "live"), garage::fitted(car, "cold-start")) else {
         return report.holds("live tyres", false, "no such tyres");
@@ -234,16 +269,12 @@ fn tyres<L: Layout>(report: &mut Report, car: &Car, layout: &L, practised: &Prac
 
     let cooler = drive(&cold, layout, &practised.limits, plan, &Orders::plain(2, plan));
     let lost = time(&cooler, 0) - time(&warm, 0);
-    // Slicks as cold as the air have nearly a fifth less grip, and a driver whose plan doesn't know that runs wide in the
-    // first lap. The game never starts on such: blankets warm them to 75 degrees.
-    // One that holds in full from 55 degrees loses less.
-    let on_road_tyres = if track == "rabenkamm" { COLD_START_RABENKAMM } else { COLD_START.0 };
-    let least = if is_front { 1.0 } else { garage::expected(car, on_road_tyres, 2.0) };
-    let (from, to) = (least, garage::expected(car, COLD_START.1, 6.0));
-    let needed = garage::expected(car, 2.0, 1.0) as usize;
-    let is_last_clean = cooler.laps.last().is_some_and(is_clean);
-    let is_met = cooler.fault.is_none() && cooler.laps.len() == 2 && clean(&cooler) >= needed && is_last_clean && (from..=to).contains(&lost);
-    let text = format!("{} of 2 laps clean, {needed} needed, and the first {lost:+.3} s, between {from} and {to} s", clean(&cooler));
+    let ((from, to), needed) = (bounds.cold, bounds.clean);
+    // The second one is that much better.
+    let is_better = if needed > 0 { cooler.laps.last().is_some_and(is_clean) } else { time(&cooler, 1) < time(&cooler, 0) };
+    let is_round = cooler.fault.is_none() && cooler.laps.len() == 2;
+    let is_met = is_round && clean(&cooler) >= needed && is_better && (from..=to).contains(&lost);
+    let text = format!("{} of 2 laps clean, {needed} needed, and the first {lost:+.3} s, between {from} and {to} s; then {:.3} s after {:.3} s", clean(&cooler), time(&cooler, 1), time(&cooler, 0));
     report.holds("from cold tyres", is_met, &text);
 }
 

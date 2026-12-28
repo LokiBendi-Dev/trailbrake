@@ -162,7 +162,7 @@ fn go<L: Layout + Sync>(wishes: &Wishes, car: &Car, layout: &L, origin: Option<O
         let mut report = check::Report::new();
         check::laps(&mut report, wishes.laps, plan, &driven);
         if wishes.style.uses_kerbs {
-            check::kerbs(&mut report, &driven);
+            check::kerbs(&mut report, car, &wishes.style, &driven, name_of(&wishes.track));
         }
         check::more(&mut report, car, layout, &wishes.style, &practised, &driven, name_of(&wishes.track));
         is_well &= report.finish();
