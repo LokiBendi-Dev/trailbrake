@@ -3,6 +3,7 @@ load("@rattle//bazel:rules.bzl", "rattle_binary", "rattle_test")
 # Races without a picture. It isn't called `race`, since that is the crate with the rules.
 rattle_binary(
     name = "races",
+    const_eval = True,
     o3 = True,
     deps = [
         "//sim/car_file",
