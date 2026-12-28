@@ -23,6 +23,7 @@ What every package keeps to. [PLAN.md](PLAN.md) has the reasons for the architec
 game                                             the program: window, threads, files
 pages  telling  spectator                        open pages; what one is told of a race; cameras for who watches
 content                                          what the program reads from files
+coach                                            what the game and the player's AI agent write for each other
 laps                                             which laps count, the ghost and the gap
 session                                          runs input and sim on a thread
 tb_backend | view  settings  audio  store  model | simlab

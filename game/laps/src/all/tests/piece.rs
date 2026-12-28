@@ -28,7 +28,7 @@ impl Exercise {
         let mut one = Exercise { drive: Drive::new(), number: 0, held: 0, last: outcome(0, End::Done, 0, false), share: 1.0 };
         one.begin(0);
         one.go(20.0, PIECE);
-        one.drive.notes.push(Note::Practice(PracticeNote::Made(outcome(0, End::Done, one.held, true), Beginning { lesson: 0, speed: 0.0 })));
+        one.drive.notes.push(Note::Practice(PracticeNote::Made(outcome(0, End::Done, one.held, true), Beginning { lesson: 0, start: Start::NONE })));
         one.look(Stage::Over { left: 1500 });
         one
     }
@@ -160,7 +160,7 @@ fn a_best_attempt_with_a_hole_has_no_ghost() {
 fn an_exercise_begins_without_the_ghost_of_another() {
     let mut one = Exercise::new();
     let failed = outcome(0, End::Failed(Reason::OffTrack), 5000, false);
-    one.drive.notes.push(Note::Practice(PracticeNote::Made(failed, Beginning { lesson: 0, speed: 0.0 })));
+    one.drive.notes.push(Note::Practice(PracticeNote::Made(failed, Beginning { lesson: 0, start: Start::NONE })));
     one.look(Stage::LeadIn { left: 100 });
     one.begin(1);
     assert!(one.drives().against.is_none());
