@@ -1,7 +1,6 @@
 //! Incident points: what happened to each car, what it costs, and the sum.
 //!
-//! They say nothing about whose fault it was. docs/PENALTIES.md has the table and the reasons for each number. No race asks
-//! for them yet: `races points` counts from outside. So nothing here is in the judge's hash.
+//! They say nothing about whose fault it was. docs/PENALTIES.md has the table and the reasons for each number.
 //!
 //! **What happens within 3 s counts once,** by the worst of it. The 3 s run from the first thing that gives points.
 
@@ -228,6 +227,26 @@ impl Points {
     /// Whether its points end its race.
     pub fn is_at_limit(&self, car: usize) -> bool {
         self.of(car) >= self.limit
+    }
+
+    /// Over all that the next tick goes by.
+    pub fn words(&self) -> impl Iterator<Item = u64> + '_ {
+        self.accounts.iter().flat_map(|account| {
+            // It names every field, so that a new one can't be forgotten. The epoch is the car's own.
+            let Account { epoch, off, lost, total, by_other, last } = account;
+            let spell = |Spell { lasted, over, has_counted }: &Spell| [*lasted, *over, *has_counted as u64];
+            let charge = last.map_or([0; 6], |Charge { number, time, what, points }| {
+                let (kind, other, speed) = match what {
+                    What::Contact { other, speed } => (1, other as u64, speed.to_bits()),
+                    What::Wall { speed } => (2, 0, speed.to_bits()),
+                    What::Lost => (3, 0, 0),
+                    What::Off => (4, 0, 0),
+                };
+                [number as u64, time, points as u64, kind, other, speed]
+            });
+            let words = [*epoch, *total as u64];
+            words.into_iter().chain(spell(off)).chain(spell(lost)).chain(charge).chain(by_other.iter().map(|sum| *sum as u64))
+        })
     }
 
     /// What it got points for last.
