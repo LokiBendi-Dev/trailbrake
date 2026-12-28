@@ -74,17 +74,11 @@ pub(super) struct Agent {
     /// It waits for the player.
     ready: Option<(Told, Lesson)>,
     running: Option<(Told, Report)>,
-    /// The last ones that began, by the number of the lesson and the name of the plan. The path of an attempt comes a frame
-    /// after its result, and then another exercise may run.
-    begun: Vec<(u32, String)>,
 }
-
-/// So many of them are kept.
-const MOST_BEGUN: usize = 4;
 
 impl Agent {
     pub(super) fn new(folder: Folder) -> Agent {
-        Agent { folder, plans: Vec::new(), job: None, ready: None, running: None, begun: Vec::new() }
+        Agent { folder, plans: Vec::new(), job: None, ready: None, running: None }
     }
 
     fn say(&mut self, plan: &str, state: State, reason: Option<String>) {
@@ -112,8 +106,7 @@ impl Agent {
         };
         let report = Report { state: State::Running, reason: None, parts: vec![part] };
         self.folder.report(&told.plan, report.clone());
-        self.begun.push((now.lesson, told.plan.clone()));
-        self.begun.drain(..self.begun.len().saturating_sub(MOST_BEGUN));
+        self.folder.begin(now.lesson, &told.plan);
         self.running = Some((told, report));
     }
 
@@ -171,19 +164,14 @@ impl Game<'_> {
         if !now.is_agent_on {
             self.agent.forget(State::Refused, OFF);
             self.agent.end(OFF);
-            self.agent.begun.clear();
             for (number, coming) in &self.coming {
                 if matches!(coming, Coming::Agent { is_next: true, .. }) {
                     self.session.drop_next(*number);
                 }
             }
         }
-        // After the switch, so that nothing is written of what is driven while it is off.
-        let begun = &self.agent.begun;
-        for (lesson, number, bytes) in self.laps.take_attempts(|lesson| begun.iter().any(|(begun, _)| *begun == lesson)) {
-            if let Some((_, plan)) = begun.iter().find(|(begun, _)| *begun == lesson) {
-                self.agent.folder.keep_path(&self.store, plan, number, bytes);
-            }
+        for (lesson, number, bytes) in self.laps.take_attempts(|lesson| self.agent.folder.plan_of(lesson).is_some()) {
+            self.agent.folder.keep_path(&self.store, lesson, number, bytes);
         }
         if !self.is_changing() {
             let made = self.agent.job.as_ref().map(|(told, _)| told).into_iter().chain(self.agents_exercise());

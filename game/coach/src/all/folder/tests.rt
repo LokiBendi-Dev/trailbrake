@@ -207,8 +207,9 @@ fn only_the_last_attempts_of_the_last_plans_keep_their_paths() {
         let name = format!("2026-12-28-{plan:06}z-4711");
         game.put(&name, PLAIN.as_bytes());
         game.play();
+        game.folder.begin(plan as u32 + 1, &name);
         for attempt in 0..MOST_PATHS + 3 {
-            game.folder.keep_path(&game.store, &name, attempt, vec![1]);
+            game.folder.keep_path(&game.store, plan as u32 + 1, attempt, vec![1]);
             game.settle();
         }
     }
@@ -226,6 +227,13 @@ fn only_the_last_attempts_of_the_last_plans_keep_their_paths() {
         game.play();
     }
     assert!((2..plans).all(|plan| kept(&game, plan) == last), "{:?}", kept(&game, 2));
+    // What is driven after the agent is switched off is nobody's business.
+    assert!(game.folder.plan_of(plans as u32).is_some() && game.folder.plan_of(0).is_none());
+    game.now.is_agent_on = false;
+    game.play();
+    game.now.is_agent_on = true;
+    game.play();
+    assert!(game.folder.plan_of(plans as u32).is_none());
     game.end();
 }
 

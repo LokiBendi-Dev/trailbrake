@@ -17,6 +17,9 @@ const MOST_PLANS: usize = 100;
 /// More aren't deleted at once, or the store would be too busy for anything else.
 const MOST_DELETED: usize = 8;
 
+/// So many of the last exercises may still get the path of an attempt.
+const MOST_BEGUN: usize = 4;
+
 /// So many of the last results are read as the game begins. The game before it may have ended without a last word on them.
 const MOST_OPEN: usize = 8;
 
@@ -49,6 +52,9 @@ pub struct Folder {
     told: Option<Now>,
     /// Reports that aren't written yet, one for each plan.
     waiting: VecDeque<(String, Report)>,
+    /// The last exercises that began, by the number of the lesson and the name of the plan. The path of an attempt comes a
+    /// frame after its result, and then another one may run. None while the agent is off.
+    begun: Vec<(u32, String)>,
     writing: Option<(String, Ticket)>,
     failed: Option<String>,
 }
@@ -68,6 +74,7 @@ impl Folder {
             may_have_old_paths: true,
             told: None,
             waiting: VecDeque::new(),
+            begun: Vec::new(),
             writing: None,
             failed: None,
         }
@@ -90,6 +97,7 @@ impl Folder {
             }
         }
         if !self.is_on {
+            self.begun.clear();
             return None;
         }
         self.look_in -= seconds;
@@ -111,8 +119,20 @@ impl Folder {
         }
     }
 
-    /// How an attempt of the plan was driven, as a file. 0 is the drive that the exercise was made of.
-    pub fn keep_path(&self, store: &Store, name: &str, attempt: u32, bytes: Vec<u8>) {
+    /// The plan's exercise begins as the lesson of this number.
+    pub fn begin(&mut self, lesson: u32, name: &str) {
+        self.begun.push((lesson, String::from(name)));
+        self.begun.drain(..self.begun.len().saturating_sub(MOST_BEGUN));
+    }
+
+    /// The name of the plan that a lesson is of. `None` if it isn't the agent's, or if the agent has been switched off since.
+    pub fn plan_of(&self, lesson: u32) -> Option<&str> {
+        self.begun.iter().find(|(begun, _)| *begun == lesson).map(|(_, name)| name.as_str())
+    }
+
+    /// How an attempt of the lesson was driven, as a file. 0 is the drive that the exercise was made of.
+    pub fn keep_path(&self, store: &Store, lesson: u32, attempt: u32, bytes: Vec<u8>) {
+        let Some(name) = self.plan_of(lesson) else { return };
         // An agent can do without it, so nobody hears of it if that fails.
         let _ = store.write(&PATH, &path(&name_of_path(name, attempt)), bytes);
         if attempt > MOST_PATHS {
