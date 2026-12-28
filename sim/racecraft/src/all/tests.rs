@@ -9,7 +9,7 @@ use tb_types::{Aids, ControlInput, DT};
 
 use super::circuit::TARGETS;
 use super::future::{Future, Rival, STEP, STEPS};
-use super::pilot::{is_lapped, is_near, laps, lets_by, look, View};
+use super::pilot::{is_lapped, is_near, laps, lets_by, look, sees, View};
 use super::sights::Sight;
 use super::ways::{guard, sides, Book, Desk, Situation, Way};
 use super::*;
@@ -833,13 +833,13 @@ fn whom_it_brakes_for() {
     let mut contest = Contest::new(&circuit, &start(&[0.9], 1)).unwrap();
     let caps = circuit.caps(0.95).swap_remove(0);
     let slowest = (0..circuit.count()).min_by(|&a, &b| caps[a].total_cmp(&caps[b])).unwrap();
-    let mut most = |until: f64, own: f64, gap: f64, speed: f64, aside: f64, across: f64, slows: f64| {
+    let mut most_of = |is_guess: bool, until: f64, own: f64, gap: f64, speed: f64, aside: f64, across: f64, slows: f64| {
         while contest.field().runners()[1].progress().metres() < until {
             contest.step(&[]);
         }
         let runner = &contest.field().runners()[1];
         let offset = runner.place().unwrap().offset;
-        let mut future = Future { is_guess: true, ..Future::standing(0, offset + aside) };
+        let mut future = Future { is_guess, ..Future::standing(0, offset + aside) };
         for step in 0..STEPS + 1 {
             let time = step as f64 * STEP;
             future.way[step] = speed * time - 0.5 * slows * time * time;
@@ -861,6 +861,9 @@ fn whom_it_brakes_for() {
         };
         look(&view, &rivals, own, &vec![offset; circuit.count()], &Future::standing(0, offset), 0.1).most
     };
+    // Somebody who stands on the brakes and rolls back by a hair doesn't come the wrong way.
+    assert!([0.0, -0.001, -1.0].iter().all(|&its| most_of(false, 400.0, 38.0, 60.0, its, 0.0, 0.0, 0.0) < 38.0));
+    let mut most = |until, own, gap, speed, aside, across, slows| most_of(true, until, own, gap, speed, aside, across, slows);
     let width = circuit.form.width;
     let mut on_straight = |gap, speed, aside, across, slows| most(400.0, 38.0, gap, speed, width + aside, across, slows);
     // Who comes across: somebody quick, one who crawls, and one who comes the wrong way.
@@ -1101,6 +1104,8 @@ fn it_gets_round_somebody_who_stands() {
     let forward = contest.circuit.track().centre(place.distance).forward;
     behind.chassis.position = behind.chassis.position - forward * gap;
     let mut contest = contest.moving(&[(state, metres), (behind, metres - gap)]);
+    // At the start it would give full throttle.
+    assert!(!contest.pilots[1].as_ref().unwrap().is_launching());
     let stands = Order { input: ControlInput { brake: 1.0, ..ControlInput::NONE }, ..Order::NONE };
     while contest.field().runners()[1].progress().metres() < metres + 50.0 {
         contest.step(&[stands]);
@@ -1228,6 +1233,18 @@ fn the_last_room() {
     }
     // One that is slower than the other one will ever be needs no room to brake.
     assert!(form.last_room(20.0, 40.0, 38.0) < form.length + 1.0);
+}
+
+/// Whoever stands is seen from where one can still stop, however quick one is, and those who drive from no further than before.
+#[test]
+fn how_far_it_sees() {
+    let form = oval().form;
+    for speed in [10.0, 30.0, 52.0, 80.0] {
+        let slows = 0.9 * (form.brakes + (form.hardest - form.brakes) * (speed / super::FAST).min(1.0).powi(2));
+        let far = sees(&form, speed, 0.0);
+        assert!(far > form.length + 0.5 * speed * speed / slows && far >= 3.5 * speed, "{speed} {far}");
+        assert!(sees(&form, speed, -30.0) == far && sees(&form, speed, 20.0) == sees(&form, 0.0, 0.0));
+    }
 }
 
 /// Only cars that still race lap each other, and only from half a lap on.
