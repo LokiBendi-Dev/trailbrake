@@ -29,6 +29,10 @@ The texts are in `website/pages`, and all addresses in `website/site.json`. News
 |---|---|
 | An AI agent makes an exercise from one's laps, over MCP | Planned, second part of [PRACTICE.md](PRACTICE.md) |
 | Mark a corner and repeat it | In `main`, not in the download yet |
+| Triple screens, as an experiment | In `main`, not in the download yet. Nobody has tried it on three real monitors. |
+| VR is planned | True. It has no film, since there is nothing to film yet ([VR.md](VR.md)). |
+| Broadcasting: every camera, graphics, and a place on the server | True, and in the download |
+| An RTX 3080 needs 1 to 3.5 ms for a picture | Measured with `--measure --size 2560x1440 --quality medium`: 0.7 to 3.3 ms in the median, by place |
 | "Join the Discord" | True. The bot made the invitation, so it names nobody, and it never expires. |
 | It runs on Windows | True. It was tried on a real PC on 2026-12-27. |
 | The judges add seconds only against the computer, and driving with others is an experiment | True. The texts change once that does. |
@@ -61,13 +65,14 @@ English only, as the game is.
 ## 3. How it looks
 
 - **Large pictures of the game, few words, much room.** A film of 11 s at the top shows all three tracks. It has no sound, has a button to pause it, and stands still for somebody who asked their system for less motion.
+- **Each feature has a film of 5 to 13 s,** which loads only when somebody chooses it. A list of features stands beside one screen, and three pictures turn into their films. Without JavaScript, the links open the films.
 - **The colours are those of the game:** the dark ink and orange of the icon, white paint, and one red and white kerb below the film.
 - **Letters:** Noto Sans, from our own server. The build keeps only the letters of European languages, 20 kB for each weight, and `licences.txt` has the licence of the fonts.
 - **Not:** a wall of equal boxes, invented quotes or numbers of players, stock photos, real makes of cars, or "triple A".
 
-The whole site is 4.7 MB, and 3.4 MB of that are the film.
+The start page is about 5 MB, and 3.4 MB of that are the film at the top. The features' films add 14 MB, which only those get who choose them.
 
-The film is made of races that the released game filmed with `--watch 12 --film`, with the graphics switched off by `F1` to `F8`.
+The films are made of races and scripted drives that the game filmed by itself with `--film`. The one at the top has the graphics switched off by `F1` to `F8`.
 
 Pictures and the film go into the repository only for a publication, since each time adds to it for good. Until then they are in `~/.local/share/trailbrake-website/media`, and then in `website/media`, which the build prefers.
 

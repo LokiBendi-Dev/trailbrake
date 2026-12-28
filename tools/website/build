@@ -245,7 +245,7 @@ def check(folder):
                 continue
             file, _, part = to.partition("#")
             file = {"": name, "./": "index.html"}.get(file, file)
-            if file.endswith(".txt") and (folder / file).is_file():
+            if file.endswith((".txt", ".mp4")) and (folder / file).is_file():
                 continue
             if file not in pages or part and part not in pages[file].names:
                 faults.append(f"{name}: the link {to} leads nowhere")
