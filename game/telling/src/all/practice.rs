@@ -2,7 +2,7 @@
 
 use exercise::{Braking, End, Forgotten, Mark, Outcome, Reason, Refusal, Stage};
 use hud::{Attempt, Braked, Passage, Practice, PracticeStage, MOST_ATTEMPTS};
-use session::{ExerciseNow, PracticeNote};
+use session::{ExerciseNow, NoLesson, PracticeNote};
 
 /// So many attempts are kept.
 const MOST: usize = 200;
@@ -160,6 +160,23 @@ pub fn notice_of(note: &PracticeNote) -> Option<String> {
         PracticeNote::Broke => "The exercise is over, since the simulation fails on the way to its start",
     };
     Some(String::from(text))
+}
+
+/// Why a piece of a lap or drive that is watched can't be practised.
+pub fn why_not(reason: NoLesson) -> &'static str {
+    match reason {
+        NoLesson::NotThere | NoLesson::GivenUp => "This can't be practised, since there is no recording of the drive any more.",
+        NoLesson::OtherTrack => "This can't be practised, since the track has changed since then.",
+        NoLesson::OtherCar => "This can't be practised, since the car was another one then.",
+        NoLesson::Refused(Refusal::NoTrack) => "There is no track there to practise on.",
+        NoLesson::Refused(Refusal::JustPut) => "Choose a later beginning: the car has to have driven for 3 s before it.",
+        NoLesson::Refused(Refusal::WasOff) => "Choose another beginning: the car was off the track in the 3 s before it.",
+        NoLesson::Refused(Refusal::TooClose) => "Choose a later end: it has to be a second and 20 m after the beginning.",
+        NoLesson::Forgotten(Forgotten::TooLong) => "Choose an earlier end: an exercise takes 90 s at most.",
+        NoLesson::Forgotten(Forgotten::TooFar) => "Choose an earlier end: an exercise is three quarters of a lap at most.",
+        NoLesson::Forgotten(Forgotten::Changed) => "Choose another piece: the driving aids were switched in this one.",
+        NoLesson::Forgotten(Forgotten::Put) => "Choose another piece: the car was put somewhere else in this one.",
+    }
 }
 
 /// For the log.

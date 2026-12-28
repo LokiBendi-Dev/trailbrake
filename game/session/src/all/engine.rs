@@ -7,6 +7,7 @@ use timing::Details;
 use wire::Values;
 
 use super::cockpit::{CarNow, WheelOrder};
+use super::lesson::Lesson;
 use super::notes::Note;
 use super::online::OnlineNow;
 use super::others::Seen;
@@ -85,6 +86,7 @@ pub(super) struct Orders {
     /// The piece of an exercise begins here, or ends here.
     pub(super) wants_practice: bool,
     pub(super) wants_practice_end: bool,
+    pub(super) lesson: Option<Box<Lesson>>,
     pub(super) next_car: Option<Prepared>,
     pub(super) next_setup: Option<Values>,
     pub(super) wheel: Option<WheelOrder>,
@@ -106,6 +108,7 @@ impl Orders {
             wants_fault: false,
             wants_practice: false,
             wants_practice_end: false,
+            lesson: None,
             next_car: None,
             next_setup: None,
             count: 0,
