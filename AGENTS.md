@@ -1,6 +1,6 @@
 # Working in this repository
 
-Trailbrake is a sim racing game with a custom engine and physics, written in Rattle. The plan is in [docs/PLAN.md](docs/PLAN.md), and [docs/CONVENTIONS.md](docs/CONVENTIONS.md) has the axes, units, dependencies and traps, and how to add a package. Read both before you start work. Ideas that nobody has decided on are in [docs/IDEAS.md](docs/IDEAS.md).
+Trailbrake is a sim racing game with a custom engine and physics, written in Rattle. The plan is in [docs/PLAN.md](docs/PLAN.md), and [docs/CONVENTIONS.md](docs/CONVENTIONS.md) has the axes, units, dependencies and traps, and how to add a package. Read both before you start work. Ideas that nobody has decided on are in [docs/IDEAS.md](docs/IDEAS.md). The project's social media accounts are in [docs/SOCIAL.md](docs/SOCIAL.md).
 
 The paths, tools and rules for a desktop below are those of the owner's Linux PC. On another machine, only what [README.md](README.md) says works without changes.
 
