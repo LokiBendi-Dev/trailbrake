@@ -38,6 +38,8 @@ Proton isn't Windows. The trial says nothing about real graphics drivers, Window
 
 `setup` and `build` also work on a Mac with an Apple processor, since 2026-12-24. It needs `glslc`, `rsvg-convert` and the headers of Vulkan from Homebrew. `check` and `wine` need Proton, so they stay on Linux. So a build from the Mac hasn't been compared with the proved one, and has to be tested on a real Windows PC.
 
+`build` also runs on Windows itself since 2026-12-28, in MSYS2. `setup` doesn't, so the toolchain has to be put together by hand, from the same versions for Windows.
+
 What differs from the Linux build:
 
 - The crates in `game/`, and `tb_backend`, have a `stock.rs`, as those in `sim/` have. Two have a `stock.py`, as the codec has. Both scripts stop at anything that they don't know:
