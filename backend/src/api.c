@@ -56,6 +56,8 @@ _Static_assert(sizeof(TbVertex) == 40 && offsetof(TbVertex, packed_normal) == 8 
 _Static_assert(sizeof(TbLineVertex) == 7 * sizeof(float), "TbLineVertex");
 _Static_assert(sizeof(TbCamera) == 192 * sizeof(float), "TbCamera");
 _Static_assert(sizeof(TbSide) == 68 && offsetof(TbSide, draws) == 16 * sizeof(float), "TbSide");
+_Static_assert(sizeof(TbEye) == 19 * sizeof(float) && sizeof(TbHeadset) == 228
+    && offsetof(TbHeadset, pane_width) == 54 * sizeof(float), "TbHeadset");
 _Static_assert(sizeof(TbDraw) == 88 && offsetof(TbDraw, mesh) == 20 * sizeof(float), "TbDraw");
 _Static_assert(sizeof(TbQuad) == 56 && offsetof(TbQuad, texture) == 12 * sizeof(float), "TbQuad");
 _Static_assert(sizeof(size_t) == 8, "products of checked lengths need 64 bits");
@@ -183,6 +185,13 @@ static bool valid_sides(const TbSide *sides, size_t count, size_t draw_count) {
     return sum == draw_count;
 }
 
+// Two eyes in place of three monitors. The graphics part decides whether the card can have a pane of that size.
+static bool valid_headset(const TbHeadset *headset, size_t side_count) {
+    return side_count == 0 && all_finite(headset, offsetof(TbHeadset, pane_width) / sizeof(float))
+        && valid_side(headset->pane_width, TB_MAX_PANE_SIDE) && valid_side(headset->pane_height, TB_MAX_PANE_SIDE)
+        && (headset->flags & ~TB_PANE_HAS_WORLD) == 0;
+}
+
 // Checks all of a scene but its handles, and replaces the addresses of empty slices by null. The other
 // ranges in the header that go beyond "finite", such as a sun direction of unit length, only affect
 // colours, so they are not enforced.
@@ -200,6 +209,8 @@ static bool valid_scene(TbScene *scene) {
     if (scene->mirror_draw_count == 0) scene->mirror_draws = NULL;
     if (scene->side_count == 0) scene->sides = NULL;
     if (scene->side_draw_count == 0) scene->side_draws = NULL;
+    if (scene->headset != NULL && scene->headset->pane_width == 0) scene->headset = NULL;
+    if (scene->headset != NULL && !valid_headset(scene->headset, scene->side_count)) return false;
 
     if (!valid_camera(scene->camera) || !valid_draws(scene->draws, scene->draw_count)
         || !valid_draws(scene->mirror_draws, scene->mirror_draw_count)
@@ -536,11 +547,12 @@ int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_c
                       const TbLineVertex *lines, size_t line_vertex_count,
                       const TbQuad *quads, size_t quad_count,
                       const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
-                      const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count) {
+                      const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count,
+                      const TbHeadset *headset) {
     int32_t refused = admit();
     if (refused != TB_OK) return refused;
     TbScene scene = { camera, draws, draw_count, lines, line_vertex_count, quads, quad_count,
-                      mirror, mirror_draws, mirror_draw_count, sides, side_count, side_draws, side_draw_count };
+                      mirror, mirror_draws, mirror_draw_count, sides, side_count, side_draws, side_draw_count, headset };
     if (!valid_scene(&scene)) return TB_ERR_ARGUMENT;
     if (tb_platform_window() == NULL) return TB_ERR_STATE;
     return tb_gfx_frame(&scene);
@@ -562,11 +574,11 @@ int32_t tb_draw_offscreen(uint32_t width, uint32_t height, const TbCamera *camer
                           const TbQuad *quads, size_t quad_count,
                           const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
                           const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count,
-                          uint8_t *rgba, size_t rgba_len) {
+                          const TbHeadset *headset, uint8_t *rgba, size_t rgba_len) {
     int32_t refused = admit();
     if (refused != TB_OK) return refused;
     TbScene scene = { camera, draws, draw_count, lines, line_vertex_count, quads, quad_count,
-                      mirror, mirror_draws, mirror_draw_count, sides, side_count, side_draws, side_draw_count };
+                      mirror, mirror_draws, mirror_draw_count, sides, side_count, side_draws, side_draw_count, headset };
     if (!valid_image(width, height, TB_MAX_OFFSCREEN_SIDE, rgba, rgba_len) || !valid_scene(&scene)) {
         return TB_ERR_ARGUMENT;
     }

@@ -11,6 +11,15 @@ typedef struct TbTarget {
     const TbAttachments *attachments;
 } TbTarget;
 
+// What a picture shows of a scene.
+typedef struct TbShown {
+    const TbScene *scene;
+    TbView view;         // whose light the world has
+    const float *matrix; // the camera's or the eye's; null: nothing of the world
+    float clear[4];      // what is behind it all, multiplied by its alpha
+    bool has_display;    // the mirror and the quads
+} TbShown;
+
 static bool draws_are_good(const TbDraw *draws, size_t count) {
     for (size_t i = 0; i < count; i++) {
         if ((draws[i].flags & ~TB_DRAW_ALL_FLAGS) != 0 || !tb_gfx_mesh_find(draws[i].mesh)) {
@@ -44,7 +53,8 @@ static void copy_colour(float out[4], const float in[3]) {
     memcpy(out, in, 3 * sizeof *in);
 }
 
-static void block_fill(TbContext *context, TbView view, const TbLight *light) {
+// `place` is the viewer's, from the camera's, and may be null for the same.
+static void block_fill(TbContext *context, TbView view, const TbLight *light, const float place[3]) {
     TbFrameBlock block = {0};
     // In double, so that no finite float overflows.
     double x = light->sun_direction[0], y = light->sun_direction[1], z = light->sun_direction[2];
@@ -78,6 +88,9 @@ static void block_fill(TbContext *context, TbView view, const TbLight *light) {
     block.detail[1] = level->grain ? 1.0f : 0.0f;
     block.detail[2] = (float)tb_gfx_map_mask(light);
     block.detail[3] = (float)tb_gfx_images_mask();
+    if (place) {
+        copy_colour(block.viewer, place);
+    }
     memcpy((uint8_t *)context->block.alloc.mapped + view * sizeof block, &block, sizeof block);
 }
 
@@ -105,9 +118,12 @@ static void part_copy(uint8_t *to, const void *from, size_t size) {
 
 // Copies the lights into the context's blocks, and the rest of the scene into its other buffer, which grows if it has to.
 static int32_t buffers_fill(TbContext *context, const TbScene *scene) {
-    block_fill(context, TB_VIEW_MAIN, &scene->camera->light);
+    block_fill(context, TB_VIEW_MAIN, &scene->camera->light, NULL);
     if (scene->mirror) {
-        block_fill(context, TB_VIEW_MIRROR, &scene->mirror->camera.light);
+        block_fill(context, TB_VIEW_MIRROR, &scene->mirror->camera.light, NULL);
+    }
+    for (uint32_t i = 0; scene->headset && i < TB_EYES; i++) {
+        block_fill(context, TB_VIEW_LEFT_EYE + i, &scene->camera->light, scene->headset->eyes[i].place);
     }
     const TbParts parts = parts_of(scene);
     VkDeviceSize size = MIN_STREAM_SIZE;
@@ -307,6 +323,7 @@ typedef struct TbSeen {
     size_t count;
     VkDeviceSize at;
     TbColumns columns; // of the world's image
+    TbView view;
 } TbSeen;
 
 static void record_seen(const TbContext *context, const TbScene *scene, uint32_t height, const TbSeen *seen) {
@@ -317,26 +334,27 @@ static void record_seen(const TbContext *context, const TbScene *scene, uint32_t
     VkBuffer stream = context->stream.handle;
     const TbColumns columns = seen->columns;
     area_set(cmd, &(VkRect2D){{(int32_t)columns.from, 0}, {columns.to - columns.from, height}});
-    view_bind(context, TB_VIEW_MAIN, seen->matrix);
+    view_bind(context, seen->view, seen->matrix);
     record_solid(cmd, stream, seen->at, seen->draws, seen->count);
     record_lines(cmd, stream, parts_of(scene).lines, scene);
     record_see_through(cmd, stream, seen->at, seen->draws, seen->count);
 }
 
 // The camera's part of an image that becomes one of the size `final`, and the sides'.
-static void record_parts(const TbContext *context, const TbScene *scene, VkExtent2D final, VkExtent2D world) {
+static void record_parts(const TbContext *context, const TbShown *shown, VkExtent2D final, VkExtent2D world) {
+    const TbScene *scene = shown->scene;
     const TbColumns middle = middle_of(scene, final.width);
     const uint32_t from = to_world(middle.from, final.width, world.width);
     const uint32_t to = to_world(middle.to, final.width, world.width);
     record_seen(context, scene, world.height, &(TbSeen){
-        scene->camera->view_projection, scene->draws, scene->draw_count, 0, {from, to}});
+        shown->matrix, scene->draws, scene->draw_count, 0, {from, to}, shown->view});
     const TbColumns columns[TB_SIDES] = {{0, from}, {to, world.width}};
     size_t first = 0;
     for (size_t i = 0; i < scene->side_count; i++) {
         const TbSide *side = &scene->sides[i];
         record_seen(context, scene, world.height, &(TbSeen){
             side->view_projection, scene->side_draws + first, side->draws,
-            parts_of(scene).side_draws + first * sizeof *scene->side_draws, columns[i]});
+            parts_of(scene).side_draws + first * sizeof *scene->side_draws, columns[i], shown->view});
         first += side->draws;
     }
 }
@@ -361,7 +379,7 @@ static void record_mirror(const TbContext *context, const TbScene *scene, const 
 
 // Draws the world into an image of the attachments' size, which is ready for it and stays so. `final` is the size of the
 // whole image.
-static void record_world(const TbContext *context, const TbScene *scene, VkExtent2D final, const TbAttachments *attachments,
+static void record_world(const TbContext *context, const TbShown *shown, VkExtent2D final, const TbAttachments *attachments,
                          VkImageView out) {
     VkCommandBuffer cmd = context->cmd;
     const bool multisampled = attachments->colour.handle != VK_NULL_HANDLE;
@@ -384,7 +402,7 @@ static void record_world(const TbContext *context, const TbScene *scene, VkExten
                                                   VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT,
                               });
 
-    const float *clear = scene->camera->clear_colour;
+    const float *clear = shown->clear;
     VkRenderingAttachmentInfo colour = {
         .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
         .imageView = out,
@@ -409,65 +427,159 @@ static void record_world(const TbContext *context, const TbScene *scene, VkExten
         .clearValue = {.depthStencil = {.depth = 0.0f}}, // reversed: 0 is far
     };
     begin_rendering(cmd, attachments->extent, &colour, &depth);
-    record_parts(context, scene, final, attachments->extent);
+    if (shown->matrix) {
+        record_parts(context, shown, final, attachments->extent);
+    }
     VkRect2D area;
-    if (mirror_area(scene, final, attachments->extent, &area)) {
-        record_mirror(context, scene, &area);
+    if (shown->has_display && mirror_area(shown->scene, final, attachments->extent, &area)) {
+        record_mirror(context, shown->scene, &area);
     }
     vkCmdEndRendering(cmd);
 }
 
-// Draws the scene from the context's buffer: the shadow maps, the world, and over it the display, which always has the
-// target's full size. Leaves the target as a colour attachment.
-static void record_scene(const TbContext *context, const TbScene *scene, const TbTarget *target) {
+static void to_be_read(VkCommandBuffer cmd, VkImage image) {
+    tb_gfx_image_barrier(cmd, &(TbImageBarrier){
+                                  .image = image,
+                                  .aspect = VK_IMAGE_ASPECT_COLOR_BIT,
+                                  .from = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                  .to = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
+                                  .before = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                  .before_access = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                                  .after = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                                  .after_access = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
+                              });
+}
+
+// Whether a picture has anything with a depth.
+static bool has_world(const TbShown *shown, VkExtent2D extent) {
+    VkRect2D area;
+    return shown->matrix || (shown->has_display && mirror_area(shown->scene, extent, extent, &area));
+}
+
+static bool is_smaller(const TbTarget *target) {
+    return target->attachments->world.handle != VK_NULL_HANDLE;
+}
+
+// The part of a picture that lies in the world, and the mirror. The target is a colour attachment then, but at a scale below
+// 100 its content is still to come.
+static void record_depths(const TbContext *context, const TbShown *shown, const TbTarget *target) {
     VkCommandBuffer cmd = context->cmd;
     const TbAttachments *attachments = target->attachments;
-    const bool is_smaller = attachments->world.handle != VK_NULL_HANDLE;
-
-    tb_gfx_context_mark(context, TB_MARK_START);
-    tb_gfx_maps_record(context, scene);
-    tb_gfx_context_mark(context, TB_MARK_SHADOWS);
-
     // The semaphore or fence of the target's last use has made it free.
     to_attachment(cmd, target->image, VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0);
-    if (is_smaller) {
-        // The frame before may still read it.
+    if (!has_world(shown, target->extent)) {
+        return;
+    }
+    if (is_smaller(target)) {
+        // The frame or the eye before may still read it.
         to_attachment(cmd, attachments->world.handle, VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0);
-        record_world(context, scene, target->extent, attachments, attachments->world.view);
-        tb_gfx_image_barrier(cmd, &(TbImageBarrier){
-                                      .image = attachments->world.handle,
-                                      .aspect = VK_IMAGE_ASPECT_COLOR_BIT,
-                                      .from = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                                      .to = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                                      .before = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                                      .before_access = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                                      .after = VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-                                      .after_access = VK_ACCESS_2_SHADER_SAMPLED_READ_BIT,
-                                  });
+        record_world(context, shown, target->extent, attachments, attachments->world.view);
+        to_be_read(cmd, attachments->world.handle);
     } else {
-        record_world(context, scene, target->extent, attachments, target->view);
+        record_world(context, shown, target->extent, attachments, target->view);
         to_attachment(cmd, target->image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
                       VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
     }
-    tb_gfx_context_mark(context, TB_MARK_WORLD);
+}
 
+static void record_screen(VkCommandBuffer cmd, TbPipeline pipeline, VkDescriptorSet image) {
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipelines[pipeline]);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipeline_layout, 0, 1, &image, 0, NULL);
+    vkCmdDraw(cmd, 3, 1, 0, 0);
+}
+
+// The rest of a picture after `record_depths`: the display, which always has the target's full size. Leaves the target as a
+// colour attachment.
+static void record_flat(const TbContext *context, const TbShown *shown, const TbTarget *target) {
+    VkCommandBuffer cmd = context->cmd;
+    const bool is_empty = !has_world(shown, target->extent);
+    if (!is_empty && !is_smaller(target) && !shown->has_display) {
+        return;
+    }
+    const float *clear = shown->clear;
     const VkRenderingAttachmentInfo colour = {
         .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
         .imageView = target->view,
         .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-        .loadOp = is_smaller ? VK_ATTACHMENT_LOAD_OP_DONT_CARE : VK_ATTACHMENT_LOAD_OP_LOAD,
+        .loadOp = is_empty             ? VK_ATTACHMENT_LOAD_OP_CLEAR
+                  : is_smaller(target) ? VK_ATTACHMENT_LOAD_OP_DONT_CARE
+                                       : VK_ATTACHMENT_LOAD_OP_LOAD,
         .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+        .clearValue = {.color = {.float32 = {clear[0], clear[1], clear[2], clear[3]}}},
     };
     begin_rendering(cmd, target->extent, &colour, NULL);
-    if (is_smaller) {
-        vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipelines[TB_PIPELINE_SCREEN]);
-        vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipeline_layout, 0, 1, &attachments->world_set, 0,
-                                NULL);
-        vkCmdDraw(cmd, 3, 1, 0, 0);
+    if (!is_empty && is_smaller(target)) {
+        record_screen(cmd, TB_PIPELINE_SCREEN, target->attachments->world_set);
     }
-    record_quads(cmd, context->stream.handle, parts_of(scene).quads, scene, target->extent);
+    if (shown->has_display) {
+        record_quads(cmd, context->stream.handle, parts_of(shown->scene).quads, shown->scene, target->extent);
+    }
     vkCmdEndRendering(cmd);
+}
+
+static TbShown camera_shown(const TbScene *scene) {
+    TbShown shown = {.scene = scene, .view = TB_VIEW_MAIN, .matrix = scene->camera->view_projection, .has_display = true};
+    memcpy(shown.clear, scene->camera->clear_colour, sizeof shown.clear);
+    return shown;
+}
+
+// Draws the scene from the context's buffer: the shadow maps, the world, and over it the display. Leaves the target as a
+// colour attachment.
+static void record_scene(const TbContext *context, const TbScene *scene, const TbTarget *target) {
+    const TbShown shown = camera_shown(scene);
+    tb_gfx_context_mark(context, TB_MARK_START);
+    tb_gfx_maps_record(context, scene);
+    tb_gfx_context_mark(context, TB_MARK_SHADOWS);
+    record_depths(context, &shown, target);
+    tb_gfx_context_mark(context, TB_MARK_WORLD);
+    record_flat(context, &shown, target);
     tb_gfx_context_mark(context, TB_MARK_END);
+}
+
+// The same for a headset: what each eye sees, and the pane apart from it. The eyes may share their attachments. The caller
+// marks the end.
+static void record_headset(const TbContext *context, const TbScene *scene, const TbTarget eyes[TB_EYES], const TbTarget *pane) {
+    const TbHeadset *headset = scene->headset;
+    const bool is_flat = (headset->flags & TB_PANE_HAS_WORLD) != 0;
+    tb_gfx_context_mark(context, TB_MARK_START);
+    tb_gfx_maps_record(context, scene);
+    tb_gfx_context_mark(context, TB_MARK_SHADOWS);
+    for (uint32_t i = 0; i < TB_EYES; i++) {
+        TbShown shown = camera_shown(scene);
+        shown.view = TB_VIEW_LEFT_EYE + i;
+        shown.matrix = is_flat ? NULL : headset->eyes[i].view_projection;
+        shown.has_display = false;
+        record_depths(context, &shown, &eyes[i]);
+        record_flat(context, &shown, &eyes[i]);
+    }
+    tb_gfx_context_mark(context, TB_MARK_WORLD);
+    TbShown shown = camera_shown(scene);
+    if (!is_flat) { // like glass: whatever draws into the world leaves the clear colour's alpha, so the mirror is solid
+        shown.matrix = NULL;
+        memset(shown.clear, 0, sizeof shown.clear);
+    }
+    record_depths(context, &shown, pane);
+    record_flat(context, &shown, pane);
+}
+
+// Puts an image that is ready to be read into a picture, which is a colour attachment and stays one. The matrix brings the
+// corners (0, 0) and (1, 1) to where they are on the picture.
+static void record_pane(VkCommandBuffer cmd, VkDescriptorSet image, const float matrix[16], const TbTarget *target) {
+    const VkRenderingAttachmentInfo colour = {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .imageView = target->view,
+        .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_LOAD,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+    };
+    to_attachment(cmd, target->image, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                  VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT);
+    begin_rendering(cmd, target->extent, &colour, NULL);
+    vkCmdBindPipeline(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipelines[TB_PIPELINE_PANE]);
+    vkCmdPushConstants(cmd, tb_gfx.pipeline_layout, VK_SHADER_STAGE_VERTEX_BIT, 0, 16 * sizeof *matrix, matrix);
+    vkCmdBindDescriptorSets(cmd, VK_PIPELINE_BIND_POINT_GRAPHICS, tb_gfx.pipeline_layout, 0, 1, &image, 0, NULL);
+    vkCmdDraw(cmd, 4, 1, 0, 0);
+    vkCmdEndRendering(cmd);
 }
 
 // ---- Window ----------------------------------------------------------------------------------
@@ -551,7 +663,8 @@ int32_t tb_gfx_frame(const TbScene *scene) {
 
 // ---- Offscreen -------------------------------------------------------------------------------
 
-static void record_readback(VkCommandBuffer cmd, const TbTarget *target, VkBuffer readback) {
+// Copies a picture into the readback, whose rows are `row` pixels long, from its column `column` on.
+static void record_readback(VkCommandBuffer cmd, const TbTarget *target, uint32_t column, uint32_t row, VkBuffer readback) {
     tb_gfx_image_barrier(cmd, &(TbImageBarrier){
                                   .image = target->image,
                                   .aspect = VK_IMAGE_ASPECT_COLOR_BIT,
@@ -563,6 +676,8 @@ static void record_readback(VkCommandBuffer cmd, const TbTarget *target, VkBuffe
                                   .after_access = VK_ACCESS_2_TRANSFER_READ_BIT,
                               });
     const VkBufferImageCopy copy = {
+        .bufferOffset = (VkDeviceSize)column * 4,
+        .bufferRowLength = row,
         .imageSubresource = {.aspectMask = VK_IMAGE_ASPECT_COLOR_BIT, .layerCount = 1},
         .imageExtent = {target->extent.width, target->extent.height, 1},
     };
@@ -571,8 +686,9 @@ static void record_readback(VkCommandBuffer cmd, const TbTarget *target, VkBuffe
         .sType = VK_STRUCTURE_TYPE_MEMORY_BARRIER_2,
         .srcStageMask = VK_PIPELINE_STAGE_2_COPY_BIT,
         .srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT,
-        .dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT,
-        .dstAccessMask = VK_ACCESS_2_HOST_READ_BIT,
+        // The other eye's rows lie between these.
+        .dstStageMask = VK_PIPELINE_STAGE_2_HOST_BIT | VK_PIPELINE_STAGE_2_COPY_BIT,
+        .dstAccessMask = VK_ACCESS_2_HOST_READ_BIT | VK_ACCESS_2_TRANSFER_WRITE_BIT,
     };
     const VkDependencyInfo dependency = {
         .sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO,
@@ -599,6 +715,85 @@ void tb_gfx_offscreen_free(void) {
     tb_gfx_buffer_destroy(&tb_gfx.offscreen.readback);
     tb_gfx_attachments_destroy(&tb_gfx.offscreen.attachments);
     tb_gfx_image_destroy(&tb_gfx.offscreen.image);
+    tb_gfx_image_destroy(&tb_gfx.offscreen.second);
+    TbPane *pane = &tb_gfx.offscreen.pane;
+    tb_gfx_attachments_destroy(&pane->attachments);
+    tb_gfx_image_destroy(&pane->image);
+    if (pane->set) {
+        (void)vkFreeDescriptorSets(tb_gfx.device, tb_gfx.world_pool, 1, &pane->set);
+    }
+    *pane = (TbPane){0};
+}
+
+static bool fits(uint32_t width, uint32_t height) {
+    const VkPhysicalDeviceLimits *limits = &tb_gfx.limits;
+    return width <= limits->maxImageDimension2D && height <= limits->maxImageDimension2D && width <= limits->maxFramebufferWidth &&
+           height <= limits->maxFramebufferHeight && width <= limits->maxViewportDimensions[0] &&
+           height <= limits->maxViewportDimensions[1];
+}
+
+// The images for one picture, or for both eyes and a pane. A failure leaves some of them.
+static int32_t offscreen_create(VkExtent2D extent, const TbHeadset *headset) {
+    TbOffscreen *off = &tb_gfx.offscreen;
+    const VkImageUsageFlags usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT;
+    int32_t code = tb_gfx_image_create(extent, tb_gfx.format, VK_SAMPLE_COUNT_1_BIT, usage, VK_IMAGE_ASPECT_COLOR_BIT, TB_MEMORY_GPU,
+                                       &off->image);
+    if (code == TB_OK) {
+        code = tb_gfx_attachments_create(extent, TB_MEMORY_GPU, &off->attachments);
+    }
+    if (code != TB_OK || !headset) {
+        return code;
+    }
+    code = tb_gfx_image_create(extent, tb_gfx.format, VK_SAMPLE_COUNT_1_BIT, usage, VK_IMAGE_ASPECT_COLOR_BIT, TB_MEMORY_GPU,
+                               &off->second);
+    TbPane *pane = &off->pane;
+    pane->extent = (VkExtent2D){headset->pane_width, headset->pane_height};
+    if (code == TB_OK) {
+        code = tb_gfx_image_create(pane->extent, tb_gfx.format, VK_SAMPLE_COUNT_1_BIT,
+                                   VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT, VK_IMAGE_ASPECT_COLOR_BIT,
+                                   TB_MEMORY_GPU, &pane->image);
+    }
+    if (code == TB_OK) {
+        code = tb_gfx_attachments_create(pane->extent, TB_MEMORY_GPU, &pane->attachments);
+    }
+    return code == TB_OK ? tb_gfx_image_set_create(pane->image.view, &pane->set) : code;
+}
+
+// out = a * b
+static void multiply(float out[16], const float a[16], const float b[16]) {
+    for (uint32_t i = 0; i < 16; i++) {
+        double sum = 0.0;
+        for (uint32_t k = 0; k < 4; k++) {
+            sum += (double)a[k * 4 + i % 4] * b[i / 4 * 4 + k];
+        }
+        out[i] = (float)sum;
+    }
+}
+
+// Draws into those images and copies them into the readback, both eyes side by side.
+static void offscreen_record(VkExtent2D extent, const TbScene *scene) {
+    const TbOffscreen *off = &tb_gfx.offscreen;
+    const TbContext *context = &off->context;
+    const TbTarget eyes[TB_EYES] = {{off->image.handle, off->image.view, extent, &off->attachments},
+                                    {off->second.handle, off->second.view, extent, &off->attachments}};
+    if (!scene->headset) {
+        record_scene(context, scene, &eyes[0]);
+        record_readback(context->cmd, &eyes[0], 0, extent.width, off->readback.handle);
+        return;
+    }
+    const TbPane *pane = &off->pane;
+    const TbTarget glass = {pane->image.handle, pane->image.view, pane->extent, &pane->attachments};
+    record_headset(context, scene, eyes, &glass);
+    to_be_read(context->cmd, pane->image.handle);
+    for (uint32_t i = 0; i < TB_EYES; i++) {
+        float matrix[16];
+        multiply(matrix, scene->headset->eyes[i].view_projection, scene->headset->pane);
+        record_pane(context->cmd, pane->set, matrix, &eyes[i]);
+    }
+    tb_gfx_context_mark(context, TB_MARK_END);
+    for (uint32_t i = 0; i < TB_EYES; i++) {
+        record_readback(context->cmd, &eyes[i], i * extent.width, TB_EYES * extent.width, off->readback.handle);
+    }
 }
 
 static int32_t gpu_too_slow(void) {
@@ -616,11 +811,12 @@ int32_t tb_gfx_offscreen(uint32_t width, uint32_t height, const TbScene *scene, 
     if (width == 0 || height == 0) {
         return TB_ERR_ARGUMENT;
     }
-    const VkPhysicalDeviceLimits *limits = &tb_gfx.limits;
-    if (width > TB_MAX_OFFSCREEN_SIDE || height > TB_MAX_OFFSCREEN_SIDE || width > limits->maxImageDimension2D ||
-        height > limits->maxImageDimension2D || width > limits->maxFramebufferWidth ||
-        height > limits->maxFramebufferHeight || width > limits->maxViewportDimensions[0] ||
-        height > limits->maxViewportDimensions[1]) {
+    const TbHeadset *headset = scene->headset;
+    if (headset && width % TB_EYES != 0) {
+        return TB_ERR_ARGUMENT;
+    }
+    if (width > TB_MAX_OFFSCREEN_SIDE || height > TB_MAX_OFFSCREEN_SIDE || !fits(width, height) ||
+        (headset && !fits(headset->pane_width, headset->pane_height))) {
         return TB_ERR_LIMIT;
     }
     int32_t code = scene_check(scene);
@@ -629,7 +825,7 @@ int32_t tb_gfx_offscreen(uint32_t width, uint32_t height, const TbScene *scene, 
     }
     tb_gfx_resource_collect();
 
-    const VkExtent2D extent = {width, height};
+    const VkExtent2D extent = {headset ? width / TB_EYES : width, height};
     const size_t size = (size_t)width * height * 4;
     TbOffscreen *off = &tb_gfx.offscreen;
     code = tb_gfx_context_begin(&off->context, TB_GPU_TIMEOUT);
@@ -642,20 +838,13 @@ int32_t tb_gfx_offscreen(uint32_t width, uint32_t height, const TbScene *scene, 
     tb_gfx_offscreen_free();
     code = buffers_fill(&off->context, scene);
     if (code == TB_OK) {
-        code = tb_gfx_image_create(extent, tb_gfx.format, VK_SAMPLE_COUNT_1_BIT,
-                                   VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_SRC_BIT,
-                                   VK_IMAGE_ASPECT_COLOR_BIT, TB_MEMORY_GPU, &off->image);
-    }
-    if (code == TB_OK) {
-        code = tb_gfx_attachments_create(extent, TB_MEMORY_GPU, &off->attachments);
+        code = offscreen_create(extent, headset);
     }
     if (code == TB_OK) {
         code = tb_gfx_buffer_create(size, VK_BUFFER_USAGE_TRANSFER_DST_BIT, TB_MEMORY_READBACK, &off->readback);
     }
     if (code == TB_OK) {
-        const TbTarget target = {off->image.handle, off->image.view, extent, &off->attachments};
-        record_scene(&off->context, scene, &target);
-        record_readback(off->context.cmd, &target, off->readback.handle);
+        offscreen_record(extent, scene);
         code = tb_gfx_context_submit(&off->context, VK_NULL_HANDLE);
     }
     if (code == TB_OK) {

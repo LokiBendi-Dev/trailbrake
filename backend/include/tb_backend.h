@@ -314,6 +314,28 @@ typedef struct TbSide {
     uint32_t draws;            // so many of `side_draws` are this one's, after those of the side before it
 } TbSide;
 
+#define TB_EYES 2u
+
+typedef struct TbEye {
+    float view_projection[16]; // as in TbCamera, from the camera's place and not from the eye's
+    float place[3];            // of the eye, from the camera's place, in m. Haze and reflections go by it
+} TbEye;
+
+#define TB_PANE_HAS_WORLD 1u
+
+// What a headset shows: the world for two eyes, and in it a pane like a sheet of glass. The camera is in the middle between the
+// eyes then, and its own view_projection counts only for the pane. Both eyes have the same draws and lines and the camera's
+// light. The mirror and the quads are on the pane, and count their pixels from its top left corner.
+typedef struct TbHeadset {
+    TbEye eyes[TB_EYES];  // left and right
+    float pane[16];       // from the pane to camera-relative world: x and y from (0, 0) at its top left to (1, 1), and z 0
+    uint32_t pane_width;  // in pixels, 1 to 8192; 0: there is no headset, and all else counts for nothing
+    uint32_t pane_height;
+    // TB_PANE_HAS_WORLD: the camera's whole picture is on the pane, as on a screen, and the eyes see nothing but that in one
+    // colour, the camera's clear_colour.
+    uint32_t flags;
+} TbHeadset;
+
 #define TB_QUALITY_AUTO 0u   // medium, or low without a graphics card of its own
 #define TB_QUALITY_LOW 1u    // coarse shadow maps with hard edges and without the middle one, no grain
 #define TB_QUALITY_MEDIUM 2u
@@ -360,7 +382,8 @@ int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_c
                       const TbLineVertex *lines, size_t line_vertex_count,
                       const TbQuad *quads, size_t quad_count,
                       const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
-                      const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count);
+                      const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count,
+                      const TbHeadset *headset);
 // Waits for the moment to begin a frame, as tb_frame_draw does otherwise; the next tb_frame_draw then doesn't.
 // So the order is: wait, poll, draw. The picture is then as fresh as it can be. Returns TB_OK, an error, or
 // TB_SKIPPED for the same reasons and after the same times as tb_frame_draw. Draw also after TB_SKIPPED, since
@@ -368,13 +391,15 @@ int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_c
 int32_t tb_frame_wait(void);
 // The same scene into an image of the given size. Fills `rgba` (width * height * 4 bytes, sRGB, top
 // row first). Works with TB_INIT_HEADLESS and while the window is minimised.
+// With a `headset`, which may be null for none and can't be there together with sides, the left half is what the left eye sees
+// and the right half what the right eye sees, each with the pane in its place.
 int32_t tb_draw_offscreen(uint32_t width, uint32_t height, const TbCamera *camera,
                           const TbDraw *draws, size_t draw_count,
                           const TbLineVertex *lines, size_t line_vertex_count,
                           const TbQuad *quads, size_t quad_count,
                           const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
                           const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count,
-                          uint8_t *rgba, size_t rgba_len);
+                          const TbHeadset *headset, uint8_t *rgba, size_t rgba_len);
 // Makes one harmless invalid Vulkan call, so that a test can see that validation is on. Returns
 // TB_ERR_STATE without TB_INIT_VALIDATION. The caller checks TbStats.validation_errors.
 int32_t tb_debug_provoke_validation(void);

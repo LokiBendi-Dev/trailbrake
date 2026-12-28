@@ -28,6 +28,7 @@
 #define TB_MAX_IMAGE_SIDE 4096u
 #define TB_MAX_IMAGE_LAYERS 64u
 #define TB_MAX_OFFSCREEN_SIDE 8192u
+#define TB_MAX_PANE_SIDE 8192u
 
 typedef struct TbScene {
     const TbCamera *camera;
@@ -44,6 +45,7 @@ typedef struct TbScene {
     size_t side_count; // 0 or TB_SIDES
     const TbDraw *side_draws;
     size_t side_draw_count; // the sum of the sides'
+    const TbHeadset *headset; // null if there is none
 } TbScene;
 
 // Prints one line to standard error, prefixed "tb: ".

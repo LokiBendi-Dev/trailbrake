@@ -127,7 +127,7 @@ void tb_slot_free(TbSlotTable *table, uint32_t index);              // a live or
 // ---- State -----------------------------------------------------------------------------------
 
 // What a scene shows the world through, each with a light of its own.
-typedef enum TbView { TB_VIEW_MAIN, TB_VIEW_MIRROR, TB_VIEW_COUNT } TbView;
+typedef enum TbView { TB_VIEW_MAIN, TB_VIEW_MIRROR, TB_VIEW_LEFT_EYE, TB_VIEW_RIGHT_EYE, TB_VIEW_COUNT } TbView;
 
 // A command buffer that is recorded again after the GPU has finished it, and buffers of the same life.
 typedef struct TbContext {
@@ -184,11 +184,21 @@ typedef struct TbLevel {
     bool grain;
 } TbLevel;
 
+// The glass before a headset's eyes, as an image that they see in the world.
+typedef struct TbPane {
+    TbImage image;
+    VkExtent2D extent;
+    TbAttachments attachments;
+    VkDescriptorSet set; // to read it
+} TbPane;
+
 // Everything of one offscreen image. It is only kept if the GPU didn't finish in time.
 typedef struct TbOffscreen {
     TbContext context;
     TbImage image;
+    TbImage second; // the right eye's, only for a headset
     TbAttachments attachments;
+    TbPane pane;    // the same
     TbBuffer readback;
 } TbOffscreen;
 
@@ -234,6 +244,7 @@ typedef enum TbShader {
     TB_SHADER_QUAD_VERT,
     TB_SHADER_QUAD_FRAG,
     TB_SHADER_SCREEN_VERT,
+    TB_SHADER_PANE_VERT,
     TB_SHADER_COUNT
 } TbShader;
 
@@ -255,6 +266,8 @@ typedef struct TbFrameBlock {
     float texels[4]; // of each map, in m
     // Samples in a row for a shadow's edge, whether there is grain, bit i if map i is there, bit i if images i are.
     float detail[4];
+    float viewer[4]; // the eye's place, from the camera's
+    float spare[60]; // see the assertion in gfx_pipeline.c
 } TbFrameBlock;
 
 typedef enum TbPipeline {
@@ -268,6 +281,7 @@ typedef enum TbPipeline {
     TB_PIPELINE_MAP_LEAVES,
     TB_PIPELINE_SCREEN, // the smaller world over the whole image
     TB_PIPELINE_QUAD,
+    TB_PIPELINE_PANE, // an image that stands in the world, over all that is there
     TB_PIPELINE_COUNT
 } TbPipeline;
 
@@ -412,6 +426,8 @@ void tb_gfx_pipeline_shutdown(void);
 
 // ---- Swapchain and rendering -----------------------------------------------------------------
 
+// A descriptor set of its own to read an image with, from world_pool.
+int32_t tb_gfx_image_set_create(VkImageView view, VkDescriptorSet *out);
 int32_t tb_gfx_attachments_create(VkExtent2D extent, TbMemory memory, TbAttachments *out);
 void tb_gfx_attachments_destroy(TbAttachments *attachments);
 

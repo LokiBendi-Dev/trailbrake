@@ -1,26 +1,25 @@
 #include "gfx_internal.h"
 #include <SDL3/SDL_vulkan.h>
 
-// A descriptor set of its own to read the world's picture with.
-static int32_t world_set_create(TbAttachments *out) {
+int32_t tb_gfx_image_set_create(VkImageView view, VkDescriptorSet *out) {
     const VkDescriptorSetAllocateInfo info = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_ALLOCATE_INFO,
         .descriptorPool = tb_gfx.world_pool,
         .descriptorSetCount = 1,
         .pSetLayouts = &tb_gfx.set_layout,
     };
-    VkResult result = vkAllocateDescriptorSets(tb_gfx.device, &info, &out->world_set);
+    VkResult result = vkAllocateDescriptorSets(tb_gfx.device, &info, out);
     if (result != VK_SUCCESS) {
-        out->world_set = VK_NULL_HANDLE;
+        *out = VK_NULL_HANDLE;
         return tb_gfx_fail(result, "vkAllocateDescriptorSets");
     }
     const VkDescriptorImageInfo image = {
-        .imageView = out->world.view,
+        .imageView = view,
         .imageLayout = VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
     };
     const VkWriteDescriptorSet write = {
         .sType = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET,
-        .dstSet = out->world_set,
+        .dstSet = *out,
         .descriptorCount = 1,
         .descriptorType = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
         .pImageInfo = &image,
@@ -38,7 +37,7 @@ int32_t tb_gfx_attachments_create(VkExtent2D final, TbMemory memory, TbAttachmen
                                    VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
                                    VK_IMAGE_ASPECT_COLOR_BIT, memory, &out->world);
         if (code == TB_OK) {
-            code = world_set_create(out);
+            code = tb_gfx_image_set_create(out->world.view, &out->world_set);
         }
     }
     if (code == TB_OK && tb_gfx.samples != VK_SAMPLE_COUNT_1_BIT) {

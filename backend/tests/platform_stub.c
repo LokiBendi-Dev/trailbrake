@@ -164,6 +164,11 @@ static int32_t check_scene(const TbScene *scene) {
     }
     CHECK(side_draws == scene->side_draw_count);
     handles_good = check_draws(scene->side_draws, scene->side_draw_count, TB_MAX_SIDE_DRAWS) && handles_good;
+    if (scene->headset != NULL) {
+        CHECK(scene->side_count == 0 && scene->headset->pane_width > 0 && scene->headset->pane_width <= TB_MAX_PANE_SIDE);
+        CHECK(scene->headset->pane_height > 0 && scene->headset->pane_height <= TB_MAX_PANE_SIDE);
+        check_floats(scene->headset->eyes[0].view_projection, 54);
+    }
     for (size_t i = 0; i < scene->quad_count; i++) {
         const TbQuad *quad = &scene->quads[i];
         const float corners[8] = { quad->x, quad->y, quad->w, quad->h, quad->u0, quad->v0, quad->u1, quad->v1 };
