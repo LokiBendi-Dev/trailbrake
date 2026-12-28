@@ -23,7 +23,7 @@ From the owner's brief and decisions of 2026-12-23:
 - Single player first, designed with multiplayer in mind. Racing AI comes after the first iteration.
 - Linux, with proofs. Windows since 2026-12-23, without them: Rattle cannot target it, so stock Rust compiles the same source. [WINDOWS.md](WINDOWS.md) has the route, and the plan for an alpha on itch.io.
 - Language: Rattle, chosen as an experiment ("let's try").
-- Third-party code in the game is limited to SDL3 and Vulkan, plus the GPU driver and C library that they need. Build-time tools (Bazel, gcc, the `glslc` shader compiler) are not counted.
+- Third-party code in the game is limited to SDL3 and Vulkan, plus the GPU driver and C library that they need. With VR switched on, it also loads OpenXR's loader by Khronos, as the owner decided on 2026-12-27 ([VR.md](VR.md)). Build-time tools (Bazel, gcc, the `glslc` shader compiler) are not counted.
 - One known exception: Rattle's stock link of a program with foreign code also links Rust's standard library, as trusted code. S1 reports whether a C-only link avoids that.
 - First car: a lightweight rear-wheel-drive sports car, about 1000 kg and 200 hp, with little aero.
 - Work is run with as many parallel sub-agents as is useful.

@@ -24,9 +24,11 @@ pub enum Control {
     Mouse,
     /// Begins the piece of the track to practise, and ends it.
     Practise,
+    /// Of the view in a headset.
+    Centre,
 }
 
-pub(super) const COUNT: usize = 15;
+pub(super) const COUNT: usize = 16;
 
 impl Control {
     /// Each one stands at its place in `Controls`.
@@ -46,6 +48,7 @@ impl Control {
         Control::Automatic,
         Control::Mouse,
         Control::Practise,
+        Control::Centre,
     ];
 
     pub(super) fn place(self) -> usize {
@@ -65,6 +68,7 @@ impl Control {
             Control::Automatic => 12,
             Control::Mouse => 13,
             Control::Practise => 14,
+            Control::Centre => 15,
         }
     }
 }
@@ -157,6 +161,8 @@ impl Controls {
             one(16, None),
             // X, and A on an Xbox pad.
             one(27, Some(0)),
+            // V, and the D-pad: down.
+            one(25, Some(12)),
         ];
         Controls { bindings }
     }
@@ -346,5 +352,6 @@ pub fn label(control: Control) -> &'static str {
         Control::Automatic => "Automatic on, off",
         Control::Mouse => "Mouse steering on, off",
         Control::Practise => "Practise from here",
+        Control::Centre => "Centre the view in VR",
     }
 }

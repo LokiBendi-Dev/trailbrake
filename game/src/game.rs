@@ -7,6 +7,7 @@ use crate::captions::{Facts, Sectors};
 use crate::graphics_test::GraphicsTest;
 use crate::files::{self, making, stem, Built, LooksFrom, Making, NewCar};
 use crate::flags::{banner_of, ruling_text};
+use crate::headset;
 use crate::monitors;
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
@@ -457,6 +458,9 @@ impl<'a> Game<'a> {
             Some("Not during a race or on a server.")
         } else if self.is_changing() {
             Some("The car or the track is still on its way.")
+        } else if self.painter.head.is_some() {
+            // It holds the pictures up for longer than anybody wants to have them stand still around the head.
+            Some("Take the VR headset off first.")
         } else if self.painter.track().is_none() {
             Some("It needs a track.")
         } else {
@@ -506,7 +510,7 @@ impl<'a> Game<'a> {
     }
 
     /// Something that went wrong, for the log and the player.
-    fn warn(&mut self, message: String) {
+    pub fn warn(&mut self, message: String) {
         complain(&message);
         self.notice.show(self.painter.hud(), message, LONG);
     }
@@ -542,6 +546,11 @@ impl<'a> Game<'a> {
     /// How things are now, with all cars.
     pub fn read(&mut self) -> Reading {
         self.session.read_all(&mut self.others)
+    }
+
+    /// The same as things were so many seconds ago.
+    pub fn read_at(&mut self, behind: f64) -> Reading {
+        self.session.read_all_at(&mut self.others, behind)
     }
 
     /// What the picture and the sound are to show: the session's car, or the one that the player watches, which then takes
@@ -1172,6 +1181,7 @@ impl<'a> Game<'a> {
         self.painter.has_radar = now.is_on(Setting::Radar);
         self.painter.has_mirror = now.is_on(Setting::Mirror);
         self.painter.monitors = monitors::of(&now, self.options);
+        self.painter.fit = headset::fit_of(&now);
         self.painter.has_gauges = now.choice(Setting::Gauges) == 0;
         self.rumble.set_strength(now.share(Setting::Rumble));
         devices.set_mouse_speed(now.share(Setting::MouseSpeed));
@@ -1348,6 +1358,8 @@ impl<'a> Game<'a> {
             Command::ToggleAbs | Command::ToggleTractionControl | Command::ToggleAutomatic => {}
             // These are for the pages.
             Command::Quit | Command::Leave | Command::Pause | Command::TogglePause => {}
+            // The loop does this, which has the headset.
+            Command::Centre => {}
         }
     }
 

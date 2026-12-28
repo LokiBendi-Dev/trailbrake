@@ -136,6 +136,8 @@ pub(super) fn draws(
     let lens = &views.lens;
     let detail = Detail::of(quality);
     let zoom = match shadows {
+        // However far it sees to each side, trees are as large in a headset as they are.
+        Some(_) if views.is_worn() => 1.0,
         Some(_) => USUAL / lens.upward.max(1e-6),
         None => USUAL_PIXELS / lens.pixels.max(1.0),
     };

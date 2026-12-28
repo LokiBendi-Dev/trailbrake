@@ -31,6 +31,8 @@ usage: game [OPTION]...
   --broadcast      with --join: show the cars of the others to viewers, without one of your own
   --code CODE      with --broadcast, if the server wants a code for that
   --player NAME    what the others call you there, in place of the name from the page Multiplayer
+  --vr             use the VR headset, whatever the settings say; V or the D-pad's down centres the view
+  --no-vr          don't look for one
   --window         open in a window, whatever the settings say; F11 changes it at any time
   --no-abs         start with ABS off; 1 or the D-pad's left switches it at any time
   --no-tc          start with traction control off; 2 or the D-pad's right switches it at any time
@@ -126,6 +128,8 @@ pub struct Options {
     pub mute: bool,
     pub graphics: Graphics,
     pub window: bool,
+    /// Look for a headset. `None` leaves it to the settings.
+    pub headset: Option<bool>,
     /// The player's folder. `None` if there is none, and in a script that isn't given one.
     pub data: Option<String>,
     /// The folder for them. `None` records nothing.
@@ -187,6 +191,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         mute: false,
         graphics: Graphics::AUTOMATIC,
         window: false,
+        headset: None,
         data: None,
         recordings: None,
         frames: None,
@@ -236,6 +241,10 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             }
             "--window" => {
                 options.window = true;
+                continue;
+            }
+            "--vr" | "--no-vr" => {
+                options.headset = Some(name == "--vr");
                 continue;
             }
             "--measure" => {

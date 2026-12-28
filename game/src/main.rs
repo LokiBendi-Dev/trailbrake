@@ -4,6 +4,7 @@
 
 mod game;
 mod graphics_test;
+mod headset;
 mod loading;
 mod looks;
 mod measure;

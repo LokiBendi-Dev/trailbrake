@@ -9,6 +9,7 @@ mod controls;
 mod end_race;
 mod graphics;
 mod graphics_test;
+mod headset;
 mod laps;
 mod monitors;
 mod multiplayer;
@@ -53,6 +54,8 @@ pub enum Screen {
     Wheel,
     /// The measures of three.
     Monitors,
+    /// The seat and the display in VR.
+    Headset,
     /// Of the car. `Game::setups` has what is chosen there.
     Setups {
         /// Whether there is a drive to go on with.
@@ -157,6 +160,7 @@ impl Screen {
             Screen::GraphicsTest => graphics_test::page(game),
             Screen::Wheel => game.wheel.desk.page(),
             Screen::Monitors => monitors::page(game),
+            Screen::Headset => headset::page(game),
             Screen::Setups { is_driving } => setups::page(*is_driving, game),
             Screen::Stopped => stopped::page(game),
             Screen::Quit => quit::page(game),
@@ -183,6 +187,7 @@ impl Screen {
             Screen::GraphicsTest => graphics_test::answer(answer, game),
             Screen::Wheel => wheel::answer(answer, game),
             Screen::Monitors => monitors::answer(answer, game),
+            Screen::Headset => headset::answer(answer, game),
             Screen::Setups { .. } => setups::answer(answer, game),
             Screen::Stopped => stopped::answer(answer),
             Screen::Quit => quit::answer(answer),
@@ -331,9 +336,14 @@ impl Pages {
         self.is_at_start() && self.stack.menu.focus().is_some_and(start::is_of_the_look)
     }
 
-    /// Whether the player sets up three monitors, and has to see what a driver sees.
+    /// Whether the player sets up three monitors or a headset, and has to see what a driver sees.
     pub fn shows_seat(&self) -> bool {
-        self.stack.top().is_some_and(|screen| matches!(screen, Screen::Monitors))
+        self.stack.top().is_some_and(|screen| matches!(screen, Screen::Monitors | Screen::Headset))
+    }
+
+    /// Whether the player chooses where the display is.
+    pub fn shows_display(&self) -> bool {
+        self.stack.top().is_some_and(|screen| matches!(screen, Screen::Headset))
     }
 
     /// Another track takes the place of the present one, while the start screen stays. What is held down doesn't repeat then.
@@ -343,6 +353,14 @@ impl Pages {
         }
         self.seen_fault = None;
         self.stack.forget_race();
+    }
+
+    /// What is held by a key or the mouse is let go, and nothing pauses. False if the game is to end.
+    pub fn let_go(&mut self, game: &mut Game, commands: &mut Vec<Command>) -> bool {
+        let Some(screen) = self.stack.top() else { return true };
+        let mut answers = Vec::new();
+        self.stack.menu.handle(&Event::Focus(false), &screen.page(game), &mut answers);
+        self.act(&answers, game, commands)
     }
 
     /// Something that happened while there was no page to see.
@@ -464,7 +482,7 @@ impl Pages {
             }
             // Another car would come in the middle of the test.
             Command::ReloadCar if self.has_graphics_test() => true,
-            Command::ToggleFullscreen | Command::ReloadCar => {
+            Command::ToggleFullscreen | Command::ReloadCar | Command::Centre => {
                 commands.push(command);
                 true
             }
@@ -573,7 +591,7 @@ impl Pages {
             && self.stack.top().is_some_and(|screen| {
                 matches!(
                     screen,
-                    Screen::Settings(_) | Screen::Graphics | Screen::GraphicsTest | Screen::Wheel | Screen::Monitors
+                    Screen::Settings(_) | Screen::Graphics | Screen::GraphicsTest | Screen::Wheel | Screen::Monitors | Screen::Headset
                 )
             });
         is_above && game.is_changing()

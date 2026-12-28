@@ -17,7 +17,7 @@ pub(super) const UNKNOWN_BASE: usize = BASES.len() - 1;
 const READING: f64 = 1.0;
 
 /// What a wheel's button may do. The rim and the pedals do the rest.
-const CONTROLS: [Control; 10] = [
+const CONTROLS: [Control; 11] = [
     Control::ShiftUp,
     Control::ShiftDown,
     Control::Recover,
@@ -28,6 +28,7 @@ const CONTROLS: [Control; 10] = [
     Control::TractionControl,
     Control::Automatic,
     Control::Practise,
+    Control::Centre,
 ];
 
 const SET_UP: Id = 1;
