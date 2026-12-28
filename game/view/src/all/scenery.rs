@@ -24,7 +24,8 @@ pub(super) fn is_seen(eye: &Eye, lens: &Lens, place: Vec3, radius: f64, away: f6
     ahead > -radius
         && beyond(left, lens.across, 1.0 - lens.shift) < radius
         && beyond(-left, lens.across, 1.0 + lens.shift) < radius
-        && beyond(up.abs(), lens.upward, 1.0) < radius
+        && beyond(up, lens.upward, 1.0 + lens.rise) < radius
+        && beyond(-up, lens.upward, 1.0 - lens.rise) < radius
         && distance - radius < SIGHT
         && radius * lens.pixels > LEAST_PIXELS * away
 }

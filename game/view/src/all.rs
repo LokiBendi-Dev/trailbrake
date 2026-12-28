@@ -13,6 +13,7 @@ mod dash;
 mod feel;
 mod follow;
 mod ground;
+mod headset;
 mod hull;
 mod landmarks;
 mod light;
@@ -35,9 +36,10 @@ mod woods;
 use car::{Drawn, Look};
 use feel::Feel;
 use follow::Follow;
+use headset::{Calm, Eyes};
 use landmarks::Landmark;
 use light::Underside;
-use math::{clamp, vec3, Vec3, IDENTITY};
+use math::{clamp, vec3, Vec3, FORWARD, IDENTITY};
 use place::Place;
 use pose::Pose;
 use others::Standing;
@@ -46,15 +48,18 @@ use screens::{Views, NOWHERE};
 use site::{Footing, Site};
 pub use car::{generated, lit, plain, usual, CarShapes, Livery, Part, Places, FRONT, REAR, ZONES};
 pub use dash::{Display, Sign};
+pub use headset::{screen_of, Fit, Head, PANE};
 pub use others::Other;
 pub use screens::Monitors;
 pub use shot::{in_window, Shot};
 pub use woods::{Kind, Tree, Woods, DISTANCES};
-use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Mirror, Plane, Quality, Road, Segment, Shape, Side, Snapshot};
+use tb_types::{Camera, CarInfo, Draw, Headset, LineVertex, Mesh, Mirror, Plane, Quality, Road, Segment, Shape, Side, Snapshot};
 
 /// Towards the sun: (-6, 6, 7) / 11, whose length is 1. It stands 40 degrees high in the afternoon, so that slopes and
 /// the car's sides differ in brightness.
 pub const SUN: Vec3 = Vec3 { x: -0.5454545454545454, y: 0.5454545454545454, z: 0.6363636363636364 };
+/// Around a big screen.
+const DARK: [f32; 4] = [0.004, 0.005, 0.007, 1.0];
 const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
 /// The shapes that the caller has to upload, besides those of the cars and the scenery.
@@ -141,6 +146,8 @@ pub struct Picture {
     /// What the left and the right monitor show, if there are three, and else none.
     pub sides: Vec<Side>,
     pub side_draws: Vec<Draw>,
+    /// `Headset::NONE` unless `Viewer::set_head` says that there is one.
+    pub headset: Headset,
 }
 
 /// The camera, which swings after the car.
@@ -173,11 +180,14 @@ pub struct Viewer {
     other_shapes: CarShapes<Mesh>,
     mirror: Option<[u32; 4]>,
     monitors: Option<Monitors>,
+    head: Option<Head>,
     /// Where the camera was in the last picture.
     eye: Option<Vec3>,
     /// These are `None` until the first call of `look`.
     follow: Option<Follow>,
     feel: Option<Feel>,
+    calm: Option<Calm>,
+    fit: Fit,
     footing: Option<Footing>,
     /// The epoch that it is of, and where the car was on the road.
     near: Option<(u64, Segment)>,
@@ -209,9 +219,12 @@ impl Viewer {
             others: Vec::new(),
             mirror: None,
             monitors: None,
+            head: None,
             eye: None,
             follow: None,
             feel: None,
+            calm: None,
+            fit: Fit::STANDARD,
             footing: None,
             near: None,
         }
@@ -260,6 +273,17 @@ impl Viewer {
     /// Each other camera keeps its angle in the middle, and the sides go on from there.
     pub fn set_monitors(&mut self, monitors: Option<Monitors>) {
         self.monitors = monitors;
+    }
+
+    /// Whoever wears a headset, from now on. The size that `look` gets has to be `PANE` then, and there are no sides. From the
+    /// cockpit and the bonnet the world is around them, and any other camera is on a big screen.
+    pub fn set_head(&mut self, head: Option<Head>) {
+        self.head = head;
+    }
+
+    /// The seat and the pane of whoever wears a headset, from now on.
+    pub fn set_fit(&mut self, fit: Fit) {
+        self.fit = fit;
     }
 
     /// Where in the picture the rear-view mirror is from now on: x, y, width and height, in pixels from the top left. It
@@ -393,7 +417,21 @@ impl Viewer {
         let shot = self.shot.as_ref().filter(|_| self.tripod.is_none());
         let other = shot.and_then(|shot| shot.other()).and_then(|index| self.others.get(index));
         let other = other.map(|other| pose_between(&other.previous, &other.latest, share).body.position);
+        let worn = self.head.filter(|_| self.is_real());
+        self.calm = worn.map(|_| {
+            let places = &self.shapes.places;
+            let seat = places.eye + vec3(self.fit.forward, 0.0, self.fit.up);
+            let place = if self.angle == Angle::Bonnet { places.bonnet_camera } else { seat };
+            // Without one before, the seat is where the car has it.
+            let before = if self.fit.is_calm { &self.calm } else { &None };
+            headset::advance(before, latest.epoch, place, &pose.body, seconds)
+        });
+        let eyes = match (worn, &self.calm) {
+            (Some(head), Some(calm)) => Some(Eyes::new(&head, calm.seat(&pose.body))),
+            _ => None,
+        };
         let eye = match (&self.tripod, shot, self.angle) {
+            _ if let Some(eyes) = &eyes => eyes.middle,
             (Some(tripod), _, _) => camera::standing(tripod, &pose.body, &site),
             (None, Some(shot), _) => shot::eye(shot, &pose.body, other, &follow, &site),
             (None, None, Angle::Chase) => camera::chase(&pose.body, &follow, &feel, &site),
@@ -411,10 +449,13 @@ impl Viewer {
         let cabin = self.is_inside().then_some((&pose.body, self.shapes.places.eye));
         let is_far = shot.is_some_and(|shot| shot.is_far(&eye, pose.body.position));
         let mirror = self.mirror.filter(|_| has_scenery);
-        let shadows = Shadows::new(foot, &eye, is_far, mirror.is_some(), cabin);
+        // A head turns too fast for the shadow maps to go with it.
+        let ahead = eyes.map_or(eye.forward, |_| pose.body.orientation.rotate(FORWARD));
+        let shadows = Shadows::new(foot, eye.position, ahead, is_far, mirror.is_some() || eyes.is_some(), cabin);
         let views = match &self.monitors {
-            Some(monitors) => Views::three(eye, monitors, self.is_real(), size),
-            None => Views::one(eye, camera::lens(eye.field, size)),
+            _ if let Some(eyes) = &eyes => Views::worn(eyes),
+            Some(monitors) if self.head.is_none() => Views::three(eye, monitors, self.is_real(), size),
+            _ => Views::one(eye, camera::lens(eye.field, size)),
         };
         let (middle, half) = body::underside_of(&self.car);
         let orientation = pose.body.orientation;
@@ -429,14 +470,21 @@ impl Viewer {
         let mut draws = self.draws(pose, latest, &others, &views, &shadows);
         let (sides, side_draws) = views.shared_out(&mut draws);
         let pixels = views.lens.pixels;
+        let camera = camera::camera(&eye, &views.lens, light);
+        let is_on_screen = self.head.is_some() && eyes.is_none();
         Picture {
-            camera: camera::camera(&eye, &views.lens, light),
+            camera: Camera { clear_colour: if is_on_screen { DARK } else { camera.clear_colour }, ..camera },
             draws,
-            lines: if has_scenery { Vec::new() } else { ground::grid(&eye, pixels, views.has_sides(), pose.body.velocity) },
+            lines: if has_scenery { Vec::new() } else { ground::grid(&eye, pixels, views.are_several(), pose.body.velocity) },
             mirror,
             mirror_draws,
             sides,
             side_draws,
+            headset: match (&eyes, &self.head) {
+                (Some(eyes), _) => eyes.headset(&self.fit),
+                (None, Some(_)) => screen_of(PANE),
+                (None, None) => Headset::NONE,
+            },
         }
     }
 
