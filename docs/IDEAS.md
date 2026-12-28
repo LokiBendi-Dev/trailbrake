@@ -81,6 +81,8 @@ Noted on 2026-12-28, when the owner asked how many people one machine can hold, 
 
 ## A road that isn't perfectly smooth
 
+Since 2026-12-28 there is a plan for it, [ROAD-BUMPS.md](ROAD-BUMPS.md), and its measurements replace the guesses below.
+
 Noted on 2026-12-23, with the kerbs of M2. Kerbs have ribs now, and the rest of the road is as smooth as glass. The same means could give it small bumps: a shape in the track file, already smoothed as a tyre's footprint does it, that the wheels feel and the body doesn't.
 
 - **It changes every lap,** the feel of the car that the owner has accepted, and what lap times can be compared with.
