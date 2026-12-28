@@ -159,10 +159,10 @@ fn braking_for_nothing_is_no_ones_fault_behind() {
     assert_eq!(quicker, None);
 }
 
-/// The same brake for nothing, with the shares of its speed a lap earlier as in `Dabs 9018` of `races judge` with the
-/// touring car on the Rabenkamm: 1.7 s before the hit it loses nearly 5%, and gets 2% back. It is only an excuse for whoever
-/// is behind if that brings it below its own lap, so not if it was slower in the lap before. That is an open question of
-/// docs/RACE-RULES.md, and has to be answered before anybody is told of a hit.
+/// The judge counts only what the car ahead loses below its speed of a lap earlier. If it was quicker than that before it
+/// braked, whoever is behind gets no excuse. The shares are those of `Dabs 9018` of `races judge` with the touring car on
+/// the Rabenkamm. That is an open question of docs/RACE-RULES.md, and has to be answered before anybody is told of a hit.
+/// `quicker` above is its other side: whoever only loses a tow hasn't braked for nothing.
 #[test]
 fn whoever_was_slower_a_lap_earlier_can_brake_for_nothing() {
     let brakes = |before: f64| {
