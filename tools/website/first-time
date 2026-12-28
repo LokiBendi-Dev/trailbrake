@@ -78,7 +78,7 @@ install)
         echo "restrict $2" > /home/website/.ssh/authorized_keys
         chmod 644 /home/website/.ssh/authorized_keys
     fi
-    # It never takes much of the machine.
+    # A flood of visitors stays harmless.
     install -d /etc/systemd/system/nginx.service.d
     printf '[Service]\nNice=10\nCPUWeight=20\nCPUQuota=50%%\nMemoryMax=256M\n' > /etc/systemd/system/nginx.service.d/trailbrake.conf
     systemctl daemon-reload

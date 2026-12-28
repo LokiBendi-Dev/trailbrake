@@ -261,7 +261,9 @@ def main():
     options.add_argument("--publication", action="store_true")
     chosen = options.parse_args()
     site = json.loads((SITE / "site.json").read_text())
-    if chosen.publication and (site["waiting for"] or None in site["links"].values() or chosen.reload):
+    if chosen.publication and chosen.reload:
+        sys.exit("--reload is only for looking at it")
+    if chosen.publication and (site["waiting for"] or None in site["links"].values()):
         sys.exit("Not ready to go online. website/site.json still waits for: " + "; ".join(site["waiting for"]))
 
     to = chosen.to

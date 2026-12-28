@@ -87,14 +87,14 @@ nginx and certbot from Ubuntu's own packages, which get security updates by them
 - **No answer to a wrong name.** Whoever tries all addresses of the internet doesn't learn that the website is there. But the domain leads to the server's address, which anybody can look up.
 - **Only files.** The browser may load nothing from elsewhere, whatever a page says.
 - **A user of its own.** `website` owns nothing but the site's folder, and can log in with one key, or not at all.
-- **It can't use up the server.** nginx gets at most half a processor core and 256 MB, and a limit on how fast it sends each file.
+- **A flood of visitors stays harmless.** nginx gets at most half a processor core and 256 MB, and a limit on how fast it sends each file.
 - **Going back.** A link names the version that is served. `tools/website/deploy` checks the site from outside after switching, and switches back if anything is wrong.
 - **What was looked at is what goes online.** A rehearsal has a name with a sum of all its files, and only a build with that very name is put online. Opening the ports publishes nothing by itself.
 - **Nothing about the server is in the repository.** Its address comes from the environment.
 
 All of this was tried on 2026-12-28 in a container with Ubuntu 26.04: setting up twice, a machine that has other sites, rehearsing, deploying, a failed deployment, going back, wrong names, old encryption, links that lead root elsewhere, and that the logs stay empty. Only getting a real certificate couldn't be, since that needs the domain: a self-made one stood in for it.
 
-**Each of these needs the owner's go-ahead:** setting up the server, opening a port, and every deployment. `AGENTS.md` says so too. The go-ahead for a release also covers the site's version and news, and nothing else on it.
+**Each of these needs the owner's go-ahead:** setting up the server, opening a port, and every deployment. `AGENTS.md` says so too.
 
 ## 5. Privacy and law
 
@@ -140,7 +140,7 @@ The A and AAAA records come late, since they make the server's address public. T
 | The game crashes for the first strangers | Step 4 comes before the opening. The page says that it is an early version. |
 | Players can't join a server after a release, since all need the same version | The page about servers says so |
 | The site falls behind the game | News and version come from the release, and pictures from a script |
-| Many people come at once | A small page, the download on itch.io, and a limit on what the web server may take from the machine |
+| Many people come at once | A small page, the download on itch.io, and a limit on what the web server may use |
 | The certificate isn't renewed | certbot looks twice a day whether it has to. Without an e-mail address, Let's Encrypt can't warn. |
 
 ## 8. Decisions

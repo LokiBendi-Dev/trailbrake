@@ -75,7 +75,13 @@ name=$(git rev-parse --short HEAD)-$(cd "$built" && sha256sum -- * | sha256sum |
 [ -z "$publication" ] || [ "$name" = "$approved" ] || stop "this is $name now, and not what was approved"
 now=$(there "readlink $place/current || true") || stop "there is no way to that machine"
 now=${now#releases/}
-[ "$now" != "$name" ] || stop "$name is online already"
+if [ "$now" = "$name" ]; then
+    # Perhaps a deployment that was interrupted before it looked.
+    [ -n "$publication" ] || stop "$name is online already"
+    right_outside || stop "$name is online already, but it isn't right. --back brings the version before again"
+    echo "deploy: $name is online already, and right"
+    exit
+fi
 echo "deploy: $name goes to $place/releases"
 tar --owner=0 --group=0 -C "$built" -czf - . | there "set -e; mkdir -p $place/releases; cd $place; rm -rf 'releases/$name.new'; mkdir -p 'releases/$name.new'
     tar -xzf - --no-same-owner -C 'releases/$name.new'; chmod -R u=rwX,go=rX 'releases/$name.new'
@@ -84,16 +90,19 @@ if [ -z "$publication" ]; then
     switch_to "$name" rehearsal || stop "it couldn't be switched on. Look with --state"
     right_inside || stop "the rehearsal isn't right. Strangers can't see it"
 else
-    switch_to "$name" || stop "it couldn't be switched on. Look with --state"
+    # Noted first, so that --back also works if this is interrupted.
+    before=$(there "cat $place/before 2> /dev/null || true")
+    [ -z "$now" ] || there "echo '$now' > $place/before" || stop "the version before couldn't be noted, so nothing was changed"
+    switch_to "$name" || stop "it perhaps couldn't be switched on. Look with --state"
     if ! right_outside; then
         if [ -n "$now" ]; then
             switch_to "$now" || stop "the site isn't right, and $name IS STILL ONLINE, since it couldn't be switched back"
+            there "if [ -n '$before' ]; then echo '$before' > $place/before; else rm $place/before; fi" || true
             stop "the site isn't right, so $now is back"
         fi
         there "rm $place/current" || stop "the site isn't right, and $name IS STILL ONLINE, since it couldn't be taken off"
         stop "the site isn't right, and there is no version before it, so there is none now"
     fi
-    [ -z "$now" ] || there "echo '$now' > $place/before"
 fi
 # The last three stay, and whatever a link or `before` names.
 there "cd $place/releases; ls -1t | tail -n +4 | while read -r old; do

@@ -8,6 +8,8 @@ if (film && button) {
   if (!matchMedia("(prefers-reduced-motion: reduce)").matches) film.play().catch(() => {});
 }
 
+// Who opens a link in a new tab gets that.
+const elsewhere = event => event.ctrlKey || event.metaKey || event.shiftKey;
 // A picture with a film in it turns into the film.
 const small = (source, label) => {
   const made = document.createElement("video");
@@ -17,6 +19,7 @@ const small = (source, label) => {
 };
 for (const link of document.querySelectorAll("a.film")) {
   link.onclick = event => {
+    if (elsewhere(event)) return;
     event.preventDefault();
     const made = small(link.getAttribute("href"), link.querySelector("img").alt);
     link.replaceWith(made);
@@ -30,18 +33,21 @@ const stage = document.getElementById("stage");
 if (stage) {
   const home = stage.parentNode, screen = stage.querySelector("video");
   const links = [...home.querySelectorAll("li a")];
-  const narrow = matchMedia("(max-width: 939px)");
+  const narrow = () => home.closest(".tb").clientWidth < 940;
   const place = () => {
     const chosen = links.find(link => link.getAttribute("aria-current"));
-    if (narrow.matches && chosen) chosen.parentNode.append(stage); else home.prepend(stage);
+    if (narrow() && chosen) chosen.parentNode.append(stage); else home.prepend(stage);
   };
-  narrow.onchange = place;
+  let was = narrow();
+  addEventListener("resize", () => { if (was !== narrow()) { was = narrow(); place(); } });
   for (const link of links) {
     link.onclick = event => {
+      if (elsewhere(event)) return;
       event.preventDefault();
       for (const other of links) other.removeAttribute("aria-current");
       link.setAttribute("aria-current", "true");
       place();
+      screen.removeAttribute("poster");
       screen.src = link.getAttribute("href");
       screen.setAttribute("aria-label", link.querySelector("b").textContent);
       screen.play().catch(() => {});
