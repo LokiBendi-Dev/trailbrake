@@ -1,6 +1,6 @@
 # A third track: a street circuit
 
-Status: planned on 2026-12-27 and built by 2026-12-28, hidden from players until a release that the owner agrees to. The owner has driven it. Section 8 has what they decided. What the computer's drivers still miss here is under "What step 3 found".
+Status: planned on 2026-12-27 and built by 2026-12-28. The owner has driven it, and decided on that day that players get it with the next release. Section 8 has what they decided. What the computer's drivers still miss here is under "What step 3 found", and the owner accepts it as a known limitation for now.
 
 ## Overview
 
@@ -13,7 +13,7 @@ The third track goes through a town. The proposal is the **Möwenkai**: along a 
 3. **Walls need a rule.** Nothing in the game breaks, so a wall can replace the brakes. In the first draft, whoever drove into the wall at Rosentor without braking was **1.6 s quicker** over that stretch than a clean drive, and the lap would have counted. Section 4 has the cure.
 4. **Races mostly work.** Eight races stayed within the limits. But opponents still run into a person who brakes for no reason, more often than on the first track.
 5. **Most of the work is the town.** The game can draw woods, stands and vines, but no houses, no water and no paved ground beside the road.
-6. **The order:** the bare track, then the rule for walls and the town side by side, then the opponents' lines and races, and at the end servers, replays and pictures. Players see nothing of it until all is done and a release has its own go-ahead.
+6. **The order:** the bare track, then the rule for walls and the town side by side, then the opponents' lines and races, and at the end servers, replays and pictures. Players were to see nothing of it until all was done, and get it with the next release.
 
 ## 1. The track
 
@@ -187,7 +187,7 @@ With these limits all three cars pass, on their own lines and over the kerbs. `c
 - **Whose fault a touch is:** the opponent's, if it came towards the person at more than 1 m/s, from behind, backwards or across the track, whatever the person did. Three versions before this one were wrong. They only asked who was ahead, blamed an opponent that braked on its own side while a person cut across its nose, or let opponents go because the person came faster. In the 27 touches with people above 1 m/s, these drivers came towards them at 0.7 m/s at most. Two plants are found with each car at each of the three places: opponents that steer into a person within 4 m, and opponents that also brake to be the slower one. An opponent that spins into somebody, or brakes hard right in front of them, still goes free.
 - **The touring car's hit on the grid, mended since.** With da2f1bd, car 10 ran into car 4 from behind at 5.3 m/s when somebody in place 1 stayed there. A car that stands on its brakes jitters around zero, and at -0.00 m/s the drivers took it for one that comes the wrong way, and didn't brake for it.
 - **A car that stood on the straight, mended since.** With da2f1bd, an opponent ran into it at 27.4 m/s in one of the roadster's 50 trials with a quicker car. They saw 120 m ahead, and need about 110 m to stop from 52 m/s. Now nobody is hit in any of the three cars' 50.
-- **No limit and no driver was changed. Three things are still missed:** getting away, the roadster's 43 of 50, and the GT3 car's two hits with one that comes the wrong way. The thread that works on the opponents has them, and tests the drivers that come next on this track too. The owner agreed on 2026-12-28 to leave the limits as they are, and to only report touches between opponents in the pile-up's queue until those drivers are there.
+- **No limit and no driver was changed. Three things are still missed:** getting away, the roadster's 43 of 50, and the GT3 car's two hits with one that comes the wrong way. The thread that works on the opponents has them, and tests the drivers that come next on this track too. The owner agreed on 2026-12-28 to leave the limits as they are, and to only report touches between opponents in the pile-up's queue until those drivers are there. Later that day they postponed those drivers, and decided that players get the track all the same: **what is missed here is a known limitation for now.**
 
 ### What assumes a wide circuit
 
@@ -340,7 +340,7 @@ It goes into `content/tracks/moewenkai.scene`, so laps, lines and recordings sta
 
 - **A race of one lap with each car,** with four scripted players and eight opponents of the computer. All players stayed online to the end, and all finished. The server was busy 10 to 12% of the time, and no input came too late. In the roadster's race each player was put back once: they drive without looking at others, and Zollhaus comes 190 m after the line.
 - **The real game joined** with `--all-tracks` while it still had the roadster on the first track. It changed to the GT3 car and the Möwenkai by itself, and raced among twelve cars without a fault.
-- **Without `--all-tracks`** it says: "Everybody drives the GT3 on the track Möwenkai there, and your game has no Möwenkai." So nobody gets there by a server before the release.
+- **Without `--all-tracks`** it says: "Everybody drives the GT3 on the track Möwenkai there, and your game has no Möwenkai." That was before players got the track.
 - **No new check.** `online.py` already plays all of this on the Rabenkamm, and nothing in it depends on which track it is.
 - **Places for `--measure`** came with step 4: 14 on this track besides the common ones.
 
@@ -403,14 +403,14 @@ If `ci.sh` or `game/check.sh` gets more than 10 s longer, the owner decides what
 | 3. Going straight on in the roadster | Up to 90 km/h across the wall, on street circuits only | Keep 60, with much more room at Promenade, Burgberg and Zollhaus. Then it is less of a street. |
 | 4. The order | All of it is built now, without waiting for the owner's drive. Only step 3 waits, for the opponents' new racecraft. | Step 1 first, and the rest after the second track, as it was planned at first |
 
-**Confirmed by the owner on 2026-12-28,** as built. When players get it (8) is asked again with the release:
+**Confirmed by the owner on 2026-12-28,** as built:
 
 | | Decided | Instead |
 |---|---|---|
 | 5. The town | An old harbour town by day, in the four parts of section 4 | A modern town with glass and concrete. Simpler shapes, but less to recognize. |
 | 6. The name | Möwenkai. The other tracks have birds in their names too. A short search on the web found no race track of this name. | Another name. None was searched for yet. |
 | 7. Room for pits | Kept free, as on the Rabenkamm | Houses on both sides of the quay, which looks better and rules pits out |
-| 8. When players get it | Once all steps are done, as with the Rabenkamm | After step 3, bare |
+| 8. When players get it | With the next release, as the owner decided later on 2026-12-28, although the opponents miss limits here | After step 3, bare |
 | 9. Promenade | 92 m as drawn, though it turned out to be flat out for all three cars | 50 m, on a road of 11 m instead of 13. One then has to lift. Lines and the houses there would be made again. |
 | 10. Pushed into a wall | The lap is invalid too, no matter whose fault it was | Only one's own mistakes count. The clock would have to judge who caused it. |
 | 11. Best times from before the rule | They stay, also if a wall helped | All best times on every track begin again |
