@@ -32,7 +32,7 @@ pub enum PracticeNote {
     /// There is no start any more.
     Forgotten(Forgotten),
     /// It ends here, and this is how the first drive through it went. Its number is 0.
-    Made(Outcome),
+    Made(Outcome, Beginning),
     /// One is over.
     Attempt(Outcome),
     /// The button does nothing during an exercise.
@@ -41,6 +41,15 @@ pub enum PracticeNote {
     Ended,
     /// It ends because the simulation fails in the lead-in, and would do so each time.
     Broke,
+}
+
+/// Which exercise it is. A note can be ahead of `PracticeNow`, so it says this itself.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Beginning {
+    /// What `Lesson::numbered` said, or 0.
+    pub lesson: u32,
+    /// At the start of the piece, in m/s.
+    pub speed: f64,
 }
 
 /// How practice stands, for the display.
@@ -224,6 +233,10 @@ impl Practice {
         self.sampler.finish(&mut |sample, is_break| notes.push(Note::Piece { sample: *sample, is_break }));
     }
 
+    pub(super) fn beginning(&self) -> Beginning {
+        Beginning { lesson: self.lesson, speed: self.lead.speed }
+    }
+
     pub(super) fn set_lesson(&mut self, number: u32) {
         self.lesson = number;
     }
@@ -259,14 +272,14 @@ impl Practice {
                     let drill = Drill::new(made, self.lead.inputs.len() as u32);
                     self.lesson = 0;
                     self.drill = Some(if self.is_shown { drill.with_first_to_beat() } else { drill });
-                    PracticeNote::Made(*drill.last())
+                    PracticeNote::Made(*drill.last(), self.beginning())
                 }
                 Press::Refused(why) => PracticeNote::Refused(why),
                 Press::Ignored => return false,
             }
         };
         notes.push(Note::Practice(note));
-        matches!(note, PracticeNote::Made(_))
+        matches!(note, PracticeNote::Made(..))
     }
 
     // In an exercise.

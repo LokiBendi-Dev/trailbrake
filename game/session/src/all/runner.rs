@@ -236,7 +236,8 @@ impl<C: Course, T: Tape> Runner<C, T> {
     /// Puts the car to the beginning of the lead-in, also of an exercise that waits.
     fn begin_attempt(&mut self, raw: &RawInput) {
         let Some(mut begun) = self.practice.begin_attempt(&mut self.notebook.fresh) else { return };
-        if let Some(next) = self.next.take() {
+        // One for another car would lead somewhere else.
+        if let Some(next) = self.next.take().filter(|next| next.car.car == self.car) {
             self.take_over(next.practice, next.first);
             let Some(other) = self.practice.begin_attempt(&mut self.notebook.fresh) else { return };
             begun = other;
@@ -268,7 +269,7 @@ impl<C: Course, T: Tape> Runner<C, T> {
     fn take_over(&mut self, practice: Practice, first: Vec<Note>) -> bool {
         let Some(outcome) = self.practice.take_over(practice) else { return false };
         self.first = Some(first);
-        self.notebook.fresh.push(Note::Practice(PracticeNote::Made(outcome)));
+        self.notebook.fresh.push(Note::Practice(PracticeNote::Made(outcome, self.practice.beginning())));
         true
     }
 

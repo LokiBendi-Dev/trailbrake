@@ -1436,11 +1436,11 @@ impl<'a> Game<'a> {
                     self.notice.show(self.painter.hud(), text, SHORT);
                 }
                 match note {
-                    PracticeNote::Made(_) => {
-                        let PracticeNow::On(now) = self.practice else { continue };
-                        say(&format!("The start is at {:.1} m/s", now.start.speed));
+                    // The reading may still be the one before it.
+                    PracticeNote::Made(_, now) => {
+                        say(&format!("The start is at {:.1} m/s", now.speed));
                         let begun = self.coming.iter().position(|(number, _)| *number == now.lesson);
-                        let begun = begun.map(|at| self.coming.swap_remove(at).1);
+                        let begun = begun.map(|at| self.coming.remove(at).1);
                         // The numbers rise, and one that was given earlier doesn't come any more.
                         self.coming.retain(|(number, _)| *number > now.lesson);
                         match begun {

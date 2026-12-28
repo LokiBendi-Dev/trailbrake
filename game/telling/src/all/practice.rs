@@ -43,7 +43,7 @@ impl Diary {
 
     pub fn hear(&mut self, note: &PracticeNote) {
         match note {
-            PracticeNote::Made(first) => *self = Diary { first: Some(*first), ..Diary::new() },
+            PracticeNote::Made(first, _) => *self = Diary { first: Some(*first), ..Diary::new() },
             PracticeNote::Attempt(outcome) => {
                 if self.attempts.len() >= MOST {
                     self.attempts.remove(0);
@@ -149,7 +149,7 @@ pub fn how_to(buttons: &str) -> String {
 /// What the driver reads once. `None` for what the display shows anyway.
 pub fn notice_of(note: &PracticeNote) -> Option<String> {
     let text = match note {
-        PracticeNote::Started | PracticeNote::Made(_) | PracticeNote::Attempt(_) => return None,
+        PracticeNote::Started | PracticeNote::Made(..) | PracticeNote::Attempt(_) => return None,
         PracticeNote::Refused(Refusal::NoTrack) => "There is no track here to practise on",
         PracticeNote::Refused(Refusal::JustPut) => "Drive a few seconds first, since each attempt begins in the moving car",
         PracticeNote::Refused(Refusal::WasOff) => "The car was off the track just now, so an exercise can't start here",
@@ -205,7 +205,7 @@ pub fn why_no_start(reason: &Unmade, wished: f64, speed: impl Fn(f64) -> String)
 pub fn line_of(note: &PracticeNote) -> String {
     let of = |outcome: &Outcome| format!("{} of {:.3} s, {:?}", outcome.number, outcome.mark.ticks as f64 * tb_types::DT, outcome.end);
     match note {
-        PracticeNote::Made(first) => format!("Exercise: drive {}", of(first)),
+        PracticeNote::Made(first, _) => format!("Exercise: drive {}", of(first)),
         PracticeNote::Attempt(outcome) => format!("Exercise: attempt {}", of(outcome)),
         other => format!("Exercise: {other:?}"),
     }
@@ -215,7 +215,7 @@ pub fn line_of(note: &PracticeNote) -> String {
 mod tests {
     use super::*;
     use exercise::{Keys, DONE};
-    use session::Start;
+    use session::{Beginning, Start};
     use tb_types::Aids;
 
     fn outcome(number: u32, end: End, ticks: u64) -> Outcome {
@@ -225,7 +225,7 @@ mod tests {
 
     fn after(outcomes: &[Outcome]) -> Diary {
         let mut diary = Diary::new();
-        diary.hear(&PracticeNote::Made(outcome(0, End::Done, 9_000)));
+        diary.hear(&PracticeNote::Made(outcome(0, End::Done, 9_000), Beginning { lesson: 0, speed: 0.0 }));
         for outcome in outcomes {
             diary.hear(&PracticeNote::Attempt(*outcome));
         }
@@ -273,7 +273,7 @@ mod tests {
         let view = diary.view(&now, None, false);
         assert!(view.attempts.is_empty() && view.stage == PracticeStage::LeadIn { left: 900, of: 2_500 });
         // Another exercise begins with none.
-        diary.hear(&PracticeNote::Made(outcome(0, End::Failed(Reason::TooSlow), 9_000)));
+        diary.hear(&PracticeNote::Made(outcome(0, End::Failed(Reason::TooSlow), 9_000), Beginning { lesson: 0, speed: 0.0 }));
         assert!(diary.attempts().count() == 0 && diary.first().is_some_and(|first| first.failure == Some("Too slow")));
     }
 }

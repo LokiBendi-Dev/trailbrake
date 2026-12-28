@@ -33,7 +33,7 @@ pub use lesson::{Lesson, NoLesson, Shown, Spot};
 pub use notes::{Hit, Lapped, Note};
 pub use online::{Connection, End, Invitation, OnlineNow};
 pub use others::OtherCar;
-pub use practice::{ExerciseNow, PracticeNote, PracticeNow, Start};
+pub use practice::{Beginning, ExerciseNow, PracticeNote, PracticeNow, Start};
 pub use racer::{RaceNow, RaceTape, RulesNow, Standing, NOBODY};
 pub use runner::NewTyres;
 pub use tape::{Jump, Tape};
@@ -467,7 +467,7 @@ impl Session {
             return;
         }
         // The note comes a moment after the order, and its samples go before it.
-        let is_made = |note: &Note| matches!(note, Note::Practice(PracticeNote::Made(_)));
+        let is_made = |note: &Note| matches!(note, Note::Practice(PracticeNote::Made(..)));
         let Some(at) = notes.iter().position(is_made) else { return };
         let first = std::mem::take(&mut held.first);
         drop(held);
