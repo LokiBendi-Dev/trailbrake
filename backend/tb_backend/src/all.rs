@@ -4,12 +4,14 @@
 //! sees one thread, except by a `WheelPort`. No foreign function, raw result code or raw event is visible outside this crate. What it draws and
 //! reports is in `tb_types`, so that only the program itself has to depend on this crate.
 
+mod computer;
 mod event;
 mod ffi;
 mod layout;
 mod stats;
 mod wheel;
 
+pub use computer::Computer;
 pub use layout::LAYOUT;
 pub use stats::Stats;
 pub use wheel::{WheelAbout, WheelForce, WheelPort, WheelStats};
@@ -254,15 +256,17 @@ impl Backend {
 
     /// Draws one frame in the window.
     pub fn draw(&mut self, scene: &Scene) -> Result<Frame, Error> {
-        let Scene { camera, draws, lines, quads, mirror, mirror_draws } = *scene;
-        let code = value(ffi::tb_frame_draw(camera, draws, lines, quads, mirror, mirror_draws))?;
+        let Scene { camera, draws, lines, quads, mirror, mirror_draws, sides, side_draws } = *scene;
+        let code = value(ffi::tb_frame_draw(camera, draws, lines, quads, mirror, mirror_draws, sides, side_draws))?;
         Ok(if code == ffi::SKIPPED { Frame::Skipped } else { Frame::Shown })
     }
 
     /// Draws into `rgba`, which has to have `width * height * 4` bytes. It needs no visible window.
     pub fn draw_offscreen(&mut self, width: u32, height: u32, scene: &Scene, rgba: &mut [u8]) -> Result<(), Error> {
-        let Scene { camera, draws, lines, quads, mirror, mirror_draws } = *scene;
-        done(ffi::tb_draw_offscreen(width, height, camera, draws, lines, quads, mirror, mirror_draws, rgba))
+        let Scene { camera, draws, lines, quads, mirror, mirror_draws, sides, side_draws } = *scene;
+        done(ffi::tb_draw_offscreen(
+            width, height, camera, draws, lines, quads, mirror, mirror_draws, sides, side_draws, rgba,
+        ))
     }
 
     /// Makes one harmless mistake, which `Stats::validation_errors` then counts if validation works.

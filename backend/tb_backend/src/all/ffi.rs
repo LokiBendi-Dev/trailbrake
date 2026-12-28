@@ -4,8 +4,9 @@
 //! returns, and that it doesn't end the process. `backend/src/api.c` argues that for each one. `//backend/tb_backend/layout`
 //! checks that the structs match the header. A `&[T]` is an address and a length, as two arguments of C.
 
-use tb_types::{AllWheelAxes, Camera, Draw, LineVertex, Mirror, Quad, Vertex};
+use tb_types::{AllWheelAxes, Camera, Draw, LineVertex, Mirror, Quad, Side, Vertex};
 
+use super::computer::RawComputer;
 use super::stats::Stats;
 use super::wheel::{RawAbout, WheelStats};
 
@@ -62,6 +63,8 @@ unsafe extern "C" {
     pub safe fn tb_mouse_mode(mode: u32) -> i32;
     pub safe fn tb_typing(on: u32) -> i32;
     pub safe fn tb_key_name(scancode: u32, out: &mut [u8]) -> i32;
+    pub safe fn tb_copy_text(text: &[u8]) -> i32;
+    pub safe fn tb_computer(out: &mut RawComputer) -> i32;
     pub safe fn tb_stats(out: &mut Stats) -> i32;
 
     pub safe fn tb_graphics_set(quality: u32, scale: u32) -> i32;
@@ -77,6 +80,8 @@ unsafe extern "C" {
         quads: &[Quad],
         mirror: &Mirror,
         mirror_draws: &[Draw],
+        sides: &[Side],
+        side_draws: &[Draw],
     ) -> i32;
     pub safe fn tb_frame_wait() -> i32;
     pub safe fn tb_draw_offscreen(
@@ -88,6 +93,8 @@ unsafe extern "C" {
         quads: &[Quad],
         mirror: &Mirror,
         mirror_draws: &[Draw],
+        sides: &[Side],
+        side_draws: &[Draw],
         rgba: &mut [u8],
     ) -> i32;
     pub safe fn tb_debug_provoke_validation() -> i32;

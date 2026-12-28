@@ -2,6 +2,7 @@
 
 pub mod captions;
 pub mod flags;
+pub mod graphics_test;
 pub mod nearby;
 pub mod notice;
 pub mod online;

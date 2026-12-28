@@ -134,7 +134,7 @@ typedef struct TbContext {
     VkCommandPool pool;
     VkCommandBuffer cmd;
     uint64_t serial; // of its last submission
-    TbBuffer stream; // draws, lines, quads and the mirror's draws of a frame, or the staging buffer of an upload
+    TbBuffer stream; // draws, lines, quads, and the mirror's and the sides' draws of a frame, or the staging buffer of an upload
     TbBuffer block; // a TbFrameBlock for each view; null for uploads, as the next two
     VkDescriptorSet block_sets[TB_VIEW_COUNT]; // belong to frame_pool
     VkQueryPool marks; // null for uploads, and if the GPU has no clock

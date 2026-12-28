@@ -22,6 +22,7 @@ mod others;
 mod place;
 mod pose;
 mod scenery;
+mod screens;
 mod shadows;
 mod shot;
 mod site;
@@ -31,7 +32,6 @@ mod tests;
 mod wheel;
 mod woods;
 
-use camera::{Eye, Lens};
 use car::{Drawn, Look};
 use feel::Feel;
 use follow::Follow;
@@ -42,13 +42,15 @@ use place::Place;
 use pose::Pose;
 use others::Standing;
 use shadows::Shadows;
+use screens::{Views, NOWHERE};
 use site::{Footing, Site};
 pub use car::{generated, lit, plain, usual, CarShapes, Livery, Part, Places, FRONT, REAR, ZONES};
 pub use dash::{Display, Sign};
 pub use others::Other;
+pub use screens::Monitors;
 pub use shot::{in_window, Shot};
 pub use woods::{Kind, Tree, Woods, DISTANCES};
-use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Mirror, Plane, Quality, Road, Segment, Shape, Snapshot};
+use tb_types::{Camera, CarInfo, Draw, LineVertex, Mesh, Mirror, Plane, Quality, Road, Segment, Shape, Side, Snapshot};
 
 /// Towards the sun: (-6, 6, 7) / 11, whose length is 1. It stands 40 degrees high in the afternoon, so that slopes and
 /// the car's sides differ in brightness.
@@ -136,6 +138,9 @@ pub struct Picture {
     pub mirror: Mirror,
     /// What the mirror shows, relative to its own camera.
     pub mirror_draws: Vec<Draw>,
+    /// What the left and the right monitor show, if there are three, and else none.
+    pub sides: Vec<Side>,
+    pub side_draws: Vec<Draw>,
 }
 
 /// The camera, which swings after the car.
@@ -167,6 +172,7 @@ pub struct Viewer {
     /// Of all others.
     other_shapes: CarShapes<Mesh>,
     mirror: Option<[u32; 4]>,
+    monitors: Option<Monitors>,
     /// Where the camera was in the last picture.
     eye: Option<Vec3>,
     /// These are `None` until the first call of `look`.
@@ -202,6 +208,7 @@ impl Viewer {
             ghost: None,
             others: Vec::new(),
             mirror: None,
+            monitors: None,
             eye: None,
             follow: None,
             feel: None,
@@ -246,6 +253,13 @@ impl Viewer {
     pub fn set_others(&mut self, others: impl IntoIterator<Item = Other>) {
         self.others.clear();
         self.others.extend(others);
+    }
+
+    /// From now on the pictures have a left and a right side for monitors beside the middle one. The size that `look` gets is
+    /// the middle one's. From the cockpit and the bonnet they show what one would see through the monitors if they were windows.
+    /// Each other camera keeps its angle in the middle, and the sides go on from there.
+    pub fn set_monitors(&mut self, monitors: Option<Monitors>) {
+        self.monitors = monitors;
     }
 
     /// Where in the picture the rear-view mirror is from now on: x, y, width and height, in pixels from the top left. It
@@ -388,7 +402,6 @@ impl Viewer {
             (None, None, Angle::Top) => camera::top(&pose.body, &follow, &site),
         };
         self.eye = Some(eye.position);
-        let lens = camera::lens(eye.field, size);
         let has_scenery = !self.scenery.is_empty();
         // The finest shadows reach both cars of a fight, if they are close enough.
         let middle = other.map(|other| (pose.body.position + other) * 0.5);
@@ -399,22 +412,31 @@ impl Viewer {
         let is_far = shot.is_some_and(|shot| shot.is_far(&eye, pose.body.position));
         let mirror = self.mirror.filter(|_| has_scenery);
         let shadows = Shadows::new(foot, &eye, is_far, mirror.is_some(), cabin);
+        let views = match &self.monitors {
+            Some(monitors) => Views::three(eye, monitors, self.is_real(), size),
+            None => Views::one(eye, camera::lens(eye.field, size)),
+        };
         let (middle, half) = body::underside_of(&self.car);
         let orientation = pose.body.orientation;
         let middle = pose.body.position - eye.position + orientation.rotate(middle);
-        let others = others::standing(&self.others, share, &eye, &lens, Some(&shadows));
+        let others = others::standing(&self.others, share, &views, Some(&shadows));
         let own = Underside { middle, orientation, half, strength: self.strength() };
         let light = light::light(eye.position, &shadows, &others::undersides(own, &self.car, &others, eye.position));
         let (mirror, mirror_draws) = match mirror {
             Some(place) => mirror::reflection(self, place, &pose.body, share, &site, &shadows),
             None => (Mirror::NONE, Vec::new()),
         };
+        let mut draws = self.draws(pose, latest, &others, &views, &shadows);
+        let (sides, side_draws) = views.shared_out(&mut draws);
+        let pixels = views.lens.pixels;
         Picture {
-            camera: camera::camera(&eye, &lens, light),
-            draws: self.draws(pose, latest, &others, &eye, &lens, &shadows),
-            lines: if has_scenery { Vec::new() } else { ground::grid(&eye, lens.pixels, pose.body.velocity) },
+            camera: camera::camera(&eye, &views.lens, light),
+            draws,
+            lines: if has_scenery { Vec::new() } else { ground::grid(&eye, pixels, views.has_sides(), pose.body.velocity) },
             mirror,
             mirror_draws,
+            sides,
+            side_draws,
         }
     }
 
@@ -433,15 +455,21 @@ impl Viewer {
         self.tripod.is_none() && self.shot.is_none() && self.angle == Angle::Cockpit
     }
 
+    /// Whether the measures of the monitors count, since one sees what somebody in the car would.
+    fn is_real(&self) -> bool {
+        self.tripod.is_none() && self.shot.is_none() && matches!(self.angle, Angle::Cockpit | Angle::Bonnet)
+    }
+
+    /// With the marks of `views`.
     fn draws(
         &self,
         pose: &Pose,
         latest: &Snapshot,
         others: &[Standing],
-        eye: &Eye,
-        lens: &Lens,
+        views: &Views,
         shadows: &Shadows,
     ) -> Vec<Draw> {
+        let eye = &views.eye;
         let mut draws = Vec::new();
         if self.scenery.is_empty() {
             // It goes with the camera. Only the lines and landmarks on it stand still.
@@ -449,7 +477,7 @@ impl Viewer {
         }
         // From their own eyes, only the driver's shadow shows.
         let flags = shadows.of_player();
-        let driver = if self.is_inside() { flags | Draw::UNSEEN } else { flags };
+        let driver = if self.is_inside() { flags | NOWHERE } else { flags };
         let look = Look { flags, small: flags, driver, tint: WHITE, livery: self.livery, is_far: false, rim: self.rim };
         if !self.is_absent {
             car::draws(&mut draws, &self.shapes, &[Drawn { pose, latest, look }], eye.position);
@@ -470,8 +498,8 @@ impl Viewer {
                 draws.push(Draw { flags, ..Draw::new(self.world.cone, place::matrix(&cone), landmark.tint) });
             }
         } else {
-            scenery::draws(&mut draws, &self.scenery, eye, lens, Some(shadows));
-            woods::draws(&mut draws, &self.woods, self.quality, eye, lens, Some(shadows));
+            scenery::draws(&mut draws, &self.scenery, views, Some(shadows));
+            woods::draws(&mut draws, &self.woods, self.quality, views, Some(shadows));
         }
         self.far_draws(&mut draws, eye.position);
         self.see_through_draws(&mut draws, pose, others, eye.position);
@@ -508,7 +536,7 @@ impl Viewer {
             draws.append(&mut ghost);
         }
         if !self.is_absent {
-            car::glass(draws, &self.shapes, pose, eye);
+            car::glass(draws, &self.shapes, pose, 0, eye);
         }
         draws.append(&mut ghost);
         others::see_through_draws(draws, &self.other_shapes, &others[nearer..], eye);

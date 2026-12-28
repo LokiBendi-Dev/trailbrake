@@ -3,9 +3,11 @@
 //! Everything that is only for tests is an option, and `options.rs` lists them.
 
 mod game;
+mod graphics_test;
 mod loading;
 mod looks;
 mod measure;
+mod monitors;
 mod options;
 mod painter;
 mod picture;

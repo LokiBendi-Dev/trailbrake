@@ -124,6 +124,25 @@ int32_t tb_typing(uint32_t on);
 // TB_ERR_STATE without a window.
 int32_t tb_key_name(uint32_t scancode, uint8_t *out, size_t out_len);
 
+// Puts UTF-8 text into the system's clipboard, up to its first zero. TB_ERR_LIMIT above TB_MAX_COPIED bytes, and
+// TB_ERR_STATE without a window.
+#define TB_MAX_COPIED 4096u
+int32_t tb_copy_text(const uint8_t *text, size_t text_len);
+
+// The computer, as its parts name themselves. The names have no terminating zero, and a length of 0 is not known.
+typedef struct TbComputer {
+    uint32_t card_length;
+    uint32_t driver_length;
+    uint32_t processor_length;
+    uint32_t threads;   // that the processor runs at once
+    uint32_t memory_mb; // without the graphics card's
+    uint8_t card[256];
+    uint8_t driver[256]; // with its version
+    uint8_t processor[64];
+} TbComputer;
+
+int32_t tb_computer(TbComputer *out);
+
 // ---- Wheels and pedals -----------------------------------------------------------------------
 //
 // Every joystick that isn't a gamepad: a wheel, pedals with a plug of their own, or anything else. Buttons come as
@@ -305,6 +324,15 @@ typedef struct TbMirror {
                        // image, there is none.
 } TbMirror;
 
+// What a monitor beside the middle one shows: the same world from the same place, in another direction and with the
+// camera's light. With a left and a right one, the image is cut into three parts at a third and two thirds of its width, to
+// the nearest pixel. The camera, the mirror and the quads are in the middle part then, and their places count from its top
+// left corner. Quads may reach beyond it.
+typedef struct TbSide {
+    float view_projection[16]; // as in TbCamera
+    uint32_t draws;            // so many of `side_draws` are this one's, after those of the side before it
+} TbSide;
+
 #define TB_QUALITY_AUTO 0u   // medium, or low without a graphics card of its own
 #define TB_QUALITY_LOW 1u    // coarse shadow maps with hard edges and without the middle one, no grain
 #define TB_QUALITY_MEDIUM 2u
@@ -334,6 +362,8 @@ int32_t tb_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8
 
 // Draws and presents one frame: the meshes, then the lines, the mirror and the quads. Returns TB_OK, TB_SKIPPED or an error.
 // `mirror` may be null for none. Of its draws, those with TB_DRAW_UNSEEN are left out.
+// `sides` are none, or the left and the right one. The two together have at most twice as many draws as an image without them,
+// and `side_draw_count` has to be the sum of theirs. Whatever throws a shadow on them has to be in `draws`.
 // Recreates the swapchain itself.
 //
 // TB_SKIPPED means that nothing was presented, and that the next call tries again. There are two kinds:
@@ -348,7 +378,8 @@ int32_t tb_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8
 int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_count,
                       const TbLineVertex *lines, size_t line_vertex_count,
                       const TbQuad *quads, size_t quad_count,
-                      const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count);
+                      const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
+                      const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count);
 // Waits for the moment to begin a frame, as tb_frame_draw does otherwise; the next tb_frame_draw then doesn't.
 // So the order is: wait, poll, draw. The picture is then as fresh as it can be. Returns TB_OK, an error, or
 // TB_SKIPPED for the same reasons and after the same times as tb_frame_draw. Draw also after TB_SKIPPED, since
@@ -361,6 +392,7 @@ int32_t tb_draw_offscreen(uint32_t width, uint32_t height, const TbCamera *camer
                           const TbLineVertex *lines, size_t line_vertex_count,
                           const TbQuad *quads, size_t quad_count,
                           const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
+                          const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count,
                           uint8_t *rgba, size_t rgba_len);
 // Makes one harmless invalid Vulkan call, so that a test can see that validation is on. Returns
 // TB_ERR_STATE without TB_INIT_VALIDATION. The caller checks TbStats.validation_errors.
