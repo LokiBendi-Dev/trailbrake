@@ -16,7 +16,7 @@ use crate::racing::{self, GridPlace, Prepared, RaceOptions, Ring};
 use crate::recording::{self, Label, Writer};
 use crate::rumble::Rumble;
 use crate::servers::Servers;
-use crate::results::ordinal;
+use crate::results::title_of;
 use crate::screens::Shown;
 use crate::sound::Sound;
 use crate::standings::Standings;
@@ -1438,7 +1438,7 @@ impl<'a> Game<'a> {
                 Fate::Held => String::from("Get ready. The race starts within a few seconds"),
                 Fate::Waiting { .. } => String::from("You are back on the track as soon as there is room"),
                 Fate::Out => String::from("Your car is out of the race"),
-                Fate::Finished(_) => format!("You came {}", ordinal(race.place())),
+                Fate::Finished(_) => title_of(race),
                 _ => String::new(),
             };
             if !text.is_empty() {

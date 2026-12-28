@@ -9,6 +9,7 @@ use session::{RaceNow, NOBODY};
 pub fn title_of(race: &RaceNow) -> String {
     match race.fate() {
         _ if race.player == NOBODY => String::from("The race is over"),
+        Fate::Finished(_) if race.can_be_passed => format!("You are {} for now", ordinal(race.place())),
         Fate::Finished(_) => format!("You came {}", ordinal(race.place())),
         _ => String::from("You didn't finish"),
     }
@@ -92,7 +93,11 @@ mod tests {
         let finished = |ticks: u64, laps: u32| Fate::Finished(Finish { ticks, past: 0.0, laps });
         let cars = [(1, finished(102_000, 3), 0), (0, finished(99_310, 3), 3), (2, finished(99_900, 2), 13), (3, Fate::Racing, 4)]
             .map(|(number, fate, penalty)| Standing { number, fate, metres: 0.0, penalty });
-        let results: Vec<String> = rows(&RaceNow::new(Phase::Over, 103_000, 3, 0, &cars)).into_iter().map(|row| row.1).collect();
+        let mut race = RaceNow::new(Phase::Over, 103_000, 3, 0, &cars);
+        let results: Vec<String> = rows(&race).into_iter().map(|row| row.1).collect();
         assert!(results == ["1:42.000", "+0.310, with 3 s penalty", "1 lap behind, with 13 s penalty", "On the way"], "{results:?}");
+        assert!(title_of(&race) == "You came 2nd");
+        race.can_be_passed = true;
+        assert!(title_of(&race) == "You are 2nd for now");
     }
 }
