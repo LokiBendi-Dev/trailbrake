@@ -69,8 +69,8 @@ fn main() {
 
 /// How the driver is at the place without a wish, and whether it slows down there.
 fn own(circuit: &Circuit, car: &sim::Car, wish: &Wish) -> Option<(Reached, bool)> {
-    let own = approach::usual_at(circuit, car, wish)?;
-    let after = approach::usual_at(circuit, car, &Wish { place: wish.place + 10.0, ..*wish })?;
-    let before = approach::usual_at(circuit, car, &Wish { place: wish.place - 10.0, ..*wish })?;
+    let own = approach::usual_at(circuit, car, wish, || true).ok()?;
+    let after = approach::usual_at(circuit, car, &Wish { place: wish.place + 10.0, ..*wish }, || true).ok()?;
+    let before = approach::usual_at(circuit, car, &Wish { place: wish.place - 10.0, ..*wish }, || true).ok()?;
     Some((own, before.speed > own.speed + 1.0 && own.speed > after.speed + 1.0))
 }

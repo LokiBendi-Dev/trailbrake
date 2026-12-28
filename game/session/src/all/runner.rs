@@ -71,7 +71,7 @@ pub(super) struct Runner<C, T> {
     pub(super) practice: Practice,
     /// The player's own car, while an exercise has another one.
     pub(super) own: Option<Prepared>,
-    /// An exercise that waits for the end of the present attempt. Its car is the present one.
+    /// An exercise that waits for the end of the present attempt, with a car of its own.
     next: Option<Box<Lesson>>,
     /// What `fresh_first` gives.
     first: Option<Vec<Note>>,
@@ -236,9 +236,14 @@ impl<C: Course, T: Tape> Runner<C, T> {
     /// Puts the car to the beginning of the lead-in, also of an exercise that waits.
     fn begin_attempt(&mut self, raw: &RawInput) {
         let Some(mut begun) = self.practice.begin_attempt(&mut self.notebook.fresh) else { return };
-        // One for another car would lead somewhere else.
-        if let Some(next) = self.next.take().filter(|next| next.car.car == self.car) {
-            self.take_over(next.practice, next.first);
+        if let Some(next) = self.next.take() {
+            let Lesson { car, practice, first } = *next;
+            self.take_over(practice, first);
+            // It may have another setup. The driver's own car is the one from before the first exercise.
+            if car.car != self.car {
+                let before = self.swap_car(car);
+                self.own.get_or_insert(before);
+            }
             let Some(other) = self.practice.begin_attempt(&mut self.notebook.fresh) else { return };
             begun = other;
         }
@@ -413,8 +418,16 @@ impl<C: Course, T: Tape> Engine for Runner<C, T> {
             self.change_car(next, &orders.raw);
         }
         let lesson = orders.lesson.take();
-        if let Some(next) = orders.next_lesson.take().filter(|_| self.practice.is_on()) {
-            self.next = Some(next);
+        if let Some(next) = orders.next_lesson.take() {
+            let dropped = if self.practice.is_on() { self.next.replace(next) } else { Some(next) };
+            if let Some(dropped) = dropped {
+                self.notebook.fresh.push(Note::Practice(PracticeNote::Dropped(dropped.practice.number())));
+            }
+        }
+        if let Some(number) = orders.unwanted {
+            if self.next.take_if(|next| next.practice.number() == number).is_some() {
+                self.notebook.fresh.push(Note::Practice(PracticeNote::Dropped(number)));
+            }
         }
         // A new drive takes the place of a reset, and that of a recovery.
         if orders.wants_begin {

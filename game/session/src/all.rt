@@ -426,10 +426,15 @@ impl Session {
     }
 
     /// Goes on with this exercise in place of the present one, for the same car, once an attempt ends or is given up. If there
-    /// is none any more, nothing happens. Of two that wait, the later one counts.
+    /// is none any more, a note says that it is dropped. Of two that wait, the later one counts.
     pub fn practise_next(&self, lesson: Lesson) {
         let lesson = Box::new(lesson);
         self.shared.lock().unwrap().orders.next_lesson = Some(lesson);
+    }
+
+    /// The exercise of this number doesn't begin if it still waits, and then a note says so.
+    pub fn drop_next(&self, number: u32) {
+        self.shared.lock().unwrap().orders.unwanted = Some(number);
     }
 
     /// Goes on with another car, which stands where the last one was, on new tyres and with laps from none. False if it

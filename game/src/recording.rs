@@ -389,7 +389,7 @@ pub fn drive_at(folder: &str, track: &str, time: u64) -> Option<String> {
     if found.is_empty() { None } else { Some(format!("{folder}/{found}")) }
 }
 
-fn seconds_since_1970() -> u64 {
+pub fn seconds_since_1970() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |passed| passed.as_secs())
 }
 

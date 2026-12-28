@@ -1,6 +1,6 @@
 # Exercises from an AI agent
 
-Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. It is the closer plan for the second part of [PRACTICE.md](PRACTICE.md), whose decisions in section 7 hold here too. The owner agreed to it on 2026-12-28, with the decisions in section 7. Step 5 is built, and section 8 says how, and what was measured.
+Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. It is the closer plan for the second part of [PRACTICE.md](PRACTICE.md), whose decisions in section 7 hold here too. The owner agreed to it on 2026-12-28, with the decisions in section 7. Steps 5 and 6 are built, and sections 8 and 9 say how, and what was measured.
 
 ## Overview
 
@@ -133,7 +133,7 @@ by = 1.4            # m/s
 
 | Step | What | Shown by |
 |---|---|---|
-| 5. Drive to a wish | The measurement of section 2 and the owner's look at it. Then the wish, the lesson that waits, the ghost that stays, and "Faster" and "Slower" in an exercise. **Test version, no agent needed.** | The measurement in `simlab`, unit tests of the session, and one wish in the part `laps` of `game/check.sh` |
+| 5. Drive to a wish | The measurement of section 2 and the owner's look at it. Then the wish, the lesson that waits, the ghost that stays, and "Faster" and "Slower" in an exercise. **Test version, no agent needed.** | The measurement in `simlab`, unit tests of the session, and one wish in the part `exercise` of `game/check.sh` |
 | 6. Files | The whole form of exercises and results, sets and goals included, which are answered with "not yet"; `game.txt`; the game takes up new ones | Damaged and too large files in unit tests; one script that puts a file into the folder while the game drives |
 | 7. The agent's program | `text/json`, the corners, the tools, the download, a page on how to add it to an agent. **Test version with the owner's own agent.** | A script that talks to it as an old and as a new client, with broken messages too |
 | 8. Goals and sets | Section 5. **Test version.** | Unit tests of the rules |
@@ -141,7 +141,7 @@ by = 1.4            # m/s
 
 - Steps 5 to 8 are each reviewed and merged by themselves. Only step 7 needs a change to the downloads.
 - Step 6 is of no use to players without step 7, so no release announces it.
-- **Checks:** the wish and the file go into runs of `laps` that are there already, and the talk with the agent's program needs no game. The aim is 10 s in total.
+- **Checks:** the wish and the piece of a lap go into runs of the part `exercise` that are there already, the files have the part `agent`, and the talk with the agent's program needs no game. The aim is 10 s in total.
 
 ## 7. Decisions
 
@@ -203,3 +203,27 @@ By `simlab/wishes` on 2026-12-28, on the three tracks with the three cars, with 
 - **They are only in the pause so far,** and not on the gamepad's exercise menu.
 - **The player's own first ghost is gone** after "Faster": the computer's drive takes its place, since the old one began at another speed.
 - **The measurement is to be repeated** once the racecraft thread's new drivers are in `main`.
+
+## 9. Step 6 as built
+
+`game/coach` has the form of all three files, for the game and later for the agent's program, and `Folder`, which is the game's side of the folder. `game/src/game/agent.rs` takes the plans up.
+
+- **The words of the files:** a plan (`.exercise`) begins with `[practice]`, which may have a `message` for the player, also without an exercise. A result has a `state`: waiting, running, over, refused, replaced, missed or shown.
+- **What a start may leave out:** without `offset` or `speed` it is the driver's own line or speed there, and without `gear` the driver's own gear. `offset` and `speed` may be a range.
+- **A piece of a kept lap** has the setup, tyres and aids of that lap, so a plan can't ask for others with it.
+- **Refused with "not yet":** sets of more than one exercise, goals, and ranges.
+- **An exercise with another setup** may follow another one. The session brings its car along, and the player's own is back at the end.
+- **A setup** with values is the player's present one with those values, each at the car's nearest step. A value outside its range, or a car that would spin, is refused with what would be possible. A setup with only a name is one of the car's own, or one of the player's if their files were read since the game began.
+- **A wished gear** is kept or refused, and never changed without a word, as "Faster" may.
+- **Texts are short:** 60 characters for a title, and 240 for a note or a message. That is what the display has room for.
+- **A message** shows at once, and once more as its exercise gets ready for the player's button. During an exercise the note of the next one takes its place, so what matters for that one belongs into its note.
+- **A waiting exercise** has a button, "Your agent's exercise", on the start screen and in the pause of a drive. If the player changes the car's setup, the aids or the tyres, its start is worked out anew, after a race if there is one. It is refused if they change the car, and missed if they go to another track.
+- **A newer plan** takes the place of one that waits only once its own start is made. So a message, or a plan that is refused, takes nothing away. Only what is still being made goes at once.
+- **Switched off,** an exercise that waits never begins, and the result of one that runs gets its last word and no more attempts.
+- **In a race** nothing is taken up or said. An exercise that waits for its button, or is being made as the race begins, stays for afterwards.
+- **A last word for each plan:** also after a crash, for the last eight, by the next game that has the agent on.
+- **A file of more than 5000 lines is refused unread,** since the game reads it between two frames.
+- **"Faster" and "Slower"** in an agent's exercise make it one of the player's own: the result then says "over".
+- **`game.txt` is deleted as the game closes,** and isn't there before the switch is on. Once it is switched off, the file says so. So a missing file means that the game is closed, or that the agent wasn't on since it began.
+- **The verdict of an attempt** is a number in the table of attempts, since a row holds only numbers. `Verdict` has the words.
+- **Not built:** `say` of its own, since a plan with only a message does that. The result doesn't hold the path of an attempt yet, which `results` is to give in step 7.
