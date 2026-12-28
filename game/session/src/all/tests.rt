@@ -1,6 +1,6 @@
 //! Most tests play the thread themselves, with a made-up clock. The last ones run the real thread.
 
-use super::clock::{Clock, TICK, WAKING, share};
+use super::clock::{Clock, KEPT, Lag, TICK, WAKING, share, share_at};
 use super::course::kept_on;
 use super::engine::{Engine, News, Orders};
 use super::runner::{Prepared, Runner};
@@ -284,6 +284,99 @@ fn the_picture_moves_evenly_at_any_frame_rate() {
     }
 }
 
+/// The tick, with its fraction, that a picture for `then` shows.
+fn shown_at(stage: &Stage<Plane, ()>, then: u64) -> f64 {
+    let (reading, _) = stage.shared.reading_at(then);
+    let (from, to) = (reading.previous.tick as f64, reading.latest.tick as f64);
+    from + (to - from) * reading.share
+}
+
+/// A headset shows its pictures at even times, and the game wakes for them unevenly. What one sees has to move evenly all the same.
+#[test]
+fn a_headset_sees_the_world_move_evenly() {
+    // 72, 90 and 120 pictures a second.
+    for period in [13_889u64, 11_111, 8333] {
+        let mut stage = Stage::new();
+        let mut lag = Lag::NEW;
+        let (mut last, mut before) = (0, None);
+        for frame in 0..900u64 {
+            // One sees it two pictures later, and the game may be 1.8 ms late.
+            let seen = 60_000 + frame * period;
+            let now = seen - 2 * period + (frame + 1).wrapping_mul(2_654_435_761) % 1800;
+            stage.delay = some_delay(frame);
+            stage.run_to(now);
+            let behind = lag.behind((seen - now) as f64 * 1e-6, (now - last) as f64 * 1e-6);
+            let shown = shown_at(&stage, now - (behind * 1e6).round() as u64);
+            if let Some(before) = before {
+                let step: f64 = shown - before;
+                // 0.02 ms is what the lag may drift, and two times are rounded.
+                assert!(near(step, period as f64 / 1000.0, 0.018), "{period} {frame}: {step}");
+            }
+            (last, before) = (now, Some(shown));
+        }
+    }
+}
+
+#[test]
+fn a_picture_of_the_past_has_the_ticks_around_it() {
+    let mut stage = Stage::new();
+    stage.run_to(100_500);
+    for then in [99_999, 99_000, 98_250, 90_001, 80_400] {
+        assert!(near(shown_at(&stage, then), then as f64 / 1000.0, 1e-9), "{then}");
+    }
+    // Neither the future nor what is long gone.
+    assert!(shown_at(&stage, 150_000) == 100.0 && shown_at(&stage, 20_000) == 100.0 - (KEPT - 1) as f64);
+    // The numbers of the ticks don't matter for a car that waited.
+    assert!(share_at(5_000_000, 5_000_400, 1) == 0.6 && share_at(3_000_000, 5_000_400, 1) == 0.0);
+
+    // At the very beginning there is only one.
+    let stage = Stage::new();
+    assert!(shown_at(&stage, 0) == 0.0 && stage.shared.reading_at(0).1 == 0);
+}
+
+/// The car doesn't fly from where it was to the start, and whether it waits is known at once.
+#[test]
+fn a_picture_of_the_past_never_lies_between_two_drives() {
+    let mut stage = Stage::new();
+    stage.run_to(50_500);
+    stage.shared.orders.wants_reset = true;
+    stage.run_to(60_500);
+    let mut epochs = Vec::new();
+    for then in (45_000..60_000).step_by(100) {
+        let (reading, _) = stage.shared.reading_at(then);
+        assert!(reading.previous.epoch == reading.latest.epoch || reading.share == 1.0);
+        epochs.push(reading.latest.epoch);
+    }
+    assert!(epochs.is_sorted() && epochs[0] == 0 && epochs[epochs.len() - 1] == 1);
+    stage.shared.orders.is_paused = true;
+    assert!(stage.shared.reading_at(45_000).0.phase == Phase::Paused);
+}
+
+#[test]
+fn the_lag_goes_with_the_pictures_slowly() {
+    let frame = 1.0 / 90.0;
+    let mut lag = Lag::NEW;
+    let first = lag.behind(0.020, 0.0);
+    assert!(near(first, 0.003, 1e-12));
+    // One that the game is late for is of the same moment.
+    let late = lag.behind(0.017, frame);
+    assert!(near(late, 0.006, 0.000_02));
+    // It takes 1 s to follow by 1 ms.
+    for _ in 0..90 {
+        lag.behind(0.022, frame);
+    }
+    assert!(near(lag.behind(0.022, 0.0), 0.002, 0.000_05));
+    // If all of them take much longer from now on, it doesn't creep there.
+    let mut steps = 0;
+    while lag.behind(0.035, frame) < 0.0029 {
+        steps += 1;
+        assert!(steps < 40);
+    }
+    assert!(steps > 20);
+    // After a pause it begins anew.
+    assert!(near(lag.behind(0.012, 0.5), 0.003, 1e-12));
+}
+
 #[test]
 fn a_short_stall_is_made_up() {
     let mut stage = Stage::new();
@@ -308,7 +401,7 @@ fn a_long_stall_is_dropped_and_counted() {
     let runner = &stage.runner;
     assert!(runner.clock.dropped == 50 && runner.steps == 150 && runner.faults == 0);
     // The car's own ticks have no gap.
-    assert!(stage.latest().tick == 150 && stage.shared.previous.tick == 149);
+    assert!(stage.latest().tick == 150 && stage.shared.older[0].snapshot.tick == 149);
 }
 
 #[test]

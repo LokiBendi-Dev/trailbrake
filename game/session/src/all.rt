@@ -27,6 +27,7 @@ mod tape;
 #[cfg(test)]
 mod tests;
 
+pub use clock::Lag;
 pub use cockpit::{TestNow, WheelNow};
 pub use course::{Course, Stand};
 pub use lesson::{Lesson, NoLesson, Spot};
@@ -53,6 +54,7 @@ use replay::CarFile;
 use runner::{Prepared, Runner};
 use show::Show;
 use sim::Car;
+use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use tb_types::{LapTimes, Phase, RawInput, Snapshot};
@@ -114,9 +116,10 @@ pub struct Reading {
 
 struct Shared {
     orders: Orders,
-    previous: Snapshot,
     /// The latest snapshot and what goes with it. Its time is in microseconds since the start.
     news: News,
+    /// Those before it, the last one first. There is always one.
+    older: VecDeque<News>,
     others: Others,
     mailbox: Mailbox,
     /// The samples of the first drive of an exercise that was found in a recording, until there is the note of it.
@@ -136,8 +139,8 @@ impl Shared {
         others.publish(|cars| engine.see_others(cars));
         Shared {
             orders: Orders::new(),
-            previous: first.snapshot,
             news: first,
+            older: VecDeque::from(vec![first; clock::KEPT - 1]),
             others,
             online: None,
             mailbox: Mailbox::new(),
@@ -152,23 +155,42 @@ impl Shared {
     fn publish(&mut self, news: &News, engine: &mut impl Engine) {
         self.mailbox.put(engine.fresh_notes());
         self.others.publish(|cars| engine.see_others(cars));
-        self.previous = self.news.snapshot;
+        self.older.pop_back();
+        self.older.push_front(self.news);
         self.news = *news;
     }
 
     fn reading(&self, now: u64) -> Reading {
-        let news = &self.news;
-        let is_one_run = self.previous.epoch == news.snapshot.epoch;
+        self.reading_of(0, |_, at| clock::share(now, at))
+    }
+
+    /// Of the world as it was at `then`, or as it is now if that was a moment ago. With it, how many ticks that is back.
+    fn reading_at(&self, then: u64) -> (Reading, usize) {
+        // What the session began with is at 0, and before it there is nothing.
+        let is_later = |news: &&News| news.at >= then.max(1);
+        let back = if is_later(&&self.news) { self.older.iter().take_while(is_later).count() } else { 0 };
+        // The oldest one has nothing to come from.
+        let back = back.min(clock::KEPT - 2);
+        (self.reading_of(back, |ticks, at| clock::share_at(then, at, ticks)), back)
+    }
+
+    /// Of `back` ticks ago, but whether it goes on is as of now. `share` is told how many ticks lie between the two snapshots, and
+    /// when the later one was due.
+    fn reading_of(&self, back: usize, share: impl FnOnce(u64, u64) -> f64) -> Reading {
+        let latest = &self.news;
+        let news = if back == 0 { latest } else { self.older.get(back - 1).unwrap_or(latest) };
+        let previous = self.older.get(back).unwrap_or(news).snapshot;
+        let is_one_run = previous.epoch == news.snapshot.epoch;
         let counted = |snapshot: Snapshot| Snapshot { epoch: snapshot.epoch.wrapping_add(self.epochs), ..snapshot };
         Reading {
-            previous: counted(self.previous),
+            previous: counted(previous),
             latest: counted(news.snapshot),
-            share: if is_one_run { clock::share(now, news.at) } else { 1.0 },
-            phase: if news.is_faulted {
+            share: if is_one_run { share(news.snapshot.tick.saturating_sub(previous.tick), news.at) } else { 1.0 },
+            phase: if latest.is_faulted {
                 Phase::Faulted
-            } else if news.has_no_pause {
+            } else if latest.has_no_pause {
                 Phase::Running
-            } else if self.orders.is_paused || news.race.is_some_and(|race| race.phase == race::Phase::Ended) {
+            } else if self.orders.is_paused || latest.race.is_some_and(|race| race.phase == race::Phase::Ended) {
                 Phase::Paused
             } else {
                 Phase::Running
@@ -446,8 +468,19 @@ impl Session {
     #[unconfined]
     pub fn read_all(&self, others: &mut Vec<OtherCar>) -> Reading {
         let held = self.shared.lock().unwrap();
-        held.others.give(others, held.epochs);
+        held.others.give(0, others, held.epochs);
         held.reading(self.pace.now())
+    }
+
+    /// The same as it was `behind` seconds ago, for a picture that has to show an exact moment, as `Lag` says. That goes back by
+    /// some 20 ms at most.
+    #[unconfined]
+    pub fn read_all_at(&self, others: &mut Vec<OtherCar>, behind: f64) -> Reading {
+        let held = self.shared.lock().unwrap();
+        let then = self.pace.now().saturating_sub((behind.max(0.0) * 1e6) as u64);
+        let (reading, back) = held.reading_at(then);
+        held.others.give(back, others, held.epochs);
+        reading
     }
 
     /// Puts all that happened since the last call into `notes`, in order, in place of what is in there. Call it once a
