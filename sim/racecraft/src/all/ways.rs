@@ -7,7 +7,7 @@ use math::{blend, clamp, divide_or, vec3, Vec3, FORWARD};
 
 use super::circuit::{bend, Circuit, TARGETS};
 use super::future::{Future, Rival, CRAWLS, STEP, STEPS};
-use super::pilot::{close_guessed, is_near, TURNS_IN_GUESSED};
+use super::pilot::{close_guessed, is_near, is_wrong_way, TURNS_IN_GUESSED};
 use super::Form;
 
 /// Between two cars that are beside each other, between their sides in m, while neither moves across and while one does.
@@ -35,7 +35,7 @@ const BRAKES_FOR_NO_BEND: f64 = 0.9;
 /// left the braking zone before a slow move is over, beside a car that still brakes. Then a move's least and greatest time
 /// in s.
 const MOVE_PUSH: f64 = 2.5;
-const MOVE_TIMES: (f64, f64) = (1.3, 3.5);
+pub(super) const MOVE_TIMES: (f64, f64) = (1.3, 3.5);
 /// For each m across, a slow car goes at least so many m forward.
 const STEEPEST: f64 = 7.0;
 /// The same right behind a car that stands, where there is no room for that.
@@ -83,8 +83,8 @@ const CLASH: f64 = 40.0;
 /// Where a stranger will be is only guessed. That counts in full up to the first of these times, in s, and no more from the
 /// second one on.
 const CLASH_GUESSED: (f64, f64) = (1.5, 4.0);
-/// So many s ahead, `pilot::look` lets a stranger turn in who is ahead. It looks every 0.2 s. With that here too,
-/// somebody who came the wrong way was hit more often, and no duel went better.
+/// So many s ahead, `pilot::look` lets a stranger turn in who is ahead. It looks every 0.2 s. That was tried here
+/// too, and brought nothing that is clear in the duels.
 const TURNS_IN: [f64; 4] = [0.6, 1.2, 1.8, 2.4];
 /// What a car that comes across leaves behind it, in m, and for each m/s that the other one is quicker.
 const CUT_GAP: f64 = 2.0;
@@ -216,7 +216,7 @@ pub(super) fn sides(circuit: &Circuit, own: &Situation, way: &Way) -> (f64, f64)
         let may_stop = rival.future.is_guess && rival.brakes_hard(0.0) && soon_slow < BRAKES_FOR_NO_BEND * rival.future.bend;
         let its_speed = if may_stop { soon_slow.min(rival.speed) } else { rival.speed };
         let is_near = rival.gap - length < KEEPS_ITS_SIDE * (own.speed - its_speed);
-        let is_soon_beside = is_near && aside.abs() > width && rival.speed >= 0.0;
+        let is_soon_beside = is_near && aside.abs() > width && !is_wrong_way(rival.speed);
         let keeps_away = rival.future.is_guess && rival.gap > 0.0 && (is_beside || is_soon_beside);
         if !(is_beside || keeps_away) || aside.abs() < 0.7 * width {
             continue;
@@ -414,7 +414,7 @@ impl Desk {
                 if aside > width + apart + rival.future.wide {
                     // `pilot::look` will brake for a stranger who turns in, so there is no way past them here. It begins with
                     // that before it is there, and those behind it have to know.
-                    let is_close = rival.speed > 0.0 && gap < close_guessed(length, speed, rival.speed);
+                    let is_close = !is_wrong_way(rival.speed) && gap < close_guessed(length, speed, rival.speed);
                     let turns_in = |&soon: &f64| {
                         let (its, its_offset, _) = rival.after(time + soon);
                         let there = made + speed * soon;
