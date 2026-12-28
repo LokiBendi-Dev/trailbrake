@@ -15,6 +15,33 @@ ROOM_FOR_WALLS = 0.95
 SIDES = (LEFT, RIGHT)
 
 
+def profile_rows(line):
+    """Rows of distance, width in all, lean to the left in rad, and how far the middle is lifted for the camber.
+
+    A corner keeps its bank from the start of its arc to the end. The easing curves take it up and down, and `longer` adds
+    so many m before the corner and after it.
+    """
+    rows = []
+    for i, corner in enumerate(line.corners):
+        after = line.corners[(i + 1) % len(line.corners)]
+        lean = -corner.side * math.radians(corner.features["bank"])
+        width, lift = corner.features["width"], corner.features.get("lift", 0.0)
+        rows += [(corner.arc_start, width, lean, lift), (corner.arc_end, width, lean, lift)]
+        later, earlier = corner.features.get("longer", (0, 0))[1], after.features.get("longer", (0, 0))[0]
+        link = (after.start - corner.end) % line.length - later - earlier
+        if link < TURNOVER + 60:
+            # Too short to level out: straight from one bank to the next.
+            continue
+        fall = -corner.side * math.radians(CROSSFALL)
+        rows.append((corner.end + 10 + later, width, fall, 0.0))
+        if after.side != corner.side:
+            rows.append((corner.end + 10 + later + TURNOVER, width, -fall, 0.0))
+        rows.append((after.start - 5 - earlier, after.features["width"], -after.side * math.radians(CROSSFALL), 0.0))
+    # The rows have to begin at the line, and no other one may be within a metre of it.
+    value = Blend(rows, line.length).at(0.0)
+    return [row for row in rows if 1.0 <= row[0] % line.length <= line.length - 1.0] + [(0.0, *value)]
+
+
 class Circuit:
     def __init__(self, layout):
         self.layout, self.targets = layout, layout.TARGETS
@@ -24,7 +51,7 @@ class Circuit:
         at = self.at = parts.Places(self.line)
         self.heights = Heights(layout.heights(at), self.length)
         self.sectors = layout.sectors(at)
-        self.profile = Blend(self._profile(), self.length)
+        self.profile = Blend([row[:3] for row in profile_rows(self.line)], self.length)
         self.kerbs = self._kerbs()
         self.ground = [(a % self.length, b % self.length, side, layers) for a, b, side, layers in layout.ground(at)]
         self.wall_lines = {side: Offsets(rows, self.length) for side, rows in layout.walls(at).items()}
@@ -36,30 +63,6 @@ class Circuit:
         self.stations = [i * self.length / count for i in range(count)]
         self._rooms = None
         self.lie = Ground(self)
-
-    def _profile(self):
-        """Rows of distance, width in all, and lean to the left in rad.
-
-        A corner keeps its bank from the start of its arc to the end. The easing curves take it up and down.
-        """
-        rows = []
-        for i, corner in enumerate(self.corners):
-            after = self.corners[(i + 1) % len(self.corners)]
-            lean = -corner.side * math.radians(corner.features["bank"])
-            width = corner.features["width"]
-            rows += [(corner.arc_start, width, lean), (corner.arc_end, width, lean)]
-            link = (after.start - corner.end) % self.length
-            if link < TURNOVER + 60:
-                # Too short to level out: straight from one bank to the next.
-                continue
-            fall = -corner.side * math.radians(CROSSFALL)
-            rows.append((corner.end + 10, width, fall))
-            if after.side != corner.side:
-                rows.append((corner.end + 10 + TURNOVER, width, -fall))
-            rows.append((after.start - 5, after.features["width"], -after.side * math.radians(CROSSFALL)))
-        # The rows have to begin at the line.
-        value = Blend(rows, self.length).at(0.0)
-        return rows + [(0.0, *value)]
 
     def _kerbs(self):
         """Rows of from, to, side, width, height, the ribs' height and pitch, and what it is. Where a car can use them: before the corner on the
@@ -187,24 +190,10 @@ class Circuit:
         return self.wall_at(s, side)
 
     def rooms(self):
-        """For each station the way to the left and right until another place of the centreline is as near: the radius
-        of the largest circle that touches the centreline there and has nothing of it inside."""
-        if self._rooms:
-            return self._rooms
-        places = [self.line.at(s) for s in self.stations]
-        result = []
-        for x, y, angle, _ in places:
-            left_x, left_y = -math.sin(angle), math.cos(angle)
-            most = least = 1e-4
-            for px, py, _, _ in places:
-                dx, dy = px - x, py - y
-                square = dx * dx + dy * dy
-                if square > 1e-6:
-                    bend = (dx * left_x + dy * left_y) / square
-                    most, least = max(most, bend), max(least, -bend)
-            result.append({LEFT: 0.5 / most, RIGHT: 0.5 / least})
-        self._rooms = result
-        return result
+        """What `rooms_along` gives for each station."""
+        if not self._rooms:
+            self._rooms = rooms_along(self.line, self.stations)
+        return self._rooms
 
     def height(self, s):
         return self.heights.at(s)[0]
@@ -214,6 +203,24 @@ class Circuit:
         if row[0] < row[1]:
             return [row]
         return [part for part in ((row[0], self.length, *row[2:]), (0.0, row[1], *row[2:])) if part[1] - part[0] > 0.01]
+
+
+def rooms_along(line, stations):
+    """For each station the way to the left and right until another place of the centreline is as near: the radius of the
+    largest circle that touches the centreline there and has nothing of it inside."""
+    places = [line.at(s) for s in stations]
+    result = []
+    for x, y, angle, _ in places:
+        left_x, left_y = -math.sin(angle), math.cos(angle)
+        most = least = 1e-4
+        for px, py, _, _ in places:
+            dx, dy = px - x, py - y
+            square = dx * dx + dy * dy
+            if square > 1e-6:
+                bend = (dx * left_x + dy * left_y) / square
+                most, least = max(most, bend), max(least, -bend)
+        result.append({LEFT: 0.5 / most, RIGHT: 0.5 / least})
+    return result
 
 
 class Offsets:

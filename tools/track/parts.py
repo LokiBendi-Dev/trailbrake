@@ -49,7 +49,7 @@ class Targets:
 
     def __init__(self, *, turns, length, corners, width, longest_stretch, hairpin_speed, banked, height_range, slope,
                  lightness, crest, dip, ground_slope, pits=None, impact=None, jerk=25.0, wall_step=3.0, spacing=5.0,
-                 lowest_gear=2, is_paved=False):
+                 lowest_gear=2, is_paved=False, edge_slope=0.012, outward=0.6):
         # LEFT or RIGHT: the way that the lap goes round.
         self.turns = turns
         self.length, self.corners, self.width = length, corners, width
@@ -81,6 +81,10 @@ class Targets:
         self.lowest_gear = lowest_gear
         # Whether all is asphalt up to the walls, as in a town.
         self.is_paved = is_paved
+        # The slope of an edge against the centreline, as the surface leans over: more feels like a ramp.
+        self.edge_slope = edge_slope
+        # How far the surface may lean out of a corner, in degrees.
+        self.outward = outward
 
 
 class Pits:

@@ -65,6 +65,16 @@ class Corner:
         result.append((self.eases[-1], bends[-2], 0.0))
         return result
 
+    def reach(self):
+        """From its beginning to the point where the straights before and after it would meet, in m. The corner has to be
+        the same from both ends, and to turn by less than 180 degrees."""
+        angle = y = 0.0
+        for length, first, last in self.pieces():
+            for part, a, b in _split(length, first, last):
+                _, dy, angle = _advance(angle, a, b, part, part)
+                y += dy
+        return y / math.sin(angle)
+
 
 class Centreline:
     """Closed, from the start line at the origin."""

@@ -10,8 +10,6 @@ from lap import GRAVITY, KMH
 
 # A designer's rules for all tracks. What a layout wants for itself is in its `TARGETS`.
 BANK = (0.9, 3.0)
-# The slope of an edge against the centreline, as the surface leans over: more feels like a ramp.
-EDGE_SLOPE = 0.012
 # An inside edge, wall or run-off may use this much of the centreline's radius. At 1, the lines across the track meet.
 INSIDE = 0.85
 # What a car loses that slides, by the kind of ground, in g: asphalt, kerb, grass, gravel.
@@ -35,12 +33,12 @@ def layout_errors(circuit):
     heights = [circuit.heights.at(s) for s in circuit.stations]
     span = max(h[0] for h in heights) - min(h[0] for h in heights)
     expect(targets.height_range[0] <= span <= targets.height_range[1], f"the height varies by {span:.1f} m")
-    steepest = max(abs(h[1]) for h in heights)
-    expect(steepest <= targets.slope, f"the steepest slope is {100 * steepest:.1f}%")
+    steepest, s = max((abs(h[1]), s) for h, s in zip(heights, circuit.stations))
+    expect(steepest <= targets.slope, f"the steepest slope is {100 * steepest:.1f}%, at {s:.0f} m, and {100 * targets.slope:.0f}% is allowed")
     sharpest = {what: max(range(len(heights)), key=lambda i: sign * heights[i][2]) for what, sign in (("crest", -1), ("dip", 1))}
     for what, i in sharpest.items():
         radius, least = 1 / max(1e-9, abs(heights[i][2])), getattr(targets, what)
-        expect(least is None or radius >= least, f"the {what} at {circuit.stations[i]:.0f} m has a radius of {radius:.0f} m")
+        expect(least is None or radius >= least, f"the {what} at {circuit.stations[i]:.0f} m has a radius of {radius:.0f} m, and it needs {least} m")
     for corner in circuit.corners:
         low, high = targets.banked.get(corner.name, BANK)
         expect(low <= corner.features["bank"] <= high, f"{corner.name} is banked by {corner.features['bank']} degrees")
@@ -52,13 +50,13 @@ def layout_errors(circuit):
         width, lean = circuit.profile.at(s)
         expect(targets.width[0] <= width <= targets.width[1], f"the track is {width:.1f} m wide at {s:.0f} m")
         rate = abs(circuit.profile.at(s + 1)[1] - lean) * 0.5 * width
-        expect(rate <= EDGE_SLOPE, f"the banking changes too fast at {s:.0f} m: the edge rises by {100 * rate:.1f}%")
+        expect(rate <= targets.edge_slope, f"the banking changes too fast at {s:.0f} m: the edge rises by {100 * rate:.1f}%")
         curvature = line.at(s)[3]
         jump = abs(line.at(s + 0.01)[3] - curvature)
         expect(jump < 1e-4, f"the curvature jumps at {s:.0f} m")
         if abs(curvature) > 1e-5 and abs(curvature) * width / 2 > 0.02:
             into = -lean * math.copysign(1, curvature)
-            expect(into > -math.radians(0.6), f"the surface leans out of the corner at {s:.0f} m")
+            expect(into > -math.radians(targets.outward), f"the surface leans out of the corner at {s:.0f} m")
         for side in SIDES:
             inside = curvature * side
             for what, offset in (("wall", circuit.wall_at(s, side)), ("run-off", circuit.ground_end(s, side))):
