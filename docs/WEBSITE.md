@@ -6,7 +6,7 @@ Status, 2026-12-28: the owner has chosen the direction, and the pages are built.
 
 One page shows the game and leads to the download, Discord and the channels. Four small pages stand beside it: news, how to run a server, how the game is made with AI, and privacy.
 
-1. **The message: a high-quality racing sim, free and open source.** Large pictures and a short film carry the quality. AI isn't the focus, and its features stand among the others.
+1. **The message: a high-quality racing sim, free and open source.** Large pictures and a short film carry the quality. How the game is made, with AI, isn't the focus. Practising with one's own AI agent is, since players get something from it.
 2. **It is as honest as the game's own texts.** What is an experiment is called one.
 3. **It is plain files.** No framework, no cookies, no counting of visitors, nothing loaded from others.
 4. **It knows as little as possible.** It runs on a server that the owner rents, which keeps no list of visits. It names nobody, only `hello@trailbrake.gg`.
@@ -27,15 +27,15 @@ The texts are in `website/pages`, and all addresses in `website/site.json`. News
 
 | Sentence on the page | On 2026-12-28 |
 |---|---|
-| An AI agent makes an exercise from one's laps, over MCP | Planned, second part of [PRACTICE.md](PRACTICE.md) |
+| An AI agent reads one's laps, makes an exercise, and reads how it went, over MCP | Being built, see [PRACTICE-AGENT.md](PRACTICE-AGENT.md). The talk on the page is made up, and says so. Try it with a real agent first, and correct it. |
 | Mark a corner and repeat it | In `main`, not in the download yet |
 | Triple screens, as an experiment | In `main`, not in the download yet. Nobody has tried it on three real monitors. |
-| VR is planned | True. It has no film, since there is nothing to film yet ([VR.md](VR.md)). |
+| VR is in the works | True. It has no film yet ([VR.md](VR.md)). |
 | Broadcasting: every camera, graphics, and a place on the server | True, and in the download |
 | An RTX 3080 needs 1 to 3.5 ms for a picture | Measured with `--measure --size 2560x1440 --quality medium`: 0.7 to 3.3 ms in the median, by place |
 | "Join the Discord" | True. The bot made the invitation, so it names nobody, and it never expires. |
 | It runs on Windows | True. It was tried on a real PC on 2026-12-27. |
-| The judges add seconds only against the computer, and driving with others is an experiment | True. The texts change once that does. |
+| Driving with others is an experiment | True. The text changes once that does. |
 
 ## 2. Whom it is for, and what it should do
 
@@ -65,7 +65,8 @@ English only, as the game is.
 ## 3. How it looks
 
 - **Large pictures of the game, few words, much room.** A film of 11 s at the top shows all three tracks. It has no sound, has a button to pause it, and stands still for somebody who asked their system for less motion.
-- **Each feature has a film of 5 to 13 s,** which loads only when somebody chooses it. A list of features stands beside one screen, and three pictures turn into their films. Without JavaScript, the links open the films.
+- **The order is the owner's, of 2026-12-28:** what is built from scratch, practising with an AI agent, broadcasting, and only then tracks and cars. The judges come back once they are what the owner wants.
+- **Each feature has a film of 5 to 13 s,** which loads only when somebody chooses it. A list of features stands beside one screen, and two pictures turn into their films. Without JavaScript, the links open the films.
 - **The colours are those of the game:** the dark ink and orange of the icon, white paint, and one red and white kerb below the film.
 - **Letters:** Noto Sans, from our own server. The build keeps only the letters of European languages, 20 kB for each weight, and `licences.txt` has the licence of the fonts.
 - **Not:** a wall of equal boxes, invented quotes or numbers of players, stock photos, real makes of cars, or "triple A".

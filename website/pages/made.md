@@ -8,7 +8,7 @@ The first line went into the repository on 23 December 2026. [The code, the plan
 
 - **A person** has the ideas, sets the limits, test drives, and approves every release.
 - **Agents** plan, write, test and check each other's work. Several work at the same time, each on its own part.
-- **The computer's drivers** aren't that kind of AI. They follow a racing line and rules written for them, and so do the judges.
+- **The computer's drivers** aren't that kind of AI. They follow a racing line and rules written for them.
 
 ## How we know that it works
 
@@ -19,6 +19,6 @@ The first line went into the repository on 23 December 2026. [The code, the plan
 
 ## Look inside
 
-[The plan]({source}/blob/main/docs/PLAN.md) says what comes next, and [the race rules]({source}/blob/main/docs/RACE-RULES.md) say how the judges decide.
+[The plan]({source}/blob/main/docs/PLAN.md) says what comes next.
 
 The letters and logos on this site come from Noto Sans and Font Awesome, under [their open licence](licences.txt).

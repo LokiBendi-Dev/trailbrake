@@ -35,7 +35,7 @@ LETTERS = [*range(0x20, 0x7F), *range(0xA0, 0x180), 0x2013, 0x2014, 0x2018, 0x20
 LOGOS = [0xF392, 0xF167, 0xE61B, 0xE07B, 0xF16D, 0xE671, 0xF09B]
 TITLES = {
     "index": ("Trailbrake: a free and open-source racing sim",
-              "A high-quality racing sim, free and open source. Three tracks, three cars and full grids, for Windows and Linux."),
+              "A high-quality racing sim, free and open source, with an engine and physics of its own. For Windows and Linux."),
     "news": ("What is new in Trailbrake", "What each new version of Trailbrake brings."),
     "server": ("Run a Trailbrake server", "How to run your own Trailbrake server for up to twelve people."),
     "made": ("How Trailbrake is made, with AI", "Who does what, and how we know that it works."),
@@ -179,7 +179,7 @@ def page(name, body):
     title, about = TITLES[name]
     if name != "index":
         body = f"""<div class="top solid"><div class="wrap"><a href="./"><img src="logo.png" alt=""><b>Trailbrake</b></a>
- <nav><a href="./#tracks">The game</a><a href="news.html">News</a><a href="./#join">Download</a></nav></div></div>
+ <nav><a href="./#features">The game</a><a href="news.html">News</a><a href="./#join">Download</a></nav></div></div>
 <main id="content"><article class="wrap">
 {body}
 </article></main>"""

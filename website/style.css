@@ -37,10 +37,6 @@
 .tb figcaption p{color:var(--soft);margin-top:4px}
 .tb .cars{margin-top:34px;display:grid;gap:28px}
 .tb .cars img{aspect-ratio:4/3;object-fit:cover}
-.tb .feat{display:grid;gap:26px;align-items:center}
-.tb .feat p+p{margin-top:14px}
-.tb .feat .t p{color:var(--soft);margin-top:14px;font-size:18px}
-.tb .ask{margin-top:20px;border-left:4px solid var(--signal);padding:4px 0 4px 18px;font:700 20px/1.35 "Trailbrake Sans",system-ui,sans-serif}
 .tb .free{margin-top:84px;background:var(--signal);padding:68px 0 64px}
 .tb .free h2{font-size:clamp(40px,9cqi,104px);max-width:none}
 .tb .free p{margin-top:18px;font-size:20px;max-width:46ch}
@@ -72,7 +68,6 @@
  .tb h1{font-size:62px}
  .tb .hero .low{display:flex;align-items:center;justify-content:space-between;gap:32px;margin-top:16px}
  .tb .hero .low>*{margin-top:0}
- .tb .feat{grid-template-columns:7fr 5fr;gap:52px}.tb .feat.flip>.t{order:-1}.tb .feat.flip{grid-template-columns:5fr 7fr}
  .tb .split{grid-template-columns:1fr 1fr}
  .tb .split .rows div{grid-template-columns:150px 1fr}
 }
@@ -123,7 +118,7 @@ body{margin:0}
 .tb .film .play:before{content:"";display:inline-block;margin-right:9px;border:solid transparent;border-width:6px 0 6px 10px;border-left-color:currentColor}
 .tb .film:hover .play,.tb .film:focus-visible .play{background:#fff}
 .tb a:focus-visible,.tb video:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
-.tb .feat>video,.tb .cast video{display:block;width:100%;aspect-ratio:16/9;background:var(--ink)}
+.tb .coach>video,.tb .cast video{display:block;width:100%;aspect-ratio:16/9;background:var(--ink)}
 .tb .cast{margin-top:84px;padding:72px 0;background:var(--ink);color:#fff}
 .tb .cast .lead{color:#c9cbd2}
 .tb .cast .film,.tb .cast video{margin-top:32px}
@@ -147,3 +142,18 @@ body{margin:0}
  .tb .features{grid-template-columns:7fr 5fr;gap:44px;align-items:start}
  .tb #stage{position:sticky;top:24px}
 }
+
+/* Practising with an AI agent */
+.tb .ai{margin-top:84px;padding:72px 0;background:var(--signal)}
+.tb .ai h2{font-size:clamp(36px,7.4cqi,84px);max-width:none}
+.tb .ai .lead{color:var(--ink);font-size:20px;max-width:52ch}
+.tb .ai+.cast{margin-top:0}
+.tb .ai .play{background:var(--ink);color:#fff}
+.tb .ai a:focus-visible,.tb .ai video:focus-visible{outline-color:var(--ink)}
+.tb .coach{margin-top:32px;display:grid;gap:24px;align-items:center}
+.tb .chat{background:var(--paint);border-radius:8px;padding:22px 24px;display:grid;gap:14px}
+.tb .chat b{display:block;font-size:14px;color:var(--soft)}
+.tb .chat .you{font-weight:700}
+.tb .ai .note{margin-top:20px;font-size:16px;max-width:none}
+.tb .more-cars{margin-top:44px}
+@container (min-width:940px){.tb .coach{grid-template-columns:7fr 5fr;gap:32px}}
