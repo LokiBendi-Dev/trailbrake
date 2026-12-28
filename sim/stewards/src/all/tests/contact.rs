@@ -159,6 +159,26 @@ fn braking_for_nothing_is_no_ones_fault_behind() {
     assert_eq!(quicker, None);
 }
 
+/// The same brake for nothing, with the shares of its speed a lap earlier as in `Dabs 9018` of `races judge` with the
+/// touring car on the Rabenkamm: 1.7 s before the hit it loses nearly 5%, and gets 2% back. It is only an excuse for whoever
+/// is behind if that brings it below its own lap, so not if it was slower in the lap before. That is an open question of
+/// docs/RACE-RULES.md, and has to be answered before anybody is told of a hit.
+#[test]
+fn whoever_was_slower_a_lap_earlier_can_brake_for_nothing() {
+    let brakes = |before: f64| {
+        after(HIT, move |tick, world| {
+            let share = match tick {
+                0..100 => before,
+                100..580 => before - 0.0473 * (tick - 100) as f64 / 480.0,
+                _ => before - 0.03,
+            };
+            world.cars[1].along = share * SPEED;
+            world.put(0, world.cars[1].metres - 6.0);
+        })
+    };
+    assert_eq!((brakes(1.0), brakes(1.0485)), (Some(Excuse::Slowed), None));
+}
+
 #[test]
 fn a_small_habit_is_no_trick() {
     // It is slower than others at one place, in one lap and in the next one.

@@ -910,6 +910,13 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 - **Clean drivers aren't blamed, also with the new opponents and on the third track.** `races clean` with the three cars on the three tracks, 8 races each on the Möwenkai and 4 each on the others: 0 of 641,562 stretches wrong, in the first lap and later. The greatest gain was 0.10 s, where at least 0.3 s are free. The Möwenkai had never been measured before.
 - **No bend of the tracks in the game is known to be worth a penalty** (see "Overview" of this plan), so a player who tries it on the Falkenbruchring sees "No penalty". On a made-up track whose road goes 60 m round a meadow, driving straight on with full throttle costs 8 to 10 s with each car. With half a heart it costs 2 s or nothing, since the grass is slow.
 
+### Two findings before 6b, and before anybody is told of a hit
+
+Both came up with the touring car in `races judge`, and neither shows in the game, which tells of no places and no hits yet. Only their causes are known so far. Nothing was changed.
+
+- **`Cut` expects a place that isn't won.** It takes a gain of 2 s and a won place for the same thing. The touring car is quicker on the straight than the roadster, so the computer's driver brakes for the way round long before the person, who simply goes straight on. So the person is by on the road before the grass begins. The list of places is right to have none. In the slow trials the place can really be won over the grass, although no time was gained: the computer's driver needed longer than the reference. So the trial has to go by who was ahead before and after, and not by the time. The judge's rule about time isn't touched.
+- **Braking for nothing excuses the car behind only if the one ahead gets slower than it was there a lap earlier.** In trial `Dabs 9018` on the Rabenkamm the car ahead was 4.9% quicker than a lap earlier, braked for 0.48 s to the speed of that lap, and was still 1.9% quicker than then when it was hit 1.3 s later, at 6.2 m/s. Condition 6 of "Contact from behind" counts only what is lost below the own lap, so it found no excuse. Without that limit, the same race has no wrong ruling. The rule is meant so, since a car that merely loses a tow or its quicker line hasn't braked. What is missing is a way to tell the two apart, such as how quickly the speed was lost.
+
 ### Decided
 
 33 to 38 by the owner, on 2026-12-27. 39 to 41 are as recommended, but **they weren't asked about them**. They try 40 and 41 as messages.

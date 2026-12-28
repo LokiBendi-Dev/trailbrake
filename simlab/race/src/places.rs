@@ -184,6 +184,17 @@ mod tests {
         assert!(won(38.4, |time, cars| if time == 3_500 { cars[1].speed = 50.0 }).is_empty());
     }
 
+    /// Why `races car touring judge Cut` fails: a gain in time and a place are two things. Somebody who gets by on the road
+    /// first, since the other one brakes for the way round, wins nothing on the grass, however quick they are there. And
+    /// behind a slow car, a place can be won in more time than the reference needs.
+    #[test]
+    fn a_gain_in_time_is_no_place_and_a_place_no_gain_in_time() {
+        const REFERENCE: f64 = 40.0;
+        let already_by = |time: u64, cars: &mut [Shown]| if time == 900 { cars[1].metres = cars[0].metres - 7.0 };
+        assert!(won(REFERENCE + 5.0, |_, _| {}).len() == 1 && won(REFERENCE + 5.0, already_by).is_empty());
+        assert!(won(REFERENCE - 1.6, |_, _| {}).len() == 1);
+    }
+
     #[test]
     fn nobody_else_was_in_trouble() {
         let found = |change: &dyn Fn(&mut [Shown]), at: u64| won(38.4, |time, cars| if time == at { change(cars) }).len();
