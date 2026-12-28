@@ -244,6 +244,7 @@ def _run_one_test(test_id):
     result = unittest.TestResult()
     suite.run(result)
     problems = [(label, str(case), trace) for label, items in (("ERROR", result.errors), ("FAIL", result.failures)) for case, trace in items]
+    problems += [("UNEXPECTED SUCCESS", str(case), "") for case in result.unexpectedSuccesses]
     return test_id, result.testsRun, problems, len(result.skipped)
 
 
@@ -261,6 +262,8 @@ def run_parallel():
     # Submit heavy Mistakes tests first so the longest tests start immediately.
     ids.sort(key=lambda name: (0 if name.startswith("Mistakes.") else 1, name))
     workers = int(os.environ.get("TRACK_TEST_JOBS") or min(6, os.cpu_count() or 4))
+    # Avoid nested ProcessPoolExecutor inside track.laps() so total workers stay bounded by `workers`.
+    os.environ.setdefault("TRACK_LAP_JOBS", "1")
     ctx = multiprocessing.get_context("fork") if "fork" in multiprocessing.get_all_start_methods() else None
     total, skipped, all_problems = 0, 0, []
     with ProcessPoolExecutor(max_workers=max(1, min(workers, len(ids))), mp_context=ctx) as pool:
@@ -268,7 +271,7 @@ def run_parallel():
             total += ran
             skipped += sk
             all_problems.extend(problems)
-            sys.stderr.write("." if not problems else problems[0][0][0])
+            sys.stderr.write(problems[0][0][0] if problems else ("s" if sk else "."))
             sys.stderr.flush()
     sys.stderr.write("\n")
     for label, case, trace in all_problems:

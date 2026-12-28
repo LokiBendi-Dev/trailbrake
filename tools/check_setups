@@ -453,13 +453,13 @@ def main():
         for job in jobs:
             job.result()
         worse = [future.result() for future in worse_futures]
+        told = {car: future.result() for car, future in told_futures.items()}
         for row, count in sorted((+check.missed).items()):
             print(f"  {count:4} a little past their limit: {row}")
         if is_whole:
             print(f"{sum(worse)} of {len(worse)} cars just outside the limits are worse than a player may have")
             check.require(sum(worse) >= WORSE_OUTSIDE * len(worse), "the limits are too tight")
         print("what the page says, one step less and one step more")
-        told = {car: future.result() for car, future in told_futures.items()}
         check.check_sentences(sentences, told)
     print(f"check_setups: {check.failed} failed" if check.failed else "check_setups: everything passes")
     return 1 if check.failed else 0

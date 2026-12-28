@@ -340,6 +340,7 @@ def _run_one_test(test_id):
     result = unittest.TestResult()
     suite.run(result)
     problems = [(label, str(case), trace) for label, items in (("ERROR", result.errors), ("FAIL", result.failures)) for case, trace in items]
+    problems += [("UNEXPECTED SUCCESS", str(case), "") for case in result.unexpectedSuccesses]
     return test_id, result.testsRun, problems, len(result.skipped)
 
 
@@ -363,7 +364,7 @@ def run_parallel():
             total += ran
             skipped += sk
             all_problems.extend(problems)
-            sys.stderr.write("." if not problems else problems[0][0][0])
+            sys.stderr.write(problems[0][0][0] if problems else ("s" if sk else "."))
             sys.stderr.flush()
     sys.stderr.write("\n")
     for label, case, trace in all_problems:

@@ -143,22 +143,25 @@ def names():
 
 
 def make(name, is_check, is_report):
-    """The model of one car, or what is wrong with it. Returns lines to print."""
+    """The model of one car, or what is wrong with it. Returns (lines, error_text)."""
     glb, car, out = TOP / f"assets/cars/{name}.glb", TOP / f"content/cars/{name}.car", TOP / f"content/cars/{name}.model"
-    data, own = convert(glb.read_bytes(), car.read_text(), name in CLOSED)
     lines = []
-    if is_report:
-        lines.append("\n".join([f"{name}:", *own.said]))
-    if own.faults:
-        raise ModelError("\nconvert.py: ".join(f"the model doesn't fit: {fault}" for fault in own.faults))
-    if not is_check:
-        out.write_bytes(data)
-        lines.append(f"wrote {out}, {len(data)} bytes")
-    elif not out.exists() or out.read_bytes() != data:
-        raise ModelError(f"{out} isn't what {glb} gives. Run tools/model/convert.py.")
-    else:
-        lines.append(f"convert.py: {out.name} is up to date")
-    return lines
+    try:
+        data, own = convert(glb.read_bytes(), car.read_text(), name in CLOSED)
+        if is_report:
+            lines.append("\n".join([f"{name}:", *own.said]))
+        if own.faults:
+            raise ModelError("\nconvert.py: ".join(f"the model doesn't fit: {fault}" for fault in own.faults))
+        if not is_check:
+            out.write_bytes(data)
+            lines.append(f"wrote {out}, {len(data)} bytes")
+        elif not out.exists() or out.read_bytes() != data:
+            raise ModelError(f"{out} isn't what {glb} gives. Run tools/model/convert.py.")
+        else:
+            lines.append(f"convert.py: {out.name} is up to date")
+    except (ModelError, OSError) as error:
+        return lines, str(error)
+    return lines, None
 
 
 def _make_task(item):
@@ -175,17 +178,22 @@ def main():
     try:
         todo = options.car or names()
         if len(todo) > 1:
-            workers = min(len(todo), os.cpu_count() or 4)
+            limit = int(os.environ.get("MODEL_CONVERT_JOBS") or min(4, os.cpu_count() or 4))
+            workers = max(1, min(len(todo), limit))
             ctx = multiprocessing.get_context("fork") if "fork" in multiprocessing.get_all_start_methods() else None
             with ProcessPoolExecutor(max_workers=workers, mp_context=ctx) as pool:
-                outputs = list(pool.map(_make_task, [(name, options.check, options.report) for name in todo]))
-            for lines in outputs:
-                for line in lines:
-                    print(line)
+                for lines, error in pool.map(_make_task, [(name, options.check, options.report) for name in todo]):
+                    for line in lines:
+                        print(line)
+                    if error is not None:
+                        sys.exit(f"convert.py: {error}")
         else:
             for name in todo:
-                for line in make(name, options.check, options.report):
+                lines, error = make(name, options.check, options.report)
+                for line in lines:
                     print(line)
+                if error is not None:
+                    sys.exit(f"convert.py: {error}")
     except (ModelError, OSError) as error:
         sys.exit(f"convert.py: {error}")
 

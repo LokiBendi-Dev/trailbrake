@@ -76,11 +76,11 @@ step() {
             ;;
         # The track file is made from its layout.
         track) tools/track/track.py --check ;;
-        track-tests) tools/track/test_track.py ;;
+        track-tests) TRACK_TEST_JOBS=4 tools/track/test_track.py ;;
         # Each car's model is made from what Blender wrote, and fits the car file.
         model-tests)
             local failed=0
-            tools/model/convert.py --check > target/model-convert.txt 2>&1 & local p1=$!
+            MODEL_CONVERT_JOBS=3 tools/model/convert.py --check > target/model-convert.txt 2>&1 & local p1=$!
             MODEL_TEST_JOBS=2 tools/model/test_convert.py > target/model-unit.txt 2>&1 & local p2=$!
             wait "$p1" || failed=1
             wait "$p2" || failed=1
