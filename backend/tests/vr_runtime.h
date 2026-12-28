@@ -20,6 +20,8 @@ typedef struct MadePicture {
 
 typedef struct Made {
     // What it is like. The test sets it before the headset is looked for.
+    uint32_t width, height; // of an eye's picture
+    int64_t period_ns;
     bool no_software, no_headset, no_presence, cannot_tell_presence, no_time, no_vulkan_device, no_session, only_bgra;
     atomic_bool create_hangs; // xrCreateInstance doesn't return before this is false again
     // What it does. The test may change these at any time.

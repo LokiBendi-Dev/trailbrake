@@ -161,6 +161,8 @@ fn the_other_cameras_are_on_a_screen() {
             window.next_angle();
         }
         let (on_screen, usual) = (look(&mut worn, &own, FRAME), look(&mut window, &own, FRAME));
+        // Around the screen it is dark, and no bright sky.
+        assert!(on_screen.camera.clear_colour[2] < 0.01 && usual.camera.clear_colour[2] > 0.1);
         assert!(on_screen.headset.flags == Headset::HAS_WORLD && !usual.headset.is_there());
         assert!(on_screen.camera.view_projection == usual.camera.view_projection && on_screen.draws.len() == usual.draws.len());
     }

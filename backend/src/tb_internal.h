@@ -57,6 +57,7 @@ SDL_Window *tb_platform_window(void); // null if headless
 bool tb_platform_set_size(uint32_t width, uint32_t height); // needs a window
 bool tb_platform_typing(bool on);                            // needs a window
 bool tb_platform_mouse_mode(uint32_t mode);                 // needs a window; TB_MOUSE_*
+void tb_platform_pads_everywhere(bool on); // gamepads count also while another window has the focus
 int32_t tb_platform_poll(TbEvent *out, size_t out_len);
 int32_t tb_platform_rumble(uint32_t device, float low, float high, uint32_t duration_ms);
 

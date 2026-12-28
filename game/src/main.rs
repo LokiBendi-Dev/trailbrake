@@ -3,6 +3,7 @@
 //! Everything that is only for tests is an option, and `options.rs` lists them.
 
 mod game;
+mod headset;
 mod loading;
 mod looks;
 mod measure;

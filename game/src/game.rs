@@ -413,7 +413,7 @@ impl<'a> Game<'a> {
     }
 
     /// Something that went wrong, for the log and the player.
-    fn warn(&mut self, message: String) {
+    pub fn warn(&mut self, message: String) {
         complain(&message);
         self.notice.show(self.painter.hud(), message, LONG);
     }
@@ -449,6 +449,11 @@ impl<'a> Game<'a> {
     /// How things are now, with all cars.
     pub fn read(&mut self) -> Reading {
         self.session.read_all(&mut self.others)
+    }
+
+    /// The same as things were so many seconds ago.
+    pub fn read_at(&mut self, behind: f64) -> Reading {
+        self.session.read_all_at(&mut self.others, behind)
     }
 
     /// What the picture and the sound are to show: the session's car, or the one that the player watches, which then takes
@@ -1255,6 +1260,8 @@ impl<'a> Game<'a> {
             Command::ToggleAbs | Command::ToggleTractionControl | Command::ToggleAutomatic => {}
             // These are for the pages.
             Command::Quit | Command::Leave | Command::Pause | Command::TogglePause => {}
+            // The loop does this, which has the headset.
+            Command::Centre => {}
         }
     }
 

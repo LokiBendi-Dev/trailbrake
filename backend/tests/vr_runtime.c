@@ -1,6 +1,9 @@
 // A made-up headset: a library that takes the place of its software. OpenXR's loader finds it by XR_RUNTIME_JSON. It has only
 // what src/vr.c calls, does what the test tells it through `made`, and counts each misuse that it sees.
 //
+// With MADE_FOLDER in the environment it needs no test: somebody wears it at once, and it looks for files in that folder, which
+// say what happens next. See `obey`.
+//
 // It does what the specification says, and where that leaves a choice, what WiVRn 26.11 did on the owner's PC.
 #define _POSIX_C_SOURCE 200809L
 #define XR_USE_TIMESPEC
@@ -40,7 +43,7 @@ static void add_recentred(void);
 static void add_loss(void);
 static void clean(void);
 
-__attribute__((visibility("default"))) Made made;
+__attribute__((visibility("default"))) Made made = {.width = MADE_WIDTH, .height = MADE_HEIGHT, .period_ns = MADE_PERIOD_NS};
 
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static XrEventDataBuffer news[MOST_NEWS];
@@ -55,6 +58,7 @@ static uint32_t family;
 static bool has_presence_extension;
 static XrSessionState state;
 static bool told_exit;
+static bool told_end; // the player wants it from the headset
 static Chain chains[MOST_CHAINS];
 static int chain_number;
 static atomic_int waiting; // calls of xrWaitFrame under way
@@ -87,12 +91,16 @@ static void check_caller(void) {
 
 // After the first call that failed for good, there may be no others.
 static bool told_gone;
+static const char *folder; // null if there is a test
+static void *clean_later(void *unused);
 static bool is_gone(void) {
     if (!atomic_load(&made.is_gone)) {
         return false;
     }
     EXPECT(!told_gone);
     told_gone = true;
+    pthread_t cleaner;
+    if (folder && pthread_create(&cleaner, NULL, clean_later, NULL) == 0) pthread_detach(cleaner);
     return true;
 }
 
@@ -143,9 +151,86 @@ static void add_loss(void) {
     add(&event, sizeof event);
 }
 
+// ---- Without a test --------------------------------------------------------------------------
+
+static bool wants_pictures;
+
+static FILE *file_in(const char *name, const char *mode) {
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%s", folder, name);
+    return fopen(path, mode);
+}
+
+// Whether there is such a file, which counts once.
+static bool has_order(const char *name) {
+    char path[4096];
+    snprintf(path, sizeof path, "%s/%s", folder, name);
+    return remove(path) == 0;
+}
+
+__attribute__((constructor)) static void begin_alone(void) {
+    folder = getenv("MADE_FOLDER");
+    if (!folder) return;
+    const char *size = getenv("MADE_SIZE");
+    if (size) sscanf(size, "%ux%u", &made.width, &made.height);
+    made.period_ns = 11111111;
+    made.turn[3] = 1;
+    made.apart = 0.064f;
+    // About those of the owner's Quest 3.
+    memcpy(made.angles[0], (float[]){-0.94f, 0.70f, 0.77f, -0.96f}, 16);
+    memcpy(made.angles[1], (float[]){-0.70f, 0.94f, 0.77f, -0.96f}, 16);
+}
+
+// The files, each of which is gone once it has counted: `head` has where the head is and how it is turned, in OpenXR's axes,
+// `take` writes the next pictures as left.pam, right.pam and pane.pam, `off` and `on` are for whoever wears it, `gone` ends its
+// software, and `end` ends the game from there.
+static void obey(void) {
+    if (atomic_load(&made.is_running) && state == XR_SESSION_STATE_SYNCHRONIZED) {
+        add_state(XR_SESSION_STATE_VISIBLE);
+        add_state(XR_SESSION_STATE_FOCUSED);
+        add_presence(true);
+        state = XR_SESSION_STATE_VISIBLE; // so that this comes once
+    }
+    if (state == XR_SESSION_STATE_IDLE) {
+        add_state(told_end ? XR_SESSION_STATE_EXITING : XR_SESSION_STATE_READY);
+        state = XR_SESSION_STATE_UNKNOWN;
+    }
+    FILE *head = file_in("head", "r");
+    if (head) {
+        float *at = made.head, *turn = made.turn;
+        if (fscanf(head, "%f %f %f %f %f %f %f", &at[0], &at[1], &at[2], &turn[0], &turn[1], &turn[2], &turn[3]) != 7) {
+            mistake("the file `head` needs 7 numbers");
+        }
+        fclose(head);
+        has_order("head");
+    }
+    if (has_order("off")) add_presence(false);
+    if (has_order("on")) add_presence(true);
+    if (has_order("gone")) atomic_store(&made.is_gone, true);
+    if (has_order("end")) {
+        told_end = true;
+        add_state(XR_SESSION_STATE_STOPPING);
+    }
+    wants_pictures = wants_pictures || has_order("take");
+}
+
+static void write_picture(const char *name, const MadePicture *picture) {
+    FILE *file = file_in("half", "wb");
+    if (!file) return;
+    fprintf(file, "P7\nWIDTH %u\nHEIGHT %u\nDEPTH 4\nMAXVAL 255\nTUPLTYPE RGB_ALPHA\nENDHDR\n", picture->width, picture->height);
+    fwrite(picture->rgba, 4, (size_t)picture->width * picture->height, file);
+    fclose(file);
+    // Whoever waits for it finds all of it.
+    char from[4096], to[4096];
+    snprintf(from, sizeof from, "%s/half", folder);
+    snprintf(to, sizeof to, "%s/%s", folder, name);
+    rename(from, to);
+}
+
 static XRAPI_ATTR XrResult XRAPI_CALL PollEvent(XrInstance instance, XrEventDataBuffer *out) {
     (void)instance;
     check_caller();
+    if (folder) obey();
     if (is_gone()) return XR_ERROR_INSTANCE_LOST;
     EXPECT(out->type == XR_TYPE_EVENT_DATA_BUFFER);
     pthread_mutex_lock(&lock);
@@ -270,10 +355,10 @@ static XRAPI_ATTR XrResult XRAPI_CALL EnumerateViewConfigurationViews(XrInstance
     if (room < MADE_EYES) return XR_ERROR_SIZE_INSUFFICIENT;
     for (int i = 0; i < MADE_EYES; i++) {
         EXPECT(out[i].type == XR_TYPE_VIEW_CONFIGURATION_VIEW);
-        out[i].recommendedImageRectWidth = MADE_WIDTH;
-        out[i].maxImageRectWidth = 2 * MADE_WIDTH;
-        out[i].recommendedImageRectHeight = MADE_HEIGHT;
-        out[i].maxImageRectHeight = 2 * MADE_HEIGHT;
+        out[i].recommendedImageRectWidth = made.width;
+        out[i].maxImageRectWidth = 2 * made.width;
+        out[i].recommendedImageRectHeight = made.height;
+        out[i].maxImageRectHeight = 2 * made.height;
         out[i].recommendedSwapchainSampleCount = 1;
         out[i].maxSwapchainSampleCount = 4;
     }
@@ -393,6 +478,16 @@ static void clean(void) {
     }
 }
 
+// Without a test nobody calls `clean` after a loss. The game has let go of the images by then, or the validation layer says so.
+static void *clean_later(void *unused) {
+    (void)unused;
+    sleep_ns(300000000);
+    for (int i = 0; i < MOST_CHAINS; i++) {
+        if (chains[i].lives) chain_free(&chains[i]);
+    }
+    return NULL;
+}
+
 static XRAPI_ATTR XrResult XRAPI_CALL DestroySession(XrSession session) {
     (void)session;
     check_caller();
@@ -423,6 +518,7 @@ static XRAPI_ATTR XrResult XRAPI_CALL EndSession(XrSession session) {
     EXPECT(state == XR_SESSION_STATE_STOPPING && atomic_load(&made.is_running));
     EXPECT(!frame_waited && !frame_begun && atomic_load(&waiting) == 0);
     atomic_store(&made.is_running, false);
+    if (folder) add_state(XR_SESSION_STATE_IDLE);
     return XR_SUCCESS;
 }
 
@@ -604,6 +700,7 @@ static XRAPI_ATTR XrResult XRAPI_CALL ReleaseSwapchainImage(XrSwapchain handle, 
 // Copies what was released last, once the GPU has drawn it. The images are colour attachments then, as the binding demands,
 // and stay so.
 static void take(const Chain *chain, MadePicture *out) {
+    if (folder && !wants_pictures) return; // they are large, and each takes a while
     const VkDeviceSize size = (VkDeviceSize)chain->width * chain->height * 4;
     if (out->width != chain->width || out->height != chain->height) {
         free(out->rgba);
@@ -682,16 +779,16 @@ static XRAPI_ATTR XrResult XRAPI_CALL WaitFrame(XrSession session, const XrFrame
     while (atomic_load(&made.wait_hangs)) sleep_ns(1000000);
     static int64_t last;
     const int64_t now = clock_ns();
-    int64_t next = last + MADE_PERIOD_NS;
-    if (next < now) next += (now - next + MADE_PERIOD_NS - 1) / MADE_PERIOD_NS * MADE_PERIOD_NS;
+    int64_t next = last + made.period_ns;
+    if (next < now) next += (now - next + made.period_ns - 1) / made.period_ns * made.period_ns;
     sleep_ns(next - now);
     last = next;
     pthread_mutex_lock(&lock);
-    waited_time = next + 2 * MADE_PERIOD_NS + CLOCK_OFFSET;
+    waited_time = next + 2 * made.period_ns + CLOCK_OFFSET;
     frame_waited = true;
     out->predictedDisplayTime = waited_time;
     pthread_mutex_unlock(&lock);
-    out->predictedDisplayPeriod = MADE_PERIOD_NS;
+    out->predictedDisplayPeriod = made.period_ns;
     out->shouldRender = !atomic_load(&made.is_hidden);
     atomic_fetch_add(&made.waited, 1);
     atomic_fetch_sub(&waiting, 1);
@@ -760,6 +857,12 @@ static XRAPI_ATTR XrResult XRAPI_CALL EndFrame(XrSession session, const XrFrameE
         memcpy(made.pane_turn, &pane->pose.orientation, sizeof made.pane_turn);
         memcpy(made.pane_size, &pane->size, sizeof made.pane_size);
         take(shown(&pane->subImage), &made.pictures[MADE_PANE_AT]);
+    }
+    if (folder && wants_pictures) {
+        wants_pictures = false;
+        write_picture("left.pam", &made.pictures[0]);
+        write_picture("right.pam", &made.pictures[1]);
+        if (made.has_pane) write_picture("pane.pam", &made.pictures[MADE_PANE_AT]);
     }
     atomic_fetch_add(&made.full, 1);
     return XR_SUCCESS;

@@ -77,6 +77,8 @@ pub struct Lag {
     behind: Option<f64>,
     /// So many pictures in a row didn't fit.
     misfits: u32,
+    /// And so many left too little.
+    late: u32,
 }
 
 /// The world is this much older than the moment at which the game works on the picture, as a rule. That is two ticks and the
@@ -87,20 +89,25 @@ const DRIFT: f64 = 0.001;
 /// If so many pictures in a row are further off than this, pictures take another time than before.
 const MISFIT: f64 = 0.004;
 const MISFITS: u32 = 30;
+/// The same for those that leave less than this for the ticks to be there. Such pictures aren't even anyway.
+const LEAST: f64 = 0.0015;
+const LATE_ONES: u32 = 5;
 /// After a longer time without a picture, there is no even motion to keep up.
 const STALL: f64 = 0.1;
 
 impl Lag {
-    pub const NEW: Lag = Lag { behind: None, misfits: 0 };
+    pub const NEW: Lag = Lag { behind: None, misfits: 0, late: 0 };
 
     /// How far behind the present the picture has to be that one sees in `seen_in`. The last one was `frame_time` ago.
     pub fn behind(&mut self, seen_in: f64, frame_time: f64) -> f64 {
         let wanted = seen_in + SPARE;
         let kept = match self.behind {
             Some(kept) if frame_time < STALL => {
-                self.misfits = if (wanted - kept).abs() > MISFIT { self.misfits.saturating_add(1) } else { 0 };
-                if self.misfits > MISFITS {
-                    self.misfits = 0;
+                let counted = |before: u32, is_one: bool| if is_one { before.saturating_add(1) } else { 0 };
+                self.misfits = counted(self.misfits, (wanted - kept).abs() > MISFIT);
+                self.late = counted(self.late, kept - seen_in < LEAST);
+                if self.misfits > MISFITS || self.late > LATE_ONES {
+                    (self.misfits, self.late) = (0, 0);
                     wanted
                 } else {
                     let most = DRIFT * frame_time.max(0.0);

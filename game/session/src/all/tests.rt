@@ -363,16 +363,21 @@ fn the_lag_goes_with_the_pictures_slowly() {
     assert!(near(late, 0.006, 0.000_02));
     // It takes 1 s to follow by 1 ms.
     for _ in 0..90 {
-        lag.behind(0.022, frame);
+        lag.behind(0.021, frame);
     }
-    assert!(near(lag.behind(0.022, 0.0), 0.002, 0.000_05));
-    // If all of them take much longer from now on, it doesn't creep there.
-    let mut steps = 0;
-    while lag.behind(0.035, frame) < 0.0029 {
-        steps += 1;
-        assert!(steps < 40);
-    }
-    assert!(steps > 20);
+    assert!(near(lag.behind(0.021, 0.0), 0.003, 0.000_05));
+    // If all of them take much less or more from now on, it doesn't creep there. One that is early is no reason.
+    let jumps_after = |lag: &mut Lag, seen_in: f64| {
+        let mut steps = 0;
+        while !near(lag.behind(seen_in, frame), 0.003, 0.000_1) {
+            steps += 1;
+            assert!(steps < 40);
+        }
+        steps
+    };
+    assert!(lag.behind(0.024, frame) < 0.001 && near(lag.behind(0.022, frame), 0.002, 0.000_1));
+    assert!(jumps_after(&mut lag, 0.012) >= 20);
+    assert!((3..10).contains(&jumps_after(&mut lag, 0.035)));
     // After a pause it begins anew.
     assert!(near(lag.behind(0.012, 0.5), 0.003, 1e-12));
 }

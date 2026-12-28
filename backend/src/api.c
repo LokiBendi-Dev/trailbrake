@@ -326,6 +326,10 @@ int32_t tb_poll_events(TbEvent *out, size_t out_len) {
     if (refused != TB_OK) return refused;
     if (!valid_slice(out, out_len, SIZE_MAX)) return TB_ERR_ARGUMENT;
     if (out_len == 0) return 0;
+    // Whoever wears a headset doesn't see which window has the focus.
+    TbVrState headset;
+    tb_vr_state_get(&headset);
+    tb_platform_pads_everywhere(headset.state == TB_VR_IN_USE);
     return tb_platform_poll(out, out_len);
 }
 

@@ -2,6 +2,7 @@
 
 use crate::files::{self, Built, LooksFrom, stem, Making, NewCar, NewTrack};
 use crate::game::{new_tyres, Game, Kept};
+use crate::headset::{self, Headset, Turn};
 use crate::loading::{self, Frames, Loaded};
 use crate::monitors;
 use crate::options::Options;
@@ -61,6 +62,7 @@ pub fn play(
         audio: !options.mute,
         vsync: !options.is_fast,
         fullscreen: opened.settings.present().is_on(Setting::Fullscreen),
+        headset: headset::is_wanted(opened.settings.present(), options),
     };
     let mut backend = match Backend::start(&config, &options.name, &options.shaders) {
         Ok(backend) => backend,
@@ -111,6 +113,7 @@ fn driven(
     let setups = Setups::new(options.garage.stem(of_run), &text, &store)?;
     let servers = Servers::new(&store);
     let mut statistics = Statistics::new(Start::at(began.elapsed().as_secs_f64()));
+    let mut headset = Headset::new(headset::is_wanted(settings.present(), options));
     let painter = Painter::new(backend, &info, shapes)?;
     let mut devices = Devices::new();
     let wheel = Wheel::new(backend, &store, &options.name);
@@ -166,6 +169,7 @@ fn driven(
             pages: &mut pages,
             devices: &mut devices,
             statistics: &mut statistics,
+            headset: &mut headset,
             frames: &mut count,
         };
         let mut outcome = run.go(backend, &mut script, began);
@@ -213,6 +217,7 @@ fn driven(
         }
     };
     let mut report = statistics.report(&backend.stats().map_err(graphics)?, &timing);
+    report.push_str(&headset.report());
     report.push_str(&body);
     for path in &paths {
         report.push_str(&format!("\nrecording: {path}"));
@@ -364,6 +369,7 @@ struct Run<'r, 'o> {
     pages: &'r mut Pages,
     devices: &'r mut Devices,
     statistics: &'r mut Statistics,
+    headset: &'r mut Headset,
     /// How many there have been since the program began.
     frames: &'r mut u64,
 }
@@ -399,6 +405,11 @@ impl Run<'_, '_> {
                 self.game.session.pass(FAST_FRAME);
             }
             let was_open = self.pages.is_open();
+            match self.headset.look(backend, self.game)? {
+                Turn::Ended => break,
+                Turn::Away if script.is_none() => self.pages.pause(self.game, &mut commands),
+                _ => {}
+            }
             let goes_on = self.take_events(backend, script.is_some(), &mut commands)?;
             if !goes_on || !self.pages.pass(self.game, frame_time, &mut commands) {
                 break;
@@ -439,15 +450,15 @@ impl Run<'_, '_> {
                 }
             }
 
-            let reading = self.game.read();
+            let now = Instant::now();
+            let real_time = now.duration_since(read_at).as_secs_f64();
+            read_at = now;
+            let (reading, step) = self.headset.read(backend, self.game, real_time)?;
+            frame_time = if options.is_fast { fast_frame } else { step };
             if self.game.see_wheel(backend, self.devices, &reading) {
                 self.pages.pause(self.game, &mut commands);
             }
             let stats = backend.stats().map_err(graphics)?;
-            let now = Instant::now();
-            let real_time = now.duration_since(read_at).as_secs_f64();
-            frame_time = if options.is_fast { fast_frame } else { real_time };
-            read_at = now;
             self.statistics.read(&reading, frame_time);
             self.game.follow(backend, &reading, &stats, frame_time, self.pages.has_start_screen())?;
             if script.is_none() {
@@ -458,6 +469,7 @@ impl Run<'_, '_> {
             // From here on, `seen` is what the picture and the sound go by.
             let seen = self.game.watch(&reading, frame_time);
             let is_driving = reading.phase == Phase::Running && !self.pages.is_open();
+            self.headset.centre(backend, commands.contains(&Command::Centre), is_driving)?;
             let mode = if self.pages.has_pointer() {
                 MouseMode::Shown
             } else if (self.game.is_flying() || self.devices.has_mouse()) && is_driving {
@@ -484,7 +496,9 @@ impl Run<'_, '_> {
             self.statistics.queued(self.game.feed(backend, self.devices, &reading, heard, frame_time));
 
             self.statistics.drawn(&stats);
-            let size = (stats.width.max(1), stats.height.max(1));
+            let head = self.headset.head(backend)?;
+            let size = if head.is_some() { view::PANE } else { (stats.width.max(1), stats.height.max(1)) };
+            self.game.painter.head = head;
             let painted = self.paint(&seen, &shown, frame_time, size);
             let is_shown = backend.draw(&scene_of(&painted)).map_err(graphics)? == Frame::Shown;
             if options.film && is_shown {
@@ -527,7 +541,15 @@ impl Run<'_, '_> {
     ) -> Result<bool, String> {
         let mut events = Vec::new();
         backend.poll(&mut events).map_err(graphics)?;
+        let stats = backend.stats().map_err(graphics)?;
         for event in &events {
+            let event = &self.headset.on_pane(*event, (stats.width, stats.height));
+            if self.headset.is_in_use() && matches!(event, Event::Focus(false) | Event::Minimised(true)) {
+                // Whoever wears it doesn't look at the window, and drives by a wheel or a gamepad.
+                self.devices.let_go_of_keys();
+                self.pages.watch(event);
+                continue;
+            }
             if let Event::Fullscreen(is_fullscreen) = event {
                 self.game.notice_fullscreen(*is_fullscreen);
             }
@@ -586,5 +608,6 @@ pub fn scene_of(painted: &Painted) -> Scene<'_> {
         mirror_draws: &picture.mirror_draws,
         sides: &picture.sides,
         side_draws: &picture.side_draws,
+        headset: &picture.headset,
     }
 }

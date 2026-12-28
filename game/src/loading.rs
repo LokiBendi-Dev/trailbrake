@@ -159,12 +159,16 @@ impl Frames {
         }
         self.events.append(&mut events);
         let stats = backend.stats().map_err(graphics)?;
-        let Middle { size, beside } = Middle::of((stats.width, stats.height), self.has_three);
+        let is_worn = backend.headset().map_err(graphics)?.wants_picture;
+        // On a big screen, since there is no car yet.
+        let headset = if is_worn { view::screen_of(view::PANE) } else { Headset::NONE };
+        let window = if is_worn { view::PANE } else { (stats.width, stats.height) };
+        let Middle { size, beside } = Middle::of(window, self.has_three && !is_worn);
         let (width, height) = (size.0 as f32, size.1 as f32);
         let (x, y, w, h) = (beside.0 as f32 + 0.35 * width, 0.5 * height, 0.3 * width, (0.006 * height).max(2.0));
         let quads = [Quad::plain(x, y, w, h, RAIL), Quad::plain(x, y, w * share.clamp(0.02, 1.0), h, BAR)];
         let camera = Camera::blank(DARK);
-        let scene = Scene { camera: &camera, draws: &[], lines: &[], quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[], sides: &[], side_draws: &[], headset: &Headset::NONE };
+        let scene = Scene { camera: &camera, draws: &[], lines: &[], quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[], sides: &[], side_draws: &[], headset: &headset };
         if backend.draw(&scene).map_err(graphics)? == tb_backend::Frame::Skipped {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }

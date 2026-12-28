@@ -161,17 +161,17 @@ fn no_file_makes_it_panic() {
 #[test]
 fn the_names_and_defaults_are_these() {
     let standard = "[driving]\ncar = roadster\nlivery = orange\ntrack = falkenbruch\nabs = on\ntraction_control = on\nautomatic_shifting = on\nnew_tyres = warm\n\n\
-        [display]\nfullscreen = on\nquality = automatic\nscale = automatic\nspeed_unit = km/h\ncamera = cockpit\nmonitors = one\nghost = on\nattempts = on\nframe_rate = on\nwheel_force = on\nradar = on\nmirror = on\ncockpit_gauges = screen\n\n\
+        [display]\nfullscreen = on\nquality = automatic\nscale = automatic\nspeed_unit = km/h\ncamera = cockpit\nmonitors = one\nheadset = off\nghost = on\nattempts = on\nframe_rate = on\nwheel_force = on\nradar = on\nmirror = on\ncockpit_gauges = screen\n\n\
         [monitors]\nwidth = 60\nframe = 10\ndistance = 65\nangle = 45\nview = 100\n\n\
         [sound]\nvolume = 100\nengine = 100\ntyres = 100\n\n\
         [controls]\nrumble = 100\nmouse_speed = 100\n\n\
         [race]\nopponents = 7\nlaps = 3\nstrength = 70\ngrid = back\nrules = penalties\n\n\
         [keys]\nleft = 4, 80\nright = 7, 79\nthrottle = 26, 82\nbrake = 22, 81\nshift_up = 8\nshift_down = 20\n\
         back_on_the_track = 23\nback_to_the_start = 21\npause = 19\nnext_camera = 6\nabs = 30\ntraction_control = 31\n\
-        automatic_shifting = 32\nmouse_steering = 16\npractise_from_here = 27\n\n\
+        automatic_shifting = 32\nmouse_steering = 16\npractise_from_here = 27\ncentre_the_view = 25\n\n\
         [buttons]\nleft = none\nright = none\nthrottle = none\nbrake = none\nshift_up = 10\nshift_down = 9\n\
         back_on_the_track = 2\nback_to_the_start = 4\npause = none\nnext_camera = 3\nabs = 13\ntraction_control = 14\n\
-        automatic_shifting = 11\nmouse_steering = none\npractise_from_here = 0\n";
+        automatic_shifting = 11\nmouse_steering = none\npractise_from_here = 0\ncentre_the_view = 12\n";
     assert!(text_of(&Found::standard()).ends_with(standard));
     for (words, setting, place) in [("speed_unit = mph", Setting::SpeedUnit, 1), ("quality = low", Setting::Quality, 1),
         ("quality = medium", Setting::Quality, 2), ("quality = high", Setting::Quality, 3), ("scale = 50", Setting::Scale, 1),

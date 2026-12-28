@@ -392,6 +392,15 @@ static bool translate(const SDL_Event *event, TbEvent *out, bool *resized) {
 // Takes an event out of SDL's queue only while there is room for it, so the others stay queued.
 // The graphics part has to know about a new size before the next frame, even if the caller's slice is
 // full before the event for it is reached, so the size is also compared directly.
+// Off, as SDL has it, a gamepad belongs to the window with the focus.
+void tb_platform_pads_everywhere(bool on) {
+    static int before = -1;
+    if (before != (int)on) {
+        before = (int)on;
+        SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, on ? "1" : "0");
+    }
+}
+
 int32_t tb_platform_poll(TbEvent *out, size_t out_len) {
     SDL_PumpEvents();
     if (window != NULL) end_resize();

@@ -22,6 +22,8 @@ pub enum Setting {
     Camera,
     /// `Values::has_three_monitors` says what is chosen.
     Monitors,
+    /// It counts from the next start.
+    Headset,
     Ghost,
     Attempts,
     FrameRate,
@@ -51,7 +53,7 @@ pub enum Setting {
     Rules,
 }
 
-pub(super) const COUNT: usize = 35;
+pub(super) const COUNT: usize = 36;
 
 impl Setting {
     /// In the order of the pages and the file.
@@ -69,6 +71,7 @@ impl Setting {
         Setting::SpeedUnit,
         Setting::Camera,
         Setting::Monitors,
+        Setting::Headset,
         Setting::Ghost,
         Setting::Attempts,
         Setting::FrameRate,
@@ -222,6 +225,14 @@ impl Setting {
                 label: "Monitors",
                 help: "Three show what is beside the car, if the window lies across all of them. This is experimental.",
                 range: Range::Choice { names: &["one", "three"], labels: &["One", "Three"] },
+                default: 0.0,
+            },
+            Setting::Headset => Row {
+                tab: Tab::Display,
+                name: "headset",
+                label: "VR headset",
+                help: "Counts from the next start. Connect the headset before that. This is experimental.",
+                range: Range::Switch,
                 default: 0.0,
             },
             Setting::Ghost => Row {

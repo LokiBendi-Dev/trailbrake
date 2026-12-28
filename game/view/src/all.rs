@@ -58,6 +58,8 @@ use tb_types::{Camera, CarInfo, Draw, Headset, LineVertex, Mesh, Mirror, Plane, 
 /// Towards the sun: (-6, 6, 7) / 11, whose length is 1. It stands 40 degrees high in the afternoon, so that slopes and
 /// the car's sides differ in brightness.
 pub const SUN: Vec3 = Vec3 { x: -0.5454545454545454, y: 0.5454545454545454, z: 0.6363636363636364 };
+/// Around a big screen.
+const DARK: [f32; 4] = [0.004, 0.005, 0.007, 1.0];
 const WHITE: [f32; 4] = [1.0, 1.0, 1.0, 1.0];
 
 /// The shapes that the caller has to upload, besides those of the cars and the scenery.
@@ -458,8 +460,10 @@ impl Viewer {
         let mut draws = self.draws(pose, latest, &others, &views, &shadows);
         let (sides, side_draws) = views.shared_out(&mut draws);
         let pixels = views.lens.pixels;
+        let camera = camera::camera(&eye, &views.lens, light);
+        let is_on_screen = self.head.is_some() && eyes.is_none();
         Picture {
-            camera: camera::camera(&eye, &views.lens, light),
+            camera: Camera { clear_colour: if is_on_screen { DARK } else { camera.clear_colour }, ..camera },
             draws,
             lines: if has_scenery { Vec::new() } else { ground::grid(&eye, pixels, views.are_several(), pose.body.velocity) },
             mirror,

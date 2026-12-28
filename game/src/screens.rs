@@ -446,7 +446,7 @@ impl Pages {
                 self.open(Screen::EndRace(end_race::Next::Race));
                 true
             }
-            Command::ToggleFullscreen | Command::ReloadCar => {
+            Command::ToggleFullscreen | Command::ReloadCar | Command::Centre => {
                 commands.push(command);
                 true
             }
