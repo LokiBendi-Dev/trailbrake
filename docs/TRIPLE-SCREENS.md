@@ -1,6 +1,8 @@
 # Triple screens: one monitor in front and one on each side
 
-Status: a plan of 2026-12-27. Four independent reviewers have checked it, and what they found is worked in. The owner's decisions are still open, see section 7. Nothing is built but a mock-up.
+Status: part 1 is built, up to step 6 of section 5, and is an experiment until somebody has driven it on three monitors. Part 2 isn't begun. The plan is of 2026-12-27, and four independent reviewers had checked it. The owner had the work begin on 2026-12-28, before a tester was found. For the other two decisions in section 7, it follows the proposals until the owner says otherwise.
+
+What is in the program now, and what was measured, is in section 8.
 
 ## Overview
 
@@ -180,3 +182,20 @@ The times are an agent's, on a PC that isn't busy, and estimates. The mirror tou
 | 1. How much? | Part 1 now, and part 2 once a tester on Windows needs it and can try it. Until then, players use Surround, Eyefinity or a window pulled across. | Both at once. Everybody on Windows gets it without setting anything up, but that code first runs on a stranger's PC. |
 | 2. When does the work begin? | Once somebody with three monitors has answered. Nobody else can say whether it feels right. | Now, and release it as an experiment |
 | 3. The view at first | As real, as other sims do it, with "View" to widen it | 60%, which shows the dashboard as today, but bends lines at the frames |
+
+## 8. What was built
+
+- **To use it:** Settings, Display, "Monitors: Three". Below that, "Measures of the monitors" opens the page. The window has to lie across all three monitors, with Surround or Eyefinity, or pulled there.
+- **Measured** on the RTX 3080 at Medium with 5760x1080, by `--measure --size 5760x1080 --three`, on 2026-12-28. The worst place is a camera beside the forest, with a long lens.
+
+| | One monitor | Three | Limit |
+|---|---|---|---|
+| Graphics card, over a lap, median | 0.76 ms | 1.85 ms | |
+| Graphics card, worst place, median | 2.30 ms | 4.18 ms | 5 ms |
+| Graphics card, from the cockpit among eleven cars | 1.44 ms | 2.67 ms | 5 ms |
+| Processor for the lists and the display, worst place, median | 0.59 ms | 0.74 ms | 2 ms |
+
+- **With one monitor,** 20 pictures of the GT3 and the touring car are the same to the last bit as before the change, and those of `tools/looks` show no difference.
+- **The cabins** of all three cars were looked at up to 120° to each side, and nothing is missing there.
+- **Checks:** the part `monitors` of `game/check.sh` takes 9 s beside the others, and `tools/looks` has the picture `three`.
+- **Not tried by anybody:** real monitors, Surround, Eyefinity, and Windows.
