@@ -12,6 +12,7 @@ use super::progress::{Gates, Progress};
 use super::*;
 
 mod back;
+mod black_flag;
 mod faults;
 mod finish;
 mod laps;
