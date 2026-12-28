@@ -182,7 +182,7 @@ The picture must show the car where it is at an even pace of the headset's clock
 ### Drawing
 
 - **Two passes, one for each eye,** which share one set of images to draw into. Drawing both at once (multiview) would save time, but changes every pipeline, and the figures don't ask for it.
-- **The number of pictures is a value, not a fixed two,** in `vr.c` and in the backend's idea of a view. Only two are built. That keeps the way open for [four pictures with eye tracking](IDEAS.md#sharp-only-where-the-eye-looks-in-vr).
+- **The number of pictures is a value, not a fixed two,** in `vr.c`, `tb_vr_eyes`, `Scene` and the backend's idea of a view. Only two are built. That keeps the way open for [four pictures with eye tracking](IDEAS.md#sharp-only-where-the-eye-looks-in-vr).
 - **One lens with four sides decides what is in the list.** It holds what either eye sees, with half the distance between the eyes to spare, also if the eyes aren't parallel. [Triple screens](TRIPLE-SCREENS.md) need the same lens. The backend gets one idea of a view, for the eyes, the mirror and later the side monitors.
 - **Haze and reflections go by each eye, shadows and grain by the middle.** The shaders now take them all from one place, so each eye's offset from the middle is taken off for the first two. Else reflections would seem painted on, or the asphalt's grain would differ between the eyes.
 - **Things as near as 3 cm are drawn,** now 10, since a player can lean towards the dashboard. That is so in VR only.
