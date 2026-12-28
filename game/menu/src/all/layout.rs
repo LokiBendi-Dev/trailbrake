@@ -45,7 +45,7 @@ const LEAST_SHRINKING: f64 = 0.8;
 const LEAST_LIST: f64 = 3.0 * HEADING;
 /// The most lines of a text and of an item that is one.
 const LINES: usize = 3;
-/// Of a text among the items, where the page can scroll.
+/// Of a text among the items, if the window is high enough for it.
 const MOST_LINES: usize = 7;
 /// The share of the panel's width at which a table's second column and a fact's value begin.
 const COLUMN: f64 = 0.36;
@@ -170,20 +170,28 @@ pub(super) fn layout(canvas: &Canvas<'_>, page: &Page, view: &View) -> Layout {
     let width = width_of(page.place);
     let (wide, high) = (window.w.max(1.0), (window.h - top).max(1.0));
     let largest = (window.h / DESIGN_HEIGHT).max(LEAST_SCALE).min(wide / (width + 2.0 * MARGIN));
-    let mut scale = largest;
-    let mut made = Stack::of(canvas, page, width, scale);
-    // Lines may break in other places at another size, so it is tried again.
-    for _ in 0..4 {
-        let whole = high / (made.around() + made.list() + 2.0 * MARGIN);
-        let least = high / (made.around() + made.list().min(LEAST_LIST) + 2.0 * MARGIN);
-        let fitting = if whole < LEAST_SHRINKING * largest { largest } else { whole }.min(least);
-        if scale <= fitting {
-            break;
+    let sized = |most_lines: usize| {
+        let mut scale = largest;
+        let mut made = Stack::of(canvas, page, width, scale, most_lines);
+        // Lines may break in other places at another size, so it is tried again.
+        for _ in 0..4 {
+            let whole = high / (made.around() + made.list() + 2.0 * MARGIN);
+            let least = high / (made.around() + made.list().min(LEAST_LIST) + 2.0 * MARGIN);
+            let fitting = if whole < LEAST_SHRINKING * largest { largest } else { whole }.min(least);
+            if scale <= fitting {
+                break;
+            }
+            scale = fitting;
+            made = Stack::of(canvas, page, width, scale, most_lines);
         }
-        scale = fitting;
-        made = Stack::of(canvas, page, width, scale);
+        let room = high / scale - 2.0 * MARGIN - made.around();
+        (scale, made, room)
+    };
+    let (mut scale, mut made, mut room) = sized(MOST_LINES);
+    // The list scrolls by whole items, so none may be higher than what is to be seen of it.
+    if made.list() > room && made.highest_text() > room - HEADING {
+        (scale, made, room) = sized(LINES);
     }
-    let room = high / scale - 2.0 * MARGIN - made.around();
     let mut place = made.with_list(page, view, width, room);
     for row in &mut place.rows {
         if let Kind::Choice { options, at } = &page.items[row.item].kind {
@@ -221,7 +229,7 @@ struct Stack {
 }
 
 impl Stack {
-    fn of(canvas: &Canvas<'_>, page: &Page, width: f64, scale: f64) -> Stack {
+    fn of(canvas: &Canvas<'_>, page: &Page, width: f64, scale: f64, most_lines: usize) -> Stack {
         let room = scale * (width - 2.0 * PAD);
         let text = if page.text.is_empty() {
             Vec::new()
@@ -245,7 +253,7 @@ impl Stack {
                 Kind::Heading(_) => HEADING,
                 Kind::Fact(_) => FACT,
                 Kind::Text => {
-                    let lines = wrapped(canvas, &item.label, scale * SMALL, room, MOST_LINES);
+                    let lines = wrapped(canvas, &item.label, scale * SMALL, room, most_lines);
                     let height = LINE * lines.len() as f64 + 8.0;
                     texts.push((i, lines));
                     height
@@ -255,6 +263,10 @@ impl Stack {
             tops.push(end);
         }
         Stack { text, tabs_top, list_top, tops, texts, has_help: page.items.iter().any(has_help) }
+    }
+
+    fn highest_text(&self) -> f64 {
+        self.texts.iter().map(|(i, _)| self.tops[i + 1] - self.tops[*i]).fold(0.0, f64::max)
     }
 
     /// The height of the whole list.

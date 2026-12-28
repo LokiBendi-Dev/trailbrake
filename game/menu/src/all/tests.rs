@@ -1,5 +1,6 @@
 mod pointing;
 
+use super::drawing::readable;
 use super::drawing::written;
 use super::layout::{layout, View};
 use super::navigation::stepped;
@@ -361,7 +362,8 @@ fn everything_is_in_the_window_and_below_a_notice() {
                 let sheet = Sheet::new();
                 let canvas = Canvas::new(&sheet, LETTERS, size.0 as f64, size.1 as f64);
                 let view = View { top, first: 0, focus: Some(5), follows: true, device: Device::Keyboard };
-                let place = layout(&canvas, page, &view);
+                // As it is drawn, with its texts tidied.
+                let place = layout(&canvas, &readable(page), &view);
                 let (left, upper) = (place.grid.across(0.0), place.grid.down(0.0));
                 let (right, lower) = (place.grid.across(place.width), place.grid.down(place.height));
                 assert!(left >= 0.0 && upper >= top.floor() && right <= size.0 as f64 && lower <= size.1 as f64);
