@@ -482,8 +482,8 @@ fn jump(ring: &Ring, seed: u64) -> Result<Findings, String> {
 
 /// The road goes round a meadow. One person comes to it behind an opponent and drives straight on across it, at the speed
 /// at which that gains as much as the trial wants against the judge's reference. It is no jump, since nobody drives at
-/// 100 m/s, and nobody has a clean lap yet. It tells whether the judge says so if it was 2 s, which also wins the place, and
-/// says nothing if it was none.
+/// 100 m/s, and nobody has a clean lap yet. It tells whether the judge says so if it was 2 s, and says nothing if it was
+/// none. The place is another matter: it was won if the opponent was ahead before the grass, and behind after it.
 fn cut(ring: &Ring, seed: u64) -> Result<Findings, String> {
     const STRAIGHT: f64 = 1_100.0;
     /// How long the way round is, and how far it goes to the side.
@@ -525,22 +525,42 @@ fn cut(ring: &Ring, seed: u64) -> Result<Findings, String> {
     let speed = (pieces.len() as f64 * size - longer) / (reference.times[0][pieces].iter().sum::<f64>() - wanted);
     let mut hand = Hand::new(&car, &limits, plan);
     let mut watcher = Watcher::new(&contest);
+    // How far the opponent was ahead in m: before the grass, and in the first tick back on the road.
+    let lead = |contest: &Contest| {
+        let runners = contest.field().runners();
+        runners[1].progress().metres() - runners[0].progress().metres()
+    };
+    let (mut before, mut back) = (None, None);
+    let mut was_off = false;
     while watcher.stewards().last_detour(0).is_none() && contest.field().time() < 60_000 {
+        let last = lead(&contest);
         let mut order = hand.order(&contest, 0).unwrap_or(Order::NONE);
         if contest.field().runners()[0].snapshot().body.velocity.length() > speed {
             order.input.throttle = 0.0;
         }
         contest.step(&[order]);
         watcher.see(&contest);
+        let is_off = watcher.places.last.first().is_some_and(|car| car.is_off);
+        if is_off && before.is_none() {
+            before = Some(last);
+        }
+        if was_off && !is_off {
+            back = Some(lead(&contest));
+        }
+        was_off = is_off;
     }
     let mut found = Findings::default();
     let gained = watcher.stewards().last_detour(0);
+    // Whoever is beside the other one is neither ahead nor behind.
+    let length = limits.length;
+    let is_won = before.is_some_and(|before| before > length) && back.is_some_and(|back| back < -length) && lead(&contest) < -length;
     let name = format!("Cut {seed} at {speed:.0} m/s");
-    found.notes.push(format!("{name}: gained {gained:.2?} s, and {wanted} were wanted"));
+    let place = if is_won { "a place" } else { "no place" };
+    found.notes.push(format!("{name}: gained {gained:.2?} s, and {wanted} were wanted. The other one was {before:.0?} m ahead, then {back:.0?} m: {place}"));
     note_gains(&watcher, &name, &mut found);
     let is_as_wanted = gained.is_some_and(|gained| (gained - wanted).abs() < 0.15);
     let is_gain = wanted > 0.0;
-    let is_right = (found.count.gains == 1) == is_gain && (watcher.places.won.len() == 1) == is_gain;
+    let is_right = (found.count.gains == 1) == is_gain && watcher.places.won.len() == is_won as usize;
     (found.count.hits, found.count.ruled) = (1, (is_as_wanted && is_right) as u32);
     Ok(found)
 }
