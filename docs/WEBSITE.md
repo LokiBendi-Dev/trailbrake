@@ -27,10 +27,10 @@ The texts are in `website/pages`, and all addresses in `website/site.json`. News
 
 | Sentence on the page | On 2026-12-28 |
 |---|---|
-| An AI agent reads one's laps, makes an exercise, and reads how it went, over MCP | Being built, see [PRACTICE-AGENT.md](PRACTICE-AGENT.md). The talk on the page is made up, and says so. Try it with a real agent first, and correct it. |
-| Mark a corner and repeat it | In `main`, not in the download yet |
-| Triple screens, as an experiment | In `main`, not in the download yet. Nobody has tried it on three real monitors. |
-| VR, as an experiment, tried with a Quest 3 on Linux | In `main`, not in the download yet, which also has to bring OpenXR's loader ([VR.md](VR.md)). Nobody has tried it on Windows. |
+| An AI agent reads one's laps, makes an exercise, and reads how it went, over MCP | True since the release 0b8aac8. Claude was tried with that download: asked about Köhlerkehre in a scripted lap, it found the early braking and the 32 km/h, set an exercise, compared three attempts and set the next one. The talk on the page is still made up, and says so. |
+| Mark a corner and repeat it | True, and in the download |
+| Triple screens, as an experiment | True, and in the download. Nobody has tried it on three real monitors. |
+| VR, as an experiment, tried with a Quest 3 on Linux | True, and in the download ([VR.md](VR.md)). Nobody has tried it on Windows. |
 | Broadcasting: every camera, graphics, and a place on the server | True, and in the download |
 | An RTX 3080 needs 1 to 3.5 ms for a picture | Measured with `--measure --size 2560x1440 --quality medium`: 0.7 to 3.3 ms in the median, by place |
 | "Join the Discord" | True. The bot made the invitation, so it names nobody, and it never expires. |
@@ -71,7 +71,7 @@ English only, as the game is.
 - **Letters:** Noto Sans, from our own server. The build keeps only the letters of European languages, 20 kB for each weight, and `licences.txt` has the licence of the fonts.
 - **Not:** a wall of equal boxes, invented quotes or numbers of players, stock photos, real makes of cars, or "triple A".
 
-The start page is about 5 MB, and 3.4 MB of that are the film at the top. The features' films add 19 MB, which only those get who choose them.
+The start page is about 6 MB, and 3.6 MB of that are the film at the top. From 1,400 px of width on, or 900 px on a sharp screen, that film comes in 2560x1440 and has 8 MB. The features' films are in 1920x1080 where the game was filmed so large. They add 51 MB, which only those get who choose them.
 
 The films are made of races and scripted drives that the game filmed by itself with `--film`. The one at the top has the graphics switched off by `F1` to `F8`. The one of VR shows the pictures of both eyes, from a headset that is made up and turns by a plan, as in `backend/tests/vr_runtime.c`. The game's display is a layer of its own there, so the film doesn't have it.
 
@@ -121,7 +121,7 @@ The domain's public entry shows the owner as "Redacted for privacy".
 | 1. Domain, mail, accounts | **Done** | Owner and agent |
 | 2. Pages, pictures, film | Built. The owner looks at them. | Agent |
 | 3. Discord | **Done.** The channels stay as they are, open to everybody who joins. | Owner and agent |
-| 4. The game | MCP and practising a corner are released. Windows is **done**. | Agents |
+| 4. The game | **Done** with the release 0b8aac8 | Agents |
 | 5. Server | **Done** on 2026-12-28: `first-time install`, and a rehearsal that was looked at through SSH. The ports are closed. **Before the opening, `install` with the key and a rehearsal have to run once more, and the link `current` has to go:** the scripts were changed after a review, and that first rehearsal is where the site itself belongs now. | Agent, **with the owner's go-ahead** |
 | 6. Opening | Ports 80 and 443, the A, AAAA and CAA records, the certificate, and last `deploy --approved`, which is what puts the site online. Then the links in the README, on GitHub, on itch.io and in the channels' profiles. | Agent, **each with the owner's go-ahead** |
 

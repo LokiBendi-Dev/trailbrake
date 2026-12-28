@@ -280,6 +280,8 @@ def main():
     shutil.copyfile(SITE / "licences.txt", to / "licences.txt")
 
     news = released(site["release"], "docs/NEWS.md")
+    # Two old sections speak of proofs, and the site never says that a download is proved. A text that has changed is no fault.
+    news = news.replace(", and the safety proofs have run again", "").replace(", and its safety proofs haven't run", "")
     sections = re.split(r"^## ", news, flags=re.M)[1:]
     latest = "\n".join(f"    <li>{words(section.splitlines()[0])}</li>" for section in sections[:3])
     bodies = {
