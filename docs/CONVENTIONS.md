@@ -118,12 +118,14 @@ On 2026-12-26, on the owner's PC with nothing else to do and with the proofs in 
 | The names | `game/check.sh --list` |
 
 - **A part is a file** in `game/check/parts`. Its first line says what it is about. It makes all the files that it needs, since it runs alone, or beside any other. What the parts share is in `game/check/common.sh`.
-- **Up to four parts run side by side,** each on an invisible screen of its own. A part that measures time has a second line that begins with `# Alone:` and gives the reason, and nothing else runs on an invisible screen then, also none of another worktree.
+- **Up to eight parts run side by side,** each on an invisible screen of its own. A part that measures time has a second line that begins with `# Alone:` and gives the reason, and nothing else runs on an invisible screen then, also none of another worktree.
 - **`fail` or `late`:** a part says `fail` for what is wrong however busy the PC is, and `late` for what a busy PC can cause too, such as a dropped tick, a gap in the sound, or a key that came too late. If a part was only late, and ran beside others or while the PC was busy, that is "not measured": it runs again by itself, up to three times. Before the later ones it waits for a quiet PC, for two minutes at most in a whole check. A part that doesn't measure time and says the same twice isn't tried again. None of this counts as passed. If it can't be measured, the whole check fails and says so. A part that is late on a quiet PC has failed.
 - **`--fast` for scripts:** the game then waits for no screen and no clock. Each image is a sixtieth of a second for the car, however long it took, so the same script gives the same recording to the last byte. It works only with `--script`, and says nothing about sound or an even pace. Use it for a check that isn't about time.
 - **What a part said** is in `target/check/NAME.txt`, and `target/check/history.txt` has how long each run took and how busy the PC was.
 
 **Everything else,** `ci.sh`: its steps run side by side, as far as they allow it. `ci.sh --list` names them, `ci.sh STEP...` runs only these with what they need, and `target/ci/STEP.txt` has what each one said. A new step gets a line in the list at the top, with its threads and memory, and a place in `step`. `all` in place of the threads is for a step that measures time.
+
+**Background simulations** (`races`, `check_setups`, labs outside `ci.sh`): run them through `tools/simrun [--threads N] [--] COMMAND` so worktrees share a thread budget, run at low CPU/IO priority, and pause new jobs while `tools/full-checks` or an exclusive GPU check runs. `tools/simrun status` shows active and queued jobs.
 
 ## Windows
 
