@@ -172,6 +172,7 @@ impl<C: Course, T: Tape> Runner<C, T> {
             last_jump: self.last_jump,
             reloads: self.reloads,
             has_rolled_over: sim::has_rolled_over(&self.state),
+            has_car: true,
             race: None,
             practice: self.practice.now(),
             has_no_pause: false,

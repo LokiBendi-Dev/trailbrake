@@ -281,6 +281,7 @@ impl<T: RaceTape> Racer<T> {
             last_jump: self.last_jump,
             reloads: 0,
             has_rolled_over: is_there && sim::has_rolled_over(&field.states()[self.player]),
+            has_car: is_there,
             race: Some(RaceNow::of(&self.contest, self.player)),
             practice: PracticeNow::Off,
             has_no_pause: false,
