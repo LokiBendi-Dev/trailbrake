@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. The line "Off the track" was taken out again on 2026-12-28. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
 
 ## Overview
 
@@ -248,11 +248,11 @@ As built in step 5. What changed since the plan is in "What step 5 found".
 
 | Where | What |
 |---|---|
-| News, 31 times a second | One byte: the player's flag, whether it is the wrong way, and "Off the track". One more says how far it is to a yellow, in steps of 10 m, and four since when the car is back or without a ruling. The see-through mark was there already, and the server takes it from the race in each tick. |
+| News, 31 times a second | One byte: the player's flag, whether it is the wrong way, and whether the car is off the road. One more says how far it is to a yellow, in steps of 10 m, and four since when the car is back or without a ruling. The see-through mark was there already, and the server takes it from the race in each tick. |
 | Board | Whether there are rules. In each player's own row the last ruling about them: its tick, and the time gained. It begins afresh with each race. |
 | Who joins or comes back | Gets no notices of rulings that are older |
 | `server.txt` | `rules = warnings` or `off`, written out in the file that we ship. A missing line means "warnings". **An older server refuses a file with this line,** so `SERVER.md` says to take it out before going back a version. |
-| The server's log | A line for each stretch off the road that is long enough for "Off the track", or has a ruling: race time, player, lap, from where to where, how long it took, what it was compared with, and the ruling. It has no address. A computer driver gets one only with a ruling. Another line for a player's first five stalls in a race, and then for every fifth, with its number. There are only so many lines of each kind in a minute, and rulings have the most room. |
+| The server's log | A line for each stretch off the road that lasts 0.3 s or more, or has a ruling: race time, player, lap, from where to where, how long it took, what it was compared with, and the ruling. It has no address. A computer driver gets one only with a ruling. Another line for a player's first five stalls in a race, and then for every fifth, with its number. There are only so many lines of each kind in a minute, and rulings have the most room. |
 
 ### Broadcasters
 
@@ -587,7 +587,7 @@ While step 4 was built, these came up:
 
 ### "Off the track" [Decision 33]
 
-**The line "Off the track" is gone again,** by the owner's word on 2026-12-28. The game says nothing while a car is off the road and just after. A ruling with its penalty, and "No penalty", come as before. The judge still knows each state below, and a server still sends them. The rest of this section is as it was built then.
+**The line "Off the track" is gone again,** by the owner's word on 2026-12-28. The game says nothing while a car is off the road and just after. A ruling with its penalty comes as before, as the owner wants. So does "No penalty", which they weren't asked about yet. The judge still knows each state below, and a server still sends them. The rest of this section is as it was built then.
 
 | State | Shown | Becomes |
 |---|---|---|
@@ -614,7 +614,7 @@ While step 4 was built, these came up:
 - **Other notices wait below it,** and still have their time afterwards. Only what the driver has just switched, such as ABS, is gone by then.
 - **Whoever stays beside the road is told so for as long,** as the table says, also while they stand there.
 - **On the roof nothing is said of the road,** so that the hint how to get up can be read.
-- **The script brings up the ruling,** without taking longer. "No penalty" has unit tests only: it would need a second lap, which is a minute more of the script's race.
+- **The script brings up "Off the track" and the ruling after it,** without taking longer. "No penalty" has unit tests only: it would need a second lap, which is a minute more of the script's race.
 
 ### The reference lap [Decisions 34 and 35]
 
@@ -787,7 +787,7 @@ It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it p
 
 | Step | Work | Done when |
 |---|---|---|
-| 4b. "Off the track" | `sim/stewards` says how each time off ended. `game` shows it. | Each row of its table has a test, and a script brings it up in the game. The owner has tried it. |
+| 4b. "Off the track" | `sim/stewards` says how each time off ended. `game` shows it. | Each row of its table has a test, and a script brings it up in the game. The owner has tried it, and took the line out again. |
 | 4c. The reference, as messages. Cases of places in `races judged`. | `sim/racecraft` makes it, `sim/race` passes it on, `sim/stewards` uses it. Least times for each kind of car. | The tables above come out again with new seeds: no wrong ruling in clean driving. A cut in the first lap that is slower than a jump gets its message, and one that wins nothing doesn't. The same on the Rabenkamm, with the quickest setup of each car, and over up to 800 m. The owner's two races give the list above. |
 | 6a. Seconds for time gained, alone in the game | The third choice, results, panel, recording | Each has a test: overtaken by the clock, lapped, tied, two penalties, a time off that is open at the line. A race plays back the same with "Warnings" and with "Penalties". |
 | 6b. Places | The table of states above, and the computer's drivers | Its list was right in the owner's races and in the trials. **Before anybody is told of a hit,** in this step or a later one, braking for nothing has to excuse the car behind also if the one ahead was slower a lap earlier: see "Two findings before 6b". |

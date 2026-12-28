@@ -34,7 +34,8 @@ pub fn ruling_text(ruling: &Ruling, has_penalties: bool) -> String {
     }
 }
 
-/// What to say of a time off the road that has no ruling. While it lasts, nothing is said. `time` is the race's, in ticks. On the roof, the driver has to read how to get up.
+/// What to say of a time off the road that has no ruling. While it lasts, nothing is said. `time` is the race's,
+/// in ticks. On the roof, the driver has to read how to get up.
 pub fn outing_text(outing: Outing, time: u64, has_rolled_over: bool) -> Option<&'static str> {
     match outing {
         _ if has_rolled_over => None,
