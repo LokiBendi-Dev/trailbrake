@@ -133,7 +133,7 @@ by = 1.4            # m/s
 
 | Step | What | Shown by |
 |---|---|---|
-| 5. Drive to a wish | The measurement of section 2 and the owner's look at it. Then the wish, the lesson that waits, the ghost that stays, and "Faster" and "Slower" in an exercise. **Test version, no agent needed.** | The measurement in `simlab`, unit tests of the session, and one wish in the part `laps` of `game/check.sh` |
+| 5. Drive to a wish | The measurement of section 2 and the owner's look at it. Then the wish, the lesson that waits, the ghost that stays, and "Faster" and "Slower" in an exercise. **Test version, no agent needed.** | The measurement in `simlab`, unit tests of the session, and one wish in the part `exercise` of `game/check.sh` |
 | 6. Files | The whole form of exercises and results, sets and goals included, which are answered with "not yet"; `game.txt`; the game takes up new ones | Damaged and too large files in unit tests; one script that puts a file into the folder while the game drives |
 | 7. The agent's program | `text/json`, the corners, the tools, the download, a page on how to add it to an agent. **Test version with the owner's own agent.** | A script that talks to it as an old and as a new client, with broken messages too |
 | 8. Goals and sets | Section 5. **Test version.** | Unit tests of the rules |
@@ -141,7 +141,7 @@ by = 1.4            # m/s
 
 - Steps 5 to 8 are each reviewed and merged by themselves. Only step 7 needs a change to the downloads.
 - Step 6 is of no use to players without step 7, so no release announces it.
-- **Checks:** the wish and the file go into runs of `laps` that are there already, and the talk with the agent's program needs no game. The aim is 10 s in total.
+- **Checks:** the wish and the piece of a lap go into runs of the part `exercise` that are there already, the files have the part `agent`, and the talk with the agent's program needs no game. The aim is 10 s in total.
 
 ## 7. Decisions
 
