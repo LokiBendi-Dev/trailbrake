@@ -183,7 +183,7 @@ fn played(shaders: &str) -> Result<(), Error> {
         }
         let stats = backend.stats()?;
         let camera = scene::camera(stats.width, stats.height);
-        let frame = backend.draw(&Scene { camera: &camera, draws: &draws, lines: &grid, quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[] })?;
+        let frame = backend.draw(&Scene { camera: &camera, draws: &draws, lines: &grid, quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[], sides: &[], side_draws: &[] })?;
         if frame == Frame::Skipped {
             thread::sleep(Duration::from_millis(5));
         }

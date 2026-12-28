@@ -2,6 +2,7 @@
 //! and can be closed.
 
 use crate::files::{self, Built, LooksFrom, Making, NewTrack};
+use crate::monitors::Middle;
 use crate::painter::{discard_track, graphics, plant, upload, upload_looks, Looks};
 use input::Devices;
 use math::Vec3;
@@ -118,13 +119,15 @@ pub struct Frames {
     pub longest: f64,
     /// What the window system said last.
     pub fullscreen: Option<bool>,
+    /// The window lies over three monitors, and the bar is on the middle one.
+    has_three: bool,
     /// All that happened, for the pages.
     pub events: Vec<Event>,
 }
 
 impl Frames {
-    pub fn new() -> Frames {
-        Frames { before: Instant::now(), longest: 0.0, fullscreen: None, events: Vec::new() }
+    pub fn new(has_three: bool) -> Frames {
+        Frames { before: Instant::now(), longest: 0.0, fullscreen: None, has_three, events: Vec::new() }
     }
 
     /// Until it is made. `None` if the window was closed.
@@ -156,11 +159,12 @@ impl Frames {
         }
         self.events.append(&mut events);
         let stats = backend.stats().map_err(graphics)?;
-        let (width, height) = (stats.width as f32, stats.height as f32);
-        let (x, y, w, h) = (0.35 * width, 0.5 * height, 0.3 * width, (0.006 * height).max(2.0));
+        let Middle { size, beside } = Middle::of((stats.width, stats.height), self.has_three);
+        let (width, height) = (size.0 as f32, size.1 as f32);
+        let (x, y, w, h) = (beside.0 as f32 + 0.35 * width, 0.5 * height, 0.3 * width, (0.006 * height).max(2.0));
         let quads = [Quad::plain(x, y, w, h, RAIL), Quad::plain(x, y, w * share.clamp(0.02, 1.0), h, BAR)];
         let camera = Camera::blank(DARK);
-        let scene = Scene { camera: &camera, draws: &[], lines: &[], quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[] };
+        let scene = Scene { camera: &camera, draws: &[], lines: &[], quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[], sides: &[], side_draws: &[] };
         if backend.draw(&scene).map_err(graphics)? == tb_backend::Frame::Skipped {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }

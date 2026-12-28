@@ -188,7 +188,7 @@ By `simlab/wishes` on 2026-12-28, on the three tracks with the three cars, with 
 
 - **It is above the nine of ten of section 2,** but two things differ from what was fixed there. The places are 400 m apart and not 200. And after the first run, "faster" counts only where the driver brakes. The plan's rule, where the car could be quicker at full throttle, also took in places after the slowest point of a corner, where no way leads to more speed.
 - **"Faster" elsewhere mostly can't be done,** since the driver is as fast there as the car goes. The player is then told which speed the car gets to. So the 97% are about wishes that can be met. A player whose start is slower than the computer's has more room for "Faster" than this table says.
-- **Most misses** are deep in the braking zone of Köhlerkehre.
+- **The 27 misses** are at 8 places. Most are at three of them: 7 on the Möwenkai at 2,500 m, and 6 each on the Falkenbruchring at 2,100 m and 2,900 m.
 - **Gear:** 877 of the 879 that got there had the usual one.
 - **Time:** on a busy PC, a median of 0.4 to 0.7 s for each track and car, and 7.2 s at most, where both gears were tried. On a calmer one, a single try took 0.84 s at most. The player drives on meanwhile, so it needs no states kept beforehand.
 

@@ -183,7 +183,7 @@ fn draw(backend: &mut Backend, quads: &[Quad], size: (u32, u32), path: &str) -> 
     let camera = Camera::blank([0.0, 0.0, 0.0, 1.0]);
     let mut rgba = vec![0; size.0 as usize * size.1 as usize * 4];
     let (mirror, mirror_draws) = (&tb_types::Mirror::NONE, &[]);
-    let scene = tb_types::Scene { camera: &camera, draws: &[], lines: &[], quads, mirror, mirror_draws };
+    let scene = tb_types::Scene { camera: &camera, draws: &[], lines: &[], quads, mirror, mirror_draws, sides: &[], side_draws: &[] };
     backend.draw_offscreen(size.0, size.1, &scene, &mut rgba).map_err(|error| format!("{path}: {error:?}"))?;
     save(path, size, &rgba, false)
 }

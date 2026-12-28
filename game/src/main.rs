@@ -6,6 +6,7 @@ mod game;
 mod loading;
 mod looks;
 mod measure;
+mod monitors;
 mod options;
 mod painter;
 mod picture;

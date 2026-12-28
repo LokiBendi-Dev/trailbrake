@@ -233,7 +233,7 @@ impl Studio {
             draws.push(Draw::new(*mesh, transform, [1.0; 4]));
         }
         let mut rgba = vec![0u8; (WIDTH * HEIGHT * 4) as usize];
-        let scene = Scene { camera: &camera, draws: &draws, lines: &[], quads: &[], mirror: &Mirror::NONE, mirror_draws: &[] };
+        let scene = Scene { camera: &camera, draws: &draws, lines: &[], quads: &[], mirror: &Mirror::NONE, mirror_draws: &[], sides: &[], side_draws: &[] };
         self.backend.draw_offscreen(WIDTH, HEIGHT, &scene, &mut rgba)?;
         if let Err(error) = std::fs::write(format!("{}/{name}.rgba", self.folder), &rgba) {
             println!("{name}: {error}");

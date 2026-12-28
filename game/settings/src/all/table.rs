@@ -5,7 +5,7 @@
 
 use super::{cars, liveries, tracks};
 
-/// Something with one number: 0 or 1 for a switch, a place in a list for a choice, and percent for a slider.
+/// Something with one number: 0 or 1 for a switch, a place in a list for a choice, and percent or a measure for a slider.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Setting {
     Car,
@@ -20,6 +20,8 @@ pub enum Setting {
     Scale,
     SpeedUnit,
     Camera,
+    /// `Values::has_three_monitors` says what is chosen.
+    Monitors,
     Ghost,
     Attempts,
     FrameRate,
@@ -27,6 +29,16 @@ pub enum Setting {
     Radar,
     Mirror,
     Gauges,
+    /// Of one of three equal monitors, in cm: the picture's width.
+    MonitorWidth,
+    /// Between the picture and the monitor's edge, in mm.
+    MonitorFrame,
+    /// From the eyes to the middle one, in cm.
+    MonitorDistance,
+    /// By which the other two are turned in, in degrees.
+    MonitorAngle,
+    /// In percent, where 100 is as real.
+    MonitorView,
     Volume,
     EngineVolume,
     TyreVolume,
@@ -39,7 +51,7 @@ pub enum Setting {
     Rules,
 }
 
-pub(super) const COUNT: usize = 29;
+pub(super) const COUNT: usize = 35;
 
 impl Setting {
     /// In the order of the pages and the file.
@@ -56,6 +68,7 @@ impl Setting {
         Setting::Scale,
         Setting::SpeedUnit,
         Setting::Camera,
+        Setting::Monitors,
         Setting::Ghost,
         Setting::Attempts,
         Setting::FrameRate,
@@ -63,6 +76,11 @@ impl Setting {
         Setting::Radar,
         Setting::Mirror,
         Setting::Gauges,
+        Setting::MonitorWidth,
+        Setting::MonitorFrame,
+        Setting::MonitorDistance,
+        Setting::MonitorAngle,
+        Setting::MonitorView,
         Setting::Volume,
         Setting::EngineVolume,
         Setting::TyreVolume,
@@ -198,6 +216,14 @@ impl Setting {
                 },
                 default: 1.0,
             },
+            Setting::Monitors => Row {
+                tab: Tab::Display,
+                name: "monitors",
+                label: "Monitors",
+                help: "Three show what is beside the car, if the window lies across all of them. This is experimental.",
+                range: Range::Choice { names: &["one", "three"], labels: &["One", "Three"] },
+                default: 0.0,
+            },
             Setting::Ghost => Row {
                 tab: Tab::Display,
                 name: "ghost",
@@ -253,6 +279,46 @@ impl Setting {
                 help: "For cars with a display of their own. Without them on the screen, map, laps and flags stay.",
                 range: Range::Choice { names: &["screen", "car"], labels: &["On the screen too", "Only in the car"] },
                 default: 0.0,
+            },
+            Setting::MonitorWidth => Row {
+                tab: Tab::Monitors,
+                name: "width",
+                label: "Width of the picture",
+                help: "Of one monitor, without its frame. With 27 inches it is 60 cm, and with 32 inches 71 cm.",
+                range: Range::Measure { least: 30.0, most: 150.0, step: 1.0, unit: "cm" },
+                default: 60.0,
+            },
+            Setting::MonitorFrame => Row {
+                tab: Tab::Monitors,
+                name: "frame",
+                label: "Frame",
+                help: "Between the picture and the monitor's edge, at one side of one monitor.",
+                range: Range::Measure { least: 0.0, most: 50.0, step: 1.0, unit: "mm" },
+                default: 10.0,
+            },
+            Setting::MonitorDistance => Row {
+                tab: Tab::Monitors,
+                name: "distance",
+                label: "Distance",
+                help: "From your eyes to the middle monitor.",
+                range: Range::Measure { least: 30.0, most: 200.0, step: 1.0, unit: "cm" },
+                default: 65.0,
+            },
+            Setting::MonitorAngle => Row {
+                tab: Tab::Monitors,
+                name: "angle",
+                label: "Angle in degrees",
+                help: "How far the other two are turned towards you. At 0, all three are in one line.",
+                range: Range::Measure { least: 0.0, most: 90.0, step: 1.0, unit: "" },
+                default: 45.0,
+            },
+            Setting::MonitorView => Row {
+                tab: Tab::Monitors,
+                name: "view",
+                label: "View",
+                help: "At 100%, all is as large as it really is. Less shows more, but lines bend at the frames.",
+                range: Range::Percent { least: 50.0, most: 100.0, step: 5.0 },
+                default: 100.0,
             },
             Setting::Volume => Row {
                 tab: Tab::Sound,
@@ -347,6 +413,8 @@ pub(super) enum Tab {
     Start,
     Driving,
     Display,
+    /// Has a page of its own, which `sheet::MONITORS` opens.
+    Monitors,
     Sound,
     Controls,
     /// Has a page of its own, from which a race begins.
@@ -362,6 +430,7 @@ impl Tab {
             Tab::Start => "Start",
             Tab::Driving => "Driving",
             Tab::Display => "Display",
+            Tab::Monitors => "Monitors",
             Tab::Sound => "Sound",
             Tab::Controls => "Controls",
             Tab::Race => "Race",
@@ -373,6 +442,7 @@ impl Tab {
         match self {
             Tab::Start | Tab::Driving => "driving",
             Tab::Display => "display",
+            Tab::Monitors => "monitors",
             Tab::Sound => "sound",
             Tab::Controls => "controls",
             Tab::Race => "race",
@@ -388,6 +458,7 @@ pub(super) enum Range {
     Percent { least: f64, most: f64, step: f64 },
     /// A whole number.
     Count { least: f64, most: f64 },
+    Measure { least: f64, most: f64, step: f64, unit: &'static str },
 }
 
 pub(super) struct Row {
@@ -411,7 +482,7 @@ impl Row {
             Range::Choice { names, .. } => {
                 math::clamp(value.round(), 0.0, (names.len() as f64 - 1.0).max(0.0))
             }
-            Range::Percent { least, most, .. } => math::clamp(value, least, most),
+            Range::Percent { least, most, .. } | Range::Measure { least, most, .. } => math::clamp(value, least, most),
             Range::Count { least, most } => math::clamp(value.round(), least, most),
         }
     }
