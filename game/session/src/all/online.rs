@@ -179,6 +179,8 @@ impl Online {
             has_rolled_over: self.guest.as_ref().is_some_and(|guest| {
                 guest.has_car() && guest.place().and_then(|place| guest.state(place)).is_some_and(sim::has_rolled_over)
             }),
+            // Without one, the picture soon goes over to somebody else's.
+            has_car: true,
             race: self.race(),
             practice: PracticeNow::Off,
             has_no_pause: self.is_caster || self.seen.0.is_some(),

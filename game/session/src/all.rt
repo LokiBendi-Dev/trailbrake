@@ -104,6 +104,8 @@ pub struct Reading {
     pub reloads: u64,
     /// It lies on its side or its roof, and doesn't get up by itself.
     pub has_rolled_over: bool,
+    /// The car is on the road. If a race has taken it off, `latest` is from when it was last there, and nothing moves in it.
+    pub has_car: bool,
     /// `None` for a drive alone.
     pub race: Option<RaceNow>,
     /// Always `Off` but in a drive alone. During an exercise there are no `laps`.
@@ -203,6 +205,7 @@ impl Shared {
             last_jump: news.last_jump,
             reloads: news.reloads,
             has_rolled_over: news.has_rolled_over,
+            has_car: news.has_car,
             race: news.race,
             practice: news.practice,
             wheel: self.wheel,

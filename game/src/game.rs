@@ -1959,8 +1959,8 @@ impl<'a> Game<'a> {
     ) -> Option<f64> {
         // On a page, the one in the hand may not be the one that drives.
         let pad = devices.pad().or(if own.phase == Phase::Running { None } else { devices.pads().last().map(|pad| pad.0) });
-        // Nobody feels the car of somebody else.
-        let phase = if self.is_watching() { Phase::Paused } else { own.phase };
+        // Nobody feels the car of somebody else, or one that is off the road.
+        let phase = if self.is_watching() || !own.has_car { Phase::Paused } else { own.phase };
         self.rumble.feed(backend, pad, &own.latest, phase, frame_time);
         let others: &[OtherCar] = if self.has_guest { &[] } else { &self.others };
         // The car that stands in for all others isn't heard.

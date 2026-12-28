@@ -74,6 +74,8 @@ impl Show {
             last_jump: Jump::Start,
             reloads: 0,
             has_rolled_over: false,
+            // The player watches one of those that are there.
+            has_car: true,
             race: Some(RaceNow::of(&self.contest, NOBODY)),
             practice: PracticeNow::Off,
             has_no_pause: false,
