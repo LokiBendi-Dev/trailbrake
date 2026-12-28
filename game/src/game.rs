@@ -4,6 +4,7 @@
 use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
 use crate::captions::{Facts, Sectors};
+use crate::graphics_test::GraphicsTest;
 use crate::files::{self, making, stem, Built, LooksFrom, Making, NewCar};
 use crate::flags::{banner_of, ruling_text};
 use crate::notice::{Notice, LONG, SHORT};
@@ -273,6 +274,8 @@ pub struct Game<'a> {
     was_locked: bool,
     /// Of the graphics card, and the driver has been told.
     lacks_memory: bool,
+    /// While its page is open, or why there can't be one.
+    pub graphics_test: Option<Result<GraphicsTest, String>>,
     /// What the backend was asked for last.
     mouse: MouseMode,
     is_typing: bool,
@@ -383,6 +386,7 @@ impl<'a> Game<'a> {
             lasting: None,
             was_locked: false,
             lacks_memory: false,
+            graphics_test: None,
             mouse: MouseMode::Hidden,
             is_typing: false,
             is_fullscreen: settings.present().is_on(Setting::Fullscreen),
@@ -406,6 +410,55 @@ impl<'a> Game<'a> {
             }
         }
         game
+    }
+
+    /// Why the graphics card can't be tested now.
+    pub fn why_no_graphics_test(&self) -> Option<&'static str> {
+        if self.is_race || self.is_show || self.is_online {
+            Some("Not during a race or on a server.")
+        } else if self.is_changing() {
+            Some("The car or the track is still on its way.")
+        } else if self.painter.track().is_none() {
+            Some("It needs a track.")
+        } else {
+            None
+        }
+    }
+
+    /// Once per frame. `is_open` is for the test's page. The test ends with it, and the picture is the player's again.
+    pub fn pass_graphics_test(&mut self, backend: &mut Backend, is_open: bool) {
+        if !is_open {
+            if self.graphics_test.take().is_some() {
+                self.end_graphics_test(backend);
+            }
+            return;
+        }
+        if self.graphics_test.is_none() {
+            let test = GraphicsTest::new(self, backend);
+            if let Err(message) = &test {
+                complain(&format!("the graphics card can't be tested: {message}"));
+            }
+            self.graphics_test = Some(test);
+        }
+        let Some(Ok(test)) = &mut self.graphics_test else { return };
+        if std::mem::take(&mut test.wants_copy) {
+            let result = backend.copy_text(&test.report.text());
+            say(&format!("graphics test: copied, {result:?}"));
+            test.copied = Some(result.is_ok());
+        }
+        if !test.is_done() {
+            test.go_on(backend, &mut self.painter);
+            if test.is_done() {
+                self.end_graphics_test(backend);
+            }
+        }
+    }
+
+    fn end_graphics_test(&mut self, backend: &mut Backend) {
+        self.painter.renew_viewer(&self.info);
+        if let Err(error) = backend.set_graphics(self.settings.present().graphics()) {
+            self.warn(format!("The quality of the picture stays as it is: {error:?}"));
+        }
     }
 
     /// Something that went wrong, for the log and the player.

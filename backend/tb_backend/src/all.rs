@@ -4,12 +4,14 @@
 //! sees one thread, except by a `WheelPort`. No foreign function, raw result code or raw event is visible outside this crate. What it draws and
 //! reports is in `tb_types`, so that only the program itself has to depend on this crate.
 
+mod computer;
 mod event;
 mod ffi;
 mod layout;
 mod stats;
 mod wheel;
 
+pub use computer::Computer;
 pub use layout::LAYOUT;
 pub use stats::Stats;
 pub use wheel::{WheelAbout, WheelForce, WheelPort, WheelStats};

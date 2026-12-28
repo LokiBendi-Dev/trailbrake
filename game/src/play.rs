@@ -454,6 +454,7 @@ impl Run<'_, '_> {
                 self.pages.notice_results(reading.race.as_ref());
                 self.pages.notice_connection(self.game);
             }
+            self.game.pass_graphics_test(backend, self.pages.has_graphics_test());
             // From here on, `seen` is what the picture and the sound go by.
             let seen = self.game.watch(&reading, frame_time);
             let is_driving = reading.phase == Phase::Running && !self.pages.is_open();

@@ -8,6 +8,7 @@ mod attempts;
 mod controls;
 mod end_race;
 mod graphics;
+mod graphics_test;
 mod laps;
 mod multiplayer;
 mod online;
@@ -44,6 +45,8 @@ pub enum Screen {
     Settings(Sheet),
     /// What viewers of a race see.
     Graphics,
+    /// How fast the graphics card is.
+    GraphicsTest,
     /// The steering wheel's.
     Wheel,
     /// Of the car. `Game::setups` has what is chosen there.
@@ -147,6 +150,7 @@ impl Screen {
             Screen::Connecting => online::connecting(game),
             Screen::Settings(sheet) => settings::page(sheet, game),
             Screen::Graphics => graphics::page(game),
+            Screen::GraphicsTest => graphics_test::page(game),
             Screen::Wheel => game.wheel.desk.page(),
             Screen::Setups { is_driving } => setups::page(*is_driving, game),
             Screen::Stopped => stopped::page(game),
@@ -171,6 +175,7 @@ impl Screen {
             Screen::Connecting => online::answer_connecting(answer, game),
             Screen::Settings(sheet) => settings::answer(sheet, answer, game),
             Screen::Graphics => graphics::answer(answer, game),
+            Screen::GraphicsTest => graphics_test::answer(answer, game),
             Screen::Wheel => wheel::answer(answer, game),
             Screen::Setups { .. } => setups::answer(answer, game),
             Screen::Stopped => stopped::answer(answer),
@@ -331,6 +336,11 @@ impl Pages {
     /// Whether the steering wheel's page is open, and not only below another one.
     pub fn has_wheel_page(&self) -> bool {
         self.stack.top().is_some_and(|screen| matches!(screen, Screen::Wheel))
+    }
+
+    /// Whether the graphics card is to be tested, or its results are open.
+    pub fn has_graphics_test(&self) -> bool {
+        self.stack.top().is_some_and(|screen| matches!(screen, Screen::GraphicsTest))
     }
 
     /// A pause that nobody asked for, as when a device is gone.
@@ -541,7 +551,7 @@ impl Pages {
     /// Whether a page of settings above the start screen asks for a drive, while the car or the track is on its way.
     fn is_too_early(&self, game: &Game) -> bool {
         let is_above = self.has_start_screen()
-            && self.stack.top().is_some_and(|screen| matches!(screen, Screen::Settings(_) | Screen::Graphics | Screen::Wheel));
+            && self.stack.top().is_some_and(|screen| matches!(screen, Screen::Settings(_) | Screen::Graphics | Screen::GraphicsTest | Screen::Wheel));
         is_above && game.is_changing()
     }
 

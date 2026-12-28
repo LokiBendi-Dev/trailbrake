@@ -192,6 +192,12 @@ int32_t tb_gfx_provoke_validation(void) {
     return TB_OK;
 }
 
+void tb_gfx_computer(TbComputer *out) {
+    check_owner();
+    memcpy(out->card, "Stub", 4);
+    out->card_length = 4;
+}
+
 void tb_gfx_stats(TbStats *out) {
     check_owner();
     out->frames = stub.scenes;

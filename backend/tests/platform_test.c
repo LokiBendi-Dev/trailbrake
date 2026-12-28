@@ -129,6 +129,8 @@ static void call_all_refused(bool state_allowed, bool thread_allowed) {
     REFUSED(tb_mouse_mode(99));
     REFUSED(tb_typing(1));
     REFUSED(tb_key_name(UINT32_MAX, bad, 100));
+    REFUSED(tb_copy_text(bad, 100));
+    REFUSED(tb_computer(bad));
     REFUSED(tb_stats(bad));
     REFUSED(tb_graphics_set(UINT32_MAX, UINT32_MAX));
     REFUSED(tb_mesh_create(bad, 100, bad, 300));
@@ -434,6 +436,7 @@ static void test_headless(void) {
     CHECK(tb_mouse_mode(TB_MOUSE_HIDDEN) == TB_ERR_STATE);
     CHECK(tb_key_name(SDL_SCANCODE_W, garbage(), 100) == TB_ERR_STATE);
     CHECK(tb_typing(1) == TB_ERR_STATE);
+    CHECK(tb_copy_text((const uint8_t *)"a", 1) == TB_ERR_STATE);
     TbCamera camera = good_camera();
     uint8_t rgba[2 * 3 * 4] = { 0 };
     CHECK(tb_frame_draw(&camera, garbage(), 0, garbage(), 0, garbage(), 0, NULL, NULL, 0) == TB_ERR_STATE);
@@ -953,6 +956,26 @@ static void test_pad_kinds(void) {
         CHECK(event.kind == TB_EVENT_PAD_ADDED && event.device == id && event.a == known[i].kind);
         CHECK(event.b == 0 && event.x == 0.0f && event.y == 0.0f);
     }
+    CHECK(tb_shutdown() == TB_OK);
+}
+
+static void test_copy_and_computer(void) {
+    CHECK(start(0) == TB_OK);
+    static uint8_t text[TB_MAX_COPIED + 1];
+    memset(text, 'x', sizeof text);
+    CHECK(tb_copy_text(text, TB_MAX_COPIED) == TB_OK);
+    char *copied = SDL_GetClipboardText();
+    CHECK(strlen(copied) == TB_MAX_COPIED);
+    SDL_free(copied);
+    CHECK(tb_copy_text(garbage(), sizeof text) == TB_ERR_LIMIT);
+    CHECK(tb_copy_text(NULL, 1) == TB_ERR_ARGUMENT);
+    CHECK(tb_copy_text(NULL, 0) == TB_OK);
+    TbComputer computer;
+    memset(&computer, 0xee, sizeof computer);
+    CHECK(tb_computer(NULL) == TB_ERR_ARGUMENT);
+    CHECK(tb_computer(&computer) == TB_OK);
+    CHECK(computer.card_length == 4 && computer.driver_length == 0 && computer.threads > 0 && computer.memory_mb > 0);
+    CHECK(computer.processor_length <= 48);
     CHECK(tb_shutdown() == TB_OK);
 }
 
@@ -1751,6 +1774,7 @@ static const struct Case {
     { "pads", test_pads },
     { "pad-kinds", test_pad_kinds },
     { "key-names", test_key_names },
+    { "copy-and-computer", test_copy_and_computer },
     { "typing", test_typing },
     { "mouse-modes", test_mouse_modes },
     { "audio", test_audio },

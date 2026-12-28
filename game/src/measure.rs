@@ -32,7 +32,7 @@ pub fn measure(
     track: Option<Making<Built>>,
 ) -> Result<String, String> {
     let mut stage = Stage::open(options, car, track, options.size.unwrap_or(SIZE))?;
-    let (width, height) = stage.size;
+    let (width, height) = stage.set.size;
     let mut seen = 0;
 
     let mut views = Vec::new();
@@ -43,7 +43,7 @@ pub fn measure(
         if views.is_empty() {
             stage.show_track()?;
         }
-        let latest = looks::set_up(&mut stage, view)?;
+        let latest = looks::set_up(&mut stage.set, &mut stage.backend, &mut stage.painter, view)?;
         for _ in 0..WARMING {
             seen = stage.draw(&latest, None, true, 0.0)?.timed_images;
         }
@@ -54,12 +54,12 @@ pub fn measure(
         views.push((view.name, times));
     }
 
-    let usual = stage.usual;
+    let usual = stage.set.usual;
     stage.backend.set_graphics(usual).map_err(graphics)?;
-    stage.dress(false)?;
-    stage.painter.renew_viewer(&stage.info);
-    (stage.ghost, stage.others, stage.shot) = (None, Vec::new(), None);
-    let (car, info, track) = (stage.car.clone(), stage.info.clone(), stage.track.clone());
+    stage.set.dress(&mut stage.backend, &mut stage.painter, false)?;
+    stage.painter.renew_viewer(&stage.set.info);
+    (stage.set.ghost, stage.set.others, stage.set.shot) = (None, Vec::new(), None);
+    let (car, info, track) = (stage.set.car.clone(), stage.set.info.clone(), stage.set.track.clone());
     let mut lap = Lap::begin(&car, &info, &track);
     let mut times = GpuTimes::after(stage.draw(&lap.latest, None, true, 0.0)?.timed_images);
     while lap.ticks < LONGEST && lap.laps.is_none_or(|laps| laps.last.is_none()) {
