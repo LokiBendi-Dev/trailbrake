@@ -15,6 +15,13 @@ CONTROLS
   The start screen shows the main ones, and "Settings" lists them all and lets
   you change them. Start or Escape opens the pause while you drive.
 
+VR HEADSETS (EXPERIMENTAL)
+  Start the headset's software first, such as SteamVR, then switch the headset on in
+  "Settings", "Display", and start the game again. There is a page for the seat
+  and the display. Use a gamepad, a wheel or the keyboard: the mouse and the
+  headset's controllers don't work in the menus yet. So far it was only tried
+  with a Quest 3 on Linux, so please tell us how it goes with yours.
+
 YOUR OWN AI AGENT
   An AI agent such as Claude can look at your laps and set you exercises. Switch
   on "AI agent" in "Settings", "Driving". Then add this program to the agent's

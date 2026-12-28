@@ -853,7 +853,7 @@ static void centre(void) {
         return; // straight up or down: it waits until the player looks ahead
     }
     vr.origin = (XrVector3f){(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2};
-    vr.yaw = atan2f(-ahead.x, -ahead.z);
+    vr.yaw = (float)atan2(-ahead.x, -ahead.z); // atan2f would want glibc 2.43
     vr.wants_centre = false;
 }
 
