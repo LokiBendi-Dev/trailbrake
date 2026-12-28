@@ -326,8 +326,11 @@ fn a_reference_has_to_fit_and_reaches_the_judge() {
         change(&mut reference);
         race.with_reference(reference)
     };
+    let strict = race(2, 1).with_penalties();
+    let reference = Reference { times: vec![vec![0.5; strict.pieces()]], kinds: vec![0, 0] };
+    assert!(strict.with_reference(reference).unwrap().level() == Level::Penalties);
     let race = with(&|_| {}).unwrap();
-    assert!(race.has_rules() && race.begin().hash() != self::race(2, 1).with_rules().begin().hash());
+    assert!(race.level() == Level::Warnings && race.begin().hash() != self::race(2, 1).with_rules().begin().hash());
     assert!(matches!(with(&|reference| reference.times[0][3] = 0.0), Err(Refusal::Reference)));
     assert!(matches!(with(&|reference| reference.kinds.truncate(1)), Err(Refusal::Reference)));
 }

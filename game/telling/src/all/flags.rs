@@ -24,7 +24,8 @@ pub fn banner_of(rules: &RulesNow, has_rolled_over: bool) -> Option<Banner> {
 /// What the judge has decided, and with penalties what it costs.
 pub fn ruling_text(ruling: &Ruling, has_penalties: bool) -> String {
     match ruling.kind {
-        Kind::Gain { seconds } if has_penalties => {
+        // A jump can have gained less than a tenth, which costs nothing.
+        Kind::Gain { seconds } if has_penalties && penalty_for(seconds) > 0 => {
             format!("You gained {seconds:.1} s off the road: {} s penalty", penalty_for(seconds))
         }
         Kind::Gain { seconds } => format!("You gained {seconds:.1} s off the road"),
@@ -67,10 +68,12 @@ mod tests {
 
     #[test]
     fn what_the_judge_decides_has_tenths() {
-        let kind = Kind::Gain { seconds: 1.26 };
-        let ruling = Ruling { number: 1, time: 0, car: 0, kind };
-        assert!(ruling_text(&ruling, false) == "You gained 1.3 s off the road");
-        assert!(ruling_text(&ruling, true) == "You gained 1.3 s off the road: 3 s penalty");
+        let told = |seconds: f64, has_penalties: bool| {
+            ruling_text(&Ruling { number: 1, time: 0, car: 0, kind: Kind::Gain { seconds } }, has_penalties)
+        };
+        assert!(told(1.26, false) == "You gained 1.3 s off the road");
+        assert!(told(1.26, true) == "You gained 1.3 s off the road: 3 s penalty");
+        assert!(told(0.03, true) == "You gained 0.0 s off the road");
     }
 
     #[test]

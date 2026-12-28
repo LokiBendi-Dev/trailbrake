@@ -127,8 +127,8 @@ impl Contest {
             return Ok(self);
         }
         let reference = self.reference();
-        let race = self.race.with_reference(reference)?;
-        let race = if level == Level::Penalties { race.with_penalties() } else { race };
+        let race = if level == Level::Penalties { self.race.with_penalties() } else { self.race.with_rules() };
+        let race = race.with_reference(reference)?;
         Ok(Contest { field: race.begin(), race, ..self })
     }
 

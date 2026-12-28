@@ -214,13 +214,17 @@ mod tests {
     }
 
     #[test]
-    fn the_driver_learns_that_nobody_can_touch_them() {
+    fn the_driver_learns_what_the_judge_did_to_them() {
         let is_told = |is_see_through: bool| {
             let mut race = race(1000);
             race.rules.is_see_through = is_see_through;
             Standings::new().look(&race, &at(1000, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info()).is_see_through
         };
         assert!(is_told(true) && !is_told(false));
+        // The player's penalties, and nobody else's.
+        let car = |number: usize, penalty: u32| Standing { number, fate: Fate::Racing, metres: 0.0, penalty };
+        let race = RaceNow::new(Phase::Racing, 1000, 3, 2, &[car(5, 7), car(2, 3), car(0, 9)]);
+        assert!(Standings::new().look(&race, &at(1000, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info()).penalty == 3);
     }
 
     /// The car looks along x, so a greater y is on its left. Turned around, it is on the right.

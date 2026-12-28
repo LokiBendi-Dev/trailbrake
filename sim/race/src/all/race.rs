@@ -158,13 +158,15 @@ impl Race {
         Race { level: Level::Penalties, ..self }
     }
 
-    /// The same, and the judge knows how long each car needs at its best: one kind of car for each place, also for an
+    /// The same race with a judge, who only warns unless the race has penalties already, and who knows how long each car
+    /// needs at its best: one kind of car for each place, also for an
     /// empty one, and a time for each of the `pieces` of the lap.
     pub fn with_reference(self, reference: Reference) -> Result<Race, Refusal> {
         if !reference.fits(self.gates.length, self.count()) {
             return Err(Refusal::Reference);
         }
-        Ok(Race { level: Level::Warnings, reference: Some(reference), ..self })
+        let level = if self.has_rules() { self.level } else { Level::Warnings };
+        Ok(Race { level, reference: Some(reference), ..self })
     }
 
     /// Of a reference lap.
