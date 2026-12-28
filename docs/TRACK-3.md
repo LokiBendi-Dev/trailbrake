@@ -166,6 +166,26 @@ Until the owner has agreed, `ci.sh` doesn't run `lap check` on this track.
 - **Four races with each car are few.** `check_races` drives 150, and its limit for going side by side needs at least 50. The roadster's stranger was also hit once at 4.4 m/s by one that came from behind.
 - **All of this is from ea6caba,** and from before Rosentor got its room. It is measured again on the track that step 1 makes.
 
+**What step 3 found** on 2026-12-28, on the finished track, with the drivers of `racecraft-2` (da2f1bd) and all three cars. These drivers are being changed because of it, so all of this is driven once more with the new ones.
+
+| Trial | Roadster | GT3 car | Touring car |
+|---|---|---|---|
+| **Getting away,** 60 m. Strength 100 may take 0.01 s longer than a person, and strength 0 0.21 s | **Strength 0 takes 0.215 s longer** | **Strength 100 takes 0.015 s longer** | Within both limits |
+| **Somebody stays on the grid** | No hard hit | No hard hit | **One hit at 5.3 m/s,** where 1 is allowed: with somebody in place 1, car 10 runs into car 4 from behind |
+| **Braking for no reason, standing on the line, the wrong way, weaving,** 32 trials | No hit | **Two hits with one that comes the wrong way,** at up to 32.2 m/s | With the new drivers |
+| **Coming up behind a stranger who brakes early or comes back onto the road,** 128 trials of each | Within the limits | **7 hits with who brakes early,** at up to 22.0 m/s: 0.56 m/s for each trial, where 0.5 is allowed. 2 with who comes back, at up to 22.4 m/s, which is allowed on average | With the new drivers |
+| **A car that is 3% quicker,** 50 trials. 90% have to get past | **43 get past.** On the Falkenbruchring all 50 do | All 50 get past | With the new drivers |
+| **150 races of 5 laps with twelve cars** | All limits kept, 18.2 passes a race | With the new drivers | With the new drivers |
+| **20 laps with twelve cars** | All limits kept, 12 passes | With the new drivers | With the new drivers |
+| **People across the road,** 18 trials | Nobody is hit by an opponent | Nobody is hit | Nobody is hit |
+
+- **The hits at Speicher, Zollhaus and Kornmarkt are gone** in the roadster. The draft had 10 in 24 trials.
+- **People across the road** is a new trial, `races pileup`. Four people stand side by side at Zollhaus, Kornmarkt or Speicher, and eight opponents come. All stop, though in the queue some touch each other, at up to 4.4 m/s, which `races starts` wouldn't allow on the grid. Then the people ask to be put back, one after the other. They stand up to 70 m further back, no opponent runs into them, nobody stays stuck or gives up, and all are past after 43 s at most. So being put back needs no change for a street. The trial's people drive roughly. They hit each other and opponents at up to 6.1 m/s, which says little about the opponents. With the rules on, people who stand become see-through before they ask, so the trial is only for races without rules.
+- **Who brought a touch about** is judged by how both cars moved right before it. It is the opponent if it came from behind, if its nose points into the person, or if it moved across the track towards them more quickly than they towards it. A first version only asked who was ahead, and let opponents pass that had been made to steer into people beside them. Now that is found with all three cars.
+- **The touring car's hit on the grid** is a mistake in the drivers, on any track. A car that stands on its brakes jitters around zero, and at -0.00 m/s they take it for one that comes the wrong way, and don't brake for it.
+- **In one of the roadster's 50 trials with a quicker car,** an opponent ran into a car that stood on the straight, at 27.4 m/s. Opponents see 120 m ahead, and at 52 m/s they need about 110 m to stop. This one also changed sides 86 m before it. A player who stops there would be hit too.
+- **No limit and no driver was changed.** What is over a limit waits for the owner, and the two mistakes for the opponents' branch.
+
 ### What assumes a wide circuit
 
 | Where | What |
@@ -311,6 +331,16 @@ It goes into `content/tracks/moewenkai.scene`, so laps, lines and recordings sta
 - **Speed at 1920x1080 on Medium:** the slowest view takes 1.8 ms on the RTX 3080, of 2.3 that are allowed, and 3.4 ms on the RTX 2070, of 5.5. The Falkenbruchring takes as long on the first and 4.6 ms on the second. Loading the whole track took 0.54 s.
 - **Cameras for replays** came with step 5. Where a street has no room before a wall, they stand at its face, above its top, and see over walls, but not through the fences behind them. The Möwenkai has 21 of them, 17 of which stand so, and `moewenkai.cameras` has 12 fixed ones for whoever watches a race. None loses the car. Those of the other two tracks are the same as before. `tools/looks` draws five places of the town.
 
+### On a server
+
+**Tried on 2026-12-28,** all on one PC, with `track = moewenkai.track` in the server's settings, and with the drivers of da2f1bd:
+
+- **A race of one lap with each car,** with four scripted players and eight opponents of the computer. All players stayed online to the end, and all finished. The server was busy 10 to 12% of the time, and no input came too late. In the roadster's race each player was put back once: they drive without looking at others, and Zollhaus comes 190 m after the line.
+- **The real game joined** with `--all-tracks` while it still had the roadster on the first track. It changed to the GT3 car and the Möwenkai by itself, and raced among twelve cars without a fault.
+- **Without `--all-tracks`** it says: "Everybody drives the GT3 on the track Möwenkai there, and your game has no Möwenkai." So nobody gets there by a server before the release.
+- **No new check.** `online.py` already plays all of this on the Rabenkamm, and nothing in it depends on which track it is.
+- **Places for `--measure`** came with step 4: 14 on this track besides the common ones.
+
 ## 5. Steps
 
 Each leaves the game whole, so it can land by itself. A fresh agent reviews each step before it is handed over. Where pictures have to be judged, a fresh agent looks at them too, and they are kept for the owner.
@@ -342,9 +372,11 @@ Each leaves the game whole, so it can land by itself. A fresh agent reviews each
 |---|---|---|
 | `track.py --check` for the third track | A wall on the road, a hit that is too hard, a file that isn't what its layout gives | 21 s for one track with its drawings on a busy PC. Side by side and without drawings, the aim is no more than today for all three. |
 | `lap check` with each car, in `ci.sh laps`, and one over the kerbs | A layout or physics that the cars can't drive | To be measured in step 1 |
+| The three lines, in `ci.sh laps` | A line that isn't today's any more, after a change to the track, a car or the driver | 3 s: 77 instead of 74 |
 | Unit tests in `sim/sim` and `sim/timing` | Just below and above the limit, a wall hit right after one with a car, both in one tick, the tick at the line, ticks that were left out, being put back | Under a second |
 | Sliding along the wall | A hit that pays, after a change to the walls, the tyres or the rule | About 2 minutes for each car over all corners, on one thread of a busy PC. So all corners by hand, and only Rosentor, Slip and Fischmarkt in `ci.sh`. Aim: 10 s. |
 | `check_races` on the third track | Opponents that race badly there | Minutes, so only after changes to them, as now |
+| `races pileup` with each car, in `check_races` on this track only | Opponents that don't stop for cars across the road, and a rule for putting back that puts a car in somebody's way or lets nobody out. Both were planted and found. | 24 to 50 s for each car on 4 threads, only in the full run without rules |
 | Places in `tools/looks` | Broken scenery | Aim: under 5 s |
 
 If `ci.sh` or `game/check.sh` gets more than 10 s longer, the owner decides what goes. Until then, what is over stays a check by hand.

@@ -34,8 +34,8 @@ const EARLIER: f64 = 50.0;
 const SETS_OFF: (f64, f64) = (2.4, 1.6);
 
 /// How a car was at each of these places, and its speed in m/s there.
-struct Lap {
-    states: Vec<(State, f64)>,
+pub struct Lap {
+    pub states: Vec<(State, f64)>,
     speeds: Vec<f64>,
 }
 
@@ -50,7 +50,7 @@ struct Lab {
 }
 
 /// A flying lap of whoever has the first seat.
-fn lap(ring: &Ring, mut person: impl FnMut(&Contest) -> Order) -> Result<Lap, String> {
+pub fn lap(ring: &Ring, mut person: impl FnMut(&Contest) -> Order) -> Result<Lap, String> {
     let length = ring.circuit.track().info().length;
     let start = Start { seats: vec![Seat::Person(ring.car())], grid: vec![0], laps: 3, tyres: Tyres::Warm, seed: 0 };
     let mut contest = ring.contest(&start)?;
