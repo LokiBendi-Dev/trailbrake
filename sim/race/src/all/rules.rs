@@ -1,8 +1,8 @@
 //! The race's judge, and what it gets to see.
 
 use sim::{Car, Touch};
-use stewards::{Build, Reference, Seen, Stewards};
-use tb_types::{Blow, SurfaceKind, TrackPoint};
+use stewards::{Build, Ground, Points, Reference, Ride, Seen, Stewards};
+use tb_types::{Blow, Snapshot, SurfaceKind, TrackPoint};
 use track::Track;
 
 use super::field::{Fate, Runner};
@@ -120,5 +120,66 @@ impl Judged {
             None => [0, 0],
         });
         std::iter::once(self.stewards.hash()).chain(blows)
+    }
+}
+
+/// Slower than this over the ground in m/s, a car hasn't lost itself, wherever it points.
+const LOST_FROM: f64 = 5.0;
+
+/// Shows each tick of a race to who counts the points. No race does it itself yet, so it is shown one from outside.
+pub struct Counted {
+    points: Points,
+    /// Who raced before the tick.
+    raced: Vec<bool>,
+    // Made anew in each tick.
+    rides: Vec<Ride>,
+    blows: Vec<stewards::Blow>,
+}
+
+impl Counted {
+    pub fn new(race: &Race) -> Counted {
+        let count = race.count();
+        Counted {
+            points: Points::new(count, race.laps()),
+            raced: vec![false; count],
+            rides: vec![Ride::NOWHERE; count],
+            blows: Vec::with_capacity(count * count / 2),
+        }
+    }
+
+    pub fn points(&self) -> &Points {
+        &self.points
+    }
+
+    /// After each tick. `time` is since the lights went out, and `is_driven` tells whether anybody steers a car.
+    pub fn see(&mut self, runners: &[Runner], touches: &[Touch], time: u64, is_driven: impl Fn(usize) -> bool) {
+        self.blows.clear();
+        self.blows.extend(touches.iter().map(|touch| stewards::Blow { cars: touch.cars, speed: touch.speed }));
+        for (place, runner) in runners.iter().enumerate() {
+            let counts = self.raced[place] && runner.is_on_road && is_driven(place);
+            self.rides[place] = ride_of(&runner.snapshot, counts);
+            self.raced[place] = runner.fate == Fate::Racing;
+        }
+        self.points.see(time, &self.rides, &self.blows);
+    }
+}
+
+pub(super) fn ride_of(snapshot: &Snapshot, counts: bool) -> Ride {
+    let own = snapshot.body.orientation.inverse().rotate(snapshot.body.velocity);
+    let speed = (own.x * own.x + own.y * own.y).sqrt();
+    let is_on = |kind| matches!(kind, SurfaceKind::Asphalt | SurfaceKind::Kerb);
+    Ride {
+        counts,
+        epoch: snapshot.epoch,
+        wall: snapshot.wall_speed,
+        // Half is the cosine of 60 degrees.
+        is_lost: speed > LOST_FROM && own.x < 0.5 * speed,
+        ground: if snapshot.wheels.iter().any(|wheel| is_on(wheel.surface)) {
+            Ground::Road
+        } else if snapshot.wheels.iter().any(|wheel| wheel.is_touching()) {
+            Ground::Beside
+        } else {
+            Ground::Air
+        },
     }
 }

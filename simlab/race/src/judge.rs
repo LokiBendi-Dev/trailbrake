@@ -15,6 +15,7 @@ use tb_types::{Aids, ControlInput, SurfaceKind, DT};
 
 use crate::limits::{side_by_side, Stranger};
 use crate::places::Won;
+use crate::points::{Back, Backs, IDLE, SHARES};
 use crate::watch::Watcher;
 use crate::whole::{Choice, course_of, Ring};
 
@@ -117,6 +118,8 @@ struct Findings {
     nearest: Option<f64>,
     /// Every hard hit and every gain, for a look at what isn't as it should be.
     notes: Vec<String>,
+    /// Hits from behind in which the trial says who was to blame, and whether that was the one ahead. Only if asked for.
+    backs: Vec<(Back, bool)>,
 }
 
 /// One person's hands and plan.
@@ -188,7 +191,14 @@ fn practised(ring: &Ring, course: &Course, limits: &Limits, grip: f64) -> Plan {
     Plan::along(course, limits, &offsets, grip)
 }
 
-fn person(ring: &Ring, careful: Option<&Stranger>, trial: Trial, laps: u32, seed: u64) -> Result<Findings, String> {
+fn person(
+    ring: &Ring,
+    careful: Option<&Stranger>,
+    trial: Trial,
+    laps: u32,
+    seed: u64,
+    has_backs: bool,
+) -> Result<Findings, String> {
     let car = ring.car();
     let limits = Limits::of(&car);
     let course = course_of(ring.circuit.track());
@@ -229,6 +239,7 @@ fn person(ring: &Ring, careful: Option<&Stranger>, trial: Trial, laps: u32, seed
     // From when to when A did something, since the lights went out.
     let mut tricks: Vec<(u64, u64)> = Vec::new();
     let mut watcher = Watcher::new(&contest);
+    let mut backs = has_backs.then(|| Backs::new(&contest));
     // From when to when a reckless one is to blame for being hit, since it waited for others.
     let mut waits: [Vec<(u64, u64)>; 3] = Default::default();
     let from = 1_500.0 + (seed * 137 % 2_000) as f64;
@@ -311,9 +322,22 @@ fn person(ring: &Ring, careful: Option<&Stranger>, trial: Trial, laps: u32, seed
         };
         contest.step(&orders);
         watcher.see(&contest);
+        if let Some(backs) = &mut backs {
+            backs.see(&contest);
+        }
     }
     let mut found = Findings::default();
     let is_trap = matches!(trial, Trial::Brakes | Trial::Dabs | Trial::Lifts | Trial::Early);
+    for back in backs.iter().flat_map(|backs| &backs.found) {
+        let is_in = |spans: &[(u64, u64)]| spans.iter().any(|&(from, to)| back.time >= from && back.time < to);
+        let is_b_on_a = is_pair && (back.behind, back.ahead) == (1, 0);
+        let had_waited = trial == Trial::Reckless && waits.get(back.ahead).is_some_and(|waits| is_in(waits));
+        if had_waited || is_trap && is_b_on_a && is_in(&tricks) {
+            found.backs.push((*back, true));
+        } else if trial == Trial::Reckless && back.behind < people || trial == Trial::Slow && is_b_on_a {
+            found.backs.push((*back, false));
+        }
+    }
     for (contact, metres) in &watcher.contacts {
         // Only hard hits into somebody's back say how well the judge finds them.
         if matches!(contact.excuse, Some(Excuse::Soft | Excuse::Beside | Excuse::NotRacing)) {
@@ -604,7 +628,7 @@ pub fn judge(car: &Choice, words: &[String]) -> Result<(), String> {
             Trial::Wide => wide(&ring, seed),
             Trial::Jump => jump(&ring, seed),
             Trial::Cut => cut(&ring, seed),
-            _ => person(&ring, careful.as_ref(), trial, laps, seed),
+            _ => person(&ring, careful.as_ref(), trial, laps, seed, false),
         }
     });
     let mut nearest: Option<f64> = None;
@@ -666,6 +690,44 @@ pub fn judge(car: &Choice, words: &[String]) -> Result<(), String> {
         check(share >= 1.0 / 3.0, format!("{:.0}% of the hits by a reckless driver were found", 100.0 * share));
     }
     if is_good { Ok(()) } else { Err(String::from("the judge isn't as good as it has to be")) }
+}
+
+/// `races points back [--tune]`: whom it would spare if who is hit from behind got no points, always or unless they had
+/// braked or lifted for nothing by their pedals.
+pub fn backs(car: &Choice, is_tuning: bool) -> Result<(), String> {
+    const TRIALS: [Trial; 6] = [Trial::Reckless, Trial::Brakes, Trial::Dabs, Trial::Lifts, Trial::Early, Trial::Slow];
+    let seed = if is_tuning { TUNING } else { SEED };
+    let ring = Ring::real(car)?;
+    let mut jobs = Vec::new();
+    for &(trial, count, laps) in ALL.iter().filter(|kind| TRIALS.contains(&kind.0)) {
+        jobs.extend((0..count).map(|i| (trial, laps, seed + i)));
+    }
+    let results = side_by_side(jobs.len() as u64, |i| {
+        let (trial, laps, seed) = jobs[i as usize];
+        person(&ring, None, trial, laps, seed, true)
+    });
+    let mut all = Vec::new();
+    for ((trial, ..), found) in jobs.iter().zip(results) {
+        all.extend(found?.backs.iter().map(|&(back, is_ahead)| (*trial, back, is_ahead)));
+    }
+    let mut show = |name: &str, is_counted: &dyn Fn(Trial) -> bool, is_ahead: bool| {
+        let hits: Vec<&Back> = all.iter().filter(|hit| is_counted(hit.0) && hit.2 == is_ahead).map(|hit| &hit.1).collect();
+        let spared = |i: usize| hits.iter().filter(|hit| hit.idle[i] <= IDLE).count();
+        let by_pedals: Vec<String> = (0..SHARES.len()).map(|i| format!("{:4}", spared(i))).collect();
+        println!("  {name:32} {:4} {}", hits.len(), by_pedals.join(" "));
+    };
+    println!("  spared, if always, or unless they braked with a need below {SHARES:?} of the brakes");
+    println!("  the one ahead was to blame, so it would be wrong:");
+    for trial in TRIALS {
+        show(&format!("  {trial:?}"), &|other| other == trial, true);
+    }
+    show("  all", &|_| true, true);
+    println!("  the one behind was to blame, so it would be right:");
+    for trial in [Trial::Reckless, Trial::Slow] {
+        show(&format!("  {trial:?}"), &|other| other == trial, false);
+    }
+    show("  all", &|_| true, false);
+    Ok(())
 }
 
 /// `races judged FILE...`
