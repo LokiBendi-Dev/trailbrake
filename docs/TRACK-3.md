@@ -166,21 +166,24 @@ Until the owner has agreed, `ci.sh` doesn't run `lap check` on this track.
 - **Four races with each car are few.** `check_races` drives 150, and its limit for going side by side needs at least 50. The roadster's stranger was also hit once at 4.4 m/s by one that came from behind.
 - **All of this is from ea6caba,** and from before Rosentor got its room. It is measured again on the track that step 1 makes.
 
-**What step 3 found** on 2026-12-28, on the finished track, with the drivers of `racecraft-2` (da2f1bd) and all three cars. The long races are still being driven.
+**What step 3 found** on 2026-12-28, on the finished track, with the drivers of `racecraft-2` (da2f1bd) and all three cars. These drivers are being changed because of it, so all of this is driven once more with the new ones.
 
 | Trial | Roadster | GT3 car | Touring car |
 |---|---|---|---|
 | **Getting away,** 60 m. Strength 100 may take 0.01 s longer than a person, and strength 0 0.21 s | **Strength 0 takes 0.215 s longer** | **Strength 100 takes 0.015 s longer** | Within both limits |
 | **Somebody stays on the grid** | No hard hit | No hard hit | **One hit at 5.3 m/s,** where 1 is allowed: with somebody in place 1, car 10 runs into car 4 from behind |
-| **Braking for no reason, standing on the line, the wrong way, weaving,** 32 trials | No hit | Still to come | Still to come |
-| **Coming up behind a stranger who brakes early or comes back onto the road,** 128 trials | Within the limits | Still to come | Still to come |
-| **A car that is 3% quicker,** 50 trials. 90% have to get past | **43 get past.** On the Falkenbruchring all 50 do | Still to come | Still to come |
-| **20 laps with twelve cars** | All limits kept, 12 passes | Still to come | Still to come |
+| **Braking for no reason, standing on the line, the wrong way, weaving,** 32 trials | No hit | **Two hits with one that comes the wrong way,** at up to 32.2 m/s | With the new drivers |
+| **Coming up behind a stranger who brakes early or comes back onto the road,** 128 trials of each | Within the limits | **7 hits with who brakes early,** at up to 22.0 m/s: 0.56 m/s for each trial, where 0.5 is allowed. 2 with who comes back, at up to 22.4 m/s, which is allowed on average | With the new drivers |
+| **A car that is 3% quicker,** 50 trials. 90% have to get past | **43 get past.** On the Falkenbruchring all 50 do | All 50 get past | With the new drivers |
+| **150 races of 5 laps with twelve cars** | All limits kept, 18.2 passes a race | With the new drivers | With the new drivers |
+| **20 laps with twelve cars** | All limits kept, 12 passes | With the new drivers | With the new drivers |
 | **People across the road,** 18 trials | Nobody is hit by an opponent | Nobody is hit | Nobody is hit |
 
 - **The hits at Speicher, Zollhaus and Kornmarkt are gone** in the roadster. The draft had 10 in 24 trials.
-- **People across the road** is a new trial, `races pileup`. Four people stand side by side at Zollhaus, Kornmarkt or Speicher, and eight opponents come. All stop, though in the queue some touch each other, at up to 4.4 m/s. Then the people ask to be put back, one after the other. They stand up to 75 m further back, nobody runs into them there, nobody stays stuck or gives up, and all are past after 41 s at most. So being put back needs no change for a street.
-- **No limit was changed.** What is over one waits for the owner.
+- **People across the road** is a new trial, `races pileup`. Four people stand side by side at Zollhaus, Kornmarkt or Speicher, and eight opponents come. All stop, though in the queue some touch each other, at up to 4.4 m/s, which `races starts` wouldn't allow on the grid. Then the people ask to be put back, one after the other. They stand up to 70 m further back, no opponent runs into them, nobody stays stuck or gives up, and all are past after 43 s at most. So being put back needs no change for a street. The trial's people drive roughly and hit each other and opponents at up to 6.1 m/s, and one touched an opponent beside them at 4.4 m/s. That says little about the opponents. With the rules on, people who stand become see-through before they ask, so the trial is only for races without rules.
+- **The touring car's hit on the grid** is a mistake in the drivers, on any track. A car that stands on its brakes jitters around zero, and at -0.00 m/s they take it for one that comes the wrong way, and don't brake for it.
+- **In one of the roadster's 50 trials with a quicker car,** an opponent ran into a car that stood on the straight, at 27.4 m/s. Opponents see 120 m ahead, and at 52 m/s they need about 110 m to stop. This one also changed sides 86 m before it. A player who stops there would be hit too.
+- **No limit and no driver was changed.** What is over a limit waits for the owner, and the two mistakes for the opponents' branch.
 
 ### What assumes a wide circuit
 
@@ -362,7 +365,7 @@ Each leaves the game whole, so it can land by itself. A fresh agent reviews each
 | Unit tests in `sim/sim` and `sim/timing` | Just below and above the limit, a wall hit right after one with a car, both in one tick, the tick at the line, ticks that were left out, being put back | Under a second |
 | Sliding along the wall | A hit that pays, after a change to the walls, the tyres or the rule | About 2 minutes for each car over all corners, on one thread of a busy PC. So all corners by hand, and only Rosentor, Slip and Fischmarkt in `ci.sh`. Aim: 10 s. |
 | `check_races` on the third track | Opponents that race badly there | Minutes, so only after changes to them, as now |
-| `races pileup` with each car, in `check_races` on this track only | Opponents that don't stop for cars across the road, and a rule for putting back that puts a car in somebody's way or lets nobody out. Found when cars were put back without room. | 40 to 50 s for each car on 4 threads, only in the full run |
+| `races pileup` with each car, in `check_races` on this track only | Opponents that don't stop for cars across the road, and a rule for putting back that puts a car in somebody's way or lets nobody out. Both were planted and found. | 24 to 50 s for each car on 4 threads, only in the full run without rules |
 | Places in `tools/looks` | Broken scenery | Aim: under 5 s |
 
 If `ci.sh` or `game/check.sh` gets more than 10 s longer, the owner decides what goes. Until then, what is over stays a check by hand.

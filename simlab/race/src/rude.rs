@@ -16,7 +16,7 @@ pub fn chase(car: &Choice, words: &[String]) -> Result<(), String> {
     let length = ring.car_length();
     let results = side_by_side(count, |i| -> Result<_, String> {
         let slow = 0.60 + 0.30 * i as f64 / count as f64;
-        // Behind an empty person, who leaves at once.
+        // Behind them stands an empty person's car, which they meet again on the next lap.
         let seats = vec![Seat::Person(ring.car()), Seat::Driver(slow), Seat::Driver(slow + 0.1)];
         let start = Start { seats, grid: vec![1, 2, 0], laps: 3, tyres: Tyres::Warm, seed: i };
         let contest = ring.contest(&start)?;
