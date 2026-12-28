@@ -61,23 +61,23 @@ Noted on 2026-12-28, after a tester with a Bigscreen Beyond 2e, which has eye tr
 
 ## 24 players on a server
 
-Noted on 2026-12-28, when the owner asked how many people one machine can hold, and what 24 places instead of 12 would change. Measured that day on a rented machine with 4 cores, with scripted players in the GT3 on the Rabenkamm and a throwaway patch for 24 places. No input came too late, and nobody was lost.
+Noted on 2026-12-28, when the owner asked how many people one machine can hold, and what 24 places instead of 12 would change. Measured that day on a Linux machine with 4 cores, with scripted players in the GT3 on the Rabenkamm and a throwaway patch for 24 places. No input came too late, and nobody was lost.
 
 | Servers | People | Computer's cars | Load |
 |---|---|---|---|
 | 1 with 12 places | 12 | 0 | 25 to 28% of a core |
-| 1 with 24 places | 24 | 0 | 39% of a core |
+| 1 with 24 places | 24 | 0 | 40% of a core |
 | 4 with 12 places, all on one core | 48 | 0 | 47% of that core |
 | 2 with 24 places, all on one core | 48 | 0 | 45% of that core |
 | 19 with 12 places | 19 | 209 | the whole machine about 90%, scripted players included |
 | 9 with 24 places | 9 | 207 | the whole machine about 88%, scripted players included |
 
-- **It doesn't get more people onto a machine.** Where servers share a core, a person takes about 1% of it, with 12 places or 24. So 4 cores should hold about 200 people either way. That is worked out from 48 on one core. The reason for 24 would be larger races.
+- **It doesn't get more people onto a machine.** Where servers share a core, a person takes about 1% of it, with 12 places or 24. So 4 cores should hold about 200 people either way and be about half busy. That is worked out from 48 on one core and not tried, and it counts only the processor: 200 people would get about 80 Mbit/s with 12 places, and 130 with 24. The reason for 24 would be larger races.
 - **It sends more.** Each player gets 83 kB/s instead of 49, so a full server sends 16 Mbit/s instead of 5.
 - **The computer's drivers cost more than twice as much:** 31% of a core for a server with 24 cars, and 14% for one with 12. Beginning such a race holds the server up for about 0.18 s instead of 0.09.
-- **What it needs:** the news in two packets, since 23 other cars take 1.9 kB and a packet has at most 1.2; a count of cars with more than 4 bits; a turn for each player among the 32 ticks, where there are 16 now; `MOST_CARS` above 16 in `sim/race` and `sim/stewards`; more than 13 liveries; and room for 24 names in the tables.
+- **What it needs:** the news in two packets, since 23 other cars take 1.9 kB and a packet has at most 1.2; a count of cars with more than 4 bits; a turn for each of 24 players and 4 broadcasters among the 32 ticks, where there are 16 turns now; `MOST_CARS` above 16 in `sim/race` and `sim/stewards`; 24 liveries, where there are 13 now; and room for 24 names in the tables.
 - **Not known yet:** the load with a real network card, since the scripted players ran on the same machine; how 24 cars race; whether every start has room for a grid of 192 m; and whether a player's computer keeps up with 23 other cars, both in physics and in drawing.
-- **For the next measurement:** the scripted players take more of the processor than the server does. With looks at the socket every 3 ms instead of 0.7, they took less than half as much, and the server's load stayed about the same.
+- **For the next measurement:** the scripted players take more of the processor than the server does. With looks at the socket every 3 ms instead of 0.7, they took less than half as much, and the server's load fell only from 28 to 25% of a core.
 
 ## A road that isn't perfectly smooth
 
