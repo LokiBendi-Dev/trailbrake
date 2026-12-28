@@ -38,6 +38,8 @@ struct Form {
     /// Of the outline in m.
     length: f64,
     width: f64,
+    /// What the brakes do at rest, in m/s^2.
+    brakes: f64,
     /// How hard a follower counts on braking in m/s^2.
     follows: f64,
     /// Whoever moves behind another car and has to brake harder than this in m/s^2 for it has nothing left if that one
@@ -80,6 +82,12 @@ const FOLLOWS_QUICK: f64 = 0.65 / FOLLOWS;
 const FOLLOW_QUICK: f64 = 0.25;
 const QUICK: (f64, f64) = (5.0, 15.0);
 
+/// Of `Form::last_room`: what is left between them in m, the time in s until the one behind brakes too, since it sees what was
+/// 0.2 s ago, and the share of the brakes that is sure.
+const LAST_GAP: f64 = 0.5;
+const NOTICES: f64 = 0.2;
+const SURE: f64 = 0.9;
+
 impl Form {
     fn of(limits: &Limits) -> Form {
         let brakes = limits.at(0.0).brake;
@@ -88,6 +96,7 @@ impl Form {
         Form {
             length: limits.length,
             width: limits.width,
+            brakes,
             follows: FOLLOWS * brakes,
             gentle: GENTLE * brakes,
             hardest,
@@ -101,6 +110,19 @@ impl Form {
     fn reaches(&self, turned: f64) -> f64 {
         let along = (1.0 - turned * turned).max(0.0).sqrt();
         (0.5 * (self.width * (along - 1.0) + self.length * turned)).max(0.0)
+    }
+
+    /// The last room: with less than so many m to the middle of a car ahead, whoever comes behind it can no longer brake for it
+    /// if it brakes fully from now on. Both slow down equally then, so the one that is quicker stays so until they hit. `least`
+    /// is the speed that the other one has told to slow down to. `follow` aims for more than that.
+    fn last_room(&self, own: f64, its: f64, least: f64) -> f64 {
+        let fast = (own / FAST).min(1.0);
+        let brakes = SURE * (self.brakes + (self.hardest - self.brakes) * fast * fast);
+        let least = least.clamp(0.0, its.max(0.0));
+        // Down to the speed at which both go on. To a stop it would be up to 20 m more before a bend, and then the quicker one
+        // of two opponents was held up more often.
+        let (own_way, its_way) = ((own - least) * (own - least), (its - least) * (its - least));
+        self.length + LAST_GAP + NOTICES * (own - least) + (0.5 * (own_way - its_way) / brakes).max(0.0)
     }
 
     /// The most speed behind a car with this speed, whose middle is `gap` m ahead. If its future is a guess, nobody has

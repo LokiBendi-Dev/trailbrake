@@ -135,6 +135,8 @@ fn along(there: &[f64; STEPS + 1], time: f64) -> (f64, f64) {
 /// Somebody brakes hard who gets slower by more than this in m/s^2 over the next `BRAKES_SOON` s.
 const BRAKES_HARD: f64 = 3.0;
 const BRAKES_SOON: f64 = 0.6;
+/// For `Form::last_room` it counts how slow somebody has told to be in so many s.
+const SLOWS: [f64; 4] = [0.5, 1.0, 2.0, 3.0];
 /// Where they may be by then, in so many s.
 const MOVES_OVER: [f64; 4] = [0.0, 0.3, 0.6, 0.9];
 /// So much more room in m than others has to be beside them, before somebody goes there.
@@ -190,6 +192,13 @@ impl Rival<'_> {
         let (then_offset, now_offset) = (self.future.at(self.age + time).1, self.future.at(self.age).1);
         let fading = clamp(1.0 - time, 0.0, 1.0);
         (self.gap + then - now, then_offset + fading * (self.offset - now_offset), speed)
+    }
+
+    /// Whether a car with this speed that comes behind it could no longer brake for it. That says nothing about one that stands
+    /// or comes the wrong way.
+    pub(super) fn is_too_near(&self, form: &Form, speed: f64) -> bool {
+        let least = SLOWS.iter().fold(self.speed, |least, &time| least.min(self.after(time).2));
+        self.speed > CRAWLS && self.gap > 0.6 * form.length && self.gap < form.last_room(speed, self.speed, least)
     }
 
     /// Whether it gets slower quickly in `time` s.
