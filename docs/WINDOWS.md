@@ -41,7 +41,7 @@ Proton isn't Windows. The trial says nothing about real graphics drivers, Window
 `build` also runs on Windows itself since 2026-12-28, in MSYS2. A contributor has tried it, and none of our checks do. As from a Mac, such a build hasn't been compared with the proved one. `setup` doesn't run there, so this is to be done by hand:
 
 - **The toolchain:** the versions that `tools/windows/versions.sh` names, for Windows, in the folders that `setup` would make. `TRAILBRAKE_WINDOWS_TOOLCHAIN` names their folder, and the file `installed` in it holds the line that `versions.sh` calls `wanted`.
-- **Programs and headers:** Python, `glslc` and `rsvg-convert`, and the headers of Vulkan in `/usr/include`.
+- **Programs and headers:** Python, `glslc`, `rsvg-convert` and `unzip`, also `zip` for `--zip`, and the headers of Vulkan in `/usr/include`.
 - **Real symbolic links,** since the repository has some and the build makes others: `git config core.symlinks true` before the checkout, and `MSYS=winsymlinks:nativestrict` for the build. Windows allows them in its developer mode.
 
 What differs from the Linux build:
