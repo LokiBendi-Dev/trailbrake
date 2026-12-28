@@ -397,6 +397,7 @@ impl Game<'_> {
     pub(super) fn leave_agent(&mut self, is_for_track: bool) {
         let why = if is_for_track { "The player has gone to another track." } else { "The player closed the game." };
         self.agent.end(why);
+        self.agent.folder.forget_lessons();
         for (_, coming) in std::mem::take(&mut self.coming) {
             self.agent.drop_coming(coming, State::Missed, why);
         }

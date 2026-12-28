@@ -144,6 +144,20 @@ fn a_whole_lap_has_a_beginning_and_an_end() {
         let last = one.table(Some(996.0), None, 1.0, &[], None);
         assert!(last.lines().nth(1).unwrap().starts_with("996.0"), "{last}");
     }
+    // An attempt that rolls back at its end: the furthest place counts, and not where it stood last.
+    let spun = || {
+        let mut recorder = Recorder::new();
+        for step in 0..500u64 {
+            let mut sample = Sample { time: step * 20, ..Sample::NOTHING };
+            let place = if step < 300 { 300.0 + step as f64 } else { 600.0 - (step - 300) as f64 * 0.05 };
+            sample.snapshot.tick = sample.time;
+            sample.snapshot.place = Some(TrackPoint { distance: place, offset: 0.0 });
+            recorder.push(&sample, step == 0);
+        }
+        Drive::new(recorder.path().unwrap(), ROUND).unwrap()
+    };
+    let told = spun().corners(&corners, None, None, Some(&spun()));
+    assert!(told.lines().last().unwrap().ends_with("0.000 s"), "{told}");
     let nowhere = drive_of(300.0, 100.0, |_| (60.0, false)).table(Some(700.0), None, 10.0, &[], None);
     assert!(nowhere.contains("It goes from 300 m to "), "{nowhere}");
 }

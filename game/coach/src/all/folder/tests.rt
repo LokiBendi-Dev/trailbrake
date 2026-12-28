@@ -227,6 +227,11 @@ fn only_the_last_attempts_of_the_last_plans_keep_their_paths() {
         game.play();
     }
     assert!((2..plans).all(|plan| kept(&game, plan) == last), "{:?}", kept(&game, 2));
+    // On another track, the player's own exercise can have the same number.
+    game.folder.begin(1, "2026-12-29-000000z-4711");
+    game.folder.forget_lessons();
+    assert!(game.folder.plan_of(1).is_none());
+    game.folder.begin(plans as u32, "2026-12-29-000000z-4711");
     // What is driven after the agent is switched off is nobody's business.
     assert!(game.folder.plan_of(plans as u32).is_some() && game.folder.plan_of(0).is_none());
     game.now.is_agent_on = false;

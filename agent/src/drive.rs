@@ -193,7 +193,7 @@ impl Drive {
         // They end at the same line, but each a few cm after it.
         let over = there - other.last();
         if over.abs() < 1.0 && (over > 0.0 || along >= self.last() - 1e-9) {
-            return Some(other.looks[other.looks.len() - 1].ticks);
+            return other.ticks_at(other.last());
         }
         other.ticks_at(there)
     }

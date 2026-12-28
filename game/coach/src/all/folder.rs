@@ -125,6 +125,11 @@ impl Folder {
         self.begun.drain(..self.begun.len().saturating_sub(MOST_BEGUN));
     }
 
+    /// On the next track, the numbers of the lessons begin anew.
+    pub fn forget_lessons(&mut self) {
+        self.begun.clear();
+    }
+
     /// The name of the plan that a lesson is of. `None` if it isn't the agent's, or if the agent has been switched off since.
     pub fn plan_of(&self, lesson: u32) -> Option<&str> {
         self.begun.iter().find(|(begun, _)| *begun == lesson).map(|(_, name)| name.as_str())
