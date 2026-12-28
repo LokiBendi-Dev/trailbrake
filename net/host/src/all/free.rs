@@ -104,7 +104,7 @@ impl Host {
         let Some(player) = &mut self.players[place] else { return };
         let aids = player.inbox.last().aids;
         // A car that is put somewhere has counted no shifts yet, and neither has the game.
-        player.inbox.restart(&ControlInput { aids, ..ControlInput::NONE });
+        player.inbox.restart(&ControlInput { aids, ..ControlInput::NONE }, self.tick);
         player.epoch = player.epoch.wrapping_add(1);
         player.has_car = true;
         player.is_apart = true;

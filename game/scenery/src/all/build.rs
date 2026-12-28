@@ -1,6 +1,7 @@
 //! Puts a mesh together, in the world's axes, and moves it to an origin of its own in the end.
 
 use super::Piece;
+use super::sea::Shore;
 use math::{UP, Vec3, ZERO, vec3};
 use tb_types::{Draw, Finish, Material, Shape, Vertex};
 
@@ -121,6 +122,67 @@ impl Builder {
             let (a, b) = (around[i], around[(i + 1) % 4]);
             self.face(&[from + a, to + a, to + b, from + b], finish);
         }
+    }
+
+    /// Leaves out what lies beyond any of the shores. A triangle that goes over one ends there.
+    pub fn cut(&mut self, shores: &[Shore]) {
+        for shore in shores {
+            let beyond: Vec<f64> = self.points.iter().map(|&point| shore.beyond(point.x, point.y)).collect();
+            if beyond.iter().all(|&beyond| beyond <= 0.0) {
+                continue;
+            }
+            let old = std::mem::take(&mut self.indices);
+            for corners in old.chunks_exact(3) {
+                // Around the triangle: each corner on land, and where a side crosses the shore.
+                let mut kept: Vec<u32> = Vec::new();
+                for i in 0..3 {
+                    let (a, b) = (corners[i] as usize, corners[(i + 1) % 3] as usize);
+                    if beyond[a] <= 0.0 {
+                        kept.push(a as u32);
+                    }
+                    if (beyond[a] <= 0.0) != (beyond[b] <= 0.0) {
+                        kept.push(self.between(a, b, beyond[a] / (beyond[a] - beyond[b])));
+                    }
+                }
+                for i in 2..kept.len() {
+                    self.triangle(kept[0], kept[i - 1], kept[i]);
+                }
+            }
+            self.drop_unused();
+        }
+    }
+
+    /// Vertices without a triangle would make the piece larger than it looks.
+    fn drop_unused(&mut self) {
+        let mut places = vec![u32::MAX; self.points.len()];
+        let (mut points, mut vertices) = (Vec::new(), Vec::new());
+        for index in &mut self.indices {
+            let old = *index as usize;
+            if places[old] == u32::MAX {
+                places[old] = points.len() as u32;
+                points.push(self.points[old]);
+                vertices.push(self.vertices[old]);
+            }
+            *index = places[old];
+        }
+        (self.points, self.vertices) = (points, vertices);
+    }
+
+    /// A new vertex at this share of the way from one to another.
+    fn between(&mut self, a: usize, b: usize, share: f64) -> u32 {
+        let mix = |a: f32, b: f32| (a as f64 + (b as f64 - a as f64) * share) as f32;
+        let (from, to) = (self.vertices[a], self.vertices[b]);
+        let mut vertex = if share < 0.5 { from } else { to };
+        for i in 0..3 {
+            vertex.colour[i] = mix(from.colour[i], to.colour[i]);
+        }
+        for i in 0..2 {
+            vertex.place[i] = mix(from.place[i], to.place[i]);
+        }
+        let index = self.points.len() as u32;
+        self.points.push(self.points[a] + (self.points[b] - self.points[a]) * share);
+        self.vertices.push(vertex);
+        index
     }
 
     /// Adds it to `pieces`, unless it is empty.

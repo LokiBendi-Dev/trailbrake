@@ -72,6 +72,8 @@ pub(super) fn visit(sample: &mut Sample, to: &mut impl Visitor) {
         rack_force,
         place,
         last_blow,
+        // It counts for one tick, and a path has only some of them.
+        wall_speed: _,
     } = snapshot;
     since(to, "tick", *time, tick);
     fault_of(to, fault);

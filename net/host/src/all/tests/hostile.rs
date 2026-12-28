@@ -209,7 +209,7 @@ fn a_bad_server_does_the_game_no_harm() {
                     let kept = Kept { connection: 9, tick, epoch, input: ControlInput::NONE, state };
                     game.hear(now, 0, &ToPlayer::Exact(Box::new(kept)).write());
                     let own = Some(Own { epoch, hash: random.next(), is_apart: false });
-                    let news = News { connection: 9, tick, board: 1, margin: None, own, lap: tb_types::Lap::None, others: Vec::new(), standings: Vec::new() };
+                    let news = News { connection: 9, tick, board: 1, margin: None, own, lap: tb_types::Lap::None, rules: wire::Rules::NONE, others: Vec::new(), standings: Vec::new() };
                     game.hear(now, 0, &ToPlayer::News(news).write());
                     continue;
                 }
@@ -231,6 +231,7 @@ fn a_bad_server_does_the_game_no_harm() {
                         margin: Some(wire::Margin { first: random.next(), ticks: random.next() as i32 }),
                         own: if random.below(8) == 0 { None } else { Some(Own { epoch, hash: random.next(), is_apart: false }) },
                         lap: tb_types::Lap::Timed { ticks: tick, sector: 200, is_valid: true },
+                        rules: wild_rules(&mut random),
                         others: (0..random.below(13) as u8)
                             .map(|_| Other {
                                 place: random.below(12) as u8,
@@ -264,6 +265,11 @@ fn a_bad_server_does_the_game_no_harm() {
     }
 }
 
+fn wild_rules(random: &mut Random) -> wire::Rules {
+    let outing = wire::Outing::Back { since: wild(random) };
+    wire::Rules { flag: wire::Flag::Yellow { ahead: 2550.0 }, is_wrong_way: true, outing }
+}
+
 fn host_board(random: &mut Random) -> wire::Board {
     let entry = |place: u8, random: &mut Random| wire::Entry {
         place,
@@ -281,6 +287,7 @@ fn host_board(random: &mut Random) -> wire::Board {
         best_sectors: timing::Splits::NONE,
         timed: random.next() as u32,
         fate: wire::Fate::None,
+        ruling: Some(wire::Ruling { tick: wild(random), gained: random.next() as u32 }),
     };
     wire::Board {
         name: String::from("Bad"),
@@ -289,6 +296,7 @@ fn host_board(random: &mut Random) -> wire::Board {
         go_at: wild(random),
         laps: random.next() as u32,
         has_contact: true,
+        has_rules: true,
         casters: 0,
         players: (0..12).map(|place| entry(place, random)).collect(),
     }
@@ -336,7 +344,7 @@ fn a_bad_server_shows_no_impossible_cars() {
                 .collect();
             let own = Some(Own { epoch: step, hash: 1, is_apart: false });
             let lap = tb_types::Lap::None;
-            let news = News { connection: 9, tick, board: 0, margin: None, own, lap, others, standings: Vec::new() };
+            let news = News { connection: 9, tick, board: 0, margin: None, own, lap, rules: wire::Rules::NONE, others, standings: Vec::new() };
             game.hear(now, 0, &ToPlayer::News(news).write());
             for _ in 0..4 {
                 for _ in 0..8 {

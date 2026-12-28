@@ -33,7 +33,7 @@ use tb_types::ControlInput;
 use track::Track;
 use wire::{Phase, Refusal, MOST_CASTERS, MOST_PLAYERS};
 
-pub use race::MOST_LAPS;
+pub use race::{Account, Against, Measure, MOST_LAPS};
 
 use casters::Caster;
 use keys::Keys;
@@ -54,6 +54,9 @@ pub struct Settings {
     pub race_laps: u32,
     /// Whether cars touch and tow each other.
     pub has_contact: bool,
+    /// Whether races have a judge, who shows flags, makes cars see-through that nobody should run into, and says who gained
+    /// time off the road.
+    pub has_rules: bool,
     /// The strength from 0 to 100 of the computer's drivers, who take the places in a race that no player has, up to
     /// `most_players`. `None` is a race of people alone. It needs a `circuit` in the `World`.
     pub opponents: Option<f64>,
@@ -76,7 +79,8 @@ pub struct World {
     pub content: u64,
     pub garage: Garage,
     pub track: Arc<Track>,
-    /// The track as the computer's drivers know it, if they are to race.
+    /// The track as the computer's drivers know it, if they are to race. The judge has its reference lap from it, and does
+    /// without one if it isn't there.
     pub circuit: Option<Circuit>,
 }
 
@@ -101,6 +105,10 @@ pub enum Note {
     CasterLeft { name: String, why: Leaving },
     Lap { name: String, ticks: u64, is_valid: bool },
     Fault { name: String, tick: u64 },
+    /// In a race with rules: a stretch off the road that its driver heard of, on a lap of so many m.
+    OffRoad { name: String, account: Account, lap: f64 },
+    /// In a race with rules: a player's inputs stay out, for the so-many-th time in it.
+    Stall { name: String, count: u32 },
     Phase(Phase),
     /// Of a finished race, one for each car from the first to the last. `ticks` is `None` for one that didn't finish.
     Result { position: usize, name: String, laps: u32, ticks: Option<u64> },

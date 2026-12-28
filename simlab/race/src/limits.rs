@@ -5,7 +5,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use driver::{Course, Driver, Hands, Limits, Plan, Style};
 use race::{Dice, Fate, Order, Phase};
 use racecraft::{field_of, Contest, Seat, Start, Tyres};
-use tb_types::{Aids, SurfaceKind, DT};
+use math::vec3;
+use tb_types::{Aids, Body, Road, Segment, SurfaceKind, DT};
 
 use crate::whole::{Choice, course_of, Ring};
 
@@ -31,10 +32,25 @@ pub struct Contact {
     pub last: u64,
 }
 
+/// An opponent with no wheel on the road, or at a wall.
+#[derive(Clone, Copy, Debug)]
+pub struct Trip {
+    pub car: usize,
+    /// Where on the lap it began in m, and how fast the car went there in m/s, before any blow.
+    pub at: f64,
+    pub speed: f64,
+    /// How long it had no wheel on the road, in s.
+    pub time: f64,
+    /// How fast it hit a wall at most in m/s, straight towards it.
+    pub wall: f64,
+    last: u64,
+}
+
 /// What a race was like.
 #[derive(Clone, Debug, Default)]
 pub struct Findings {
     pub contacts: Vec<Contact>,
+    pub trips: Vec<Trip>,
     pub passes: u32,
     /// Pairs that came into a bend side by side, and those that then hit each other faster than 1 m/s.
     pub abreast: u32,
@@ -159,6 +175,8 @@ pub fn follow(
     let mut found = Findings::default();
     let mut order: Vec<usize> = contest.field().order().to_vec();
     let mut off = vec![0.0; count];
+    let shape = ring.car().body;
+    let mut near = vec![[Segment::UNKNOWN; 4]; count];
     // When any two were last beside each other.
     let mut beside = vec![0_u64; count * count];
     // The last three ways of each car, with the ticks in which it took them.
@@ -202,6 +220,19 @@ pub fn follow(
             let is_on = |kind| matches!(kind, SurfaceKind::Asphalt | SurfaceKind::Kerb);
             let is_off = !runner.snapshot().wheels.iter().any(|wheel| is_on(wheel.surface));
             off[car] += if is_off && car != STRANGER { DT } else { 0.0 };
+            let wall = if car == STRANGER { 0.0 } else { hits_wall(ring, &shape, &runner.snapshot().body, &mut near[car]) };
+            if car != STRANGER && (is_off || wall > 0.0) {
+                let same = |trip: &&mut Trip| trip.car == car && tick - trip.last < ONE_CONTACT;
+                if found.trips.iter_mut().rev().find(same).is_none() {
+                    let (at, speed) = (place_of(&contest, car), runner.snapshot().body.velocity.length());
+                    found.trips.push(Trip { car, at, speed, time: 0.0, wall: 0.0, last: tick });
+                }
+                if let Some(trip) = found.trips.iter_mut().rev().find(same) {
+                    trip.time += if is_off { DT } else { 0.0 };
+                    trip.wall = trip.wall.max(wall);
+                    trip.last = tick;
+                }
+            }
             let Some(target) = contest.target(car) else { continue };
             if target != ways[car][0].0 {
                 found.back_and_forth += (target == ways[car][1].0 && tick - ways[car][0].1 < 3_000) as u32;
@@ -262,6 +293,26 @@ pub fn follow(
     found.returns = field.runners().iter().map(|runner| runner.snapshot().epoch).sum();
     found.out = field.runners().iter().filter(|runner| runner.fate() == Fate::Out).count() as u32;
     Ok(found)
+}
+
+/// A car that leans over touches a wall with its lower or upper edge, up to so many m before the corners at half height do.
+const LEANS: f64 = 0.05;
+
+/// How fast in m/s a corner of the car goes straight towards a wall that it reaches in the next tick, or 0. A car that only
+/// slides along one counts as 0 too.
+fn hits_wall(ring: &Ring, shape: &sim::BodyParams, body: &Body, near: &mut [Segment; 4]) -> f64 {
+    let mut hardest = 0.0_f64;
+    for (i, near) in near.iter_mut().enumerate() {
+        let x = if i < 2 { shape.nose } else { shape.tail };
+        let y = if i % 2 == 0 { 0.5 * shape.width } else { -0.5 * shape.width };
+        let arm = body.orientation.rotate(vec3(x, y, 0.0));
+        let Some(barrier) = ring.circuit.track().barrier(body.position + arm, near) else { continue };
+        let speed = -(body.velocity + body.angular_velocity.cross(arm)).dot(barrier.normal);
+        if speed > 0.5 && barrier.depth + speed * DT > -LEANS {
+            hardest = hardest.max(speed);
+        }
+    }
+    hardest
 }
 
 fn place_of(contest: &Contest, car: usize) -> f64 {
@@ -372,6 +423,7 @@ impl Findings {
         self.time += found.time;
         self.mean_tick += found.mean_tick;
         self.contacts.extend(found.contacts);
+        self.trips.extend(found.trips);
     }
 }
 
@@ -540,8 +592,12 @@ fn middle(each: &[f64], most: f64) -> f64 {
 }
 
 fn trace(found: &Findings, seed: u64) {
+    // The limit is for all trips of one car together.
     if found.worst_off > 0.5 {
-        println!("  race {seed}: an opponent was off the road for {:.1} s", found.worst_off);
+        println!("  race {seed}: an opponent was off the road for {:.1} s in all", found.worst_off);
+    }
+    for trip in found.trips.iter().filter(|trip| found.worst_off > 0.5 || trip.time > 0.3 || trip.wall > 0.0) {
+        println!("  race {seed}: {trip:.1?}");
     }
     for contact in found.contacts.iter().filter(|contact| contact.speed > 2.0 || is_run_into(contact)) {
         println!("  race {seed}: {contact:.1?}");

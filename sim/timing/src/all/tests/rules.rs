@@ -278,6 +278,49 @@ fn run_off_is_beside_the_track() {
 }
 
 #[test]
+fn a_hard_hit_spoils_the_lap() {
+    let mut car = Script::on_a_lap();
+    car.go_to(201.0);
+    // It may lean on a wall and brush it as often as it likes.
+    for speed in [0.004, 2.0, HARD_HIT - 0.01, 2.0] {
+        car.now.wall_speed = speed;
+        car.drive(&[202.0]);
+        assert!(matches!(car.lap(), Lap::Timed { is_valid: true, .. }) && !car.timer.details().is_spoiled_by_wall);
+    }
+    car.now.wall_speed = HARD_HIT;
+    car.drive(&[203.0]);
+    car.now.wall_speed = 0.0;
+    assert!(matches!(car.lap(), Lap::Timed { is_valid: false, .. }) && car.timer.details().is_spoiled_by_wall);
+    // It stays so on the grass, and until the line.
+    car.stand_on([wheel(Grass, 900.0); 4]);
+    car.go_to(999.0);
+    assert!(car.timer.details().is_spoiled_by_wall);
+    car.drive(&[1.0]);
+    assert!(car.times.last.is_some_and(|last| !last.is_valid) && car.times.best.is_none());
+    assert!(car.lap() == timed(0, 0, true) && !car.timer.details().is_spoiled_by_wall);
+    // The first reason is the one that it tells.
+    car.stand_on([wheel(Grass, 900.0); 4]);
+    car.now.wall_speed = 20.0;
+    car.drive(&[3.0]);
+    assert!(matches!(car.lap(), Lap::Timed { is_valid: false, .. }) && !car.timer.details().is_spoiled_by_wall);
+    // Nothing is left of it after a reset.
+    car.now.epoch += 1;
+    car.now.wall_speed = 0.0;
+    car.drive(&[990.0]);
+    assert!(car.lap() == Lap::None && !car.timer.details().is_spoiled_by_wall);
+}
+
+#[test]
+fn a_hard_hit_at_the_line_spoils_both_laps() {
+    let mut car = Script::on_a_lap();
+    car.go_to(999.0);
+    car.now.wall_speed = 10.0;
+    car.drive(&[1.0]);
+    assert!(car.times == LapTimes { lap: timed(0, 0, false), last: done(500, false), best: None });
+    assert!(car.timer.details().is_spoiled_by_wall);
+}
+
+#[test]
 fn off_at_the_line_spoils_both_laps() {
     let mut car = Script::on_a_lap();
     car.go_to(999.0);

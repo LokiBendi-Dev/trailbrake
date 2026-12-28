@@ -13,6 +13,12 @@ ASPHALT, GRASS, GRAVEL = 0, 2, 3
 PIT_LANE = [(GRASS, 3.5), (ASPHALT, 9.0)]
 WALL_HEIGHT = 1.0
 
+# The most speed across a wall in km/h with which each car hits it that goes straight on. A tyre barrier takes 60. No
+# run-off of a sensible size keeps the GT3 car to that, so it gets what it does at the worst place of the Falkenbruchring,
+# which has been driven and accepted: 167.41, into Köhlerkehre from 250 km/h. Don't raise it for another track. Only a
+# street circuit, which has no room, may have a limit of its own, and the owner decides which.
+IMPACT = {"roadster": 60.0, "gt3": 167.5}
+
 
 def ribs(kerb, place):
     """On every exit, and at the apex of medium corners, where one may lean on the kerb. Fast corners would lift the
@@ -42,13 +48,14 @@ class Targets:
     """What a layout has to keep to. Pairs are the least and the most. Lengths are in m, and slopes are shares."""
 
     def __init__(self, *, turns, length, corners, width, longest_stretch, hairpin_speed, banked, height_range, slope,
-                 lightness, crest, dip, ground_slope, pits=None):
+                 lightness, crest, dip, ground_slope, pits=None, impact=None, jerk=25.0, wall_step=3.0, spacing=5.0,
+                 lowest_gear=2, is_paved=False):
         # LEFT or RIGHT: the way that the lap goes round.
         self.turns = turns
         self.length, self.corners, self.width = length, corners, width
         # Flat out, for the roadster.
         self.longest_stretch = longest_stretch
-        # Of the roadster at its slowest place, in km/h and in second gear.
+        # Of the roadster at its slowest place, in km/h and in `lowest_gear`.
         self.hairpin_speed = hairpin_speed
         # The corners that lean more than the others, by name, with their banking in degrees.
         self.banked = banked
@@ -60,6 +67,20 @@ class Targets:
         self.ground_slope = ground_slope
         # The room that is kept for pits: see `Pits`.
         self.pits = pits
+        # The most speed across a wall in km/h, by car. Every car with a limit is tried.
+        self.impact = impact or IMPACT
+        # Change of lateral acceleration along the centreline in m/s^3: more is a jerk that no driver can follow on a wide
+        # circuit. Between walls, corners come at once.
+        self.jerk = jerk
+        # The file has one offset for each row of a wall. Where a wall comes closer or goes away, it is rows whose offsets
+        # differ by up to this much in m, and `sim/track` leads one smoothly over into the next.
+        self.wall_step = wall_step
+        # About how far apart the points of the centreline are. See `check.py` for how well a smooth curve through them fits.
+        self.spacing = spacing
+        # First gear is mostly only for starts.
+        self.lowest_gear = lowest_gear
+        # Whether all is asphalt up to the walls, as in a town.
+        self.is_paved = is_paved
 
 
 class Pits:

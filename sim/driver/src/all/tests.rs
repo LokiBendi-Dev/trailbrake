@@ -372,6 +372,7 @@ fn driving(position: Vec3, angle: f64, speed: f64) -> Snapshot {
         rack_force: 0.0,
         place: None,
         last_blow: None,
+        wall_speed: 0.0,
     }
 }
 
@@ -463,6 +464,31 @@ fn gears_are_shifted_once_each() {
     assert!(input.shift_down == 0);
     let mut driver = Driver::new(&limits(), &info(), Hands::QUICK, DT);
     assert!(driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down == 1);
+    // With driven front wheels it stays in the higher gear at the start, and holds them straighter while they spin. With
+    // driven rear ones it does what it always does.
+    for is_front_driven in [true, false] {
+        let mut driver = Driver::new(&limits(), &CarInfo { is_front_driven, ..info() }, Hands::QUICK, DT);
+        for launch in [Launch::Clear, Launch::HeldUp] {
+            driver.launch(launch);
+            assert!((driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down == 0) == is_front_driven);
+        }
+        driver.launch(Launch::Over);
+        assert!(driver.drive(&plan, &driving(MIDDLE, 0.0, 17.0)).shift_down > 0);
+    }
+    let steered_at = |offset: f64, heading: f64, is_front_driven: bool, launch: Launch| {
+        let mut driver = Driver::new(&limits(), &CarInfo { is_front_driven, ..info() }, Hands::QUICK, DT);
+        driver.launch(launch);
+        let mut spinning = driving(MIDDLE + LEFT * offset, heading, 10.0);
+        (spinning.wheels[0].grip_used, spinning.wheels[1].grip_used) = (1.4, 1.4);
+        (0..1000).fold(0.0, |_, _| driver.drive(&plan, &spinning).steering)
+    };
+    let steered = |is_front_driven: bool, launch: Launch| steered_at(-4.0, 0.3, is_front_driven, launch);
+    assert!(steered(true, Launch::Clear).abs() < 0.5 * steered(true, Launch::Over).abs());
+    assert!(steered(true, Launch::HeldUp) == steered(true, Launch::Over));
+    assert!(steered(false, Launch::Clear) == steered(false, Launch::Over));
+    // One that is about to shoot past its line steers in full, to either side.
+    assert!(steered_at(1.0, 0.3, true, Launch::Clear) == steered_at(1.0, 0.3, true, Launch::Over));
+    assert!(steered_at(-1.0, -0.3, true, Launch::Clear) == steered_at(-1.0, -0.3, true, Launch::Over));
     // Driven wheels that turn faster than the road keep the gear, and which these are is the car's own.
     let mut spinning = driving(MIDDLE, 0.0, 17.0);
     for wheel in 0..2 {
@@ -480,6 +506,12 @@ fn gears_are_shifted_once_each() {
             throttle = driver.drive(&plan, &sliding).throttle;
         }
         assert!(if is_front_driven { throttle < 0.2 } else { throttle > 0.5 });
+        // Front wheels at their peak still have to steer, so they get less of it than rear ones.
+        let axle = if is_front_driven { 0 } else { 2 };
+        let mut full = driving(MIDDLE, 0.0, 10.0);
+        (full.wheels[axle].grip_used, full.wheels[axle + 1].grip_used) = (1.0, 1.0);
+        let throttle = (0..1000).fold(0.0, |_, _| driver.drive(&plan, &full).throttle);
+        assert!(if is_front_driven { throttle < 0.3 } else { throttle > 0.8 });
     }
 }
 

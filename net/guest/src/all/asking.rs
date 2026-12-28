@@ -130,6 +130,7 @@ impl Guest {
         self.stage = Stage::Online;
         self.heard = self.now;
         (self.address, self.connection, self.place) = (address, connection, place);
+        self.joined_at = tick;
         // The first news say where a caster's clock belongs.
         self.start_clock(if place.is_some() { tick + way / 1000 + LEAD } else { tick });
         self.epoch = 0;

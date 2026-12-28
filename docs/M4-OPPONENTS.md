@@ -372,8 +372,38 @@ A car that is 3% quicker gets past in 48 of 50 runs without a contact, where 45 
 - **Alone, an opponent was 0.07 s later than full throttle after 60 m,** since it only began to press the pedal when the lights went out, and lifted before the first shift. Now it holds the throttle down up to 20 m/s, unless a car is in its way.
 - **A field of strength 100 gets away on time.** Below that each driver comes later, by up to 0.2 s at strength 0.
 - **`races starts` times it:** 4.625 s for 60 m at full throttle and at strength 100, and 4.825 s at strength 0.
+- **It also drives 8 starts with somebody who stays on the grid.** After 30 s, all opponents have to be 150 m away, and have hit nobody faster than 1 m/s. Before, the one right behind them stopped half a metre away, took itself for one in a queue, and stood there for good. Now it stops 9 m earlier and drives round them, at up to 6.4 m/s if there is less than 1.5 m to spare. If it stands too close for that, it first goes back, until its way leads past with 0.6 m to spare.
 - **It is no defence.** The owner's own lines and speeds, from six recorded races, were driven again in 72 starts. By the first bend they won 0.1 places instead of 0.3, and by the end of the third bend 1.4 instead of 1.6, with an uncertainty of 0.25. The next section is about that.
 - **Limits:** all hold in the 50 races from seed 101, where 14 of 728 pairs hit each other in a bend. Over all runs that were made it is 2.5%, and it was about 2.1% before. Two small runs were above the 4% that are allowed, with 3 of 33 and 1 of 14. So few pairs say little, so since 2026-12-26 only a run of 50 races or more judges this limit, and the others print the number. The quick check of `ci.sh` therefore doesn't notice if it gets worse: run `tools/check_races` without `--few` after a change to the opponents. The table above is from before this change.
+
+**Strangers who brake or weave, changed on 2026-12-27.** On the Rabenkamm, `races rude` and the races found opponents who drove into them. These things are new, and only towards people, the test's stranger and whoever slides, since none of them tells what they are up to:
+
+- **Brake first, choose the side afterwards.** If somebody ahead brakes with more than 3 m/s², an opponent brakes too until there are 2 m between their sides, wherever they may move within 0.9 s. Before, it counted on the side that was free just then.
+- **1.5 m to the side instead of 0.6 m** of the middle between them, as long as the other is ahead. If they are behind, it stays at 0.6 m: with 1.5 m there too, an opponent under attack lost 0.8 s a lap more, and was passed in 8 of 48 duels instead of 3.
+- **It tells the others that it will brake there,** with the way that it plans. In race 234, one opponent braked fully for the stranger, and the one behind only noticed when it did, and ran into it at 6.9 m/s.
+- **Beside a stranger who comes nearer, it makes room for where they will be** in 0.8 s, and no longer only for where they are. In the last bends, the stranger passed on the inside, was carried outwards, and touched it at up to 6.6 m/s.
+- **Tried and taken out: no hard braking right in front of a quicker stranger** (`41175d0`). In the long bend at 680 m of the Falkenbruchring, an opponent on the inside gets round at 28 m/s, and whoever comes on the line at 45. A way was worth less if a stranger behind would have to brake hard for it. With the roadster, the stranger rammed an opponent 49 times in 100 races with that and 40 times without, and with a trial version of the touring car 24 and 22 times in 50. So a stranger can still run into somebody there hard, at up to 16 m/s.
+- **Not told to the others:** that it stops earlier behind somebody who stands and goes round them slowly, since three cars were stuck behind one on the grid when it told that. Nor that it goes back, which nobody has tried. All of that is below 8 m/s.
+- **Open: getting round somebody who stands is slow.** If it has stopped right behind them, it takes about 9 s until a way round opens, because `Driver` ends each reversing after 2.5 s (`REVERSING_TIME` in `sim/driver/src/all/control.rs`) and only begins again after standing for 1.5 s. The pilot could tell it to begin at once and go on until the way is free, but that changes `sim/driver`, so all races have to be driven again: a step of its own, after the joint state.
+- **What it costs:** 0 to 0.2 s a lap behind a person who is slower, by `races duel`, with either car. Opponents get past as often as before.
+- **The 500 races pass on the joint state,** with the rules off, with the work of [RACECRAFT.md](RACECRAFT.md), since 2026-12-28. With these changes alone they didn't. Before these changes the hardest contact in the 500 was 5.74 m/s, with the GT3, where 5 are allowed. With all of them (`7e6599b`), only two groups were driven, both with the roadster:
+
+| Seeds | Hardest contact in m/s, 5 allowed | The other eight limits |
+|---|---|---|
+| 101 to 150 | **9.70** | hold |
+| 201 to 250 | 2.05 | hold |
+
+- **Two hits between opponents came from braking first,** the same origin in two ways, both before the bend at 2100 m of the Falkenbruchring, with the roadster over 5 laps (`races car roadster limits 1 5 SEED trace`):
+
+| | Race 234 of the group from 201 | Race 123 of the group from 101 |
+|---|---|---|
+| State | `2ee8e5c` | `7e6599b` |
+| Hit | car 11 into car 3, 6.9 m/s, after 560.0 s | car 6 into car 7, 9.7 m/s, after 313.5 s |
+| Where | 2033 m | 2050 m |
+| What happened | Car 3 braked fully behind the stranger, and didn't tell. Car 11 noticed late. | Car 7 braked fully behind the stranger, at 58 m/s. 1.1 s later car 6 was 31 m behind it, 14 m/s quicker and at full throttle, to pass with 2.3 m between their middles. Then it braked for the stranger too. Both looked for ways, and drifted about 1 m each into each other's path. |
+| Now | Mended in `a8b5183`: it tells. In a replay from 6 s before, the hit is gone. | Gone with the last room of [RACECRAFT.md](RACECRAFT.md), under "Following". Car 6 wasn't following car 7 but passing it. |
+
+- **`races judge --few` failed with `a8b5183`,** and passes on the joint state: in its trial `Lifts 1001`, a hit after a lift is judged that shouldn't be. The full check judged 0 of 338 such hits. It is the rare mistake that [RACE-RULES.md](RACE-RULES.md) knows, and no player sees it, since the game doesn't rule on hits. The trial is as it was.
 
 **Defending, changed on 2026-12-26.** The cause wasn't a missing move. The cars stand 8 m apart on the grid, but each wanted 0.9 m and 0.3 s of room to the next one, which is 17 m from middle to middle at 40 m/s. So the field braked and lifted for each other on the way to the first bend, down to 27 to 31 m/s, while whoever came from behind drove past at 40.
 
@@ -430,7 +460,7 @@ Two more, `races strangers`, where not every crash can be avoided. Each has 128 
 
 | The stranger | Limit |
 |---|---|
-| Brakes earlier and takes another line, for 30 s, of which the first 8 don't count | Nobody drives into its tail, and the contacts add up to 0.5 m/s for each trial at most |
+| Brakes earlier and takes another line, for 30 s | Nobody drives into its tail, and the contacts add up to 0.5 m/s for each trial at most |
 | Stands beside the road, and drives back across it 2.4 to 4 s before the first opponent gets there | The contacts add up to 1.5 m/s for each trial at most |
 
 ## 5. Shared changes

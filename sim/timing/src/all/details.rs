@@ -1,4 +1,4 @@
-//! Sector times. The clock doesn't depend on any of it.
+//! Sector times, and why a lap doesn't count. The clock doesn't depend on any of it.
 
 use crate::clock::{Clock, News, Stage};
 
@@ -47,11 +47,18 @@ pub struct Details {
     pub last: Splits,
     /// How many laps got a time so far. It tells two laps apart that have the same one.
     pub laps: u64,
+    /// The lap that the car is on doesn't count since it hit a wall too hard. False if something else spoiled it first.
+    pub is_spoiled_by_wall: bool,
 }
 
 impl Details {
-    pub const NONE: Details =
-        Details { is_whole: false, current: Splits::NONE, last: Splits::NONE, laps: 0 };
+    pub const NONE: Details = Details {
+        is_whole: false,
+        current: Splits::NONE,
+        last: Splits::NONE,
+        laps: 0,
+        is_spoiled_by_wall: false,
+    };
 }
 
 #[derive(Clone, Debug)]
@@ -59,15 +66,18 @@ pub struct Record {
     now: Details,
     /// When the last sector that was completed ended, in ticks from the line.
     split_at: u64,
+    /// The lap counted until the last tick.
+    was_valid: bool,
 }
 
 impl Record {
     pub fn new() -> Record {
-        Record { now: Details::NONE, split_at: 0 }
+        Record { now: Details::NONE, split_at: 0, was_valid: true }
     }
 
-    /// Call it after each call of `Clock::after`, with its news.
-    pub fn after(&mut self, clock: &Clock, news: News) {
+    /// Call it after each call of `Clock::after`, with its news. `is_by_wall` says that a hit against a wall is all that
+    /// was wrong in this tick.
+    pub fn after(&mut self, clock: &Clock, news: News, is_by_wall: bool) {
         if let News::Completed { lap, .. } = news {
             self.split(clock.course().starts().len() + 1, lap.ticks);
             self.now.last = self.now.current;
@@ -75,8 +85,16 @@ impl Record {
         }
         let Stage::Timed(running) = clock.stage() else {
             self.begin(false);
+            (self.was_valid, self.now.is_spoiled_by_wall) = (true, false);
             return;
         };
+        if news != News::Nothing || running.is_valid {
+            (self.was_valid, self.now.is_spoiled_by_wall) = (true, false);
+        }
+        if self.was_valid && !running.is_valid {
+            self.now.is_spoiled_by_wall = is_by_wall;
+        }
+        self.was_valid = running.is_valid;
         if news != News::Nothing || !running.is_whole {
             self.begin(running.is_whole);
         }

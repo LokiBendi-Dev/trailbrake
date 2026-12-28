@@ -619,6 +619,19 @@ fn a_car_that_starts_in_a_wall_is_moved_out() {
     assert!(depth(&car, &yard, &state) < 0.003 && state.last_blow.is_none());
 }
 
+/// The first snapshot after a reset comes from a step that nobody drove, so what it hits doesn't count.
+#[test]
+fn a_drive_begins_without_a_hit() {
+    let car = car();
+    let walls = beside(0.5);
+    let yard = Yard { walls: &walls };
+    let mut state = at_rest();
+    state.chassis.velocity = vec3(0.0, 5.0, 0.0);
+    let mut next = state;
+    assert!(step(&car, &yard, &mut next, &REST).unwrap().wall_speed > 1.0);
+    assert!(Observer::new(&car).begin(&car, &yard, &state).wall_speed == 0.0);
+}
+
 #[test]
 fn a_snapshot_tells_of_a_blow() {
     let car = car();
@@ -627,12 +640,17 @@ fn a_snapshot_tells_of_a_blow() {
     let mut observer = Observer::new(&car);
     let mut state = moving(0.0, 0.0, 10.0, 0.0);
     let mut last = observer.begin(&car, &yard, &state);
-    assert!(last.last_blow.is_none());
+    assert!(last.last_blow.is_none() && last.wall_speed == 0.0);
+    let mut fastest = 0.0_f64;
     for _ in 0..200 {
         let feedback = step(&car, &yard, &mut state, &REST).unwrap();
         last = observer.after(&car, &yard, &state, &REST, &feedback);
         assert!(last.last_blow == state.last_blow);
+        // The blow's own tick has its speed, and what comes after it is a tenth of that.
+        assert!(last.last_blow.map_or(0.0, |blow| if blow.tick == last.tick { blow.speed } else { 0.0 }) <= last.wall_speed);
+        fastest = fastest.max(last.wall_speed);
     }
+    assert!(last.last_blow.is_some_and(|blow| blow.speed == fastest));
     // The nose has 0.9 m to go: 90 ms.
     let blow = last.last_blow.unwrap();
     assert!(blow.tick > 85 && blow.tick < 95 && near(blow.speed, 10.0, 0.2) && last.tick == 200);

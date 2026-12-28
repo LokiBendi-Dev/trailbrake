@@ -40,6 +40,8 @@ impl Observer {
         self.angles = [0.0; 4];
         let mut next = *state;
         let feedback = super::step(car, road, &mut next, &ControlInput::NONE).unwrap_or(Feedback::NONE);
+        // It has hit nothing yet.
+        let feedback = Feedback { wall_speed: 0.0, ..feedback };
         self.snapshot(car, road, state, &ControlInput::NONE, &feedback)
     }
 
@@ -127,6 +129,7 @@ impl Observer {
             rack_force: feedback.rack_force,
             place: road.place(state.chassis.position, &mut near[0]),
             last_blow: state.last_blow,
+            wall_speed: feedback.wall_speed,
         }
     }
 }

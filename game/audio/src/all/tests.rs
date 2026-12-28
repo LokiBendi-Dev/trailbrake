@@ -70,6 +70,7 @@ fn shot(rpm: f64, torque: f64, throttle: f64, speed: f64) -> Snapshot {
         rack_force: 0.0,
         place: None,
         last_blow: None,
+        wall_speed: 0.0,
     }
 }
 

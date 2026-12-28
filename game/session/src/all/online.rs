@@ -12,7 +12,7 @@
 use std::sync::Arc;
 
 use guest::{Guest, Request, Stage, To, Why, World};
-use race::{Fate, Finish, MOST_CARS};
+use race::{Fate, Finish, Flag, Kind, Outing, Ruling, MOST_CARS};
 use sim::Observer;
 use tb_types::{ControlInput, LapTime, RawInput, Snapshot};
 use timing::Details;
@@ -115,6 +115,9 @@ pub(super) struct Online {
     missing: u64,
     last_lap: Option<LapTime>,
     laps: u64,
+    /// The last ruling about the player that is news to them, and how many there were.
+    ruling: Option<wire::Ruling>,
+    rulings: u32,
     has_more: bool,
     board: Option<Arc<Board>>,
     told: Option<Arc<OnlineNow>>,
@@ -145,6 +148,8 @@ impl Online {
             missing: GAP,
             last_lap: None,
             laps: 0,
+            ruling: None,
+            rulings: 0,
             has_more: false,
             board: None,
             told: None,
@@ -247,7 +252,48 @@ impl Online {
         }
         let time = guest.tick().saturating_sub(board.go_at);
         let player = guest.place().unwrap_or(NOBODY);
-        Some(RaceNow { phase, time, laps: board.laps, player, are_results_open: false, rules: RulesNow::NONE, order })
+        Some(RaceNow { phase, time, laps: board.laps, player, are_results_open: false, rules: self.rules(guest, board), order })
+    }
+
+    /// What the server's judge has to say to the player.
+    fn rules(&self, guest: &Guest, board: &Board) -> RulesNow {
+        if board.phase != Phase::Race || self.is_caster {
+            return RulesNow::NONE;
+        }
+        let wire::Rules { flag, is_wrong_way, outing } = guest.rules();
+        RulesNow {
+            flag: match flag {
+                wire::Flag::None => Flag::None,
+                wire::Flag::Blue => Flag::Blue,
+                wire::Flag::Yellow { ahead } => Flag::Yellow { ahead },
+            },
+            is_wrong_way,
+            is_see_through: board.has_rules && guest.is_see_through(),
+            outing: match outing {
+                wire::Outing::None => Outing::None,
+                wire::Outing::Off => Outing::Off,
+                wire::Outing::Back { since } => Outing::Back { since },
+                wire::Outing::Cleared { at } => Outing::Cleared { at },
+            },
+            ruling: self.ruling.map(|ruling| Ruling {
+                // The server's judge counts afresh in each race, and the game doesn't.
+                number: self.rulings,
+                time: ruling.tick.saturating_sub(board.go_at),
+                car: guest.place().unwrap_or(NOBODY),
+                kind: Kind::Gain { seconds: ruling.gained as f64 * tb_types::DT },
+            }),
+        }
+    }
+
+    /// A ruling is told once, however often the board comes, and not to somebody who has joined since.
+    fn hear_ruling(&mut self) {
+        let Some(guest) = &self.guest else { return };
+        let own = self.board.as_ref().and_then(|board| board.player(guest.place()?)).and_then(|entry| entry.ruling);
+        let own = own.filter(|ruling| ruling.tick >= guest.joined_at());
+        if own != self.ruling {
+            self.rulings += own.is_some() as u32;
+            self.ruling = own;
+        }
     }
 
     fn connection(&self) -> Connection {
@@ -279,6 +325,7 @@ impl Online {
         if !has_same_board {
             self.board = board.map(|board| Arc::new(board.clone()));
         }
+        self.hear_ruling();
         let last = self.board.as_ref().and_then(|board| board.player(place?)).and_then(|entry| entry.last);
         if last != self.last_lap {
             self.laps += last.is_some() as u64;

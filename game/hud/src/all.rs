@@ -67,6 +67,7 @@ pub struct Hud {
     count: Option<u64>,
     /// The lap before the present one, while the present one lasts.
     finished: Option<Finished>,
+    is_by_wall: bool,
     race: Race,
     race_view: Option<RaceView>,
     radar: Option<Radar>,
@@ -123,6 +124,7 @@ impl Hud {
             laps: None,
             count: None,
             finished: None,
+            is_by_wall: false,
             race: Race::NONE,
             race_view: None,
             radar: None,
@@ -156,6 +158,11 @@ impl Hud {
             _ => None,
         };
         self.laps = laps;
+    }
+
+    /// Whether a wall is why the lap doesn't count. Call it once a frame.
+    pub fn set_spoiled_by_wall(&mut self, is_by_wall: bool) {
+        self.is_by_wall = is_by_wall;
     }
 
     /// How the lap goes against the ghost's. Call it once a frame. Without laps, none of it is shown.
@@ -305,7 +312,7 @@ impl Hud {
         if let Some(view) = &self.race_view {
             race_view::draw(&mut canvas, view, self.laps.as_ref(), self.radar.is_none(), scale);
         } else if let Some(times) = &self.laps {
-            laps::draw(&mut canvas, times, &self.finished, self.race.rival, scale);
+            laps::draw(&mut canvas, times, self.is_by_wall, &self.finished, self.race.rival, scale);
             race::draw(&mut canvas, &self.race, times, scale);
         }
         if let Some(map) = &self.map {

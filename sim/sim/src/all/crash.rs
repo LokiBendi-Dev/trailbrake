@@ -47,6 +47,8 @@ pub(super) struct Member {
     pub(super) shift: Vec3,
     /// The fastest that it has hit anything but the ground in this tick, in m/s, or 0.
     pub(super) blow: f64,
+    /// The fastest that it has closed on a wall in this tick, in m/s, or 0.
+    pub(super) wall: f64,
     /// Where its own contacts are among all of the group.
     pub(super) first: usize,
     pub(super) end: usize,
@@ -309,6 +311,7 @@ pub(super) fn settle(
             if speed > contact.allowed(dt) {
                 fastest = fastest.max(speed);
                 early = if speed > BLOW_SPEED { early.max(contact.gap) } else { early };
+                member.wall = if contact.is_wall { member.wall.max(speed) } else { member.wall };
                 member.blow = if contact.is_wall && speed > BLOW_SPEED { member.blow.max(speed) } else { member.blow };
             }
         }

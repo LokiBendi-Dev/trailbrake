@@ -30,8 +30,8 @@ use car_file::{Garage, Setup};
 use sim::Car;
 use tb_types::{ControlInput, Lap, LapTimes, Snapshot};
 use track::Track;
-use wire::{hands_off, is_newer, rounded, Board, Inputs, Kept, News, Parts, Phase, Play, Refusal, Role, ToPlayer, ToServer, Values};
-use wire::{Wish, BLOCK, BLOCKS, MOST_PLAYERS};
+use wire::{hands_off, is_newer, rounded, Board, Inputs, Kept, News, Parts, Phase, Play, Refusal, Role, Rules, ToPlayer, ToServer};
+use wire::{Values, Wish, BLOCK, BLOCKS, MOST_PLAYERS};
 
 use asking::Asking;
 use clock::Clock;
@@ -130,6 +130,7 @@ pub struct Guest {
     connection: u64,
     /// The own one. Casters have none.
     place: Option<usize>,
+    joined_at: u64,
     address: usize,
 
     clock: Clock,
@@ -187,6 +188,7 @@ impl Guest {
             heard: now,
             connection: 0,
             place: None,
+            joined_at: 0,
             address: 0,
             clock: Clock::new(clock::EARLY),
             tick: 0,
@@ -286,11 +288,15 @@ impl Guest {
         let own = if self.has_car() { Some(self.own().body.position) } else { None };
         let fresh = show::freshness(self.now - self.latest_at.min(self.now));
         let is_own_apart = self.place.is_some_and(|place| self.present.is_apart(place));
+        // In a race it says that somebody is in the way or drives the wrong way, so one can see it from far.
+        let is_race = self.board.as_ref().is_some_and(|board| board.phase == Phase::Race);
         (0..MOST_PLAYERS).filter(|place| Some(*place) != self.place && self.present.is_there(*place)).map(move |place| {
             let snapshot = &self.shown.of(place).snapshot;
             let is_apart = !has_contact || self.present.is_apart(place) || is_own_apart;
             let distance = own.map(|own| (snapshot.body.position - own).length()).filter(|_| is_apart);
-            OtherCar { place, snapshot, visibility: fresh * distance.map_or(1.0, show::nearness) }
+            let solid = distance.map_or(1.0, show::nearness);
+            let most = if is_race && self.present.is_apart(place) { show::HALF_CLEAR } else { 1.0 };
+            OtherCar { place, snapshot, visibility: fresh * solid.min(most) }
         })
     }
 
@@ -311,6 +317,21 @@ impl Guest {
     /// In a race: the places from the first to the last, each with how far it has come in m.
     pub fn standings(&self) -> &[(u8, f64)] {
         self.latest.as_ref().map_or(&[], |news| &news.standings)
+    }
+
+    /// What the judge of a race shows the driver. While nothing comes from the server, it is nothing.
+    pub fn rules(&self) -> Rules {
+        self.latest.as_ref().filter(|_| self.stage == Stage::Online).map_or(Rules::NONE, |news| news.rules)
+    }
+
+    /// Whether nobody can touch the own car.
+    pub fn is_see_through(&self) -> bool {
+        self.has_car() && self.place.is_some_and(|place| self.present.is_apart(place))
+    }
+
+    /// The server's tick when it last took the player in. What it had decided before is old.
+    pub fn joined_at(&self) -> u64 {
+        self.joined_at
     }
 
     /// Whether the own car has been put somewhere else since the last call. The steering filter has to begin afresh then,

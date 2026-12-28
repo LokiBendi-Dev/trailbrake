@@ -13,7 +13,7 @@ pub struct Track {
     pub is_ready: bool,
 }
 
-pub const TRACKS: [Track; 2] = [
+pub const TRACKS: [Track; 3] = [
     Track {
         file: "falkenbruch",
         name: "Falkenbruchring",
@@ -26,6 +26,12 @@ pub const TRACKS: [Track; 2] = [
         about: "Up to a ridge and down again. Some bends show themselves late.",
         is_ready: false,
     },
+    Track {
+        file: "moewenkai",
+        name: "Möwenkai",
+        about: "Through a harbour town, between walls all the way.",
+        is_ready: false,
+    },
 ];
 
 /// What the player calls the track whose file has this name, without the ending. Any other file is called by its own name.
@@ -34,5 +40,5 @@ pub fn name_of_track(file: &str) -> &str {
 }
 
 /// For the row of `Setting::Track`.
-pub(super) const FILES: [&str; 2] = [TRACKS[0].file, TRACKS[1].file];
-pub(super) const NAMES: [&str; 2] = [TRACKS[0].name, TRACKS[1].name];
+pub(super) const FILES: [&str; 3] = [TRACKS[0].file, TRACKS[1].file, TRACKS[2].file];
+pub(super) const NAMES: [&str; 3] = [TRACKS[0].name, TRACKS[1].name, TRACKS[2].name];

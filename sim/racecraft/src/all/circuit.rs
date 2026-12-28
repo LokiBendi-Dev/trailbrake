@@ -118,6 +118,29 @@ impl Circuit {
         self.targets.iter().map(caps).collect()
     }
 
+    /// What a turn at this speed on the line takes from the brakes, from 0 to 1.
+    pub(super) fn turn_takes(&self, distance: f64, speed: f64) -> f64 {
+        let (i, count) = (self.station(distance), self.count());
+        let step = (8.0 / self.spacing()) as usize + 1;
+        let at = |k: usize| self.point(k % count, self.targets[0][k % count]);
+        let (a, b, c) = (at(i + count - step), at(i), at(i + step));
+        let (one, two) = (b - a, c - b);
+        let cross = one.x * two.y - one.y * two.x;
+        let long = 0.5 * (one.length() + two.length());
+        let share = clamp((cross / (long * long * long)).abs() * speed * speed / self.limits.at(speed).turn, 0.0, 1.0);
+        let table = &self.limits.brake_left;
+        let place = share * (table.len() - 1) as f64;
+        let low = (place as usize).min(table.len() - 2);
+        1.0 - math::blend(table[low], table[low + 1], place - low as f64)
+    }
+
+    /// How much quicker the opponents' car gets at full throttle on the level, in m/s^2.
+    pub(super) fn pull(&self, speed: f64) -> f64 {
+        let row = self.limits.at(speed);
+        let push = self.limits.forces(self.limits.gear_at(speed), speed).0 / self.limits.mass;
+        (push.min(row.push) - row.resistance).max(0.0)
+    }
+
     /// The practised line's offset from the centreline at a distance along the track, both in m.
     pub fn offset(&self, distance: f64) -> f64 {
         let past = distance.rem_euclid(self.course.length) / self.spacing();

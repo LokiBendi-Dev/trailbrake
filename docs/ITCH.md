@@ -94,7 +94,7 @@ The page has had this text since 2026-12-26, and its three cars since 2026-12-27
 
 ## The next description
 
-**Only a proposal, for the owner to decide with the next release.** It fits a release that has the GT3 car, the Rabenkamm and the new look of the track. If one of them isn't in it, change the text. The computer's drivers can't race on the Rabenkamm before it has a practised line, so say then that opponents are only on the Falkenbruchring. The parts that aren't here stay as they are.
+**Only a proposal, for the owner to decide with the next release.** It fits a release that has the GT3 car, the Rabenkamm and the new look of the track. If one of them isn't in it, change the text. The parts that aren't here stay as they are.
 
 - Short description: "An early sim racing game: three cars, two tracks, honest physics"
 - Tags: without `low-poly`, which isn't true any more.

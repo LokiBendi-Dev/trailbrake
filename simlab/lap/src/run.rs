@@ -119,7 +119,15 @@ pub fn drive<L: Layout>(car: &Car, layout: &L, limits: &Limits, plan: &Plan, ord
     let mut ticks = 0;
     let mut keys = (0.0, 0.0);
     while result.laps.len() < orders.laps && result.time < orders.patience {
-        let mut input = driver.drive(plan, &snapshot);
+        // The driver eases a pedal while wheels slip. Somebody with keys can't, and holds them down as long as the aids do it:
+        // letting go of the brake each time gives away much of it.
+        let mut told = snapshot.clone();
+        if orders.pedals.are_keys && orders.pedals.aids == Aids::ALL {
+            // The most with which the driver leaves both pedals down. It gives driven front wheels less throttle at their grip.
+            let most = if car.powertrain.is_front_driven { 0.85 } else { 1.0 };
+            told.wheels.iter_mut().for_each(|wheel| wheel.grip_used = wheel.grip_used.min(most));
+        }
+        let mut input = driver.drive(plan, &told);
         input.aids = orders.pedals.aids;
         if orders.pedals.are_keys {
             if ticks % KEY_TICKS == 0 {

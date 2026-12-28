@@ -1,6 +1,6 @@
 # A touring car
 
-Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 3 and 5 are built, and the owner has driven the car and accepted its feel and its shape. Step 4 is next. `content/cars/touring.car` has the values, which replace those of sections 3 and 10. Section 11 has what step 2 decided, and section 12 what step 5 did. Section 9 has what was decided overnight, for the owner to confirm.
+Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 5 are built, but for races on the Rabenkamm, and the owner has driven the car and accepted its feel and its shape. Step 6 is next. `content/cars/touring.car` has the values, which replace those of sections 3 and 10. Section 11 has what step 2 decided, section 12 what step 5 did, and section 13 is about races. Section 9 has what was decided overnight, for the owner to confirm.
 
 ## Overview
 
@@ -187,11 +187,11 @@ The eight values stay. Their texts, remedies and limits depend on the driven axl
 
 As for the GT3 car, whose steps 4 and 5 make them ready for any car: `falkenbruch.touring.line`, `car = touring` in `server.txt`, `assets/cars/touring.py`, `touring.model`, and a voice with four cylinders, a turbo's whistle and gears that whine.
 
-**Until there is a line for this car,** "Race" is against roadsters, and its page says so. That is as the GT3 car's step 4 left it for every car without a line. "Multiplayer" changes to the server's car, so it works too.
+**Without a line for this car on a track,** "Race" is against roadsters, and its page says so. That is as the GT3 car's step 4 left it for every car without a line. "Multiplayer" changes to the server's car, so it works too.
 
 ### Best times
 
-`PHYSICS` is one number for all cars, and its reference car is driven at the rear. So a later change to front-wheel drive wouldn't end this car's best times, although they would no longer be comparable. Before the first release with this car, the reference drives get one with front-wheel drive, by `physics rounding`, which ends nobody's times. From then on, a change to front-wheel drive ends those of all cars. Until then, this car's laps are test laps.
+`PHYSICS` is one number for all cars, and its reference drives had driven rear wheels only. A change to front-wheel drive alone would have passed unnoticed, and this car's times would have stayed although they were no longer comparable. Since 2026-12-27 `simlab/physics` also drives its car with driven front wheels, and smaller ones behind, down a slippery slope without aids and with them. They were written by `physics rounding`, so nobody's times ended. From now on, a change to front-wheel drive ends those of all cars. The release of that day still has the old drives, but its cars drive the same.
 
 ## 6. Steps
 
@@ -328,7 +328,7 @@ The brake balance goes from 0.78 to 0.85, which is 0.03 more than the car's own,
 
 **F. The seven differences in `handling.py` are solved.** The simulation is right, and the second model lacked something. Spinning wheels resist being turned with the car, which leans it out of the bend: 4 wheels of 1.5 kg m² at 60 rad/s and 0.49 rad/s are 177 N m. It mattered most here, since the stiff rear takes most of it. With that moment in the model all three cars agree. It leaves up to 93 N for this car and 97 for the GT3 car, where about 100 and 113 are allowed. That comes from this model turning 2 to 3% less with this car, and from the weight that shifts as the body rolls, which `handling.py` leaves out and says so.
 
-**G. For step 4:** with a practised line, the strongest opponent gets to 60 m from the grid 0.023 s after somebody who holds the throttle down, where 0.01 are allowed, and the weakest 0.255 s, where 0.21 are. The other two cars are at 0.001 and 0.2.
+**G. For step 4:** with a practised line, the strongest opponent gets to 60 m from the grid 0.023 s after somebody who holds the throttle down, where 0.01 are allowed, and the weakest 0.255 s, where 0.21 are. The other two cars are at 0.001 and 0.2. Section 13 has what became of it.
 
 ## 12. What step 5 decided
 
@@ -339,3 +339,97 @@ As of 2026-12-27. The owner accepted the shape: longer and flatter than a compac
 - **Inside,** the tub and the roll cage are its own. Dashboard, display, seat and steering wheel are the GT3 car's. The driver sits on the left, 0.33 m further back than in the GT3 car.
 - **`[body]` in the car file** follows the accepted shape: the deck is 0.93 m high in place of 0.95, and the roof is wider and its middle further back. These are the points that touch walls and the ground, so the car's laps from before don't count any more.
 - **The turbo** whistles from about 2 to 5.4 kHz as it spools up, over about a second, and hisses for a moment when the driver lifts. Under full load at high engine speeds the engine covers it. A racing car with four cylinders or fewer has one, which needs no new line in the car file. The roadster and the GT3 car sound the same to the last bit. The other cars in a race are heard without it.
+
+## 13. Races
+
+As of 2026-12-27, on the Falkenbruchring.
+
+- **The lines** are `content/tracks/falkenbruch.touring.line`, `rabenkamm.touring.line` and `moewenkai.touring.line`. `ci.sh` makes the first two again and compares them, as for the other two cars, but not yet that of the Möwenkai. After a change to the car or its driver, copy the new ones, from where `ci.sh` says.
+- **The start was lost by the driver, not by the car.** The front wheels slip more than driven rear ones, so the engine asks for second gear at 17.9 m/s, where first would still do by the driver's own rule. It shifted straight back down, and up again. And it steered towards its line while the front wheels were spinning, which costs push. Now a driver with driven front wheels never shifts down before the start is over, and steers less the more its wheels spin, unless somebody who is slower by more than 1 m/s is less than 40 m ahead, in any lane. With driven rear wheels it does what it always did.
+
+| 60 m from the grid | Before | Now | Allowed |
+|---|---|---|---|
+| Throttle held down | 4.417 s | 4.417 s | |
+| Strength 100 | 0.023 s later | 0.001 s earlier | 0.01 s later |
+| Strength 0 | 0.255 s later | 0.208 s later | 0.21 s later |
+
+- **When somebody stays on the grid,** the others have to turn out of the queue at once, and holding the wheels straight cost them 15 m. So then they don't: 11 opponents behind a car that stands get 294 m far in 12 s on average, over 10 grids, as far as if they always steered in full.
+- **A car that is about to shoot past its lane steers in full, too.** Held straight, four cars in 150 races went off the road before the line, for up to 1.5 s: they changed to the outer lane where the road bends, and steered back too little. Now it steers in full once it would be more than 3 m past its lane a second later, if the lane went straight on. A tight bend just after the grid would make it notice later on the outside. At 2 m, a driver at strength 0 loses 0.216 s at the start, and at 3 m nothing.
+- **On an outer lane the front tyres ran out of grip.** Driven front wheels have to steer as well, but the driver still opened half the throttle when they were past their peak. Now it gives them the least throttle from 1.05 of their grip on, and all of it only below 0.85. Driven rear wheels keep 1.25 and 0.95. It was measured with one car alone on a lane 5.2 m to either side, at all the grip:
+
+| | Before | Now | GT3 car | Roadster |
+|---|---|---|---|---|
+| Farthest from the lane, right | 2.98 m | 0.49 m | 0.47 m | 0.35 m |
+| Farthest from the lane, left | 17.10 m | 0.45 m | 0.45 m | 0.26 m |
+| Lap on the lane, right | 110.54 s | 110.05 s | | |
+| Lap on the lane, left | 116.11 s | 109.97 s | | |
+| Lap on the practised line | 101.69 s | 101.64 s | | |
+
+- **The planned speed wasn't the cause.** The plan leaves out what the driven wheels push against the air and the rolling tyres. Counting it in changed nothing: 3.05 and 17.57 m.
+- **`races rules check` has a race with front-wheel drive,** so that a change to these drivers is noticed before it leaves old recordings that come out differently. One race can't reach every rule: with its first seed it was the same without the rule for a car that shoots past its lane. With the seed that it has now, it isn't.
+- **The margin at strength 0 is thin.** 0.2 s of it are the time that this driver waits on purpose, and the rest is what the steering still costs.
+
+### The 150 races
+
+**All nine limits hold on both tracks,** with the drivers of `racecraft-2` at `da2f1bd`, merged here as `37550ce`. They will change once more, and then these races have to be driven again. They are the races of `tools/check_races` from the seeds 101, 201 and 501, with limits and seeds as for the other cars. With the drivers of the release `6b46037`, two limits were broken on the Falkenbruchring:
+
+| | Allowed | Falkenbruchring, drivers of `6b46037` | Falkenbruchring, `da2f1bd` | Rabenkamm, `da2f1bd` |
+|---|---|---|---|---|
+| Contacts a race up to the end of the first bend | 2 | 0.00 | 0.00 | 0.03 |
+| Contacts a race after it | 1 | 0.15 | 0.06 | 0.05 |
+| Hardest contact after it, by seed | 5 m/s | 3.35, **9.67** and **5.04 m/s** | 3.32, 3.75 and 0.00 m/s | 2.12, 4.13 and 2.70 m/s |
+| Stranger hit from behind | 0 | 0 | 0 | 0 |
+| Changes of mind, a minute and car | 4 | 1.26 | 1.20 | 1.20 |
+| Longest time off the road, by seed | 1 s | **3.00**, **2.37** and **2.03 s** | 0.00 s with each | 0.00, 0.00 and **1.74 s** |
+| Cars out, and faults | 0.01, and 0 | None | None | None |
+| Pairs side by side that hit each other | 0.04 | 0.01 | 0.01 | 0.01 |
+| Hits by the stranger above 2 m/s | no limit | 85 | 63 | 61 |
+| Those above 10 m/s | no limit | 9 | 1 | 1 |
+
+Of a greatest number, the middle one of the three seeds counts, and none may be over twice the limit. That is why the Rabenkamm's 1.74 s are allowed.
+
+- **One driver left the road by itself.** In race 519 on the Rabenkamm, nobody touched it. In the first lap it came into the bend at 2650 m on an outer lane, with another car 10 m behind on the inside. Its front tyres were at their grip for 3 s, it ran wide by 6 m and was off the road for 1.74 s.
+- **The stranger can still ram somebody at the first bend of the Falkenbruchring.** One hit above 10 m/s is left there, 14.0 m/s in race 228, at the same place as those below. That car stayed on the road. No case in 150 races still allows for up to about 2 in 100. If one comes back after a change to the drivers, what follows says where it comes from.
+- **Also passed with these drivers:** `starts`, `rude`, `strangers` and `chase` on the Falkenbruchring, and 40 trials of each `rude` script on the Rabenkamm, where nobody was hit.
+- **Not driven with them:** the race over 20 laps, and `starts`, `strangers` and `chase` on the Rabenkamm. On the Möwenkai, nobody has driven the 150 races with this car.
+
+### What broke the limits with the drivers before
+
+**The stranger causes every case above 1 s off the road.** It drives a line of its own and brakes only for cars in its own lane. At the first bend it comes in on the outer lane at 45 m/s, and turns in on a car that has been ahead on the inner lane for a while and brakes to about 30 m/s. The last race is one of the four of `ci.sh`, whose step `touring` failed because of it:
+
+| Race | Lap | Speed of the hit | Off the road |
+|---|---|---|---|
+| 113 | 1 | 16.0 m/s | 2.89 s |
+| 131 | 3 | 18.4 m/s | 3.00 s |
+| 212 | 4 | 18.0 m/s | 2.37 s |
+| 512 | 5 | 10.4 m/s | 2.03 s |
+| 4, over three laps | 3 | 19.2 m/s | 9.93 s |
+
+**The hardest contacts** are races 218 and 504. There the stranger comes past at higher speed and turns in across the other car's nose. That one is then behind, so the hit counts as the opponent's.
+
+**The other two cars** in the same 150 races, with the program of `main` at 6b46037:
+
+| | Touring car | Roadster | GT3 |
+|---|---|---|---|
+| Races with an opponent off the road for more than 1 s, per 100 | 2.7 | 0 | 0 |
+| Longest time off the road | 3.00 s | 0.00 s | 0.64 s |
+| Hits by the stranger above 2 m/s, per 100 races | 57 | 51 | 27 |
+| The hardest of them | 18.4 m/s | 9.9 m/s | 8.9 m/s |
+
+**Two ways out were looked at.** Neither is built, since the new drivers keep the limits without a gentler check. Today's stranger and the drivers before are meant here.
+
+1. **Count time off the road separately after a hit by the stranger:** if it hit that car from behind at more than 2 m/s, without having been beside it in the 2 s before, and the car left the road within 10 s. All five cases would have moved into the second number, which would need a limit of its own. The hardest contact would still have failed, with 5.04 m/s.
+2. **Let the stranger also brake for cars on the lane that its own line reaches within 2 s.** This was tried outside the branch, in the same 150 races with this car. "Old mistakes" are opponents who expect of people what they did before `aca3e86`:
+
+| | Today's stranger | The other one | Old mistakes, today's | Old mistakes, the other one |
+|---|---|---|---|---|
+| Hardest contact, 5 m/s allowed | **5.04 m/s** | 2.98 m/s | **19.51 m/s** | **5.30 m/s** |
+| Longest time off the road, 1 s allowed | **3.00 s** | 0.00 s | 0.67 s | 0.67 s |
+| Times the stranger was hit from behind, none allowed | 0 | 0 | **1** | **1** |
+| Hits by the stranger above 2 m/s | 85 | 5 | 49 | 8 |
+| Those from behind, without having been beside | 26 | 0 | 9 | 0 |
+| Contacts above 2 m/s that count against the opponents | 22 | 3 | 27 | 12 |
+
+- **It still gets in the way, but less.** In the 50 races from seed 101, somebody is close behind it in its lane for 8.3 s a race instead of 10.0, it cuts in 0.7 times instead of 1.2, and it is beside somebody for 4.6 s instead of 6.1.
+- **What the check would lose:** the other stranger never drove into anybody's tail. So nothing would show any more what the others do when somebody has just been rammed. The 19.51 m/s are such a case: in race 543 the stranger rammed a car, and a third one drove into that. The other stranger didn't find it.
+- **Not tried:** the roadster and the GT3 with the other stranger. `races judge`, `strangers`, `stalls` and `clean` use the same stranger, so they would have to be judged again as well.
