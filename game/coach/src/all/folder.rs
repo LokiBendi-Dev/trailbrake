@@ -6,7 +6,7 @@ mod tests;
 use std::collections::VecDeque;
 use store::{Answer, Outcome, Problem, Store, Ticket};
 
-use super::{Now, Plan, Report, State, FOLDER, NOW, NOW_NAME, PLAN, REPORT};
+use super::{name_of_path, Now, Plan, Report, State, FOLDER, MOST_PATHS, MOST_PLANS_WITH_PATHS, NOW, NOW_NAME, PATH, PLAN, REPORT};
 
 /// It looks for new plans so often, in s.
 const LOOKS_EVERY: f64 = 1.0;
@@ -17,6 +17,9 @@ const MOST_PLANS: usize = 100;
 /// More aren't deleted at once, or the store would be too busy for anything else.
 const MOST_DELETED: usize = 8;
 
+/// So many of the last exercises may still get the path of an attempt.
+const MOST_BEGUN: usize = 4;
+
 /// So many of the last results are read as the game begins. The game before it may have ended without a last word on them.
 const MOST_OPEN: usize = 8;
 
@@ -24,6 +27,8 @@ const MOST_OPEN: usize = 8;
 struct Look {
     plans: Ticket,
     reports: Ticket,
+    /// Only if there may be too many of them.
+    paths: Option<Ticket>,
     found: Option<Outcome>,
 }
 
@@ -42,9 +47,14 @@ pub struct Folder {
     reading: Option<(String, Ticket)>,
     /// Plans that need no more reading, by name.
     known: Vec<String>,
+    /// Paths of older plans may be there.
+    may_have_old_paths: bool,
     told: Option<Now>,
     /// Reports that aren't written yet, one for each plan.
     waiting: VecDeque<(String, Report)>,
+    /// The last exercises that began, by the number of the lesson and the name of the plan. The path of an attempt comes a
+    /// frame after its result, and then another one may run. None while the agent is off.
+    begun: Vec<(u32, String)>,
     writing: Option<(String, Ticket)>,
     failed: Option<String>,
 }
@@ -61,8 +71,10 @@ impl Folder {
             reading_old: None,
             reading: None,
             known: Vec::new(),
+            may_have_old_paths: true,
             told: None,
             waiting: VecDeque::new(),
+            begun: Vec::new(),
             writing: None,
             failed: None,
         }
@@ -85,12 +97,14 @@ impl Folder {
             }
         }
         if !self.is_on {
+            self.begun.clear();
             return None;
         }
         self.look_in -= seconds;
         if self.look.is_none() && self.reading.is_none() && self.look_in <= 0.0 {
             self.look_in = LOOKS_EVERY;
-            self.look = Some(Look { plans: store.list(&PLAN, FOLDER), reports: store.list(&REPORT, FOLDER), found: None });
+            let paths = self.may_have_old_paths.then(|| store.list(&PATH, FOLDER));
+            self.look = Some(Look { plans: store.list(&PLAN, FOLDER), reports: store.list(&REPORT, FOLDER), paths, found: None });
         }
         self.take_look(store);
         self.end_old(store);
@@ -102,6 +116,32 @@ impl Folder {
         match self.waiting.iter_mut().find(|(other, _)| other == name) {
             Some((_, waiting)) => *waiting = report,
             None => self.waiting.push_back((String::from(name), report)),
+        }
+    }
+
+    /// The plan's exercise begins as the lesson of this number.
+    pub fn begin(&mut self, lesson: u32, name: &str) {
+        self.begun.push((lesson, String::from(name)));
+        self.begun.drain(..self.begun.len().saturating_sub(MOST_BEGUN));
+    }
+
+    /// On the next track, the numbers of the lessons begin anew.
+    pub fn forget_lessons(&mut self) {
+        self.begun.clear();
+    }
+
+    /// The name of the plan that a lesson is of. `None` if it isn't the agent's, or if the agent has been switched off since.
+    pub fn plan_of(&self, lesson: u32) -> Option<&str> {
+        self.begun.iter().find(|(begun, _)| *begun == lesson).map(|(_, name)| name.as_str())
+    }
+
+    /// How an attempt of the lesson was driven, as a file. 0 is the drive that the exercise was made of.
+    pub fn keep_path(&self, store: &Store, lesson: u32, attempt: u32, bytes: Vec<u8>) {
+        let Some(name) = self.plan_of(lesson) else { return };
+        // An agent can do without it, so nobody hears of it if that fails.
+        let _ = store.write(&PATH, &path(&name_of_path(name, attempt)), bytes);
+        if attempt > MOST_PATHS {
+            let _ = store.delete(&PATH, &path(&name_of_path(name, attempt - MOST_PATHS)));
         }
     }
 
@@ -157,6 +197,8 @@ impl Folder {
             return;
         }
         let Some(reports) = look.reports.take() else { return };
+        // Asked for first, so it is there by now.
+        let paths = look.paths.take().and_then(|ticket| ticket.take());
         let plans = look.found.take();
         self.look = None;
         // Without both lists nobody knows what is new. The next look may have them.
@@ -165,6 +207,18 @@ impl Folder {
         let mut plans: Vec<String> = plans.into_iter().map(|entry| entry.name).collect();
         self.known.retain(|name| plans.contains(name));
         self.tidy(store, &mut plans);
+        if let Some(Ok(Answer::Files(paths))) = paths {
+            let names: Vec<String> = paths.into_iter().map(|entry| entry.name).collect();
+            let plan_of = |name: &str| name.rsplit_once('-').map(|(plan, _)| String::from(plan));
+            // Words and refused ones have none, and don't count.
+            let mut with_paths: Vec<&String> = plans.iter().filter(|plan| names.iter().any(|name| plan_of(name).as_ref() == Some(plan))).collect();
+            with_paths.drain(..with_paths.len().saturating_sub(MOST_PLANS_WITH_PATHS));
+            let old: Vec<&String> = names.iter().filter(|name| !plan_of(name).is_some_and(|plan| with_paths.contains(&&plan))).collect();
+            self.may_have_old_paths = old.len() > MOST_DELETED;
+            for name in old.into_iter().take(MOST_DELETED) {
+                let _ = store.delete(&PATH, &path(name));
+            }
+        }
         let mut new: Vec<String> = plans.into_iter().filter(|name| !self.known.contains(name)).collect();
         new.retain(|name| {
             let is_answered = reports.iter().any(|report| report.name == *name);
@@ -185,6 +239,7 @@ impl Folder {
             self.known.push(name);
         }
         if let Some(name) = newest {
+            self.may_have_old_paths = true;
             let ticket = store.read(&PLAN, &path(&name));
             self.known.push(name.clone());
             self.reading = Some((name, ticket));

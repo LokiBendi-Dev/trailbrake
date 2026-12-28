@@ -49,6 +49,7 @@ game=game_fast
 targets=("//game:$game" //backend:shaders //sim/replay/tool)
 ! grep -qxE 'race|rules' <<< "${parts// /$'\n'}" || targets+=(//simlab/race:races)
 ! grep -qx online <<< "${parts// /$'\n'}" || targets+=(//server //server/crowd)
+! grep -qx agent <<< "${parts// /$'\n'}" || targets+=(//agent)
 tools/rbuild build "${targets[@]}"
 
 if [ $is_whole = 1 ]; then

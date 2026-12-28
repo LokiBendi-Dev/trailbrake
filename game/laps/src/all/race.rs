@@ -8,7 +8,7 @@ use tb_types::{Lap, LapTimes, Snapshot, DT};
 use timing::Pace;
 use trace::{Recorder, View};
 
-use super::head::{Car, Head, Rules};
+use lap_head::{Car, Head, Rules};
 use super::piece::{Compared, Piece};
 use super::table::{Goal, Kept, Rival, Table};
 
@@ -280,6 +280,13 @@ impl Laps {
     /// What the player has to hear about the files, only once.
     pub fn take_notice(&mut self) -> Option<String> {
         self.tables.iter_mut().find_map(|table| table.take_notice())
+    }
+
+    /// The attempts that ended since the last call: the number of the exercise, see `session::Beginning`, that of the attempt,
+    /// and its path as a file. 0 is the drive that the exercise was made of. Those of exercises that nobody wants are dropped.
+    pub fn take_attempts(&mut self, is_wanted: impl Fn(u32) -> bool) -> Vec<(u32, u32, Vec<u8>)> {
+        let ended = self.piece.take_ended().into_iter().filter(|(lesson, _, _)| is_wanted(*lesson));
+        ended.filter_map(|(lesson, number, path)| Some((lesson, number, trace::file::write("", &path)?))).collect()
     }
 
     /// What goes with this reading.

@@ -106,6 +106,7 @@ impl Agent {
         };
         let report = Report { state: State::Running, reason: None, parts: vec![part] };
         self.folder.report(&told.plan, report.clone());
+        self.folder.begin(now.lesson, &told.plan);
         self.running = Some((told, report));
     }
 
@@ -168,6 +169,9 @@ impl Game<'_> {
                     self.session.drop_next(*number);
                 }
             }
+        }
+        for (lesson, number, bytes) in self.laps.take_attempts(|lesson| self.agent.folder.plan_of(lesson).is_some()) {
+            self.agent.folder.keep_path(&self.store, lesson, number, bytes);
         }
         if !self.is_changing() {
             let made = self.agent.job.as_ref().map(|(told, _)| told).into_iter().chain(self.agents_exercise());
@@ -324,11 +328,13 @@ impl Game<'_> {
         match made {
             Ok(lesson) if matches!(self.practice, PracticeNow::On(_)) => {
                 let car = lesson.file().cloned();
+                self.agent.say(&told.plan, State::Waiting, Some(String::from("It is ready, and begins after the present attempt.")));
                 let lesson = self.number(lesson, Coming::Agent { told, car, is_next: true });
                 self.session.practise_next(lesson);
             }
             Ok(lesson) => {
-                say(&format!("Agent: {} can begin", told.plan));
+                let how = "It is ready. The player begins it with a button, in the pause or on the start screen.";
+                self.agent.say(&told.plan, State::Waiting, Some(String::from(how)));
                 // In a race it waits until that is over, without a word.
                 if !self.has_no_exercises() {
                     let text = format!("Your agent has an exercise for you, in the pause and on the start screen: {}.", told.title);
@@ -391,6 +397,7 @@ impl Game<'_> {
     pub(super) fn leave_agent(&mut self, is_for_track: bool) {
         let why = if is_for_track { "The player has gone to another track." } else { "The player closed the game." };
         self.agent.end(why);
+        self.agent.folder.forget_lessons();
         for (_, coming) in std::mem::take(&mut self.coming) {
             self.agent.drop_coming(coming, State::Missed, why);
         }

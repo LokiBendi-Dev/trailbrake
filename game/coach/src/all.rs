@@ -27,6 +27,11 @@ pub const FOLDER: &str = "practice";
 pub const PLAN: Kind = Kind { ending: ".exercise", most_bytes: 131_072 };
 /// Written by the game, under the name of the plan.
 pub const REPORT: Kind = Kind { ending: ".result", most_bytes: 1_048_576 };
+/// How one attempt was driven, as `trace` writes it. Written by the game, under a name from `name_of_path`.
+pub const PATH: Kind = Kind { ending: ".attempt", most_bytes: 4_194_304 };
+/// So many attempts of an exercise have one, besides the first drive through it, and only the newest plans.
+pub const MOST_PATHS: u32 = 20;
+pub const MOST_PLANS_WITH_PATHS: usize = 10;
 /// Written by the game, as `NOW_NAME`.
 pub const NOW: Kind = Kind { ending: ".txt", most_bytes: 4096 };
 pub const NOW_NAME: &str = "practice/game";
@@ -35,6 +40,11 @@ pub const NOW_NAME: &str = "practice/game";
 const MOST_LINES: usize = 5000;
 /// Of all files. A plan for a later one is refused.
 pub const VERSION: f64 = 1.0;
+
+/// `attempt` is 0 for the drive that the exercise was made of.
+pub fn name_of_path(plan: &str, attempt: u32) -> String {
+    format!("{plan}-{attempt}")
+}
 
 /// The game reads these files between two frames, and the parser compares each section with all others. So a file that
 /// somebody has filled with thousands of them would hold the game up.
