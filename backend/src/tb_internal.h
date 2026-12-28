@@ -20,6 +20,8 @@
 #define TB_MAX_VERTICES (1u << 24)
 #define TB_MAX_INDICES (1u << 26)
 #define TB_MAX_DRAWS (1u << 16)
+#define TB_SIDES 2u // or none
+#define TB_MAX_SIDE_DRAWS (TB_SIDES * TB_MAX_DRAWS)
 #define TB_MAX_LINE_VERTICES (1u << 20)
 #define TB_MAX_QUADS (1u << 16)
 #define TB_MAX_TEXTURE_SIDE 8192u
@@ -38,6 +40,10 @@ typedef struct TbScene {
     const TbMirror *mirror; // null if there is none
     const TbDraw *mirror_draws;
     size_t mirror_draw_count;
+    const TbSide *sides;
+    size_t side_count; // 0 or TB_SIDES
+    const TbDraw *side_draws;
+    size_t side_draw_count; // the sum of the sides'
 } TbScene;
 
 // Prints one line to standard error, prefixed "tb: ".
