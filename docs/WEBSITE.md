@@ -36,7 +36,7 @@ The texts are in `website/pages`, and all addresses in `website/site.json`. News
 | Broadcasting: every camera, graphics, and a place on the server | True, and in the download |
 | An RTX 3080 needs 1 to 3.5 ms for a picture | Measured with `--measure --size 2560x1440 --quality medium`: 0.7 to 3.3 ms in the median, by place |
 | "Join the Discord" | True. The bot made the invitation, so it names nobody, and it never expires. |
-| One can drive in the browser | Being built, see [BROWSER.md](BROWSER.md). Tried with NVIDIA cards and an Apple chip only, and the page says that it is an experiment. |
+| One can drive in the browser | Online, see [BROWSER.md](BROWSER.md). Tried with NVIDIA cards and an Apple chip only, and the page says that it is an experiment. |
 | It runs on Windows | True. It was tried on a real PC on 2026-12-27. |
 | Driving with others is an experiment | True. The text changes once that does. |
 
@@ -122,7 +122,7 @@ The domain's public entry shows the owner as "Redacted for privacy".
 | Step | Work | Who |
 |---|---|---|
 | 1. Domain, mail, accounts | **Done** | Owner and agent |
-| 2. Pages, pictures, film | Built. The owner looks at them. | Agent |
+| 2. Pages, pictures, film | **Done** | Agent |
 | 3. Discord | **Done.** The channels stay as they are, open to everybody who joins. | Owner and agent |
 | 4. The game | **Done** with the release 0b8aac8 | Agents |
 | 5. Server | **Done** on 2026-12-28: `first-time install`, and a rehearsal that was looked at through SSH. | Agent |

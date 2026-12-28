@@ -181,9 +181,7 @@ For players on Linux and Windows, neither the pictures nor the hashes may change
 | Step | Who |
 |---|---|
 | Drive it, with keyboard and gamepad | Owner |
-| Review, full checks, merge | Agent, with the owner's yes for the merge |
 | A plain laptop | A tester |
-| A rehearsal, then `tools/website/deploy` | The website's thread, with the owner's go-ahead |
 
 ### Staying in step, and small
 
@@ -213,7 +211,7 @@ For players on Linux and Windows, neither the pictures nor the hashes may change
 
 ### Where it goes
 
-Built like this for the owner to look at. They haven't agreed to it yet.
+Online like this since 2026-12-28, with the owner's go-ahead.
 
 | Place | What is there |
 |---|---|
@@ -233,7 +231,7 @@ The site's one goal is a download that somebody starts and tells us about.
 - **Against it:** most visitors have only a keyboard at hand, and a sim is at its worst with one. Whoever slides off in the first corner may leave. And most phones are left out.
 - **We would hardly see its effect.** The site counts nothing, and itch.io only sees that somebody came from it. A week with and a week without the button would be a rough answer.
 
-The owner wants it ready before the site opens.
+The owner wanted it ready before the site opened, and it was.
 
 ## 7. Risks
 
@@ -255,7 +253,7 @@ The owner wants it ready before the site opens.
 | 2 | What is in it? | The roadster, the Falkenbruchring and a ghost, no opponents (2026-12-28) |
 | 3 | How large may it be? | 6.7 MB, with images of half size (2026-12-28) |
 | 4 | Where? | On the website (2026-12-28) |
-| 5 | **Open:** which place there? | Built as proposed under "Where it goes" in section 5 |
+| 5 | Which place there? | As under "Where it goes" in section 5 |
 | 6 | Do we build it? | Yes (2026-12-28), and the website opens only once it is ready |
 
 ## 9. What is measured, and what isn't
