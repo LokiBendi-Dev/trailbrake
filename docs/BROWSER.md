@@ -1,19 +1,19 @@
 # Drive in the browser: a demo on the website
 
-Status, 2026-12-28: research, with a proposal. A fresh agent has reviewed it, and what it found is worked in. Nothing is decided, and nothing of it is in the game or on the website. A throwaway trial drives, see section 2.
+Status, 2026-12-28: a plan. Step 0, the trial on other computers, is done and went well, see section 2. The owner has decided what is in the demo and that it goes on the website. Whether it gets built is still open, see section 8. Nothing of it is in the game or on the website.
 
 ## Overview
 
 A visitor of the website presses a button and drives, without a download.
 
-1. **It is possible, with the real game.** The trial is the game's own code, compiled for the browser, with a new drawing part. It drives at 60 images a second in Chromium and Firefox on the owner's PC.
+1. **It is possible, with the real game.** The trial is the game's own code, compiled for the browser, with a new drawing part. It drives smoothly on Linux, on Windows and on a Mac mini.
 2. **The physics are the same to the last bit.** A lap of 116.586 s ended in the same state in the PC's program and in the engines of Chrome, Firefox and Safari.
 3. **It looks like the game at Medium,** also with images of half the size, which keep the download small.
 4. **One car and one track are 6.7 MB,** more than the website's start page. So it loads only once somebody presses the button.
 5. **It costs an agent about 5 to 7 hours, and the owner two short drives.** After that comes upkeep: whoever changes the drawing in the game has a second place to change it.
-6. **Two things aren't known.** Whether it runs well on Windows and on weak graphics, which nobody has tried. And whether people who drove in the browser then download the game.
+6. **Two things aren't known.** Whether it runs well on a cheap laptop, since we have none to try. And whether people who drove in the browser then download the game.
 
-**Proposal:** say yes only to step 0 now, which is half an hour: the trial on Windows and on a plain laptop. If it holds, you get a new estimate and decide then whether the demo gets built, after the website is open.
+**Proposal:** build it after the website is open. It measures itself and gives way to the film where it is too slow.
 
 ## 1. The ways to do it
 
@@ -51,7 +51,7 @@ It is in `~/.local/share/trailbrake-browser` on the owner's PC, with all its scr
 | Graphics card, 99 of 100 images | 1.33 ms | 3.76 ms |
 | Processor for the list of what to draw, median | 0.24 ms | 0.31 ms |
 
-So the browser needs about 1.6 times as much of the card in the median, and almost 3 times in the slowest images. The two ran one after the other on a busy PC, so both factors are rough. The game's aim is 60 images a second on a GTX 1650, and for built-in graphics it [promises nothing](M2-LOOKS.md). The browser can't promise more, and many visitors have a plain laptop. **This is the largest open question, and step 0 is there for it.**
+So the browser needs about 1.6 times as much of the card in the median, and almost 3 times in the slowest images. The two ran one after the other on a busy PC, so both factors are rough. The game's aim is 60 images a second on a GTX 1650, and for built-in graphics it [promises nothing](M2-LOOKS.md). The browser can't promise more, and many visitors have a plain laptop. **This stays the largest open question.**
 
 ### Driving
 
@@ -81,6 +81,26 @@ The whole game with display and sound, driven by a script. The car's thread is f
 | Pictures over the game's own strict limit of 2.0 | 11 of 25 | 11 of 25 |
 
 I looked at nine full-size and three half-size ones beside the game's and saw no difference. Half size needs one changed line in `light.glsl`: it names a step of blur by its number, which means something else in a smaller image. The line can be written so that nothing should change in the game, which `tools/looks` has to confirm.
+
+### Step 0: other computers
+
+The same trial on 2026-12-28, in Chrome 159. Both computers were locked. A whole lap was driven at Low, and 70 s at Medium, both at 1280x720.
+
+| | Office One: Windows 11, i5-9600KF, RTX 2070 | Mac mini: M4, built-in graphics |
+|---|---|---|
+| Graphics card over a lap without pauses, Low, 1280x720, median | 1.9 ms | 2.8 ms |
+| The same, Medium, 1280x720 | 2.3 ms | 5.4 ms |
+| The same, Medium, 1920x1080 | 3.2 ms | 7.7 ms |
+| Driving, time between images, median | 18.0 ms | 16.6 to 16.7 ms |
+| Images over 25 ms, in the lap and in the 70 s | 1 of 11,145 and none | 1 of 11,140 and none |
+| Processor for an image, median | 1.4 to 1.7 ms | 2.3 to 2.7 ms |
+
+- **Windows draws it rightly,** through Direct3D, in Chrome and Edge. The Mac does too, in Chrome and Safari 27. An agent looked at pictures from each and saw no fault. By numbers they are further from the game's than on Linux, with 9.2 in the worst square. The pictures to compare with are from the owner's own card, so a part of that may be the card.
+- **The 18 ms on Office One are the pace of its display,** as far as we can tell: a page that draws nothing came to 56 images a second there too. Simulations kept its processor busy all the time.
+- **The Mac's drives had no window,** since it was locked. They still ran on its graphics chip.
+- **Driving in Safari gave no result,** twice. The locked screen may be why.
+- **A cheap laptop is still untried.** An M4 is far stronger than the built-in graphics of one.
+- **Files can fail to load:** three runs stopped at the start with "Failed to fetch" and worked the second time. Our small server probably took too few requests at once, but that isn't proved. The real page asks again, and loads few files.
 
 ### What a visitor loads
 
@@ -121,10 +141,10 @@ First version with all that the trial uses, from [Mozilla's compatibility data](
 | Rumble of a gamepad, not necessary | 68 | No | 16.4 |
 
 - **How many that is:** about 81% of the use on computers, by my sum of [caniuse's figures](https://raw.githubusercontent.com/Fyrd/caniuse/main/data.json). But 64% of all use is on phones and tablets. If most visitors come from social media, most can't drive.
-- **Tried:** Chromium 159 and Firefox 162, both on Linux with an NVIDIA card.
-- **Not tried:** Windows, where most visitors on a computer will be and where Chrome draws through Direct3D, any AMD, Intel or built-in graphics, and Safari with a picture.
+- **Tried:** Chromium 159 and Firefox 162 on Linux, Chrome and Edge 159 on Windows, all with NVIDIA cards, and Chrome 159 on a Mac. In Safari 27.2 only pictures and measurements.
+- **Not tried:** AMD and Intel graphics, Firefox on Windows, and driving in Safari.
 - **A browser that lacks something** gets the film and a sentence, not an error.
-- **On a Mac it may well run,** though the site offers no download for it. The page then has to say so.
+- **On a Mac it runs in Chrome,** though the site offers no download for it. The page then has to say so.
 
 ## 4. What it takes
 
@@ -152,7 +172,7 @@ For players on Linux and Windows, neither the pictures nor the hashes may change
 
 | Step | Work | Agent, estimated | Owner |
 |---|---|---|---|
-| **0. Does it hold?** | The trial with a small server and a list of what it measured, on Office One in Chrome or Edge, and on a laptop with built-in graphics. A whole lap each, since the forest is the hardest part, and `--measure` at 1280x720 and Low, which needs no monitor. | Half an hour | See Decision 5 |
+| **0. Does it hold?** | **Done.** It holds on Windows and on a Mac mini. | Done | Done |
 | 1. The game | The session without a thread, loading, the ghost, the pages, 64 bits | 2 hours with proofs | |
 | 2. Drawing | `gfx_web.c` for real, and the images | 1 to 1½ hours | |
 | 3. Page and build | `tools/web/build`, the button, bar, film as the way out, texts, the web server's rules | 1 hour | Drives for 10 minutes, with keyboard and gamepad |
@@ -161,7 +181,7 @@ For players on Linux and Windows, neither the pictures nor the hashes may change
 
 The basis: the mirror took 100 minutes for 1,270 lines, and the trial's code took me about 25 minutes. This would be about 2,000 lines.
 
-**Step 0 decides.** If the laptop doesn't hold 60 images a second at 1280x720 and Low, or Windows draws it wrongly in a way that isn't easily mended, we stop there.
+**The estimate stays** at 5 to 7 hours after step 0: Windows needs no repair. Before it goes online, a tester with a plain laptop should open it.
 
 ### Staying in step, and small
 
@@ -189,6 +209,18 @@ The basis: the mirror took 100 minutes for 1,270 lines, and the trial's code too
 
 **What the page may say:** "the same physics as in the game, 1000 steps a second" is true. "Proved" isn't, as for the download. And that it is an experiment.
 
+### Where it goes
+
+Proposed from the start page as it was on the branch `website` at 7978bfe. The owner hasn't agreed to it yet.
+
+| Place | What is there |
+|---|---|
+| Top of the start page | A quiet line below the two buttons: "Or drive a lap right here, in your browser". The download stays the main button. |
+| Tracks and cars | "Drive it now" on the picture of the Falkenbruchring |
+| `drive.html`, a page of its own | The demo: picture, start button, keys, and the download after a lap |
+
+The start page stays small and keeps its strict rules, and posts can link to the demo itself. On phones both links are hidden.
+
 ## 6. Is it worth it?
 
 The site's one goal is a download that somebody starts and tells us about.
@@ -199,15 +231,14 @@ The site's one goal is a download that somebody starts and tells us about.
 - **Against it:** most visitors have only a keyboard at hand, and a sim is at its worst with one. Whoever slides off in the first corner may leave. And most phones are left out.
 - **We would hardly see its effect.** The site counts nothing, and itch.io only sees that somebody came from it. A week with and a week without the button would be a rough answer.
 
-I think it is worth these hours if step 0 goes well, but not a delay of the opening.
+I think it is worth these hours, but not a delay of the opening.
 
 ## 7. Risks
 
 | Risk | Response |
 |---|---|
-| It is slow on built-in graphics | Step 0. Low, and a smaller picture scaled up. A demo that jerks is worse than none, so it measures itself, and gives way to the film. |
-| Windows draws it wrongly | Step 0 |
-| A laptop with two graphics cards uses the weak one | The page asks for the strong one, which the browser may ignore. Step 0 writes down which it was. |
+| It is slow on built-in graphics | A tester with a plain laptop. Low, and a smaller picture scaled up. A demo that jerks is worse than none, so it measures itself, and gives way to the film. |
+| A laptop with two graphics cards uses the weak one | The page asks for the strong one, which the browser may ignore. |
 | The upkeep of a second drawing part grows, with VR and new looks on their way | The demo may stay behind. If it does so for three releases, take it off. |
 | A browser changes and breaks it | The check before each release. The page falls back to the film. |
 | The first corner frustrates | Aids on, a ghost to follow, and one key puts the car back on the road. The owner's drive decides. |
@@ -216,17 +247,18 @@ I think it is worth these hours if step 0 goes well, but not a delay of the open
 
 ## 8. Decisions for the owner
 
-| | Question | Proposal |
+| | Question | Answer |
 |---|---|---|
-| 1 | Do we go on? | Yes to step 0 now. Its result comes with a new estimate, and then you decide whether it gets built, after the website is open. |
-| 2 | What is in it? | The roadster, the Falkenbruchring and a ghost. A race against a few opponents would show more, but their known faults would be the first impression, and weak PCs have less to spare. |
-| 3 | How large may it be? | 6.7 MB, with images of half size |
-| 4 | Where? | A page of its own on the website first. itch.io later, if it is liked. |
-| 5 | What can step 0 use? | Office One, unlocked for a quarter of an hour, with a window on it. Its RTX 2070 tells about Windows, but not about weak graphics. For that we need a laptop without a graphics card of its own. Do you have one, or know somebody? |
+| 1 | Do we do step 0? | Yes (2026-12-28), and it is done |
+| 2 | What is in it? | The roadster, the Falkenbruchring and a ghost, no opponents (2026-12-28) |
+| 3 | How large may it be? | 6.7 MB, with images of half size (2026-12-28) |
+| 4 | Where? | On the website (2026-12-28) |
+| 5 | **Open:** which place there? | Proposed under "Where it goes" in section 5 |
+| 6 | **Open:** do we build it? | Proposed: yes, after the website is open |
 
 ## 9. What is measured, and what isn't
 
 - **Measured:** the tables in section 2, that both browsers drive under the site's rules, and the sizes. The speeds are from a busy PC, so each time is rather too long than too short.
 - **Read:** the versions of browsers, their share, prices and rules, from the linked pages on 2026-12-28.
 - **Estimated:** all hours, all numbers of lines to come, the time until driving for a visitor, and the costs of streaming for 1,000 visitors.
-- **Unknown:** everything on Windows and Mac, also Firefox there, which step 0 leaves out, with other graphics cards, with a gamepad, for the ear, and with a real person at the keys.
+- **Unknown:** a cheap laptop, AMD and Intel graphics, Firefox on Windows, driving in Safari, a gamepad, how it sounds, and a real person at the keys.
