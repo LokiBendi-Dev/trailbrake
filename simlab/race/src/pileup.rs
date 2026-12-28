@@ -31,10 +31,10 @@ const TOUCHES: f64 = 1.0;
 
 #[derive(Default)]
 struct Found {
-    /// The hardest hit in m/s by an opponent, on a person who stands there or drives ahead of it, and on another opponent.
+    /// The hardest hit in m/s by an opponent, on a person who stands there or whom it came towards, and on another opponent.
     person: f64,
     opponent: f64,
-    /// The hardest touch that a person who drives again brought about, which says nothing about the opponents.
+    /// The hardest of all other touches with a person who drives again, which say nothing about the opponents.
     own: f64,
     /// How far back somebody was put at most, in m, and when all were past in s.
     back: f64,
@@ -88,12 +88,13 @@ impl Move {
         })
     }
 
-    /// How fast it came towards another car in m/s: from behind, or across the track unless one is right ahead of the other.
+    /// How fast it came towards another car in m/s: from behind, backwards, or across the track unless one is right ahead of
+    /// the other. A car that spins may hit harder than this tells.
     fn towards(&self, other: &Move, width: f64) -> f64 {
-        let from_behind = if other.metres > self.metres { self.along - other.along } else { 0.0 };
+        let lengthwise = if other.metres > self.metres { self.along - other.along } else { -self.along };
         let apart = other.offset - self.offset;
         let across = if apart.abs() > 0.5 * width { self.aside * apart.signum() } else { 0.0 };
-        from_behind.max(across).max(0.0)
+        lengthwise.max(across).max(0.0)
     }
 }
 
