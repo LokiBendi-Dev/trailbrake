@@ -44,7 +44,7 @@ pub use digest::Digest;
 pub use field::{Fate, Field, Finish, Phase, Runner};
 pub use progress::Progress;
 pub use race::{Entry, Race, Refusal};
-pub use rules::{penalty_for, Judged, Level};
+pub use rules::{penalty_for, Counted, Judged, Level};
 /// What the judge shows a driver, and how it judged.
 pub use stewards::{Account, Against, Flag, Kind, Measure, Outing, Reference, Ruling};
 
