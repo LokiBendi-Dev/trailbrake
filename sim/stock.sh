@@ -20,7 +20,7 @@ crates=(elementary:sim/elementary math:sim/math tb_types:types tb_text:text tyre
 
 read -ra chosen <<<"${STOCK_FLAGS:--C overflow-checks=on}"
 flags=(--edition 2024 -C opt-level=3 "${chosen[@]}")
-args=(--out "$out")
+args=(--out "$out" --clean-rlibs)
 for flag in "${flags[@]}"; do args+=("--flag=$flag"); done
 for entry in "${crates[@]}"; do args+=(--crate "$entry"); done
 programs=(probe:sim/elementary/probe step_bench:simlab/bench replay_tool:sim/replay/tool trace_tool:sim/trace/tool

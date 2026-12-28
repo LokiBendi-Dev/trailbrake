@@ -7,11 +7,12 @@ usage:
 
 Keeps background simulations from overloading the PC or spoiling timing-sensitive checks:
   - Enforces a machine-wide thread budget across all worktrees (default: half of CPU cores, min 4; override via SIMRUN_BUDGET).
-  - Pauses starting new queued jobs while `ci.sh` / `game/check.sh` holds `~/.cache/trailbrake/full-checks.lock` or while
+  - Pauses starting new queued jobs while `tools/full-checks` holds `~/.cache/trailbrake/full-checks.lock` or while
     an `# Alone:` GPU check holds `/tmp/trailbrake-gpu.lock` exclusively.
   - Runs each job in `trailbrake-sim.slice` with `CPUWeight=5`, `IOWeight=10`, and `nice -n 19`, so builds, `ci.sh`,
     `game/check.sh`, and desktop work always win CPU/IO immediately.
-  - Exports `SIMRUN_THREADS=N` to the child process. Locks release automatically if a process dies.
+  - Exports `SIMRUN_THREADS=N` to the child process. Locks release automatically if a process dies, and cancelling
+    `simrun` stops the entire job scope/process group so no grandchild simulations linger.
 """
 import ctypes
 import fcntl
@@ -27,6 +28,7 @@ HOME = Path(os.environ.get("SIMRUN_HOME", str(Path.home() / ".cache/trailbrake/s
 FULL_CHECKS_LOCK = Path(os.environ.get("SIMRUN_CHECKS_LOCK", str(Path.home() / ".cache/trailbrake/full-checks.lock")))
 GPU_LOCK = Path(os.environ.get("SIMRUN_GPU_LOCK", "/tmp/trailbrake-gpu.lock"))
 DEFAULT_BUDGET = max(4, (os.cpu_count() or 8) // 2)
+LIBC = ctypes.CDLL(None) if sys.platform.startswith("linux") else None
 
 
 def say(text):
@@ -50,9 +52,12 @@ def budget():
     return DEFAULT_BUDGET
 
 
-def try_lock(path, shared=False):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    file = open(path, "a+")
+def try_lock(path, shared=False, create=True):
+    if create:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        file = open(path, "a+")
+    else:
+        file = open(path, "r")
     mode = (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB
     try:
         fcntl.flock(file, mode)
@@ -63,10 +68,34 @@ def try_lock(path, shared=False):
 
 
 def is_locked_exclusively(path):
-    """True if another process holds an exclusive flock on `path` (probed via non-blocking shared lock)."""
-    if not path.exists():
+    """True if another process holds an exclusive flock on `path`.
+
+    Uses `/proc/locks` as a fast negative filter on Linux so unlocked files never
+    touch `flock()`, then confirms inode matches with non-blocking `LOCK_SH`
+    (which handles Btrfs subvolumes where `st_dev` differs from `/proc/locks`).
+    """
+    try:
+        st = os.stat(path)
+    except FileNotFoundError:
         return False
-    probe = try_lock(path, shared=True)
+    proc_locks = Path("/proc/locks")
+    if proc_locks.is_file():
+        ino_suffix = f":{st.st_ino}"
+        try:
+            inode_locked = False
+            for line in proc_locks.read_text().splitlines():
+                parts = line.split()
+                if len(parts) >= 6 and parts[1] == "FLOCK" and parts[3] == "WRITE" and parts[5].endswith(ino_suffix):
+                    inode_locked = True
+                    break
+            if not inode_locked:
+                return False
+        except OSError:
+            pass
+    try:
+        probe = try_lock(path, shared=True, create=False)
+    except FileNotFoundError:
+        return False
     if probe is None:
         return True
     probe.close()
@@ -90,7 +119,7 @@ class Ticket:
         self.folder.mkdir(parents=True, exist_ok=True)
         self.path = self.folder / ("%020d-%d" % (time.time_ns(), os.getpid()))
         hidden = self.folder / ("." + self.path.name)
-        self.file = try_lock(hidden)
+        self.file = try_lock(hidden, create=True)
         self.file.write(what)
         self.file.flush()
         hidden.rename(self.path)
@@ -101,7 +130,7 @@ class Ticket:
             if path.name >= self.path.name:
                 break
             try:
-                dead = try_lock(path)
+                dead = try_lock(path, create=False)
             except FileNotFoundError:
                 continue
             if dead:
@@ -135,7 +164,7 @@ def acquire_slots(wanted, total, label, cmd_text):
                     lock_path = slots_dir / f"{i}.lock"
                     if any(p == lock_path for p, _ in held):
                         continue
-                    f = try_lock(lock_path)
+                    f = try_lock(lock_path, create=True)
                     if f is not None:
                         held.append((lock_path, f))
                 if len(held) == wanted:
@@ -149,7 +178,6 @@ def acquire_slots(wanted, total, label, cmd_text):
                     for p, _ in held:
                         p.with_suffix(".json").write_text(info)
                     return held, time.time() - start
-                # Release partial slots so we never deadlock with another waiter.
                 for _, f in held:
                     f.close()
                 held.clear()
@@ -172,17 +200,34 @@ def release_slots(held):
         f.close()
 
 
-def die_with_parent():
-    try:
-        ctypes.CDLL(None).prctl(1, signal.SIGTERM)
-    except Exception:
-        pass
+def make_preexec(parent_pid):
+    def _setup():
+        os.setsid()
+        if LIBC is not None:
+            LIBC.prctl(1, signal.SIGTERM)
+            if os.getppid() != parent_pid:
+                os.kill(os.getpid(), signal.SIGTERM)
+    return _setup
 
 
 def has_systemd_user():
-    res = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--", "true"],
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    return res.returncode == 0
+    try:
+        res = subprocess.run(
+            ["systemd-run", "--user", "--scope", "--quiet", "--collect",
+             "--slice=trailbrake-sim.slice", "-p", "CPUWeight=5", "-p", "IOWeight=10", "--", "true"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+        )
+        return res.returncode == 0
+    except OSError:
+        return False
+
+
+def stop_systemd_scope(unit):
+    try:
+        subprocess.run(["systemctl", "--user", "stop", f"{unit}.scope"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
 
 
 def record(threads, waited, took, code, label, cmd_text):
@@ -199,20 +244,21 @@ def show_status():
     slots_dir = HOME / "slots"
     active = {}
     if slots_dir.is_dir():
-        for i in range(total):
-            lock_path = slots_dir / f"{i}.lock"
-            if not lock_path.exists():
+        for lock_path in sorted(slots_dir.glob("*.lock")):
+            try:
+                probe = try_lock(lock_path, create=False)
+            except FileNotFoundError:
                 continue
-            probe = try_lock(lock_path)
             if probe is not None:
-                probe.close()
+                # Unlink stale metadata while still holding the lock, before closing.
                 lock_path.with_suffix(".json").unlink(missing_ok=True)
+                probe.close()
                 continue
             try:
                 info = json.loads(lock_path.with_suffix(".json").read_text())
                 active[info["pid"]] = info
             except (OSError, ValueError):
-                active[f"slot-{i}"] = {"pid": "?", "threads": 1, "label": "?", "cmd": "?", "since": "?"}
+                active[lock_path.stem] = {"pid": "?", "threads": 1, "label": "?", "cmd": "?", "since": "?"}
     used = sum(v.get("threads", 1) for v in active.values())
     print(f"active: {used}/{total} threads in {len(active)} job(s)")
     for info in active.values():
@@ -220,7 +266,10 @@ def show_status():
     queue_dir = HOME / "queue"
     if queue_dir.is_dir():
         for path in sorted(queue_dir.glob("[0-9]*")):
-            probe = try_lock(path)
+            try:
+                probe = try_lock(path, create=False)
+            except FileNotFoundError:
+                continue
             if probe is not None:
                 path.unlink(missing_ok=True)
                 probe.close()
@@ -230,6 +279,16 @@ def show_status():
     if log.exists():
         print("\nwhen, threads, waited_s, took_s, exit, label, command")
         print("".join(log.read_text().splitlines(keepends=True)[-10:]), end="")
+
+
+def parse_positive_int(raw, flag_name):
+    try:
+        n = int(raw)
+    except ValueError:
+        fail(f"{flag_name} expects a positive integer")
+    if n < 1:
+        fail(f"{flag_name} expects a positive integer")
+    return n
 
 
 def main():
@@ -246,22 +305,28 @@ def main():
     label = Path.cwd().name
     i = 0
     while i < len(args):
-        if args[i] == "--":
+        arg = args[i]
+        if arg == "--":
             i += 1
             break
-        if args[i] in ("-t", "--threads") and i + 1 < len(args):
-            try:
-                wanted = int(args[i + 1])
-            except ValueError:
-                fail("--threads expects a positive integer")
-            if wanted < 1:
-                fail("--threads expects a positive integer")
+        if arg in ("-t", "--threads"):
+            if i + 1 >= len(args):
+                fail(f"{arg} expects a positive integer")
+            wanted = parse_positive_int(args[i + 1], arg)
             i += 2
-        elif args[i] in ("-n", "--name") and i + 1 < len(args):
+        elif arg.startswith("--threads="):
+            wanted = parse_positive_int(arg.split("=", 1)[1], "--threads")
+            i += 1
+        elif arg in ("-n", "--name"):
+            if i + 1 >= len(args):
+                fail(f"{arg} expects a value")
             label = args[i + 1]
             i += 2
-        elif args[i].startswith("-"):
-            fail(f"unknown option {args[i]}")
+        elif arg.startswith("--name="):
+            label = arg.split("=", 1)[1]
+            i += 1
+        elif arg.startswith("-"):
+            fail(f"unknown option {arg}")
         else:
             break
     command = args[i:]
@@ -271,26 +336,52 @@ def main():
         say(f"capping requested {wanted} threads to budget {total}")
         wanted = total
 
+    def interrupted(number, _):
+        raise SystemExit(128 + number)
+
+    for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(number, interrupted)
+
     cmd_text = " ".join(command)[:200]
     held, waited = acquire_slots(wanted, total, label, cmd_text)
     start = time.time()
     code = 1
+    use_systemd = has_systemd_user()
+    unit = f"trailbrake-sim-{os.getpid()}"
     try:
         env = dict(os.environ, SIMRUN_THREADS=str(wanted))
-        prefix = (["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=trailbrake-sim.slice",
-                   "-p", "CPUWeight=5", "-p", "IOWeight=10", "--", "nice", "-n", "19"]
-                  if has_systemd_user() else ["nice", "-n", "19"])
-        child = subprocess.Popen([*prefix, *command], env=env, preexec_fn=die_with_parent)
+        if use_systemd:
+            prefix = ["systemd-run", "--user", "--scope", "--quiet", "--collect",
+                      "--slice=trailbrake-sim.slice", f"--unit={unit}",
+                      "-p", "CPUWeight=5", "-p", "IOWeight=10", "--", "nice", "-n", "19"]
+            child = subprocess.Popen([*prefix, *command], env=env)
+        else:
+            child = subprocess.Popen(["nice", "-n", "19", *command], env=env, preexec_fn=make_preexec(os.getpid()))
         try:
             code = child.wait()
         except BaseException:
-            child.terminate()
+            if use_systemd:
+                stop_systemd_scope(unit)
+            else:
+                try:
+                    os.killpg(child.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+                try:
+                    child.wait(5)
+                except subprocess.TimeoutExpired:
+                    try:
+                        os.killpg(child.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
             try:
                 child.wait(5)
             except subprocess.TimeoutExpired:
-                child.kill()
+                pass
             raise
     finally:
+        if use_systemd:
+            stop_systemd_scope(unit)
         record(wanted, waited, time.time() - start, code, label, cmd_text)
         release_slots(held)
     return code if code >= 0 else 128 - code

@@ -4,14 +4,13 @@
     tools/stock_build.py --out DIR [OPTION]... --crate NAME:FOLDER... [--program NAME:FOLDER...] [--test-program NAME:FOLDER:ROOT...]
 
 Every artifact (`.rlib`, test binary, program) is keyed by SHA-256 of:
-  - `rustc --version --verbose` and all compiler flags
-  - every file under the package's `src/` (and `stock.py` if present), plus any extra files from `dep-info`
-  - the SHA-256 of every dependency `.rlib` (direct and transitive) and any linked `.o`/`.a` files
+  - `rustc --version --verbose`, resolved linker version/binary (if `-C linker=...`), and all compiler flags
+  - every file under the package's `src/` (and `stock.py` if present), plus `root_rel` and any extra files from `dep-info`
+  - the direct `--extern` dependency list and the SHA-256 of every dependency `.rlib` (direct and transitive) plus link-arg files
 
-So a cache hit is guaranteed to produce the same binary as a fresh build, and every worktree on the machine shares
-`~/.cache/trailbrake/stock-cache` (unless `STOCK_CACHE=off` or `--cache off` is given). Test binaries are cached only
-for compilation; when `--tests` is set, every test binary still runs on every invocation, with the slowest test suites
-scheduled first.
+Blobs are stored immutably at `bucket/{key}-{extras_hash}` so concurrent worktrees can never race or clobber each other.
+Test binaries are cached only for compilation; when `--tests` is set, every test binary still runs on every invocation,
+with the slowest test suites scheduled first.
 """
 import argparse
 import concurrent.futures
@@ -24,9 +23,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
-CACHE_VERSION = "v1"
+CACHE_VERSION = "v2"
 TOP = Path(__file__).resolve().parents[1]
 # Run the slowest test suites first so they overlap with compiling and running the rest.
 SLOW_TESTS = {
@@ -52,7 +52,7 @@ def sha256_file(path):
 
 def copy_atomic(source, target):
     target.parent.mkdir(parents=True, exist_ok=True)
-    fresh = target.with_name(f".{target.name}.tmp-{os.getpid()}-{id(target)}")
+    fresh = target.with_name(f".{target.name}.tmp-{os.getpid()}-{threading.get_ident()}")
     try:
         try:
             subprocess.run(["cp", "--reflink=auto", str(source), str(fresh)], check=True, stderr=subprocess.DEVNULL)
@@ -67,6 +67,30 @@ def copy_atomic(source, target):
 def rustc_version():
     out = subprocess.run(["rustc", "--version", "--verbose"], check=True, capture_output=True, text=True)
     return out.stdout.strip()
+
+
+def linker_identity(flags):
+    """Identify the `-C linker=...` binary if present in flags, so toolchain bumps invalidate linked binaries."""
+    linker = None
+    for i, flag in enumerate(flags):
+        if flag.startswith("linker="):
+            linker = flag.removeprefix("linker=")
+        elif flag == "-C" and i + 1 < len(flags) and flags[i + 1].startswith("linker="):
+            linker = flags[i + 1].removeprefix("linker=")
+        elif flag.startswith("-Clinker="):
+            linker = flag.removeprefix("-Clinker=")
+    if not linker:
+        return ""
+    resolved = shutil.which(linker) or linker
+    parts = [linker, str(Path(resolved).resolve()) if Path(resolved).exists() else resolved]
+    try:
+        ver = subprocess.run([resolved, "--version"], capture_output=True, text=True, timeout=5)
+        parts.append((ver.stdout + ver.stderr).strip())
+    except (OSError, subprocess.SubprocessError):
+        pass
+    if Path(resolved).is_file():
+        parts.append(sha256_file(resolved))
+    return "\n".join(parts)
 
 
 def parse_build_deps(package_dir, pkg_to_crate, own_name):
@@ -85,7 +109,6 @@ def parse_build_deps(package_dir, pkg_to_crate, own_name):
         return found
 
     normal = labels_in("deps")
-    # Some packages (like simlab/BUILD.bazel) put deps in `_DEPS = [...]` and pass `deps = _DEPS`.
     for block in re.findall(r"\b_DEPS\s*=\s*\[(.*?)\]", text, re.S):
         for pkg in re.findall(r'"//([^":]+)(?::[^"]*)?"', block):
             if pkg in pkg_to_crate and pkg_to_crate[pkg] != own_name:
@@ -95,21 +118,23 @@ def parse_build_deps(package_dir, pkg_to_crate, own_name):
 
 
 def hash_package_sources(package_dir, root_rel):
-    """Deterministic digest of root_rel, every file under package_dir/src, and package_dir/stock.py."""
+    """Deterministic digest of root_rel, every file under package_dir/src, and package_dir/stock.py.
+
+    Deduplicates by package-relative path (not resolved symlink target) so distinct symlinks are all tracked.
+    """
     digest = hashlib.sha256()
     seen = set()
 
     def add_file(path, label):
-        real = path.resolve()
-        if real in seen or not path.is_file():
+        if label in seen or not path.is_file():
             return
-        seen.add(real)
+        seen.add(label)
         digest.update(label.encode() + b"\0")
         digest.update(path.read_bytes())
         digest.update(b"\0")
 
     add_file(package_dir / "stock.py", "stock.py")
-    add_file(package_dir / root_rel, root_rel)
+    add_file(package_dir / root_rel, Path(root_rel).as_posix())
     src_dir = package_dir / "src"
     if src_dir.is_dir():
         for path in sorted(p for p in src_dir.rglob("*") if p.is_file()):
@@ -117,28 +142,37 @@ def hash_package_sources(package_dir, root_rel):
     return digest.hexdigest()
 
 
+def unescape_make(token):
+    return re.sub(r"\\([ #$\\])", r"\1", token)
+
+
 def parse_dep_info(dep_file, root_dir, tmp_dir):
-    """Extra input files outside root_dir/src referenced by rustc's dep-info file."""
+    """Returns (cacheable, extra_paths) for files outside root_dir/src referenced by rustc's dep-info."""
     if not dep_file.exists():
-        return []
+        return False, []
     text = dep_file.read_text(errors="replace")
-    # Dep-info lines have `target: dep1 dep2 ...`; handle backslash-escaped spaces.
-    first_line = text.splitlines()[0] if text else ""
-    _, _, rhs = first_line.partition(": ")
+    lines = text.splitlines()
+    if any(line.startswith("# env-dep:") for line in lines):
+        return False, []
+    # Join backslash-continued lines of the first rule (`target: dep1 dep2 ...`).
+    rule_lines = []
+    for line in lines:
+        rule_lines.append(line.rstrip("\\"))
+        if not line.endswith("\\"):
+            break
+    first_rule = " ".join(rule_lines)
+    _, _, rhs = first_rule.partition(": ")
     tokens = re.findall(r"(?:\\.|[^\s\\])+", rhs)
     src_prefix = (root_dir / "src").resolve()
     tmp_prefix = tmp_dir.resolve()
+    top_resolved = TOP.resolve()
     extras = []
     for tok in tokens:
-        raw = tok.replace("\\ ", " ")
+        raw = unescape_make(tok)
         p = Path(raw)
-        if not p.is_absolute():
-            p = (TOP / p).resolve()
-        else:
-            p = p.resolve()
+        p = (TOP / p).resolve() if not p.is_absolute() else p.resolve()
         if not p.is_file():
             continue
-        # Ignore temporary generated files (already covered by stock.py + src/ hash) and files under root_dir/src.
         skip = False
         for prefix in (src_prefix, tmp_prefix):
             try:
@@ -150,28 +184,38 @@ def parse_dep_info(dep_file, root_dir, tmp_dir):
         if skip:
             continue
         try:
-            rel = p.relative_to(TOP.resolve()).as_posix()
-            extras.append((rel, p))
+            rel = p.relative_to(top_resolved).as_posix()
+            extras.append(rel)
         except ValueError:
-            pass
-    return sorted(set(extras))
+            # Referenced file outside repository and outside temp dir: skip caching to stay sound.
+            return False, []
+    return True, sorted(set(extras))
+
+
+def hash_extras(rel_paths):
+    """Hash the contents of all extra repo-relative files; returns None if any is missing."""
+    digest = hashlib.sha256()
+    for rel in sorted(rel_paths):
+        p = TOP / rel
+        if not p.is_file():
+            return None
+        digest.update(rel.encode() + b"\0")
+        digest.update(sha256_file(p).encode() + b"\0")
+    return digest.hexdigest()
 
 
 def default_cache_dir(out_dir):
     env = os.environ.get("STOCK_CACHE", "")
     if env == "off":
         return None
-    if env:
-        candidate = Path(env)
-    else:
-        candidate = Path.home() / ".cache/trailbrake/stock-cache"
     try:
+        candidate = Path(env) if env else (Path.home() / ".cache/trailbrake/stock-cache")
         candidate.mkdir(parents=True, exist_ok=True)
         probe = candidate / f".probe-{os.getpid()}"
         probe.write_bytes(b"")
         probe.unlink(missing_ok=True)
         return candidate
-    except OSError:
+    except (OSError, RuntimeError):
         local = out_dir / ".stock-cache"
         local.mkdir(parents=True, exist_ok=True)
         return local
@@ -182,84 +226,104 @@ class Builder:
         self.out_dir = out_dir
         self.cache_dir = cache_dir
         self.flags = flags
-        self.extra_link_files = extra_link_files
         self.jobs = jobs
+        self.lock = threading.Lock()
         self.compiler = rustc_version()
-        self.is_windows = any(f.startswith("x86_64-pc-windows") for f in flags)
+        self.linker = linker_identity(flags)
+        self.is_windows = any("x86_64-pc-windows" in f for f in flags)
         self.rlib_hashes = {}
-        self.extra_link_hashes = [(str(p), sha256_file(p)) for p in extra_link_files if p.is_file()]
+        self.extra_link_hashes = []
+        for p in extra_link_files:
+            if not p.is_file():
+                raise FileNotFoundError(f"missing --link-arg-file: {p}")
+            self.extra_link_hashes.append((str(p), sha256_file(p)))
         self.cache_hits = 0
         self.cache_misses = 0
 
     def exe_suffix(self):
         return ".exe" if self.is_windows else ""
 
-    def load_preexisting(self):
+    def load_preexisting(self, allowed_rlibs=None):
         for rlib in sorted(self.out_dir.glob("lib*.rlib")):
             name = rlib.name.removeprefix("lib").removesuffix(".rlib")
+            if allowed_rlibs is not None and name not in allowed_rlibs:
+                rlib.unlink(missing_ok=True)
+                continue
             self.rlib_hashes[name] = sha256_file(rlib)
 
-    def make_key(self, kind, name, pkg_dir, root_rel, dep_closure, extra_flags):
-        digest = hashlib.sha256()
+    def make_key(self, kind, name, pkg_dir, root_rel, direct_deps, dep_closure, extra_flags):
+        with self.lock:
+            dep_hashes = sorted((d, self.rlib_hashes[d]) for d in dep_closure)
         payload = {
             "v": CACHE_VERSION,
             "kind": kind,
             "name": name,
             "root": root_rel,
             "compiler": self.compiler,
+            "linker": self.linker if kind != "rlib" else "",
             "flags": self.flags + extra_flags,
             "src": hash_package_sources(pkg_dir, root_rel),
-            "deps": sorted((d, self.rlib_hashes[d]) for d in dep_closure),
+            "direct": sorted(direct_deps),
+            "deps": dep_hashes,
             "links": self.extra_link_hashes if kind != "rlib" else [],
         }
-        digest.update(json.dumps(payload, sort_keys=True).encode())
-        return digest.hexdigest()
+        return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
     def try_restore(self, key, target_path):
         if not self.cache_dir:
             return False
         bucket = self.cache_dir / key[:2]
-        cached = bucket / key
         meta_path = bucket / f"{key}.json"
-        if not cached.is_file() or not meta_path.is_file():
-            return False
         try:
             meta = json.loads(meta_path.read_text())
-            for rel, expected_hash in meta.get("extras", []):
-                p = TOP / rel
-                if not p.is_file() or sha256_file(p) != expected_hash:
-                    return False
+            extras = meta.get("extras", [])
+            extras_digest = hash_extras(extras)
+            if extras_digest is None:
+                return False
+            blob = bucket / f"{key}-{extras_digest}"
+            if not blob.is_file():
+                return False
+            copy_atomic(blob, target_path)
+            return True
         except (OSError, ValueError):
             return False
-        copy_atomic(cached, target_path)
-        return True
 
     def store_cache(self, key, built_path, extras):
         if not self.cache_dir:
             return
+        extras_digest = hash_extras(extras)
+        if extras_digest is None:
+            return
         bucket = self.cache_dir / key[:2]
         bucket.mkdir(parents=True, exist_ok=True)
-        copy_atomic(built_path, bucket / key)
-        meta = {"extras": [(rel, sha256_file(p)) for rel, p in extras]}
-        meta_tmp = bucket / f".{key}.json.tmp-{os.getpid()}"
-        meta_tmp.write_text(json.dumps(meta))
+        # Immutable content-addressed blob: never mutated in place by concurrent worktrees.
+        blob = bucket / f"{key}-{extras_digest}"
+        if not blob.is_file():
+            copy_atomic(built_path, blob)
+        meta_tmp = bucket / f".{key}.json.tmp-{os.getpid()}-{threading.get_ident()}"
+        meta_tmp.write_text(json.dumps({"extras": extras}))
         os.replace(meta_tmp, bucket / f"{key}.json")
 
     def compile_one(self, kind, name, pkg_dir, root_rel, direct_deps, dep_closure, extra_flags, target_path):
-        key = self.make_key(kind, name, pkg_dir, root_rel, dep_closure, extra_flags)
+        key = self.make_key(kind, name, pkg_dir, root_rel, direct_deps, dep_closure, extra_flags)
         if self.try_restore(key, target_path):
-            self.cache_hits += 1
-            if kind == "rlib":
-                self.rlib_hashes[name] = sha256_file(target_path)
+            rlib_hash = sha256_file(target_path) if kind == "rlib" else None
+            with self.lock:
+                self.cache_hits += 1
+                if rlib_hash is not None:
+                    self.rlib_hashes[name] = rlib_hash
             return
 
-        self.cache_misses += 1
+        with self.lock:
+            self.cache_misses += 1
         with tempfile.TemporaryDirectory(prefix=f"stock-{name}-", dir=self.out_dir) as tmp:
             tmp_dir = Path(tmp)
             root = pkg_dir / root_rel
             stock_py = pkg_dir / "stock.py"
             if kind != "program" and root_rel == "src/stock.rs" and stock_py.exists():
                 gen_dir = tmp_dir / "gen"
+                if kind == "test" and (pkg_dir / "src").is_dir():
+                    shutil.copytree(pkg_dir / "src", gen_dir, symlinks=False)
                 subprocess.run([str(stock_py), str(gen_dir)], check=True, cwd=TOP)
                 root = gen_dir / "stock.rs"
 
@@ -284,11 +348,14 @@ class Builder:
                 sys.stdout.write(done.stdout)
             if done.returncode != 0:
                 raise RuntimeError(f"rustc failed for {kind} {name} (exit {done.returncode})")
-            extras = parse_dep_info(dep_file, pkg_dir, tmp_dir)
+            cacheable, extras = parse_dep_info(dep_file, pkg_dir, tmp_dir)
             copy_atomic(out_tmp, target_path)
-            self.store_cache(key, target_path, extras)
+            if cacheable:
+                self.store_cache(key, target_path, extras)
             if kind == "rlib":
-                self.rlib_hashes[name] = sha256_file(target_path)
+                rlib_hash = sha256_file(target_path)
+                with self.lock:
+                    self.rlib_hashes[name] = rlib_hash
 
 
 def run_test_binary(path):
@@ -317,6 +384,8 @@ def main():
     parser.add_argument("--cache", default=None)
     parser.add_argument("--jobs", type=int, default=int(os.environ.get("STOCK_JOBS", min(8, os.cpu_count() or 4))))
     parser.add_argument("--tests", action="store_true")
+    parser.add_argument("--clean-rlibs", action="store_true",
+                        help="remove lib*.rlib in --out that are not in --crate or known sim/game lists")
     parser.add_argument("--flag", action="append", default=[])
     parser.add_argument("--lib-flag", action="append", default=[])
     parser.add_argument("--link-arg-file", action="append", default=[], type=Path)
@@ -334,10 +403,6 @@ def main():
         cache_dir.mkdir(parents=True, exist_ok=True)
     else:
         cache_dir = default_cache_dir(out_dir)
-
-    builder = Builder(out_dir, cache_dir, args.flag, args.link_arg_file, max(1, args.jobs))
-    builder.load_preexisting()
-    preexisting = set(builder.rlib_hashes.keys())
 
     # Parse crates in caller's topological order.
     crate_list = []
@@ -361,6 +426,11 @@ def main():
                     pkg_to_crate.setdefault(f, c)
                     pre_pkg.setdefault(c, TOP / f)
 
+    builder = Builder(out_dir, cache_dir, args.flag, args.link_arg_file, max(1, args.jobs))
+    allowed_rlibs = ({c for c, _ in crate_list} | set(pre_pkg.keys())) if args.clean_rlibs else None
+    builder.load_preexisting(allowed_rlibs=allowed_rlibs)
+    preexisting = set(builder.rlib_hashes.keys())
+
     # Build exact DAG for libraries (including transitive deps of pre-existing crates).
     dep_map = {}
     for c in preexisting:
@@ -376,7 +446,6 @@ def main():
             normal = set(order_so_far)
             with_tests = set(order_so_far)
         else:
-            # Restrict to crates available in this build or pre-existing.
             valid = order_so_far | {c for c, _ in crate_list}
             normal = normal & valid
             with_tests = with_tests & valid
@@ -405,11 +474,8 @@ def main():
         deps = (deps & all_available) if deps is not None else set(all_available)
         test_programs.append(("test", name, pkg_dir, root_rel, deps))
 
-    # Build task graph: libraries -> tests/programs.
-    # Nodes are identified by ("rlib", name), ("test", name), ("program", name).
-    crate_dirs = dict(crate_list)
-    waiting = {}  # node -> remaining dependency nodes
-    dependents = {}  # node -> list of dependent nodes
+    waiting = {}
+    dependents = {}
     node_meta = {}
 
     def add_node(node, dep_nodes, prio, fn):
@@ -428,7 +494,6 @@ def main():
             target = out_dir / f"lib{n}.rlib"
             return lambda: builder.compile_one("rlib", n, pd, "src/stock.rs", ds, cl, args.lib_flag, target)
 
-        # Higher priority (lower number) for libraries that unblock slow tests or many dependents.
         add_node(("rlib", name), dep_nodes, (0, idx), make_lib_fn())
 
         if args.tests:
@@ -444,7 +509,6 @@ def main():
                     run_test_binary(tp)
                 return run
 
-            # Schedule slow test suites immediately once their deps are ready.
             prio = (1, SLOW_TESTS.get(name, 100 + idx))
             add_node(("test", test_name), tdep_nodes, prio, make_test_fn())
 
@@ -472,7 +536,6 @@ def main():
 
             add_node(("test", name), dep_nodes, (1, 50 + idx), make_tprog_fn())
 
-    # Execute DAG with priority queue.
     ready = []
     for node, deps in list(waiting.items()):
         if not deps:

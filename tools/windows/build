@@ -44,6 +44,14 @@ flags=(--target "$target" -C "linker=$cc" -C target-feature=+crt-static -C overf
 STOCK_OUT=$out/crates STOCK_FLAGS="${flags[*]}" sim/stock.sh build
 cp "$out"/crates/{simlab,lap,physics,races,replay_tool,trace_tool}.exe "$out/tools/"
 
+wait_all() {
+    local job failed=0
+    for job in "$@"; do
+        wait "$job" || failed=1
+    done
+    return "$failed"
+}
+
 hash_of() {
     python3 -c 'import hashlib, sys
 h = hashlib.sha256()
@@ -61,18 +69,19 @@ headers=/usr/include
 [ "$(uname)" != Darwin ] || headers=$(brew --prefix)/include
 ln -sfn "$headers/vulkan" "$out/work/include/vulkan"
 ln -sfn "$headers/vk_video" "$out/work/include/vk_video"
-headers_hash=$(hash_of backend/include/*.h backend/src/*.h)
+c_flags=(-std=c17 -O2 -Wall -Wextra -Werror -Wconversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes)
+headers_hash=$(hash_of tools/windows/versions.sh backend/include/*.h backend/src/*.h "$sdl_folder"/include/SDL3/*.h "$headers"/vulkan/*.h)
 cc_version=$("$cc" --version | head -n 1)
 objects=()
 c_jobs=()
 for source in backend/src/*.c backend/tb_backend/layout/layout.c; do
     object=$out/work/$(basename "$source" .c).o
     stamp=$object.sha256
-    key=$(printf '%s\n%s\n%s\n' "$cc_version" "$headers_hash" "$(hash_of "$source")" | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')
+    key=$(printf '%s\n%s\n%s\n%s\n' "$cc_version" "${c_flags[*]}" "$headers_hash" "$(hash_of "$source")" | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')
     objects+=("$object")
     if [ ! -f "$object" ] || [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$key" ]; then
         (
-            "$cc" -std=c17 -O2 -Wall -Wextra -Werror -Wconversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes \
+            "$cc" "${c_flags[@]}" \
                 -Ibackend/include -I"$sdl_folder/include" -I"$out/work/include" -c "$source" -o "$object.tmp"
             mv "$object.tmp" "$object"
             printf '%s\n' "$key" > "$stamp"
@@ -80,15 +89,16 @@ for source in backend/src/*.c backend/tb_backend/layout/layout.c; do
         c_jobs+=($!)
     fi
 done
-for job in ${c_jobs[@]+"${c_jobs[@]}"}; do wait "$job"; done
+wait_all ${c_jobs[@]+"${c_jobs[@]}"}
 # Vulkan's DLL comes with the graphics driver. To link with it, a list of the functions that we call is enough.
 {
     printf 'LIBRARY vulkan-1.dll\nEXPORTS\n'
     llvm-nm --undefined-only --just-symbol-name "${objects[@]}" | grep '^vk' | sort -u
 } > "$out/work/vulkan.def.new"
 if [ ! -f "$out/work/libvulkan-1.a" ] || ! cmp -s "$out/work/vulkan.def.new" "$out/work/vulkan.def" 2> /dev/null; then
+    llvm-dlltool -m i386:x86-64 -d "$out/work/vulkan.def.new" -l "$out/work/libvulkan-1.a.tmp"
+    mv "$out/work/libvulkan-1.a.tmp" "$out/work/libvulkan-1.a"
     mv "$out/work/vulkan.def.new" "$out/work/vulkan.def"
-    llvm-dlltool -m i386:x86-64 -d "$out/work/vulkan.def" -l "$out/work/libvulkan-1.a"
 else
     rm -f "$out/work/vulkan.def.new"
 fi
@@ -101,7 +111,7 @@ crates=(tb_backend:backend/tb_backend model:game/model moment:game/moment view:g
     laps:game/laps settings:game/settings setups:game/setups
     content:game/content spectator:game/spectator telling:game/telling pages:game/pages)
 flags+=(--edition 2024 -C opt-level=3)
-stock_args=(--out "$out/crates")
+stock_args=(--out "$out/crates" --clean-rlibs)
 for flag in "${flags[@]}"; do stock_args+=("--flag=$flag"); done
 stock_args+=(--lib-flag=-A --lib-flag=dead_code)
 for entry in "${crates[@]}"; do stock_args+=(--crate "$entry"); done
@@ -116,7 +126,7 @@ if [ ! -f "$out/work/trailbrake.ico" ] || [ "$(cat "$out/work/trailbrake.ico.sha
         icon_jobs+=($!)
         pictures+=("$out/work/$size.png")
     done
-    for job in "${icon_jobs[@]}"; do wait "$job"; done
+    wait_all "${icon_jobs[@]}"
     tools/windows/icon.py "$out/work/trailbrake.ico" "${pictures[@]}"
     printf '%s\n' "$icon_hash" > "$out/work/trailbrake.ico.sha256"
 fi
@@ -139,7 +149,7 @@ resource game.exe &
 res_game=$!
 resource Trailbrake.exe &
 res_launcher=$!
-wait "$res_game" "$res_launcher"
+wait_all "$res_game" "$res_launcher"
 
 libraries=()
 link_files=()
@@ -147,7 +157,7 @@ for object in "${objects[@]}"; do
     [[ $object = */layout.o ]] || { libraries+=(-C "link-arg=$object"); link_files+=(--link-arg-file "$object"); }
 done
 libraries+=(-C "link-arg=$sdl_folder/lib/libSDL3.dll.a" -C "link-arg=$out/work/libvulkan-1.a")
-link_files+=(--link-arg-file "$out/work/libvulkan-1.a")
+link_files+=(--link-arg-file "$sdl_folder/lib/libSDL3.dll.a" --link-arg-file "$out/work/libvulkan-1.a")
 # Build game.exe and layout.exe in parallel (cached by content hash including objects and resource file).
 game_args=(--out "$out/crates")
 for flag in "${flags[@]}" -A dead_code "${libraries[@]}" -C "link-arg=$out/work/game.res.o" -C link-arg=-Wl,--stack,8388608; do
@@ -168,14 +178,18 @@ pid_layout=$!
 "$cc" -municode -mwindows -std=c17 -Os -Wall -Wextra -Werror -s "-DVERSION=\"$version\"" tools/windows/launcher.c \
     "$out/work/Trailbrake.res.o" -lole32 -lshell32 -luuid -o "$ship/Trailbrake.exe" &
 pid_launcher=$!
-wait "$pid_game" "$pid_layout" "$pid_launcher"
+wait_all "$pid_game" "$pid_layout" "$pid_launcher"
 cp "$out/crates/layout.exe" "$out/tools/"
 
 echo "== the folder"
+glslc_version=$(glslc --version | head -n 1)
 shader_jobs=()
+spvs=()
 for shader in backend/shaders/*.vert backend/shaders/*.frag; do
     spv=$out/work/$(basename "$shader").spv
-    skey=$(hash_of "$shader" backend/shaders/*.glsl)
+    spvs+=("$spv")
+    skey=$(printf '%s\n%s\n' "$glslc_version" "$(hash_of "$shader" backend/shaders/*.glsl)" \
+        | python3 -c 'import hashlib, sys; print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())')
     if [ ! -f "$spv" ] || [ "$(cat "$spv.sha256" 2> /dev/null)" != "$skey" ]; then
         (
             glslc --target-env=vulkan1.3 -O -Werror "$shader" -o "$spv.tmp"
@@ -185,8 +199,8 @@ for shader in backend/shaders/*.vert backend/shaders/*.frag; do
         shader_jobs+=($!)
     fi
 done
-for job in ${shader_jobs[@]+"${shader_jobs[@]}"}; do wait "$job"; done
-cp "$out"/work/*.spv "$ship/program/shaders/"
+wait_all ${shader_jobs[@]+"${shader_jobs[@]}"}
+cp "${spvs[@]}" "$ship/program/shaders/"
 cp "$out/crates/game.exe" "$sdl_folder/bin/SDL3.dll" "$ship/program/"
 cp "$sdl_folder/bin/SDL3.dll" "$out/tools/"
 cp -r content "$ship/program/content"
