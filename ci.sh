@@ -17,9 +17,9 @@ build         8 6000
 stock         7 2000
 windows       3 2000
 files         1  300
-track-tests   1  300
+track-tests   4  600
 track         5  300
-model-tests   1  300
+model-tests   4  600
 platform      2  500
 platform-asan 2  500
 platform-tsan 2  500
@@ -76,11 +76,16 @@ step() {
             ;;
         # The track file is made from its layout.
         track) tools/track/track.py --check ;;
-        track-tests) tools/track/test_track.py ;;
+        track-tests) TRACK_TEST_JOBS=4 tools/track/test_track.py ;;
         # Each car's model is made from what Blender wrote, and fits the car file.
         model-tests)
-            tools/model/convert.py --check
-            tools/model/test_convert.py
+            local failed=0
+            MODEL_CONVERT_JOBS=3 tools/model/convert.py --check > target/model-convert.txt 2>&1 & local p1=$!
+            MODEL_TEST_JOBS=2 tools/model/test_convert.py > target/model-unit.txt 2>&1 & local p2=$!
+            wait "$p1" || failed=1
+            wait "$p2" || failed=1
+            cat target/model-convert.txt target/model-unit.txt
+            return "$failed"
             ;;
         build) tools/rbuild ${CI_COLD:+--cold} build //... ;;
         verdict)
