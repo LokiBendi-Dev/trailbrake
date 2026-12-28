@@ -283,6 +283,7 @@ The owner's tests settle the view over bumps and the place of the display.
 - **The lag of the car's time** also jumps after more than five pictures in a row that leave too little time. Following slowly, it left a race uneven for some frames.
 - **The mirror, the big screen and the control for centring** came with step 2 already. Left for steps 4 and 5: the mouse's pointer on the pane, and the offer to go on without VR.
 - **The page "Seat and display in VR"** came right after the owner's first drive on 2026-12-28, who liked it and asked for just that. It opens from Display once VR is on, and is the only page that leaves the display in sight. The display looks as large at any distance, so size and distance don't disturb each other.
+- **Later:** placing the map, the times and the gauges each by itself. The owner wants it, but not now (2026-12-28).
 - **The first drive** with the Quest 3 ran at 90 Hz, with 15 of 7,156 pictures late. The graphics card took 3.5 ms in the median and 5.6 ms in 99 of 100. The car was off by 0.01 ms in the median, but by 2.6 ms in 99 of 100, which the made-up headset doesn't show and nobody has looked into yet.
 - **Nobody tests the graphics card with a headset on,** since that test holds the pictures up.
 - **On the made-up headset,** a race at 90 Hz and 1440x1544 for each eye took the RTX 3080 3.2 ms in the median, and the car was off by about 0.02 ms. The real one, which nobody wore, gave the game its device and the size of 2476x2594 without an error.
