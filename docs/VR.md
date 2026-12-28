@@ -1,12 +1,12 @@
 # VR: sitting in the car
 
-Status: a plan of 2026-12-27. Four independent reviewers have checked it, and what they found is worked in. The owner has decided what was open, see section 7, and wants only the plan for now. Nothing is built but a mock-up, which has never been in a headset.
+Status: a plan of 2026-12-27. Four independent reviewers have checked it, and what they found is worked in. The owner has decided what was open, see section 7, and wants only the plan for now. Nothing is built but a mock-up, which has never been in a headset. Step 0, whether the headset answers, was done on 2026-12-28, and section 2 has what it showed.
 
 ## Overview
 
 With a headset on, the player sits in the cockpit at real size and looks around by turning their head.
 
-1. **The game talks to the headset through OpenXR,** the common interface of nearly all PC headsets. On the owner's PC that is WiVRn, which was last connected to a Quest 3 on 25 November.
+1. **The game talks to the headset through OpenXR,** the common interface of nearly all PC headsets. On the owner's PC that is WiVRn, which a Quest 3 connected to on 2026-12-28, with Khronos's sample program in it.
 2. **The cockpit and the bonnet are in 3D. Everything else is on a big screen in a dark room:** the other cameras, watching a race, and loading. So every page works in VR.
 3. **On the RTX 3080, speed should be enough.** Calculated from a mock-up, both eyes take it 4.4 ms on a lap at Medium, at 1.4 times the headset's resolution in each direction. A frame at 90 Hz has 11.1 ms, and WiVRn needs a part of that, which isn't measured yet.
 4. **Comfort is the risk.** An even pace, a calm view over bumps and a button to centre the view are part of the first test version, not extras.
@@ -50,16 +50,35 @@ A changed copy of the game drew what one eye sees: 110° wide and 96° high, fro
 A frame has 13.9 ms at 72 Hz, 11.1 at 90 and 8.3 at 120.
 
 - **The first round is 6 to 9% too low.** Through a lens as wide as this, `woods.rs` changes trees to their simple shapes at half the usual distance. The first column has them as in the window, and VR has to have that too.
-- **The larger size matters,** since the lenses stretch the middle of the picture. A headset's software usually asks for more than its panels have. What WiVRn asks for isn't known yet.
+- **The larger size matters,** since the lenses stretch the middle of the picture. A headset's software usually asks for more than its panels have. WiVRn asks for 2476x2594, which is 28% fewer pixels than in the first column.
 - **Not in these figures:** the work of WiVRn, which puts the image together and packs it into a video on the same graphics card, the picture in the window, and the slowest single images, which on a lap took up to three times the median while other programs ran.
 - **The lists of what to draw** took 0.3 ms of the processor in the median and 0.9 ms in 99 of 100, on a PC under full load. Both eyes share one list.
 - **A weaker card isn't measured.** Office One's RTX 2070 can tell, without a headset.
+
+### What the headset said
+
+On 2026-12-28, a Quest 3 over Wi-Fi with WiVRn 26.11, Khronos's `hello_xr` and two small programs of our own. The owner saw the cubes, with the hands in the right places.
+
+| | |
+|---|---|
+| Size of each eye | 2476x2594 wished for, 4952x5188 at most |
+| Rates | 72, 80, 90 and 120 Hz can be had. Which one it runs at isn't known: it said 0 while nobody wore it. |
+| Colours | `R8G8B8A8_SRGB` and `B8G8R8A8_SRGB` among others, and depth as `D32_SFLOAT` |
+| Video | Two streams of 1280x1344 at 24.6 Mbit/s each, probably one for each eye. So small text may be less sharp than the eyes' size promises. |
+
+**Three things that the game must be ready for:**
+
+- **`xrCreateInstance` can wait for ever.** WiVRn's service always runs on the owner's PC. If no headset has connected since it started, that call waits for an answer that doesn't come. With the service off, it fails at once.
+- **"In use" can be untrue.** After the headset had disconnected, WiVRn's session lived on, here for at least 90 s. A program that started then got everything it asked for, and the state "in use", with no headset there. Only `XR_EXT_user_presence` told the truth: nobody wears it.
+- **The eyes can be nothing but zeros.** While nobody wore the headset, `xrLocateViews` succeeded, but all angles and even the rotation were 0. The program didn't read the flags that say whether they count.
+
+**Still open:** the angles of the eyes, the rate, how even it is, and how much of the graphics card WiVRn needs. The first test version writes them down.
 
 The patches, the times and the pictures are in `~/.local/share/trailbrake-vr` on the owner's PC.
 
 ## 3. What the player gets
 
-**Settings, Display: "VR headset", off or on.** It counts from the next start of the game, and the page says so. It is off at first and never switches itself on, since asking for a headset can start SteamVR. If a headset's software hangs at the start, `--no-vr` starts the game without it.
+**Settings, Display: "VR headset", off or on.** It counts from the next start of the game, and the page says so. It is off at first and never switches itself on, since asking for a headset can start SteamVR. If a headset's software doesn't answer within 10 s, the game starts in the window, and `--no-vr` starts it without asking.
 
 | | |
 |---|---|
@@ -94,6 +113,7 @@ The patches, the times and the pictures are in `~/.local/share/trailbrake-vr` on
 
 - **OpenXR needs its loader,** a small library by Khronos that finds the headset's software. The backend loads it at run time, and only if VR is on. So the game still starts on a PC without it. The downloads for Windows and Linux bring it along, pinned by its hash and loaded by its full path. On Linux the system's own goes first. Its [licence is Apache 2.0 or MIT](https://github.com/KhronosGroup/OpenXR-SDK).
 - **Vulkan through `XR_KHR_vulkan_enable2`.** The library of the installed WiVRn 26.11 names it. The headset's software says which graphics card to use and makes instance and device. The backend asks for the needed version first, checks both results of each call, and that this card can do all that the game needs, the window included.
+- **A thread of its own calls `xrCreateInstance`,** since that can wait for ever, see section 2. After 10 s the game goes on in the window, with a notice to connect the headset first and start again. The thread is left as it is. If its call still comes back, nobody uses the result. The 10 s are a guess, since starting SteamVR may take longer. A tester has to tell.
 - **If anything there fails,** all of it is taken down and made anew the usual way, within the same `tb_init`. The player gets the window and the reason.
 - **All of it is in one new file, `backend/src/vr.c`.** It turns OpenXR's axes into ours, so nothing above it knows OpenXR. On macOS it only says that there is no VR.
 
@@ -140,7 +160,7 @@ That makes 31 functions instead of 28, which `game/check.sh` counts.
 | Lost, by itself or with its software | Pauses, frees the images of the eyes, and goes on in the window. It calls nothing of OpenXR any more, so VR comes back with the next start. If the graphics device is lost too, it saves and ends, as now. |
 | The player ends the game from the headset | As when the window closes, so all is saved. Both at once are one end. |
 
-"Taken off" comes from `XR_EXT_user_presence`, which WiVRn names. Where that is missing, losing "in use" stands for it. The window's focus no longer pauses the game in VR, but still lets go of keys and mouse, and gamepads work without it.
+"Taken off" comes from `XR_EXT_user_presence`, which WiVRn names. It decides, also while the session is "in use", since that can be untrue. Until it has said that somebody wears the headset, the headset counts as taken off. Where it is missing, losing "in use" stands for it. The window's focus no longer pauses the game in VR, but still lets go of keys and mouse, and gamepads work without it.
 
 ### The time of the car
 
@@ -155,7 +175,7 @@ The picture must show the car where it is at an even pace of the headset's clock
 
 - **The place is OpenXR's "local" space,** made for sitting. Centring sets the game's own offset in place and direction only, so a head that nods stays nodding. If the player centres by the headset's own button, the game's offset goes.
 - **The headset gets the eyes back exactly as it gave them,** for the same moment. Then it can correct for the last movement of the head.
-- **If the headset doesn't know where it is,** the last known place counts, and centring waits.
+- **If the headset doesn't know where it is,** the last known place counts, and centring waits. The flags of `xrLocateViews` tell, and a rotation or angles of 0 count as not known, whatever they say. Until a first place is known, the game hands in empty frames.
 - **Nothing else moves the eyes:** no tilt, no sway, no wider view at speed, and no lift to 0.3 m above the ground, which would pull the eyes apart after a roll-over.
 
 ### Drawing
@@ -206,7 +226,7 @@ Paths are those of today's `main`. The split of the game's code moves some of th
 
 **The loop and the failures, by a made-up headset.** `vr_runtime.c` is a small library that takes the place of the headset's software. The real loader finds it by `XR_RUNTIME_JSON`. It has only what `vr.c` calls. Told by a script, it refuses, sleeps, stops, vanishes or never answers.
 
-- It covers each row of the table of states, and these: the game ends or changes the track after the wait, the second eye's image isn't free, the headset is lost while the window changes its size, and the wait never comes back.
+- It covers each row of the table of states, and these: the game ends or changes the track after the wait, the second eye's image isn't free, the headset is lost while the window changes its size, the wait never comes back, `xrCreateInstance` never answers, and the session is "in use" while nobody wears the headset and the eyes are zeros.
 - **Two checkers of Khronos look on.** They come with the package `openxr`, which is installed, and have to be switched on. One checks every value, the other the order of the calls, and whether the eyes were handed back as they were given. An error of either fails the check, as with the checker for Vulkan now.
 - **It must not share our misreadings.** So Khronos's own sample program `hello_xr` has to run on it once, and the first test version writes down what the real WiVRn says, for the made-up one to repeat.
 - The waiting thread also runs with the thread checker, as the wheels' do.
@@ -223,9 +243,9 @@ The times are an agent's, on a PC that isn't busy, and estimates. They come from
 
 | Step | Work | Done when | Time |
 |---|---|---|---|
-| 0. **Does the headset answer?** | Nothing new. The owner connects the headset, and `hello_xr`, which is installed, shows a few cubes. | Known: whether WiVRn still works, and which sizes, colours and rate it asks for. 5 minutes of the owner. | |
+| 0. **Does the headset answer?** Done on 2026-12-28. | Nothing new. The owner connected the headset, and `hello_xr`, which is installed, showed a few cubes. | WiVRn works, and section 2 has the sizes and colours | |
 | 1. The way to the headset | Two eyes in the backend, then `vr.c` with states, limits and the thread, and a made-up headset that runs the loop | The checks of the eyes pass, a frame goes round, and all checkers are silent | 105 min |
-| 2. The cockpit | `types`, `session`, `view`: ticks, seat, centring, calm view. The pane with display and pages, still without the mirror. A record of what the headset says, of late images and of the longest wait. | The checks of the time and the edges pass | 75 min |
+| 2. The cockpit | `types`, `session`, `view`: ticks, seat, centring, calm view. The pane with display and pages, still without the mirror. A record of what the headset says, with the angles and the rate, of late images and of the longest wait. | The checks of the time and the edges pass | 75 min |
 | 3. **First test version** | `tools/install-test` | The owner has driven, about 20 min: kerbs, banking, a reset, a look back, the headset off and on, and at the end the Wi-Fi off. Is the size right? Is it even? Can the text be read, and does the pane fit above the dashboard? | |
 | 4. Pane and big screen | Mirror, pointer, the other cameras, loading, the window | Every page can be used, and a race can be driven and watched | 60 min |
 | 5. Settings and failures | The page, the control, each row of the table of states | Its checks pass | 75 min |
@@ -248,7 +268,7 @@ The owner's tests settle the view over bumps and the place of the display.
 
 ## 8. What to know before
 
-- **Not beside [triple screens](TRIPLE-SCREENS.md) or the split of the game's code.** All three change `game/src/play.rs`, `painter.rs` or the backend's drawing. Only step 1 can go beside the split, which is on the branch `split-game`. Step 2 needs it in `main`.
+- **Not beside [triple screens](TRIPLE-SCREENS.md) or the split of the game's code.** All three change `game/src/play.rs`, `painter.rs` or the backend's drawing. The split is in `main` now. Triple screens are being built since 2026-12-28, so VR waits until they are merged.
 - **Read the code again first.** This plan goes by fe20993.
 - **Nobody has tried it on Windows with a headset.** SteamVR, Meta's software and Virtual Desktop should all take Vulkan through OpenXR and tell the time as the game needs it, but only testers can say. Office One would need such software and the Quest 3 for a time, if the owner wants to try it there.
 - **What stays usable once the headset's software is gone,** such as the graphics device that it made, only the test without Wi-Fi can tell. If it doesn't, the game saves and ends.
