@@ -21,7 +21,12 @@ RULES = [
     ("sim/elementary", ()),
     ("sim/math", ("sim/elementary",)),
     ("types", LOWEST),
+    ("text/json", ()),
     ("text", LOWEST),
+    # What the player's AI agent and its program say to each other.
+    ("agent/mcp", ("text/json",)),
+    # The agent's program. It has no simulation, and the player's laps and exercises are all that it knows of the game.
+    ("agent", ("text/json", "game/coach", "game/laps/head", "game/store", "sim/car_file", "sim/timing", "sim/trace", "sim/track", *PLAIN)),
     # The car sees a track only through the trait `Road`, and timing sees the car only as a `Snapshot`.
     ("sim/track/lab", ANY),
     ("sim/track", PLAIN),
@@ -78,6 +83,7 @@ RULES = [
     ("game/audio/lab", ANY),
     ("game/store/lab", ANY),
     ("game/session", ("sim", "types", "game/input", "game/wheel", "net")),
+    ("game/laps/head", ("game/store", "sim/timing", "types", "text", *LOWEST)),
     # Which laps count, and how the present one compares. It hears of them from the session.
     ("game/laps", ("game/session", "game/store", "sim", *PLAIN)),
     # What one sees of a track, which may know all that a track is made of.
@@ -125,6 +131,12 @@ RULES = [
 # The only targets that may assume anything are the game and the spike before it, which call the backend.
 MAY_ASSUME = {"game", "spikes/s1"}
 
+# The player's AI agent starts this one, and gets what it reads. It is to have nothing but the player's files.
+AGENTS = ("agent", "text/json", "game/laps/head", "game/coach")
+OUTSIDE = re.compile(r"\bstd\s*::\s*net\b|\bnet\s*::|\bprocess\s*::\s*(?:\{[^}]*)?Command\b|\bCommand\s*::|\bos\s*::|\bextern\b|\bremove_(?:file|dir)")
+# Of these, only the program itself mustn't do any. It writes exercises, by `store.write` alone.
+CHANGES = re.compile(r"\.(?:delete|rename)\s*\(|\bfs\s*::\s*(?:write|rename|copy|create\w*|hard_link|set_\w+|File|OpenOptions)|\bFile\s*::|\bOpenOptions\b")
+
 # In a crate with this root, any function may read a clock, a file or the net. With `lib.rt` each has to say so.
 MAY_HAVE_RS_ROOT = {"game/content", "game/pages", "game/spectator", "game/telling", "spikes/s3/spring_user"}
 # `#[test]`, `#[cfg(test)]` and all other ways to write something for tests alone.
@@ -169,6 +181,11 @@ def problems(package, text, folder):
     sources = [f for f in (folder / "src").rglob("*") if f.suffix in (".rs", ".rt")] if (folder / "src").is_dir() else []
     if not {"rattle_test", "rattle_sharded_test"} & set(names) and any("#[test]" in f.read_text() for f in sources):
         yield "has tests, but no rattle_test"
+    if package in AGENTS or is_in(package, "agent"):
+        for file in sources:
+            code = re.sub(r"//.*", "", file.read_text())
+            if "tests" not in str(file.relative_to(folder)) and (found := OUTSIDE.search(code) or (is_in(package, "agent") and CHANGES.search(code))):
+                yield f"{file.relative_to(folder)} has `{found.group()}`, and the agent's program may neither connect, start, change nor delete anything"
 
 
 def problems_of_program(rules, folder):

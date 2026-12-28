@@ -11,7 +11,7 @@ mkdir -p "$out"
 out=$(realpath "$out")
 cd "$(dirname "$0")/.."
 # From the lowest crate up, each with its folder. Each may use all those before it.
-crates=(elementary:sim/elementary math:sim/math tb_types:types tb_text:text tyre:sim/tyre aids:sim/aids
+crates=(elementary:sim/elementary math:sim/math tb_types:types tb_text:text json:text/json tyre:sim/tyre aids:sim/aids
     powertrain:sim/powertrain chassis:sim/chassis sim:sim/sim car_file:sim/car_file track:sim/track timing:sim/timing exercise:sim/exercise codec:sim/codec
     fields:sim/fields replay:sim/replay trace:sim/trace garage:simlab/garage telemetry:simlab/telemetry driver:sim/driver
     stewards:sim/stewards race:sim/race racecraft:sim/racecraft approach:sim/approach tape:sim/race/tape
