@@ -10,11 +10,10 @@ const START_SCREEN: Id = 2;
 const QUIT: Id = 3;
 
 pub(super) fn page(game: &Game) -> Page {
-    let items = vec![
-        Item::button(AGAIN, "Start again"),
-        Item::button(START_SCREEN, "Start screen"),
-        Item::button(QUIT, "Quit"),
-    ];
+    let mut items = vec![Item::button(AGAIN, "Start again")];
+    if !game.options.demo {
+        items.extend([Item::button(START_SCREEN, "Start screen"), Item::button(QUIT, "Quit")]);
+    }
     Page {
         subtitle: game.title(),
         text: String::from("The simulation failed three times in ten seconds. It goes on from the start of the track."),

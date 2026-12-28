@@ -21,6 +21,8 @@ One page shows the game and leads to the download, Discord and the channels. Fou
 | `tools/website/first-time` | Prepares a server in steps: the web server, the ports, the certificate |
 | `tools/website/deploy` | Puts one approved commit there, and takes it back if it isn't right. `--rehearse` puts it where only the server itself can reach it, and `--look` shows that. |
 
+The page `drive.html`, on which one drives in the browser, is there once `tools/web/build` has run, with the links to it. [BROWSER.md](BROWSER.md) has all about it. Its rules for the browser are a little wider than those of the other pages, by a `map` in `nginx.conf`.
+
 The texts are in `website/pages`, and all addresses in `website/site.json`. News and the guide for servers come from the released commit, which that file names too, since `main` is ahead of what people can download. After each release, it gets the new commit.
 
 ### Must be true on opening day
@@ -34,6 +36,7 @@ The texts are in `website/pages`, and all addresses in `website/site.json`. News
 | Broadcasting: every camera, graphics, and a place on the server | True, and in the download |
 | An RTX 3080 needs 1 to 3.5 ms for a picture | Measured with `--measure --size 2560x1440 --quality medium`: 0.7 to 3.3 ms in the median, by place |
 | "Join the Discord" | True. The bot made the invitation, so it names nobody, and it never expires. |
+| One can drive in the browser | Being built, see [BROWSER.md](BROWSER.md). Tried with NVIDIA cards and an Apple chip only, and the page says that it is an experiment. |
 | It runs on Windows | True. It was tried on a real PC on 2026-12-27. |
 | Driving with others is an experiment | True. The text changes once that does. |
 
@@ -129,7 +132,6 @@ The A and AAAA records come late, since they make the server's address public. T
 
 ### Later, and not planned
 
-- **Drive in the browser.** The simulation also compiles with stock Rust, so it might run there. Nobody has tried it, and the graphics would have to be written again.
 - Best times of all players, a list of servers, a newsletter, other languages, a page for the press.
 
 ## 7. Risks

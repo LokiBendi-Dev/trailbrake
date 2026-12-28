@@ -3,6 +3,7 @@
 //! `table.rs` lists all settings, and says how to add one. The game reads `Settings::present` in each frame and does what
 //! has changed. A setting that the player changes takes effect at once, and is saved a second after the last change.
 
+mod brief;
 mod cars;
 mod file;
 mod keeper;
@@ -15,6 +16,7 @@ mod tracks;
 mod tests;
 mod values;
 
+pub use brief::{controls_in_brief, presses};
 pub use cars::{name_of_car, Car, CARS};
 pub use keeper::{Keeper, Opened};
 pub use liveries::LIVERIES;

@@ -1449,6 +1449,38 @@ fn a_session_ends_at_once_or_when_it_is_dropped() {
     assert!(std::sync::Arc::strong_count(&shared) == 1);
 }
 
+/// A browser has no threads, and its ghost was driven on a PC.
+#[test]
+#[unconfined]
+fn without_a_thread_the_drive_is_the_same() {
+    let drawn = Session::start_drawn(car(), None, NewTyres::Warm, Plane::FLAT, (), (), false).unwrap();
+    drawn.drive(&pressed(1, 0), false);
+    let frames = |times: &[u64], is_paused: bool| {
+        let Some(super::Work::Drawn(work)) = &drawn.work else { panic!() };
+        for &time in times {
+            work.lock().unwrap().catch_up(&drawn.pace, time, is_paused);
+        }
+    };
+    frames(&[16_667; 300], false);
+    let driven = drawn.read().latest;
+    assert!(driven.tick >= 4999 && driven.gear == 2);
+    let steps = Session::start_in_steps(car(), None, NewTyres::Warm, Plane::FLAT, (), (), false).unwrap();
+    steps.drive(&pressed(1, 0), false);
+    steps.pass(driven.tick * 1000 + 500);
+    assert!(steps.read().latest == driven);
+    // Of a quarter of a second, 0.1 s is driven and the rest is given up.
+    let before = drawn.read().latest.tick;
+    frames(&[250_000], false);
+    assert!(drawn.read().latest.tick == before + 100);
+    drawn.drive(&pressed(1, 0), true);
+    frames(&[20_000], true);
+    let held = drawn.read();
+    frames(&[16_667; 60], true);
+    assert!(held.phase == Phase::Paused && drawn.read().latest == held.latest);
+    let timing = drawn.stop(&mut Vec::new());
+    assert!(timing.steps == held.latest.tick && timing.dropped >= 150);
+}
+
 #[test]
 #[unconfined]
 fn in_steps_time_passes_only_when_told_to_and_always_alike() {

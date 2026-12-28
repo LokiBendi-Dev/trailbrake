@@ -1,7 +1,7 @@
 //! The pause.
 
 use super::start::agents;
-use super::{attempts, controls, end_race, graphics, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
+use super::{attempts, end_race, graphics, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
 use pages::player::Player;
 use crate::game::Game;
 use crate::practice::{how_to, speed_text};
@@ -48,6 +48,9 @@ impl Pause {
         if game.is_practising() {
             return self.page_of_practice(game);
         }
+        if game.options.demo {
+            return self.page_of_demo(game);
+        }
         let mut items = vec![
             Item::button(CONTINUE, "Continue"),
             Item::button(AGAIN, "Start again").with_help("Back to the start, in the same drive."),
@@ -66,10 +69,27 @@ impl Pause {
             Item::button(QUIT, "Quit"),
         ]);
         add_force(&mut items, game);
-        items.extend(controls::in_brief(game.device, &game.names));
+        items.extend(settings::controls_in_brief(game.device, &game.names, game.options.demo));
         if game.laps.has_track() {
-            items.push(Item::text(&how_to(&controls::presses(game.device, &game.names, Control::Practise))));
+            items.push(Item::text(&how_to(&settings::presses(game.device, &game.names, Control::Practise))));
         }
+        Page {
+            subtitle: game.title(),
+            is_sudden: self.is_sudden,
+            back: Some(String::from("Continue")),
+            ..side("Paused", items)
+        }
+    }
+
+    /// The page around it has the way to the whole game.
+    fn page_of_demo(&self, game: &Game) -> Page {
+        let mut items = vec![
+            Item::button(CONTINUE, "Continue"),
+            Item::button(AGAIN, "Start again").with_help("Back to the start."),
+            Item::button(RECOVER, "Back on the track").with_help("Where the car was last on the road. This lap won't count."),
+            Item::button(SETTINGS, "Settings"),
+        ];
+        items.extend(settings::controls_in_brief(game.device, &game.names, game.options.demo));
         Page {
             subtitle: game.title(),
             is_sudden: self.is_sudden,
@@ -105,7 +125,7 @@ impl Pause {
             items.push(Item::heading(&told.title));
             items.extend(told.note.as_ref().map(|note| Item::text(note)));
         }
-        items.extend(controls::in_brief(game.device, &game.names));
+        items.extend(settings::controls_in_brief(game.device, &game.names, game.options.demo));
         Page {
             subtitle: game.title(),
             is_sudden: self.is_sudden,
@@ -145,7 +165,7 @@ impl Pause {
             Item::button(QUIT, "Quit"),
         ];
         add_force(&mut items, game);
-        items.extend(controls::in_brief(game.device, &game.names));
+        items.extend(settings::controls_in_brief(game.device, &game.names, game.options.demo));
         Page {
             subtitle: game.title(),
             is_sudden: self.is_sudden,
@@ -204,7 +224,9 @@ pub(super) fn answer(answer: &Answer, game: &mut Game) -> Step {
             Some(film) => Step::Open(Screen::Player(Box::new(Player::new("This drive", None, film, game.painter.body())))),
             None => Step::Stay,
         },
-        Answer::Chosen(SETTINGS) => Step::Open(Screen::Settings(Sheet::new())),
+        Answer::Chosen(SETTINGS) => {
+            Step::Open(Screen::Settings(if game.options.demo { Sheet::of_demo() } else { Sheet::new() }))
+        }
         Answer::Chosen(START_SCREEN) => to_start_screen(game),
         Answer::Chosen(QUIT) => Step::Open(Screen::Quit),
         _ => plain(answer),
