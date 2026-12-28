@@ -7,6 +7,7 @@ use session::{Lag, Reading};
 use settings::{Setting, Values};
 use tb_backend::{Backend, HeadsetState, Wear, WhyNot};
 use tb_types::Event;
+use telling::spread::Ahead;
 use view::{Fit, Head, PANE};
 
 /// Whether to look for one. A picture or a film for others is always as from the window, and so is a script's drive.
@@ -36,6 +37,8 @@ pub struct Headset {
     lag: Lag,
     /// How far ahead of its picture the last frame was, in s, if that was for the headset.
     seen_in: Option<f64>,
+    /// For the report.
+    ahead: Ahead,
     /// The last picture was for its eyes, and the window has the pane.
     has_pane: bool,
     /// The view was centred when a drive began.
@@ -56,7 +59,17 @@ pub enum Turn {
 
 impl Headset {
     pub fn new(is_wanted: bool) -> Headset {
-        Headset { is_wanted, state: None, period: 0.0, lag: Lag::NEW, seen_in: None, has_pane: false, has_centred: false, has_told: false }
+        Headset {
+            is_wanted,
+            state: None,
+            period: 0.0,
+            lag: Lag::NEW,
+            seen_in: None,
+            ahead: Ahead::new(),
+            has_pane: false,
+            has_centred: false,
+            has_told: false,
+        }
     }
 
     fn wear(&self) -> Wear {
@@ -119,7 +132,9 @@ impl Headset {
             (self.lag, self.seen_in) = (Lag::NEW, None);
             return Ok((game.read(), elapsed));
         };
-        let reading = game.read_at(self.lag.behind(seen_in, elapsed));
+        let behind = self.lag.behind(seen_in, elapsed);
+        let reading = game.read_at(behind);
+        self.ahead.add(seen_in, behind);
         // One sees the pictures at even times, however unevenly the game works on them.
         let step = self.seen_in.map_or(elapsed, |before| (elapsed + seen_in - before).max(0.0));
         self.seen_in = Some(seen_in);
@@ -157,7 +172,8 @@ impl Headset {
     pub fn report(&self) -> String {
         match self.state {
             Some(state) if state.pictures > 0 => {
-                format!("\nheadset: {} pictures, {} late, at {:.1} Hz", state.pictures, state.late, 1.0 / self.period.max(1e-3))
+                let rate = 1.0 / self.period.max(1e-3);
+                format!("\nheadset: {} pictures, {} late, at {rate:.1} Hz\n{}", state.pictures, state.late, self.ahead.report())
             }
             _ => String::new(),
         }
