@@ -3,11 +3,11 @@
 use super::{attempts, controls, end_race, graphics, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
 use pages::player::Player;
 use crate::game::Game;
-use crate::practice::how_to;
+use crate::practice::{how_to, speed_text};
 use input::Control;
 use menu::{Answer, Id, Item, Page};
-use settings::Sheet;
-use tb_types::Command;
+use settings::{Setting, Sheet};
+use tb_types::{Command, KMH_PER_M_S};
 
 const CONTINUE: Id = 1;
 const AGAIN: Id = 2;
@@ -22,6 +22,10 @@ const FORCE: Id = 10;
 const GRAPHICS: Id = 11;
 const END_PRACTICE: Id = 12;
 const ATTEMPTS: Id = 13;
+const FASTER: Id = 14;
+const SLOWER: Id = 15;
+/// What the two change at the start of an exercise, in m/s: 5 km/h, or 3 mph.
+const STEPS: [f64; 2] = [5.0 / KMH_PER_M_S, 3.0 * 1.609344 / KMH_PER_M_S];
 
 pub struct Pause {
     /// The focus or the gamepad was lost, and nobody asked for a pause.
@@ -73,10 +77,19 @@ impl Pause {
 
     /// The car, its setup and its aids stay as they were at the start of the piece.
     fn page_of_practice(&self, game: &Game) -> Page {
+        let is_mph = is_mph(game);
+        let speed = match game.start_speeds() {
+            Some((now, Some(next))) => format!("{}, then {}", speed_text(now, is_mph), speed_text(next, is_mph)),
+            Some((now, None)) => speed_text(now, is_mph),
+            None => String::from("-"),
+        };
         let why_not = Some(String::from("Not during an exercise."));
         let mut items = vec![
             Item::button(CONTINUE, "Continue"),
             Item::button(AGAIN, "Next attempt").with_help("The car goes back to the lead-in at once."),
+            Item::fact("Speed at the start", &speed),
+            Item::button(FASTER, "Faster").with_help(FASTER_HELP),
+            Item::button(SLOWER, "Slower").with_help(FASTER_HELP),
             Item::button(END_PRACTICE, "End the exercise").with_help("The car goes to the start with new tyres. The attempts are gone then."),
             attempts::entry(ATTEMPTS),
             Item { why_not, ..setups::entry(SETUP, game) },
@@ -135,6 +148,12 @@ impl Pause {
     }
 }
 
+const FASTER_HELP: &str = "From the next attempt on. The computer drives up to the start, and its drive is the first ghost.";
+
+fn is_mph(game: &Game) -> bool {
+    game.settings.present().choice(Setting::SpeedUnit) == 1
+}
+
 /// Below what continues, if the steering wheel ran away from its force.
 fn add_force(items: &mut Vec<Item>, game: &Game) {
     if game.wheel.desk.is_locked() {
@@ -164,6 +183,11 @@ pub(super) fn answer(answer: &Answer, game: &mut Game) -> Step {
         Answer::Chosen(END_PRACTICE) => {
             game.session.end_practice();
             Step::Drive(None)
+        }
+        Answer::Chosen(way @ (FASTER | SLOWER)) => {
+            let step = STEPS[usize::from(is_mph(game))];
+            game.start_faster(if *way == FASTER { step } else { -step });
+            Step::Stay
         }
         Answer::Chosen(ATTEMPTS) => Step::Open(Screen::Attempts),
         Answer::Chosen(GRAPHICS) => Step::Open(Screen::Graphics),

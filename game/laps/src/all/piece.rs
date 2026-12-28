@@ -64,7 +64,7 @@ impl Piece {
     /// `length` is that of the track once round.
     pub(super) fn hear(&mut self, note: &PracticeNote, length: f64) {
         match note {
-            PracticeNote::Made(outcome) => {
+            PracticeNote::Made(outcome, _) => {
                 self.best = None;
                 self.present = None;
                 self.end(outcome, length);

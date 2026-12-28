@@ -7,8 +7,9 @@
 use exercise::{Drill, Forgotten, Mark, Maker, Next, Outcome, Press, Refusal, Stage, LEAD, NO_FORCE_YET};
 use math::blend;
 use sim::State;
-use tb_types::{Aids, ControlInput, Lap, RawInput, Snapshot, Source, TrackInfo};
+use tb_types::{Aids, ControlInput, Lap, RawInput, Snapshot, Source, TrackInfo, TrackPoint};
 use trace::{Sample, Sampler};
+use tyre::{Rubber, Tread};
 
 use super::hands::{Hands, Held};
 use super::notes::Note;
@@ -31,7 +32,7 @@ pub enum PracticeNote {
     /// There is no start any more.
     Forgotten(Forgotten),
     /// It ends here, and this is how the first drive through it went. Its number is 0.
-    Made(Outcome),
+    Made(Outcome, Beginning),
     /// One is over.
     Attempt(Outcome),
     /// The button does nothing during an exercise.
@@ -40,6 +41,15 @@ pub enum PracticeNote {
     Ended,
     /// It ends because the simulation fails in the lead-in, and would do so each time.
     Broke,
+}
+
+/// Which exercise it is. A note can be ahead of `PracticeNow`, so it says this itself.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Beginning {
+    /// What `Lesson::numbered` said, or 0.
+    pub lesson: u32,
+    /// At the start of the piece, in m/s.
+    pub speed: f64,
 }
 
 /// How practice stands, for the display.
@@ -73,6 +83,25 @@ pub struct ExerciseNow {
     /// They stay as they were at the start of the piece.
     pub aids: Aids,
     pub is_automatic: bool,
+    pub start: Start,
+    /// What `Lesson::numbered` said, or 0.
+    pub lesson: u32,
+}
+
+/// How the car is as the driver gets it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Start {
+    pub place: TrackPoint,
+    /// In m/s.
+    pub speed: f64,
+    pub gear: i32,
+    /// As the lead-in begins.
+    pub treads: [Tread; 4],
+}
+
+impl Start {
+    pub const NONE: Start =
+        Start { place: TrackPoint { distance: 0.0, offset: 0.0 }, speed: 0.0, gear: 0, treads: [Rubber::COLD; 4] };
 }
 
 /// The last seconds of a drive. It takes all its memory at once, since the car's thread mustn't wait for any.
@@ -123,6 +152,10 @@ struct Lead {
     held: Option<Held>,
     aids: Aids,
     is_automatic: bool,
+    /// Of its end.
+    place: TrackPoint,
+    speed: f64,
+    gear: i32,
 }
 
 pub(super) struct Practice {
@@ -132,6 +165,9 @@ pub(super) struct Practice {
     lead: Lead,
     drill: Option<Drill>,
     own: Option<ControlInput>,
+    /// The computer's driver drives now, and not whoever will do the attempts.
+    is_shown: bool,
+    lesson: u32,
     /// Of the present drive through the piece.
     sampler: Sampler,
     /// Of all exercises so far, in which the drive stood still.
@@ -144,12 +180,28 @@ impl Practice {
         Practice {
             history: History::new(state),
             maker: track.and_then(|track| Maker::new(track.length)),
-            lead: Lead { state: *state, inputs, held: None, aids: Aids::NONE, is_automatic: false },
+            lead: Lead {
+                state: *state,
+                inputs,
+                held: None,
+                aids: Aids::NONE,
+                is_automatic: false,
+                place: TrackPoint { distance: 0.0, offset: 0.0 },
+                speed: 0.0,
+                gear: 0,
+            },
             drill: None,
             own: None,
+            is_shown: false,
+            lesson: 0,
             sampler: Sampler::new(trace::EVERY),
             ticks: 0,
         }
+    }
+
+    /// For a drive of the computer's driver, whose time is there to be beaten.
+    pub(super) fn of_a_show(track: Option<&TrackInfo>, state: &State) -> Practice {
+        Practice { is_shown: true, ..Practice::new(track, state) }
     }
 
     // In a normal drive.
@@ -181,6 +233,14 @@ impl Practice {
         self.sampler.finish(&mut |sample, is_break| notes.push(Note::Piece { sample: *sample, is_break }));
     }
 
+    pub(super) fn beginning(&self) -> Beginning {
+        Beginning { lesson: self.lesson, speed: self.lead.speed }
+    }
+
+    pub(super) fn set_lesson(&mut self, number: u32) {
+        self.lesson = number;
+    }
+
     /// The car stands somewhere else, at rest.
     pub(super) fn put(&mut self, notes: &mut Vec<Note>) {
         self.history.ticks = 0;
@@ -200,6 +260,9 @@ impl Practice {
                         self.lead.held = Some(hands.held());
                         self.lead.aids = raw.aids;
                         self.lead.is_automatic = raw.is_automatic;
+                        self.lead.place = latest.place.unwrap_or(self.lead.place);
+                        self.lead.speed = latest.body.velocity.length();
+                        self.lead.gear = latest.gear;
                     }
                     self.begin_piece(latest, notes);
                     PracticeNote::Started
@@ -207,15 +270,16 @@ impl Practice {
                 Press::Made(made) => {
                     self.end_piece(notes);
                     let drill = Drill::new(made, self.lead.inputs.len() as u32);
-                    self.drill = Some(drill);
-                    PracticeNote::Made(*drill.last())
+                    self.lesson = 0;
+                    self.drill = Some(if self.is_shown { drill.with_first_to_beat() } else { drill });
+                    PracticeNote::Made(*drill.last(), self.beginning())
                 }
                 Press::Refused(why) => PracticeNote::Refused(why),
                 Press::Ignored => return false,
             }
         };
         notes.push(Note::Practice(note));
-        matches!(note, PracticeNote::Made(_))
+        matches!(note, PracticeNote::Made(..))
     }
 
     // In an exercise.
@@ -313,7 +377,7 @@ impl Practice {
     /// Goes on with an exercise that is ready to begin, and says how the first drive through it went. Its history counts as
     /// little as that of this drive, since the car is put somewhere else after an exercise.
     pub(super) fn take_over(&mut self, ready: Practice) -> Option<Outcome> {
-        *self = Practice { ticks: self.ticks, ..ready };
+        *self = Practice { ticks: self.ticks, is_shown: false, ..ready };
         self.drill.as_ref().map(|drill| *drill.last())
     }
 
@@ -346,6 +410,13 @@ impl Practice {
             held: drill.held(),
             aids: self.lead.aids,
             is_automatic: self.lead.is_automatic,
+            start: Start {
+                place: self.lead.place,
+                speed: self.lead.speed,
+                gear: self.lead.gear,
+                treads: self.lead.state.treads,
+            },
+            lesson: self.lesson,
         })
     }
 }

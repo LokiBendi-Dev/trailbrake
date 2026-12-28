@@ -37,6 +37,11 @@ pub(super) trait Engine {
     /// What happened and isn't published yet.
     fn fresh_notes(&mut self) -> &mut Vec<Note>;
 
+    /// The samples of an exercise's first drive that nobody sees, once, in the same turn as the note of it.
+    fn fresh_first(&mut self) -> Option<Vec<Note>> {
+        None
+    }
+
     /// Puts all other cars into `others`, as they are in the snapshot that the last turn gave.
     fn see_others(&self, others: &mut Vec<Seen>);
 
@@ -87,6 +92,8 @@ pub(super) struct Orders {
     pub(super) wants_practice: bool,
     pub(super) wants_practice_end: bool,
     pub(super) lesson: Option<Box<Lesson>>,
+    /// One that waits for the end of the present attempt.
+    pub(super) next_lesson: Option<Box<Lesson>>,
     pub(super) next_car: Option<Prepared>,
     pub(super) next_setup: Option<Values>,
     pub(super) wheel: Option<WheelOrder>,
@@ -109,6 +116,7 @@ impl Orders {
             wants_practice: false,
             wants_practice_end: false,
             lesson: None,
+            next_lesson: None,
             next_car: None,
             next_setup: None,
             count: 0,
