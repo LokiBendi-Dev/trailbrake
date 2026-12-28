@@ -123,6 +123,7 @@ fn no_picture_looks_too_far_round() {
             for (width, view) in [(0.3, 1.0), (0.6, 0.5), (1.5, 0.7)] {
                 let monitors = Monitors { angle: angle as f64 * PI / 180.0, distance, width, view, ..DESK };
                 let shown = monitors.shown_angle();
+                assert!(monitors.is_too_near() == (distance * view < 0.4 * width));
                 assert!(end(&monitors, shown) < 120.001);
                 if shown < monitors.angle - 1e-9 {
                     limited += 1;

@@ -85,6 +85,12 @@ impl Monitors {
         clamp_finite(self.angle, 0.0, 0.5 * std::f64::consts::PI)
     }
 
+    /// Whether the picture is as from further away than `distance` and `view` say, since the eyes would be too near.
+    pub fn is_too_near(&self) -> bool {
+        let Row { width, away, .. } = self.row();
+        clamp_finite(self.distance, 0.01, 1000.0) * clamp_finite(self.view, 0.01, 1.0) < away - 1e-9 * width
+    }
+
     /// The angle of the side pictures in rad. It is less than the monitors' if those would show what is too far round.
     pub fn shown_angle(&self) -> f64 {
         self.row().limited().angle

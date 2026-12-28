@@ -60,8 +60,8 @@ const LOW_CHANGES: [f64; DISTANCES - 1] = [14.0, 75.0];
 const FADE: f64 = 0.12;
 /// `Lens::pixels` of a picture of 1080 rows at the usual angle. A mirror has fewer, so its trees change earlier.
 const USUAL_PIXELS: f64 = 540.0 * USUAL;
-/// How near a zoomed camera brings things, as a share of their distance, from where on it counts as a long lens. One of a
-/// real monitor never does.
+/// How near a zoomed camera brings things, as a share of their distance, from where on it counts as a long lens. A
+/// real monitor doesn't, however narrow it is from where the driver sits.
 const LONG_LENS: f64 = 0.5;
 
 /// What a level of quality makes of trees.

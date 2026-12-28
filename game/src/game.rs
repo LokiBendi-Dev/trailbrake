@@ -1764,7 +1764,10 @@ impl<'a> Game<'a> {
             standings.look(&race, &reading.latest, &self.others, &paints, length, &self.info)
         });
         let lights = race_view.as_ref().map_or(Lights::None, |view| view.lights);
-        let watch = self.watch_of_picture(reading.race.as_ref(), paints, lights, length);
+        let mut watch = self.watch_of_picture(reading.race.as_ref(), paints, lights, length);
+        if let (Some(watch), true) = (&mut watch, self.sits_in_car) {
+            watch.shot = None;
+        }
         let has_display = has_display && !(watch.is_some() && self.watching.extent() == Extent::Nothing);
         let seen = match shown {
             Some(Shown { reading, aids, is_automatic, .. }) if self.has_guest => Seen {
