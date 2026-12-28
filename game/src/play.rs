@@ -230,6 +230,8 @@ fn begin(game: &mut Game, pages: &mut Pages, waits: bool) -> Result<(), String> 
         let casts = options.broadcast.then(|| options.code.clone().unwrap_or_default());
         let is_asking = game.join(Wish { address, name, casts });
         pages.open_multiplayer(is_asking);
+    } else if options.tests_graphics {
+        pages.open_graphics_test();
     } else if waits {
         pages.open_start_screen();
     } else if options.watch && !game.prepare_show() {
@@ -454,7 +456,9 @@ impl Run<'_, '_> {
                 self.pages.notice_results(reading.race.as_ref());
                 self.pages.notice_connection(self.game);
             }
-            self.game.pass_graphics_test(backend, self.pages.has_graphics_test());
+            if self.game.pass_graphics_test(backend, self.pages.has_graphics_test()) {
+                break;
+            }
             // From here on, `seen` is what the picture and the sound go by.
             let seen = self.game.watch(&reading, frame_time);
             let is_driving = reading.phase == Phase::Running && !self.pages.is_open();

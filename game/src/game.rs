@@ -426,12 +426,13 @@ impl<'a> Game<'a> {
     }
 
     /// Once per frame. `is_open` is for the test's page. The test ends with it, and the picture is the player's again.
-    pub fn pass_graphics_test(&mut self, backend: &mut Backend, is_open: bool) {
+    /// True once `--graphics-test` has what it wants.
+    pub fn pass_graphics_test(&mut self, backend: &mut Backend, is_open: bool) -> bool {
         if !is_open {
             if self.graphics_test.take().is_some() {
                 self.end_graphics_test(backend);
             }
-            return;
+            return false;
         }
         if self.graphics_test.is_none() {
             let test = GraphicsTest::new(self, backend);
@@ -440,7 +441,8 @@ impl<'a> Game<'a> {
             }
             self.graphics_test = Some(test);
         }
-        let Some(Ok(test)) = &mut self.graphics_test else { return };
+        let quits = self.options.tests_graphics;
+        let Some(Ok(test)) = &mut self.graphics_test else { return quits };
         if std::mem::take(&mut test.wants_copy) {
             let result = backend.copy_text(&test.report.text());
             say(&format!("graphics test: copied, {result:?}"));
@@ -449,9 +451,12 @@ impl<'a> Game<'a> {
         if !test.is_done() {
             test.go_on(backend, &mut self.painter);
             if test.is_done() {
+                test.wants_copy = quits;
                 self.end_graphics_test(backend);
             }
+            return false;
         }
+        quits && test.copied.is_some()
     }
 
     fn end_graphics_test(&mut self, backend: &mut Backend) {

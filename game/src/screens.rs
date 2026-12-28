@@ -282,6 +282,12 @@ impl Pages {
         self.stack.menu.open(Some(start::Start::FOCUS));
     }
 
+    /// For `--graphics-test`, above the start screen.
+    pub fn open_graphics_test(&mut self) {
+        self.open_start_screen();
+        self.open(Screen::GraphicsTest);
+    }
+
     /// Above the start screen. `is_asking` if the game is on the way to a server already.
     pub fn open_multiplayer(&mut self, is_asking: bool) {
         self.open_start_screen();
