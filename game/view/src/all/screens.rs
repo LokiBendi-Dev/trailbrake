@@ -8,6 +8,7 @@ use math::{clamp_finite, Vec3, LEFT};
 use tb_types::{Draw, Side};
 
 use super::camera::{self, Eye, Lens};
+use super::headset::Eyes;
 use super::scenery;
 
 /// Three equal, flat monitors at the same height, whose frames touch, with the driver in front of the middle one.
@@ -113,11 +114,18 @@ pub(super) struct Views {
     sides: Option<[(Eye, Lens); 2]>,
     /// The lenses are those of real monitors, and none is there to bring something far away near.
     pub is_measured: bool,
+    /// How far the two eyes of a headset are from `eye`, in m, or 0.
+    apart: f64,
 }
 
 impl Views {
     pub fn one(eye: Eye, lens: Lens) -> Views {
-        Views { eye, lens, sides: None, is_measured: false }
+        Views { eye, lens, sides: None, is_measured: false, apart: 0.0 }
+    }
+
+    /// For the two eyes of a headset. All that one of them sees is listed.
+    pub fn worn(eyes: &Eyes) -> Views {
+        Views { eye: eyes.middle, lens: eyes.lens, sides: None, is_measured: true, apart: eyes.apart }
     }
 
     /// `size` is that of the middle picture. The measures of the monitors count in full if it `is_measured`. If not, the middle
@@ -145,17 +153,23 @@ impl Views {
         };
         let sides = Some([side(-1.0), side(1.0)]);
         lens.near = near(1.0 / lens.across, lens.upward);
-        Views { eye, lens, sides, is_measured }
+        Views { eye, lens, sides, is_measured, apart: 0.0 }
     }
 
-    pub fn has_sides(&self) -> bool {
-        self.sides.is_some()
+    /// Whether more than one camera shows it.
+    pub fn are_several(&self) -> bool {
+        self.sides.is_some() || self.is_worn()
+    }
+
+    /// Whether they are the eyes of a headset.
+    pub fn is_worn(&self) -> bool {
+        self.apart > 0.0
     }
 
     /// The marks for a ball round `place`, which is relative to the eye.
     pub fn hidden(&self, place: Vec3, radius: f64) -> u32 {
         let Some(sides) = &self.sides else {
-            return if scenery::is_seen(&self.eye, &self.lens, place, radius, place.length()) { 0 } else { NOWHERE };
+            return if scenery::is_seen(&self.eye, &self.lens, place, radius + self.apart, place.length()) { 0 } else { NOWHERE };
         };
         let mut marks = 0;
         for ((eye, lens), mark) in [(&self.eye, &self.lens), (&sides[0].0, &sides[0].1), (&sides[1].0, &sides[1].1)]

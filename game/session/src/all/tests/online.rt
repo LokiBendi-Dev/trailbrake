@@ -146,7 +146,7 @@ impl Party {
 
     fn others(&self, seat: usize) -> Vec<OtherCar> {
         let mut cars = Vec::new();
-        self.seats[seat].shared.others.give(&mut cars, 0);
+        self.seats[seat].shared.others.give(0, &mut cars, 0);
         cars
     }
 
