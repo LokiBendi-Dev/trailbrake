@@ -387,9 +387,11 @@ impl Race {
         if self.level != Level::Penalties {
             return;
         }
-        // Also for whoever finished in the tick before, since a time off that is open at the line is judged then.
+        // Also for whoever finished in the tick before, since a time off that is open at the line is judged then. But the race
+        // is over for whoever has the black flag.
         for ruling in judged.stewards().rulings().iter().rev().take_while(|ruling| ruling.time == time) {
-            if let (Kind::Gain { seconds }, Some(runner)) = (ruling.kind, runners.get_mut(ruling.car)) {
+            let runner = runners.get_mut(ruling.car).filter(|runner| !matches!(runner.fate, Fate::Disqualified { .. }));
+            if let (Kind::Gain { seconds }, Some(runner)) = (ruling.kind, runner) {
                 runner.penalty = runner.penalty.saturating_add(penalty_for(seconds));
             }
         }

@@ -576,7 +576,7 @@ While step 4 was built, these came up:
 2. **A reference lap for each car, worked out when the race loads.** It judges time gained off the road from the start on, where there is no clean lap to compare with, and together with the clean laps later. First as messages, then with seconds.
 3. **On the Falkenbruchring it will hardly ever speak up.** The owner was off the road 12 times. Nine of these could be compared, and all nine lost time. No bend is known there in which leaving the road is worth it.
 4. **Places won off the road are the other half.** In the crowd of the first lap somebody can cut a bend, win three places and still be slower than any reference. The judge notes such cases first, and says nothing. Seconds for them come once it has shown that it is right.
-5. **Contact costs nothing,** and has no message.
+5. **Contact costs nothing,** and has no message. Turned round on 2026-12-28: it gives points, see [PENALTIES.md](PENALTIES.md).
 
 ### Why they saw nothing
 

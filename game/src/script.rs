@@ -80,7 +80,7 @@ pub enum Trick {
 /// How far `Script::Rough` turns the stick away from the middle of the road.
 const SWERVE: f64 = 0.4;
 /// Until when it goes for the others, in s.
-const RAMS: f64 = 24.0;
+const RAMS: f64 = 11.0;
 
 const DRIVE: [(f64, Trick); 4] = [
     (5.0, Trick::Do(Command::NextCamera)),

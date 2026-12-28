@@ -7,7 +7,7 @@ Each release has a section here, the newest first, written for the people who te
 - **Contact, spins, hits against a wall and leaving the road give incident points** when you race the computer. Harder contact gives more, and both cars get them. The panel shows how many you have, and how many are too many: 10, and 3 more for each lap.
 - **With too many points you get the black flag.** Nobody can touch you from then on, and 10 s later your race is over. That comes with the usual setting, "Penalties". With "Warnings" the points are only shown. Both are in Settings, Race, Rules.
 - **The results show everybody's points.**
-- Servers have no points yet. Older recordings of races against the computer can't be played any more.
+- Servers have no points yet. Older recordings of races with flags can't be played any more.
 
 I'd like to know: did you get points that you didn't deserve, or none where you did?
 

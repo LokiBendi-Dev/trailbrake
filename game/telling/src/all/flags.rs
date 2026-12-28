@@ -8,7 +8,8 @@ use session::{RaceNow, RulesNow};
 /// The distance to a yellow flag's car is told in steps of so many m.
 const STEP: f64 = 50.0;
 
-/// How long the driver is shown that they have half of the points that are too many, in ticks.
+/// How long the driver is shown that they have half of the points that are too many, and how long this leaves the place to a
+/// contact that was just told, in ticks.
 const WARNS: u64 = 5_000;
 
 /// What the driver is told of their incident points. It follows one race after another.
@@ -16,34 +17,38 @@ const WARNS: u64 = 5_000;
 pub struct PointsTold {
     /// The number of the last contact that was told, and its points.
     contact: (u32, u32),
-    /// When they had half of the points that are too many, in the race's time.
-    half_since: Option<u64>,
+    /// Until when it has the place, in the race's time.
+    told_until: u64,
+    /// For how long the warning at half of the points has shown.
+    warned: u64,
+    /// When it was shown last, if it still is.
+    shown_at: Option<u64>,
 }
 
 impl PointsTold {
     /// Once a frame. Gives what to say of a contact, once, or once more if it got worse.
     pub fn look(&mut self, race: &RaceNow) -> Option<String> {
-        let RulesNow { charge, limit, .. } = race.rules;
-        if limit > 0 && 2 * race.points() >= limit {
-            self.half_since.get_or_insert(race.time);
-        }
-        let charge = charge.filter(|charge| (charge.number, charge.points) > self.contact)?;
+        let charge = race.rules.charge.filter(|charge| (charge.number, charge.points) > self.contact)?;
         let What::Contact { other, .. } = charge.what else { return None };
         self.contact = (charge.number, charge.points);
+        self.told_until = race.time + WARNS;
         let points = if charge.points == 1 { "point" } else { "points" };
         let name = name_of(other, race.player);
         Some(format!("Contact with {name}: {} {points}", charge.points))
     }
 
-    /// Which flag there is to show, points and all others.
-    pub fn banner(&self, race: &RaceNow, has_rolled_over: bool) -> Option<Banner> {
+    /// Which flag there is to show, points and all others. Once a frame, after `look`.
+    pub fn banner(&mut self, race: &RaceNow, has_rolled_over: bool) -> Option<Banner> {
         let rules = &race.rules;
+        let shown_at = self.shown_at.take();
         if rules.has_black_flag {
             return Some(Banner { kind: BannerKind::Black, text: String::from("Black flag: your race is over") });
         }
         let other = banner_of(rules, has_rolled_over);
-        let is_new = self.half_since.is_some_and(|since| race.time < since + WARNS);
-        if is_new && !has_rolled_over && other.as_ref().is_none_or(|banner| banner.kind == BannerKind::Blue) {
+        self.warned += shown_at.map_or(0, |at| race.time.saturating_sub(at));
+        let is_due = rules.limit > 0 && 2 * race.points() >= rules.limit && self.warned < WARNS && race.time >= self.told_until;
+        if is_due && !has_rolled_over && other.as_ref().is_none_or(|banner| banner.kind == BannerKind::Blue) {
+            self.shown_at = Some(race.time);
             let text = format!("{} of {} incident points", race.points(), rules.limit);
             return Some(Banner { kind: BannerKind::Points, text });
         }
@@ -115,6 +120,19 @@ mod tests {
         let half = Some((BannerKind::Points, String::from("10 of 19 incident points")));
         assert!(shown(&race(2_000, 10, None), false) == half && shown(&race(6_999, 10, None), false) == half);
         assert!(shown(&race(7_000, 10, None), false).is_none() && shown(&race(8_000, 14, None), false).is_none());
+        // It waits for a yellow flag, and for a contact to be read.
+        let hit = Charge { number: 1, time: 0, what: What::Contact { other: 4, speed: 4.0 }, points: 4 };
+        let mut told = PointsTold::default();
+        let mut waits = |time: u64, charge: Option<Charge>, flag: Flag| {
+            let mut now = race(time, 10, charge);
+            now.rules.flag = flag;
+            told.look(&now);
+            told.banner(&now, false).map(|banner| banner.kind)
+        };
+        assert!(waits(2_000, Some(hit), Flag::None).is_none() && waits(6_999, Some(hit), Flag::None).is_none());
+        assert!(waits(7_000, Some(hit), Flag::Yellow { ahead: 90.0 }) == Some(BannerKind::Yellow));
+        assert!(waits(20_000, Some(hit), Flag::None) == Some(BannerKind::Points));
+        assert!(waits(24_999, Some(hit), Flag::None) == Some(BannerKind::Points) && waits(25_000, Some(hit), Flag::None).is_none());
         let mut told = PointsTold::default();
         let mut now = race(2_000, 10, None);
         told.look(&now);

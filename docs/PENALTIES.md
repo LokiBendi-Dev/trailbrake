@@ -14,7 +14,7 @@ Whoever hits others, spins or leaves the road gets incident points. With too man
 
 ## 1. Where things stand
 
-| | Now |
+| | Before step 2 |
 |---|---|
 | Contact | Each blow of 0.5 m/s or more is known in each tick, with both cars and its speed. The game says nothing about it, and it costs nothing. |
 | Blame | `sim/stewards` rules only in clear cases, and no race uses that. 0 of 338 innocent ones were blamed, and 4 of 72 guilty ones found. |

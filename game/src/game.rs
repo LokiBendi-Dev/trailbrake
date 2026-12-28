@@ -1724,7 +1724,7 @@ impl<'a> Game<'a> {
         }
         if let Some(text) = contact {
             say(&format!("Contact at tick {}: {text}", reading.latest.tick));
-            self.notice.rule(self.painter.hud(), text);
+            self.notice.touch(self.painter.hud(), text);
         }
         if let Some(ruling) = rules.ruling.filter(|ruling| ruling.number > self.ruling) {
             self.ruling = ruling.number;

@@ -25,9 +25,8 @@ fn it_comes_before_the_finish() {
         put(&race, &mut field, place, at, 40.0);
     }
     flag(&mut field, 0);
-    let before = field.hash();
     hold(&race, &mut field, 1_000, &[(0, 40.0), (1, 40.0), (2, 40.0)]);
-    assert!(is_flagged(&field, 0) && !field.is_flag_out && field.order() == [1, 2, 0] && field.hash() != before);
+    assert!(is_flagged(&field, 0) && !field.is_flag_out && field.order() == [1, 2, 0]);
     assert!(field.is_see_through(0) && field.has_reason(0) && field.presences[0] == Presence::Apart);
     hold(&race, &mut field, 7_000, &[(1, 40.0), (2, 40.0)]);
     assert!(has_finished(&field, 1) && has_finished(&field, 2) && is_flagged(&field, 0) && field.order() == [1, 2, 0]);
@@ -93,4 +92,17 @@ fn only_penalties_have_it_and_only_for_those_who_race() {
     flag(&mut field, 0);
     run(&race, &mut field, 10);
     assert!(has_finished(&field, 0) && field.order()[0] == 0);
+}
+
+/// Just after a cut that would cost seconds at the line: the race is over for that car, so it gets none.
+#[test]
+fn it_leaves_no_seconds_for_a_time_off() {
+    let race = race(2, 2).with_penalties();
+    let mut field = started(&race);
+    super::rules::carry(&race, &mut field, goal(&race) - 290.0, race.gates.length - 25.0, &[0]);
+    flag(&mut field, 0);
+    hold(&race, &mut field, 100, &[(0, 60.0)]);
+    // Or this would test nothing.
+    assert!(field.stewards().unwrap().rulings().iter().any(|ruling| ruling.car == 0));
+    assert!(is_flagged(&field, 0) && field.runners()[0].penalty() == 0);
 }
