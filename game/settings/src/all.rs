@@ -19,7 +19,7 @@ pub use cars::{name_of_car, Car, CARS};
 pub use keeper::{Keeper, Opened};
 pub use liveries::LIVERIES;
 pub use names::Names;
-pub use sheet::{change, race_items, Sheet, WHEEL};
+pub use sheet::{change, monitor_items, race_items, Sheet, MONITORS, WHEEL};
 pub use table::Setting;
 pub use tracks::{name_of_track, Track, TRACKS};
 pub use values::{Settings, Values};

@@ -1018,9 +1018,9 @@ static void test_sides(const char *out_dir) {
                                  {.x = 100, .y = 70, .w = 5, .h = 5, .colour = {0, 1, 1, 0.5f}}};
         TbMirror mirror = {.camera = camera_create(4, 1), .place = {60, 10, 80, 20}};
         mirror.camera.clear_colour[2] = 1;
-        // Lists of different lengths: the left one is without its last draw.
-        TbDraw side_draws[7];
-        memcpy(side_draws, draws[0], 3 * sizeof *side_draws);
+        // Lists of different lengths: the left one is without its last draw. And its unseen one comes first, so that neither
+        // side could go by the other's list.
+        TbDraw side_draws[7] = {draws[0][1], draws[0][0], draws[0][2]};
         memcpy(side_draws + 3, draws[2], 4 * sizeof *side_draws);
         TbSide sides[2] = {{.draws = 3}, {.draws = 4}};
         memcpy(sides[0].view_projection, cameras[0].view_projection, sizeof sides[0].view_projection);

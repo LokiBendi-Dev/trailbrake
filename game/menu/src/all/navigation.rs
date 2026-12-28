@@ -24,6 +24,8 @@ const ROWS_PER_NOTCH: f64 = 3.0;
 /// SDL's number.
 const LEFT_BUTTON: u32 = 1;
 const RIGHT_BUTTON: u32 = 3;
+/// No window is wider, in pixels.
+const MOST_BESIDE: u32 = 1 << 24;
 
 /// What was used last, which the hints go by. The game may still be driven with another one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -149,9 +151,11 @@ pub struct Menu {
     turned: f64,
     /// Where the mouse was when it began to move, until it counts.
     rest: Option<[i32; 2]>,
-    /// Where the mouse is.
+    /// Where the mouse is, from the page's corner.
     pointer: [i32; 2],
-    /// Of the last picture: the window, and how much of it was taken above.
+    /// Pixels of the window to the left and the right of what the page has.
+    pub(super) beside: (u32, u32),
+    /// Of the last picture: what the page has, and how much of it was taken above.
     pub(super) size: (u32, u32),
     pub(super) top: f64,
 }
@@ -177,6 +181,7 @@ impl Menu {
             turned: 0.0,
             rest: None,
             pointer: [-1, -1],
+            beside: (0, 0),
             size: (0, 0),
             top: 0.0,
         }
@@ -184,6 +189,27 @@ impl Menu {
 
     pub fn device(&self) -> Device {
         self.device
+    }
+
+    /// The window goes on by so many pixels to the left and the right of the size that `quads` gets, as over the monitors beside
+    /// the middle one. The page darkens that too, and has nothing else there.
+    pub fn set_beside(&mut self, left: u32, right: u32) {
+        // The mouse stays where it is in the window.
+        self.pointer = self.of_window(self.pointer);
+        self.rest = self.rest.map(|at| self.of_window(at));
+        self.beside = (left.min(MOST_BESIDE), right.min(MOST_BESIDE));
+        self.pointer = self.within(self.pointer);
+        self.rest = self.rest.map(|at| self.within(at));
+    }
+
+    /// From the page's corner instead of the window's.
+    fn within(&self, at: [i32; 2]) -> [i32; 2] {
+        [at[0].saturating_sub(self.beside.0 as i32), at[1]]
+    }
+
+    /// The other way round.
+    fn of_window(&self, at: [i32; 2]) -> [i32; 2] {
+        [at[0].saturating_add(self.beside.0 as i32), at[1]]
     }
 
     /// Another page is there now, with the focus on `focus`, or on its first item. What is still held doesn't count for
@@ -318,6 +344,7 @@ impl Menu {
                 false
             }
             Event::MouseMove { at, .. } => {
+                let at = self.within(at);
                 self.pointer = at;
                 if self.is_awake(at) {
                     self.point(at, page, answers);
@@ -327,6 +354,7 @@ impl Menu {
             // A click beside everything has no other effect either, or it would drive the car.
             Event::MouseButton { button: LEFT_BUTTON, down: true, at } => {
                 // Nobody clicks on purpose with a pointer that isn't there, so this only shows it.
+                let at = self.within(at);
                 self.pointer = at;
                 if self.device == Device::Mouse {
                     self.click(at, page, answers);
@@ -336,6 +364,7 @@ impl Menu {
                 true
             }
             Event::MouseButton { button: RIGHT_BUTTON, down: true, at } => {
+                let at = self.within(at);
                 self.pointer = at;
                 if self.device == Device::Mouse {
                     self.click_right(at, page, answers);
