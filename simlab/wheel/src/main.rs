@@ -3,6 +3,8 @@
 //!
 //!     wheel check [CAR]  hands off at all speeds, standing, a wheel with the sign turned round, the setup's test of the
 //!                        motor, and laps; with another car than the roadster, only what depends on the car, without laps
+//!     wheel road [CAR [TRACK]]  what small bumps in the asphalt do to the rim, laps, stops and a rim that nobody holds; CAR is
+//!                        roadster, gt3 or touring
 //!     wheel time         how long the wheel's own part of a tick takes
 //!
 //! It exits with 1 if a limit isn't met. The limits are in docs/M3-WHEELS.md, section 4.
@@ -11,6 +13,7 @@ mod base;
 mod free;
 mod laps;
 mod report;
+mod road;
 mod trial;
 
 use base::{tuning_of, USUAL};
@@ -20,6 +23,10 @@ use std::process::ExitCode;
 use wheel::Steering;
 
 fn main() -> ExitCode {
+    if std::env::args().nth(1).as_deref() == Some("road") {
+        road::road(&std::env::args().nth(2).unwrap_or("roadster".into()), &std::env::args().nth(3).unwrap_or("falkenbruch".into()));
+        return ExitCode::SUCCESS;
+    }
     let word = std::env::args().nth(1).unwrap_or_default();
     let read = |path: &str| std::fs::read_to_string(path).unwrap_or_else(|error| panic!("{path}: {error}"));
     let other = std::env::args().nth(2);
@@ -43,7 +50,7 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         _ => {
-            eprintln!("usage: wheel check [CAR]|time");
+            eprintln!("usage: wheel check [CAR]|road [CAR]|time");
             ExitCode::from(2)
         }
     }
