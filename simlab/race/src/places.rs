@@ -180,6 +180,8 @@ mod tests {
         assert!(won(37.5, |_, _| {}).is_empty());
         // Beside it before.
         assert!(won(38.4, |time, cars| if time == 1 { cars[1].metres = -19.0 }).is_empty());
+        // By already on the road, just before the grass, however much time it gains there.
+        assert!(won(45.0, |time, cars| if time == 900 { cars[1].metres = cars[0].metres - 7.0 }).is_empty());
         // The other one is by again within the 100 m.
         assert!(won(38.4, |time, cars| if time == 3_500 { cars[1].speed = 50.0 }).is_empty());
     }

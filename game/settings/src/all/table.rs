@@ -322,7 +322,7 @@ impl Setting {
                 label: "Rules",
                 help: "Flags, and a message if you gain time off the road. With penalties it also costs seconds. Nobody can hit a car that is in the way.",
                 range: Range::Choice { names: &["off", "warnings", "penalties"], labels: &["Off", "Warnings", "Penalties"] },
-                default: 1.0,
+                default: 2.0,
             },
         }
     }
