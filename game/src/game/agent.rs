@@ -150,7 +150,7 @@ impl Game<'_> {
             time: recording::seconds_since_1970(),
             program: self.label.program.clone(),
             track: self.label.track_name.clone(),
-            car: String::from(stem(self.options.garage.path(self.car))),
+            car: self.car_name(),
             is_agent_on: self.settings.present().is_on(Setting::Agent),
             running: self.agent.running.as_ref().map(|(told, _)| (told.plan.clone(), 1)),
         };
@@ -172,7 +172,7 @@ impl Game<'_> {
         if !self.is_changing() {
             let made = self.agent.job.as_ref().map(|(told, _)| told).into_iter().chain(self.agents_exercise());
             // After a race the player may have what they had before it.
-            if !self.has_no_exercises() && made.into_iter().any(|told| told.made_for != self.made_for(&now, told.made_for.set.is_some())) {
+            if !self.has_no_exercises() && made.into_iter().any(|told| told.made_for != self.made_for(told.made_for.set.is_some())) {
                 // Once more, for what the player has now. If that can't be, it is refused with the reason.
                 for told in self.agent.take_made() {
                     self.agent.plans.insert(0, (told.plan, told.wanted));
@@ -185,13 +185,17 @@ impl Game<'_> {
         self.take_job();
     }
 
+    fn car_name(&self) -> String {
+        String::from(stem(self.options.garage.path(self.car)))
+    }
+
     /// The present car, and what the player has set for it if `is_set`.
-    fn made_for(&self, now: &Now, is_set: bool) -> MadeFor {
+    fn made_for(&self, is_set: bool) -> MadeFor {
         let set = is_set.then(|| {
             let settings = self.settings.present();
             (self.setups.on().clone(), self.aids(), settings.is_on(Setting::Automatic), new_tyres(settings) == NewTyres::Cold)
         });
-        MadeFor { car: (now.car.clone(), self.laps.last_car().number), set }
+        MadeFor { car: (self.car_name(), self.laps.last_car().number), set }
     }
 
     fn has_no_exercises(&self) -> bool {
@@ -218,7 +222,7 @@ impl Game<'_> {
             Ok(task) => task,
             Err(why) => return self.agent.say(&name, State::Refused, Some(why)),
         };
-        let made_for = self.made_for(now, matches!(exercise.start, Start::Driven { .. }));
+        let made_for = self.made_for(matches!(exercise.start, Start::Driven { .. }));
         let wanted = Plan { message: None, ..plan.clone() };
         let told = Told { plan: name, title: exercise.title.clone(), note: exercise.note.clone(), message: plan.message.clone(), made_for, wanted };
         if let Some(message) = plan.message {
@@ -348,12 +352,15 @@ impl Game<'_> {
 
     /// The player's button. False if there is none now, and then a notice says so.
     pub fn begin_agents_exercise(&mut self) -> bool {
-        // One for the car of before would end as the new car comes.
-        let ready = if self.is_changing() { None } else { self.agent.ready.take() };
-        let Some((told, lesson)) = ready else {
-            self.notice.show(self.painter.hud(), String::from("The exercise isn't ready for this car yet. Try it again in a moment."), LONG);
+        // The car or its setup may be another one since the last frame. `follow_agent` then sees to it in the next.
+        let is_for_now = |told: &Told| !self.is_changing() && told.made_for == self.made_for(told.made_for.set.is_some());
+        if !self.agents_exercise().is_some_and(is_for_now) {
+            let is_coming = self.agent.ready.is_some() || self.agent.job.is_some() || !self.agent.plans.is_empty();
+            let text = if is_coming { "Your agent's exercise isn't ready for this car yet" } else { "Your agent's exercise was for another car" };
+            self.notice.show(self.painter.hud(), String::from(text), LONG);
             return false;
-        };
+        }
+        let Some((told, lesson)) = self.agent.ready.take() else { return false };
         let car = lesson.file().cloned();
         let lesson = self.number(lesson, Coming::Agent { told, car, is_next: false });
         self.session.practise_lesson(lesson);
@@ -366,8 +373,8 @@ impl Game<'_> {
             *other <= number && matches!(coming, Coming::Start(_) | Coming::Agent { is_next: true, .. })
         };
         while let Some(at) = self.coming.iter().position(is_gone) {
-            let coming = self.coming.remove(at).1;
-            if self.coming.iter().any(|(other, _)| *other > number) {
+            let (gone, coming) = self.coming.remove(at);
+            if self.coming.iter().any(|(other, _)| *other > gone) {
                 self.agent.drop_coming(coming, State::Replaced, NEWER);
             } else if self.settings.present().is_on(Setting::Agent) {
                 self.agent.drop_coming(coming, State::Missed, "The player ended the exercise before it began.");
