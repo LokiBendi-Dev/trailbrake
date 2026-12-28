@@ -160,7 +160,7 @@ impl Frames {
         let (x, y, w, h) = (0.35 * width, 0.5 * height, 0.3 * width, (0.006 * height).max(2.0));
         let quads = [Quad::plain(x, y, w, h, RAIL), Quad::plain(x, y, w * share.clamp(0.02, 1.0), h, BAR)];
         let camera = Camera::blank(DARK);
-        let scene = Scene { camera: &camera, draws: &[], lines: &[], quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[] };
+        let scene = Scene { camera: &camera, draws: &[], lines: &[], quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[], sides: &[], side_draws: &[] };
         if backend.draw(&scene).map_err(graphics)? == tb_backend::Frame::Skipped {
             std::thread::sleep(std::time::Duration::from_millis(5));
         }

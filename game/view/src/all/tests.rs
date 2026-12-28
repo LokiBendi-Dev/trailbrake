@@ -12,6 +12,7 @@ mod light;
 mod mirror;
 mod others;
 mod shots;
+mod sides;
 mod woods;
 mod world;
 

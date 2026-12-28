@@ -581,5 +581,7 @@ pub fn scene_of(painted: &Painted) -> Scene<'_> {
         quads: &painted.quads,
         mirror: &picture.mirror,
         mirror_draws: &picture.mirror_draws,
+        sides: &picture.sides,
+        side_draws: &picture.side_draws,
     }
 }
