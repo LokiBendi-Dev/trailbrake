@@ -1,6 +1,6 @@
 //! Whether the opponents race well: many races of twelve cars, and what docs/M4-OPPONENTS.md allows in them.
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 
 use driver::{Course, Driver, Hands, Limits, Plan, Style};
 use race::{Dice, Fate, Order, Phase};
@@ -342,21 +342,63 @@ fn bends(ring: &Ring) -> Vec<(f64, f64)> {
     bends
 }
 
+static THREADS: AtomicU32 = AtomicU32::new(0);
+
+/// Sets how many worker threads `side_by_side` uses. Zero restores the default (cores minus two).
+pub fn set_threads(count: u32) {
+    THREADS.store(count, Ordering::Relaxed);
+}
+
+fn worker_count() -> usize {
+    let chosen = THREADS.load(Ordering::Relaxed) as usize;
+    if chosen > 0 {
+        chosen
+    } else {
+        std::thread::available_parallelism().map_or(4, |count| count.get().saturating_sub(2).max(1))
+    }
+}
+
 /// Does all of these, as many at a time as there are cores, and gives the results in order.
 pub fn side_by_side<T: Send>(count: u64, job: impl Fn(u64) -> T + Sync) -> Vec<T> {
+    side_by_side_until(count, job, |_| false).into_iter().map(|(_, value)| value).collect()
+}
+
+/// Like `side_by_side`, but stops pulling new jobs as soon as `stop_on` returns true for any finished job.
+pub fn side_by_side_until<T: Send>(
+    count: u64,
+    job: impl Fn(u64) -> T + Sync,
+    stop_on: impl Fn(&T) -> bool + Sync,
+) -> Vec<(u64, T)> {
+    side_by_side_with(worker_count(), count, job, stop_on)
+}
+
+fn side_by_side_with<T: Send>(
+    workers_wanted: usize,
+    count: u64,
+    job: impl Fn(u64) -> T + Sync,
+    stop_on: impl Fn(&T) -> bool + Sync,
+) -> Vec<(u64, T)> {
     let next = AtomicU64::new(0);
-    let threads = std::thread::available_parallelism().map_or(4, |count| count.get().saturating_sub(2).max(1));
+    let stopped = AtomicBool::new(false);
+    let threads = workers_wanted.max(1).min(count.max(1) as usize);
     let mut results: Vec<(u64, T)> = std::thread::scope(|scope| {
         let workers: Vec<_> = (0..threads)
             .map(|_| {
                 scope.spawn(|| {
                     let mut own = Vec::new();
                     loop {
+                        if stopped.load(Ordering::Relaxed) {
+                            return own;
+                        }
                         let i = next.fetch_add(1, Ordering::Relaxed);
                         if i >= count {
                             return own;
                         }
-                        own.push((i, job(i)));
+                        let value = job(i);
+                        if stop_on(&value) {
+                            stopped.store(true, Ordering::Relaxed);
+                        }
+                        own.push((i, value));
                     }
                 })
             })
@@ -364,7 +406,7 @@ pub fn side_by_side<T: Send>(count: u64, job: impl Fn(u64) -> T + Sync) -> Vec<T
         workers.into_iter().flat_map(|worker| worker.join().unwrap()).collect()
     });
     results.sort_by_key(|result| result.0);
-    results.into_iter().map(|result| result.1).collect()
+    results
 }
 
 impl Findings {
@@ -398,16 +440,52 @@ struct Limit {
 
 /// A group's greatest may be so many times what is allowed, if those of the other groups are within it.
 const MOST_ALONE: f64 = 2.0;
+const MOST_HARD: f64 = 5.0;
+const MOST_OFF: f64 = 1.0;
 
 /// Whether an opponent drove into the stranger's tail.
 pub fn is_run_into(contact: &Contact) -> bool {
     contact.ahead == STRANGER && contact.is_from_behind && !contact.was_beside && contact.speed > 0.5
 }
 
-/// `races limits RACES LAPS SEED... [trace]`: so many races from each seed.
+/// Whether a single race guarantees that the sweep breaks a limit, whatever the other races do.
+fn single_race_breaks(found: &Findings, first_bend: f64, groups: usize) -> Option<&'static str> {
+    if found.faults > 0 {
+        return Some("faults");
+    }
+    if found.contacts.iter().any(is_run_into) {
+        return Some("the stranger was hit from behind");
+    }
+    let scale = if groups > 1 { MOST_ALONE } else { 1.0 };
+    if found.worst_off > scale * MOST_OFF {
+        return Some("s off the road, of any opponent");
+    }
+    let hardest = fastest(hard(found).into_iter().filter(|contact| contact.at >= first_bend));
+    if hardest > scale * MOST_HARD {
+        return Some("m/s, the hardest one after the first bend");
+    }
+    None
+}
+
+/// `races limits RACES LAPS SEED... [trace] [--fail-fast]`: so many races from each seed.
 pub fn limits(car: &Choice, words: &[String]) -> Result<(), String> {
-    let traces = words.last().is_some_and(|word| word == "trace");
-    let words = &words[..words.len() - traces as usize];
+    let mut traces = false;
+    let mut fail_fast = false;
+    let mut end = words.len();
+    while end > 0 {
+        match words[end - 1].as_str() {
+            "trace" if !traces => {
+                traces = true;
+                end -= 1;
+            }
+            "--fail-fast" if !fail_fast => {
+                fail_fast = true;
+                end -= 1;
+            }
+            _ => break,
+        }
+    }
+    let words = &words[..end];
     let numbers: Result<Vec<u64>, String> =
         words.iter().map(|word| word.parse().map_err(|_| String::from("see src/main.rs"))).collect();
     let numbers = numbers?;
@@ -420,16 +498,68 @@ pub fn limits(car: &Choice, words: &[String]) -> Result<(), String> {
     let mut groups = Vec::new();
     for &seed in seeds {
         let mut group = Findings::default();
-        for (i, found) in side_by_side(*count, |i| race(&ring, *laps as u32, seed + i)).into_iter().enumerate() {
-            let found = found?;
-            if traces {
-                trace(&found, seed + i as u64);
+        if fail_fast {
+            let first_bend = ring.marks.first_bend;
+            let group_count = seeds.len();
+            let ran = side_by_side_until(
+                *count,
+                |i| race(&ring, *laps as u32, seed + i),
+                |result| match result {
+                    Err(_) => true,
+                    Ok(found) => single_race_breaks(found, first_bend, group_count).is_some(),
+                },
+            );
+            let ran_len = ran.len();
+            let mut broke: Option<(u64, &'static str)> = None;
+            for (i, found) in ran {
+                let found = found?;
+                if traces {
+                    trace(&found, seed + i);
+                }
+                if broke.is_none() {
+                    if let Some(reason) = single_race_breaks(&found, first_bend, group_count) {
+                        broke = Some((seed + i, reason));
+                    }
+                }
+                group.add(found);
             }
-            group.add(found);
+            if let Some((race_seed, reason)) = broke {
+                println!(
+                    "  FAIL-FAST: race {race_seed} broke {reason} (stopped after {ran_len} of {count} races from seed {seed})"
+                );
+                return Err(format!("fail-fast: race {race_seed} broke {reason}"));
+            }
+        } else {
+            for (i, found) in side_by_side(*count, |i| race(&ring, *laps as u32, seed + i)).into_iter().enumerate() {
+                let found = found?;
+                if traces {
+                    trace(&found, seed + i as u64);
+                }
+                group.add(found);
+            }
         }
         println!("{count} races of {laps} laps from seed {seed}, {}", told(&group, *count));
         groups.push(judged(&group, *count, ring.marks.first_bend));
         whole.add(group);
+        if fail_fast && seeds.len() > 1 && groups.len() < seeds.len() {
+            let most_allowed_broken = (seeds.len() - 1) / 2;
+            for at in 0..groups[0].len() {
+                if !groups[0][at].is_greatest {
+                    continue;
+                }
+                let broken_groups = groups.iter().filter(|g| g[at].found > g[at].most).count();
+                if broken_groups > most_allowed_broken {
+                    let what = groups[0][at].what;
+                    println!(
+                        "  FAIL-FAST: {broken_groups} of {} seed groups already broke {what} (stopped after {} of {} groups)",
+                        seeds.len(),
+                        groups.len(),
+                        seeds.len()
+                    );
+                    return Err(format!("fail-fast: {broken_groups} groups broke {what}"));
+                }
+            }
+        }
     }
     let mut limits = groups[0].clone();
     if groups.len() > 1 {
@@ -528,10 +658,10 @@ fn judged(all: &Findings, count: u64, first_bend: f64) -> Vec<Limit> {
     let mut limits = vec![
         limit("contacts a race up to the end of the first bend", (hard.len() - late.len()) as f64 / races, 2.0),
         limit("contacts a race after it", late.len() as f64 / races, 1.0),
-        greatest("m/s, the hardest one after it", fastest(late.iter().copied()), 5.0),
+        greatest("m/s, the hardest one after it", fastest(late.iter().copied()), MOST_HARD),
         limit("times the stranger was hit from behind", run_into as f64, 0.0),
         limit("changes of mind there and back, a minute and car", all.back_and_forth as f64 / minutes, 4.0),
-        greatest("s off the road, of any opponent", all.worst_off, 1.0),
+        greatest("s off the road, of any opponent", all.worst_off, MOST_OFF),
         limit("of the cars out", all.out as f64 / races / CARS as f64, 0.01),
         limit("faults", all.faults as f64, 0.0),
     ];
@@ -622,5 +752,38 @@ mod tests {
         let mut two = found.clone();
         two.add(found);
         assert!(judged(&two, 2, 550.0).iter().any(|limit| limit.most == 0.0 && limit.found == 2.0));
+    }
+
+    /// `--fail-fast` only stops on single-race outcomes that are guaranteed to break the group's limits.
+    #[test]
+    fn single_race_breaks_matches_guaranteed_failures() {
+        let clean = Findings { worst_off: 0.9, ..Findings::default() };
+        assert!(single_race_breaks(&clean, 550.0, 1).is_none());
+
+        let faulted = Findings { faults: 1, ..Findings::default() };
+        assert!(single_race_breaks(&faulted, 550.0, 3).is_some());
+
+        // Pre-first-bend hard contact does not fail the post-first-bend 5 m/s limit.
+        let early_hit = Contact { behind: 2, ahead: 3, at: 300.0, speed: 12.0, is_from_behind: true, was_beside: false, last: 0 };
+        assert!(single_race_breaks(&Findings { contacts: vec![early_hit], ..Findings::default() }, 550.0, 1).is_none());
+
+        // Post-first-bend 6 m/s fails a 1-group sweep, but in a 3-group sweep only >10 m/s (2x) is guaranteed alone.
+        let mid_hit = Contact { at: 900.0, speed: 6.0, ..early_hit };
+        assert!(single_race_breaks(&Findings { contacts: vec![mid_hit], ..Findings::default() }, 550.0, 1).is_some());
+        assert!(single_race_breaks(&Findings { contacts: vec![mid_hit], ..Findings::default() }, 550.0, 3).is_none());
+        let extreme_hit = Contact { at: 900.0, speed: 10.5, ..early_hit };
+        assert!(single_race_breaks(&Findings { contacts: vec![extreme_hit], ..Findings::default() }, 550.0, 3).is_some());
+
+        // Off-road: 1.5 s fails 1-group, >2.0 s fails multi-group.
+        assert!(single_race_breaks(&Findings { worst_off: 1.5, ..Findings::default() }, 550.0, 1).is_some());
+        assert!(single_race_breaks(&Findings { worst_off: 1.5, ..Findings::default() }, 550.0, 3).is_none());
+        assert!(single_race_breaks(&Findings { worst_off: 2.1, ..Findings::default() }, 550.0, 3).is_some());
+    }
+
+    /// `side_by_side_with` skips remaining work once a job trips the predicate.
+    #[test]
+    fn side_by_side_until_stops_early() {
+        let ran = side_by_side_with(1, 20, |i| i, |&i| i == 2);
+        assert!(ran == [(0, 0), (1, 1), (2, 2)]);
     }
 }

@@ -22,6 +22,17 @@ Rattle is not installed system-wide. It lives in `/home/pat/Projects/rattle-tool
 - Rattle's repository root is `/home/pat/Projects/rattle-toolchain/rattle`. Paths in the skills start there, so `rattle/docs/GUIDE.md` means `/home/pat/Projects/rattle-toolchain/rattle/rattle/docs/GUIDE.md`.
 - The compiler is `rattle/build/rattle` below that root. Rebuilding it takes hours, so never start a bootstrap without asking.
 
+## Several threads, and no lead
+
+The owner coordinates the threads. Each one brings its own work to the end and reports to the owner, in plain words: what is ready, what to try, and what they have to decide.
+
+- **To merge:** merge `main` into your branch, let a fresh agent review the whole change, and run `tools/full-checks` in your worktree. It waits for its turn, since only one checkout does it at a time. Then ask the owner. After their yes for this very merge, merge into `main` with `--no-ff` and push `main`. If `main` has moved since your checks, merge it in and run what the two changes touch, or everything if you aren't sure.
+- **The test version:** there is one "Trailbrake Test" at a time. Once the owner has agreed to try your work, `tools/install-test` puts it in the place of the one before. Say what it replaces, and don't do it while the game runs. This holds in place of what "Test versions for the owner" says, on this PC.
+- **Who may change what:** only one thread at a time changes how the computer's drivers drive, in `sim/racecraft` and `sim/driver`. Others report faults there, with a command and a seed. If `RULES` or `JUDGE` conflict in a merge, take either and run `races rules write`.
+- **The PC:** a thread's simulations use up to 8 threads at `nice -n 19`. Look at the load first with `uptime`, and wait if it is above 24. Races of more than about 10 minutes go to Office One, see `~/.cache/trailbrake/office-one/README.md`: look there at what waits in the queue. Never stop another thread's processes.
+- **Other threads' branches, worktrees and folders** aren't yours. If your work needs theirs, or theirs yours, write to that thread, and tell the owner when two of them work on the same thing.
+- **Limits stay the owner's.** No limit is loosened, no check dropped and no known miss passed over without them.
+
 ## Keep the checks short and worth their time
 
 Fast checks are a priority of the owner. Whoever adds or changes a check keeps them short, and makes sure that each one can find a mistake that matters.
