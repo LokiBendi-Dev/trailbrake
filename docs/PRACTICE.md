@@ -1,6 +1,6 @@
 # Practice: the same corner again and again
 
-Status: a plan of 2026-12-27, reviewed by four independent reviewers, whose findings are worked in. The owner's decisions of that day are in section 7. The first part was begun on 2026-12-28. Step 1 is written on the branch `practice`, and nothing of it shows in the game yet. The second part waits for the second track, the race rules and the touring car.
+Status: a plan of 2026-12-27, reviewed by four independent reviewers, whose findings are worked in. The owner's decisions of that day are in section 7. The first part was begun on 2026-12-28. Steps 1 and 2 are written on the branch `practice`, which makes the first version to try. The second part waits for the second track, the race rules and the touring car.
 
 ## Overview
 
@@ -237,7 +237,15 @@ What an observer adds, such as the angle of the wheels in the picture, isn't par
 - The first attempt that is done takes the place of the first drive as the best, also if it is slower.
 - In the drive's film an exercise takes no time, so that it doesn't push out what was driven before.
 - A tick takes 5.7 microseconds with and without it, and the one in which the button is pressed about 9 more (stock Rust, 2026-12-28).
-- Still to do in the game: the control, all that one sees, and refusing F5, the setup and the switches of the aids meanwhile. Ghosts need the samples of attempts, which come with step 3.
+- Ghosts need the samples of attempts, which come with step 3.
+
+**Step 2 as built,** where it says more than the plan above:
+
+- The lamps go out one after the other, and are green for 0.6 s once the driver has the car.
+- The marks are in one panel with the lamps, at the top in the middle: white for the car, and amber for the driver.
+- While one drives, the key values of the best attempt stand at the top left, to be beaten. A failed attempt shows no difference in its speeds, since it ended somewhere else.
+- The switches of the aids and F5 refuse with a word, and the setup is off in the pause. The settings still take the aids, and they count after the exercise.
+- What becomes of a session's notes, and the list, is in `game/telling/src/all/practice.rs`. The scripted exercise is `--script practice`, and takes about 10 s in the part `laps`. That the film of the drive stays is a test in `game/laps`.
 
 **Before step 4,** find out whether a lap's or drive's recording can give its exact state. Recordings have every input, so this would be exact like a start by the button, as long as physics and track are the same and the recording is still there. The estimate would then only serve the others.
 

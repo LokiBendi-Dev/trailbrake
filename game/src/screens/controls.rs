@@ -14,6 +14,7 @@ pub(super) fn in_brief(device: Device, names: &Names) -> Vec<Item> {
             ("Brake", String::from("Left trigger")),
             ("Shift up, down", format!("{}, {}", names.button(Control::ShiftUp), names.button(Control::ShiftDown))),
             ("Back on the track", String::from(names.button(Control::Recover))),
+            ("Practise from here", String::from(names.button(Control::Practise))),
             ("Pause", String::from(names.start())),
         ]
     } else {
@@ -23,6 +24,7 @@ pub(super) fn in_brief(device: Device, names: &Names) -> Vec<Item> {
             ("Brake", names.keys(Control::Brake)),
             ("Shift up, down", format!("{}, {}", names.key(Control::ShiftUp), names.key(Control::ShiftDown))),
             ("Back on the track", names.keys(Control::Recover)),
+            ("Practise from here", names.keys(Control::Practise)),
             ("Pause", format!("Escape or {}", names.key(Control::Pause))),
         ]
     };

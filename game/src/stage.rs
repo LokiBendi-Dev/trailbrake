@@ -143,6 +143,7 @@ impl Stage {
             names: &[],
             table: None,
             others: &self.others,
+            practice: None,
             aids: Aids::ALL,
             followed: None,
             is_automatic: false,
