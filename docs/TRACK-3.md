@@ -1,6 +1,6 @@
 # A third track: a street circuit
 
-Status: a plan of 2026-12-27, reviewed the same evening, and being built since. The owner agreed to its main points, and then gave the word to build all of it without waiting for their input. The layout is a draft that the computer's driver has lapped with all three cars, in a copy outside the repository. No person has driven it yet. Section 8 has what the owner decided, and what was taken for now until they confirm it.
+Status: planned on 2026-12-27 and built by 2026-12-28, hidden from players until a release that the owner agrees to. The owner has driven it. Section 8 has what they decided. What the computer's drivers still miss here is under "What step 3 found".
 
 ## Overview
 
@@ -138,9 +138,9 @@ Read in the code at ea6caba, and tried in a copy of it outside the repository, w
 
 | Limit elsewhere | Measured | Why | **Decided by the owner on 2026-12-28,** for the Möwenkai only |
 |---|---|---|---|
-| Both aids cost at most 0.3 s | Roadster 0.38, GT3 car 0.34 s, touring car 0.01 s | Traction control costs time on the way out of the slowest corners, here Kornmarkt, Apotheke and Leuchtturm. The Falkenbruchring has one such corner, and costs 0.23 and 0.21 s. | 0.45 s for the roadster and the GT3 car. The touring car keeps 0.3 s. |
-| GT3 car from cold tyres: one of two laps clean, the first 2 to 6 s slower | None, 12.6 s | The trial's driver doesn't know that the tyres are cold, and runs wide at Zollhaus, Rosentor, Kornmarkt and Speicher. Elsewhere there is run-off, and here a wall. The game starts on warm tyres. | It has to get round twice by itself and without a fault. No clean lap, the first at most 15 s slower, and the second quicker than the first. |
-| Touring car from cold tyres: 1 to 6 s | 0.68 s | It loses less, as on the Rabenkamm | From 0.5 s |
+| Both aids cost at most 0.3 s | Roadster 0.38, GT3 car 0.34 s, touring car 0.00 s | Traction control costs time on the way out of the slowest corners, here Kornmarkt, Apotheke and Leuchtturm. The Falkenbruchring has one such corner, and costs 0.23 and 0.21 s. | 0.45 s for the roadster and the GT3 car. The touring car keeps 0.3 s. |
+| GT3 car from cold tyres: one of two laps clean, the first 2 to 6 s slower | None, 12.6 s. Over the kerbs one of two, 13.7 s | The trial's driver doesn't know that the tyres are cold, and runs wide at Zollhaus, Rosentor, Kornmarkt and Speicher. Elsewhere there is run-off, and here a wall. The game starts on warm tyres. | It has to get round twice by itself and without a fault. No clean lap, the first at most 15 s slower, and the second quicker than the first. |
+| Touring car from cold tyres: 1 to 6 s | 0.85 s, and 0.97 s over the kerbs | It loses less, as on the Rabenkamm | From 0.5 s |
 | Touring car with both aids and keys for pedals: at most 2.5 s | 2.77 s, and 2.35 over the kerbs | With keys a pedal is either up or down. In which corners that costs the time wasn't looked into | 3 s |
 | Over the kerbs: at least 5 s of a lap on ribs | Roadster 3.6 s, the others from 2.7 s | The limit was made for the Falkenbruchring, which has longer kerbs | From 2.5 s |
 | Over the kerbs, roadster from cold tyres: 0.3 to 1.2 s | 0.23 s | It drives slower there, with room to the wall | From 0.2 s |
@@ -169,25 +169,25 @@ With these limits all three cars pass, on their own lines and over the kerbs. `c
 - **Four races with each car are few.** `check_races` drives 150, and its limit for going side by side needs at least 50. The roadster's stranger was also hit once at 4.4 m/s by one that came from behind.
 - **All of this is from ea6caba,** and from before Rosentor got its room. It is measured again on the track that step 1 makes.
 
-**What step 3 found** on 2026-12-28, on the finished track, with the drivers of `racecraft-2` (da2f1bd) and all three cars. These drivers are being changed because of it, so all of this is driven once more with the new ones.
+**What step 3 found** on 2026-12-28, on the finished track, with all three cars and the drivers that are in `main` since that morning (cc1f773). The table has their numbers. A first round with the drivers of `racecraft-2` (da2f1bd) found two mistakes that have been mended since, see below.
 
 | Trial | Roadster | GT3 car | Touring car |
 |---|---|---|---|
 | **Getting away,** 60 m. Strength 100 may take 0.01 s longer than a person, and strength 0 0.21 s | **Strength 0 takes 0.215 s longer** | **Strength 100 takes 0.015 s longer** | Within both limits |
-| **Somebody stays on the grid** | No hard hit | No hard hit | **One hit at 5.3 m/s,** where 1 is allowed: with somebody in place 1, car 10 runs into car 4 from behind |
-| **Braking for no reason, standing on the line, the wrong way, weaving,** 32 trials | No hit | **Two hits with one that comes the wrong way,** at up to 32.2 m/s | With the new drivers |
-| **Coming up behind a stranger who brakes early or comes back onto the road,** 128 trials of each | Within the limits | **7 hits with who brakes early,** at up to 22.0 m/s: 0.56 m/s for each trial, where 0.5 is allowed. 2 with who comes back, at up to 22.4 m/s, which is allowed on average | With the new drivers |
-| **A car that is 3% quicker,** 50 trials. 90% have to get past | **43 get past.** On the Falkenbruchring all 50 do | All 50 get past | With the new drivers |
-| **150 races of 5 laps with twelve cars** | All limits kept, 18.2 passes a race | With the new drivers | With the new drivers |
-| **20 laps with twelve cars** | All limits kept, 12 passes | With the new drivers | With the new drivers |
+| **Somebody stays on the grid, and 100 starts with an attacker** | Within the limits | Within the limits | Within the limits |
+| **Braking for no reason, standing on the line, the wrong way, weaving,** 32 trials | No hit | **Two hits with one that comes the wrong way,** at 32.2 and 28.0 m/s | No hit |
+| **Coming up behind a stranger who brakes early or comes back onto the road,** 128 trials of each. 0.5 and 1.5 m/s for each trial are allowed | 0.10 and 0.20 m/s, the hardest hit at 19.3 m/s | 0.00 and 0.13 m/s, at up to 10.6 m/s | 0.09 and 0.02 m/s, at up to 5.6 m/s |
+| **A car that is 3% quicker,** 50 trials. 90% have to get past | **43 get past.** On the Falkenbruchring all 50 do | 49 get past | 49 get past |
+| **150 races of 5 laps with twelve cars** | **Not passed yet:** stopped on 2026-12-28, since the drivers will be replaced. Those of da2f1bd kept all limits, with 18.2 passes a race | **Not passed yet:** stopped as well, and never driven to the end | **Not passed yet:** stopped as well, and never driven to the end |
+| **20 laps with twelve cars** | All limits kept, 12 passes | All limits kept, 12 passes | All limits kept, 10 passes |
 | **People across the road,** 18 trials | Nobody is hit by an opponent | Nobody is hit | Nobody is hit |
 
 - **The hits at Speicher, Zollhaus and Kornmarkt are gone** in the roadster. The draft had 10 in 24 trials.
-- **People across the road** is a new trial, `races pileup`. Four people stand side by side at Zollhaus, Kornmarkt or Speicher, and eight opponents come. All stop, though in the queue some touch each other, at up to 4.4 m/s, which `races starts` wouldn't allow on the grid. Then the people ask to be put back, one after the other. They stand up to 70 m further back, no opponent runs into them, nobody stays stuck or gives up, and all are past after 43 s at most. So being put back needs no change for a street. The trial's people drive roughly. They hit each other and opponents at up to 6.1 m/s, which says little about the opponents. With the rules on, people who stand become see-through before they ask, so the trial is only for races without rules.
-- **Who brought a touch about** is judged by how both cars moved right before it. It is the opponent if it came from behind, if its nose points into the person, or if it moved across the track towards them more quickly than they towards it. A first version only asked who was ahead, and let opponents pass that had been made to steer into people beside them. Now that is found with all three cars.
-- **The touring car's hit on the grid** is a mistake in the drivers, on any track. A car that stands on its brakes jitters around zero, and at -0.00 m/s they take it for one that comes the wrong way, and don't brake for it.
-- **In one of the roadster's 50 trials with a quicker car,** an opponent ran into a car that stood on the straight, at 27.4 m/s. Opponents see 120 m ahead, and at 52 m/s they need about 110 m to stop. This one also changed sides 86 m before it. A player who stops there would be hit too.
-- **No limit and no driver was changed.** What is over a limit waits for the owner, and the two mistakes for the opponents' branch.
+- **People across the road** is a new trial, `races pileup`. Four people stand side by side at Zollhaus, Kornmarkt or Speicher, and eight opponents come. All stop, though in the queue some touch each other, at up to 6.3 m/s, which `races starts` wouldn't allow on the grid. Then the people ask to be put back, one after the other. They stand up to 75 m further back, no opponent runs into them, nobody stays stuck or gives up, and all are past after 42 s at most. So being put back needs no change for a street. The trial's people drive roughly. They hit each other and opponents at up to 5.7 m/s, which says little about the opponents. With the rules on, people who stand become see-through before they ask, so the trial is only for races without rules.
+- **Whose fault a touch is:** the opponent's, if it came towards the person at more than 1 m/s, from behind, backwards or across the track, whatever the person did. Three versions before this one were wrong. They only asked who was ahead, blamed an opponent that braked on its own side while a person cut across its nose, or let opponents go because the person came faster. In the 27 touches with people above 1 m/s, these drivers came towards them at 0.7 m/s at most. Two plants are found with each car at each of the three places: opponents that steer into a person within 4 m, and opponents that also brake to be the slower one. An opponent that spins into somebody, or brakes hard right in front of them, still goes free.
+- **The touring car's hit on the grid, mended since.** With da2f1bd, car 10 ran into car 4 from behind at 5.3 m/s when somebody in place 1 stayed there. A car that stands on its brakes jitters around zero, and at -0.00 m/s the drivers took it for one that comes the wrong way, and didn't brake for it.
+- **A car that stood on the straight, mended since.** With da2f1bd, an opponent ran into it at 27.4 m/s in one of the roadster's 50 trials with a quicker car. They saw 120 m ahead, and need about 110 m to stop from 52 m/s. Now nobody is hit in any of the three cars' 50.
+- **No limit and no driver was changed. Three things are still missed:** getting away, the roadster's 43 of 50, and the GT3 car's two hits with one that comes the wrong way. The thread that works on the opponents has them, and tests the drivers that come next on this track too. The owner agreed on 2026-12-28 to leave the limits as they are, and to only report touches between opponents in the pile-up's queue until those drivers are there.
 
 ### What assumes a wide circuit
 
@@ -403,9 +403,9 @@ If `ci.sh` or `game/check.sh` gets more than 10 s longer, the owner decides what
 | 3. Going straight on in the roadster | Up to 90 km/h across the wall, on street circuits only | Keep 60, with much more room at Promenade, Burgberg and Zollhaus. Then it is less of a street. |
 | 4. The order | All of it is built now, without waiting for the owner's drive. Only step 3 waits, for the opponents' new racecraft. | Step 1 first, and the rest after the second track, as it was planned at first |
 
-**Proposal taken for now, the owner confirms:**
+**Confirmed by the owner on 2026-12-28,** as built. When players get it (8) is asked again with the release:
 
-| | Taken | Instead |
+| | Decided | Instead |
 |---|---|---|
 | 5. The town | An old harbour town by day, in the four parts of section 4 | A modern town with glass and concrete. Simpler shapes, but less to recognize. |
 | 6. The name | Möwenkai. The other tracks have birds in their names too. A short search on the web found no race track of this name. | Another name. None was searched for yet. |
