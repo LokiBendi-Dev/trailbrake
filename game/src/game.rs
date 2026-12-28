@@ -543,6 +543,7 @@ impl<'a> Game<'a> {
         laps.hear(&notes, &recording::now());
         let began = Instant::now();
         while laps.is_saving() && began.elapsed() < Duration::from_millis(LAST_LAPS_MS) {
+            store.turn();
             laps.pass(&store);
             thread::sleep(Duration::from_millis(1));
         }
@@ -1502,6 +1503,7 @@ impl<'a> Game<'a> {
         self.notice_practice();
         self.follow_agent(frame_time);
         self.laps.hear(&self.notes, &recording::now());
+        self.store.turn();
         self.laps.pass(&self.store);
         if let Some(notice) = self.laps.take_notice() {
             self.warn(notice);

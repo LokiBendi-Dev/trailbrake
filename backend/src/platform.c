@@ -107,8 +107,15 @@ int32_t tb_platform_init(const TbConfig *config, const char *title) {
     if (headless) return TB_OK;
 
     const bool fullscreen = (config->flags & TB_INIT_FULLSCREEN) != 0;
+#ifdef __EMSCRIPTEN__
+    // The page has keys of its own while the canvas hasn't got the focus.
+    SDL_SetHint(SDL_HINT_EMSCRIPTEN_KEYBOARD_ELEMENT, "#canvas");
+    const SDL_WindowFlags graphics = 0;
+#else
+    const SDL_WindowFlags graphics = SDL_WINDOW_VULKAN;
+#endif
     const SDL_WindowFlags flags =
-        SDL_WINDOW_VULKAN | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN
+        graphics | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN
         | (fullscreen ? SDL_WINDOW_FULLSCREEN : 0);
     window = SDL_CreateWindow(title, (int)config->width, (int)config->height, flags);
     if (window == NULL) {

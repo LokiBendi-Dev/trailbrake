@@ -5,7 +5,6 @@
 //! `Step` where to go on. The car waits as long as any is open, or rolls on with nobody at the wheel on a server.
 
 mod attempts;
-mod controls;
 mod end_race;
 mod graphics;
 mod graphics_test;
@@ -479,6 +478,12 @@ impl Pages {
     /// One of the player's own controls. False if the game is to end.
     fn obey(&mut self, command: Command, game: &mut Game, commands: &mut Vec<Command>) -> bool {
         match command {
+            // A page has no window of the game to close or to enlarge, and no file to read again.
+            Command::Quit | Command::Leave | Command::ToggleFullscreen | Command::ReloadCar | Command::Practise
+                if game.options.demo =>
+            {
+                true
+            }
             // Not by a key that was hit by mistake at 200 km/h.
             Command::Leave if !self.is_open() => true,
             // The second time is the answer to the question.
