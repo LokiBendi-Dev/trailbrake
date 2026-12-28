@@ -1,6 +1,6 @@
 # A touring car
 
-Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 5 are built, but for races on the Rabenkamm, and the owner has driven the car and accepted its feel and its shape. Step 6 is next. `content/cars/touring.car` has the values, which replace those of sections 3 and 10. Section 11 has what step 2 decided, section 12 what step 5 did, and section 13 is about races. Section 9 has what was decided overnight, for the owner to confirm.
+Status: a plan, reviewed by four other models on 2026-12-27. Steps 1 to 5 are built and in `main`. The car can race on all three tracks, and its races keep their limits on two of them, while those on the Möwenkai haven't been run. The owner has driven the car and accepted its feel and its shape. Step 6 is next. `content/cars/touring.car` has the values, which replace those of sections 3 and 10. Section 11 has what step 2 decided, section 12 what step 5 did, and section 13 is about races. Section 9 has what was decided overnight, for the owner to confirm.
 
 ## Overview
 
@@ -342,9 +342,9 @@ As of 2026-12-27. The owner accepted the shape: longer and flatter than a compac
 
 ## 13. Races
 
-As of 2026-12-27, on the Falkenbruchring.
+As of 2026-12-28. Where nothing else is said, it is about the Falkenbruchring.
 
-- **The lines** are `content/tracks/falkenbruch.touring.line`, `rabenkamm.touring.line` and `moewenkai.touring.line`. `ci.sh` makes the first two again and compares them, as for the other two cars, but not yet that of the Möwenkai. After a change to the car or its driver, copy the new ones, from where `ci.sh` says.
+- **The lines** are `content/tracks/falkenbruch.touring.line`, `rabenkamm.touring.line` and `moewenkai.touring.line`. `ci.sh` makes them again and compares them, in its steps `touring` and `laps`. After a change to the car or its driver, copy the new ones, from where `ci.sh` says.
 - **The start was lost by the driver, not by the car.** The front wheels slip more than driven rear ones, so the engine asks for second gear at 17.9 m/s, where first would still do by the driver's own rule. It shifted straight back down, and up again. And it steered towards its line while the front wheels were spinning, which costs push. Now a driver with driven front wheels never shifts down before the start is over, and steers less the more its wheels spin, unless somebody who is slower by more than 1 m/s is less than 40 m ahead, in any lane. With driven rear wheels it does what it always did.
 
 | 60 m from the grid | Before | Now | Allowed |
@@ -371,9 +371,9 @@ As of 2026-12-27, on the Falkenbruchring.
 
 ### The 150 races
 
-**All nine limits hold on both tracks,** with the drivers of `racecraft-2` at `da2f1bd`, merged here as `37550ce`. They will change once more, and then these races have to be driven again. They are the races of `tools/check_races` from the seeds 101, 201 and 501, with limits and seeds as for the other cars. With the drivers of the release `6b46037`, two limits were broken on the Falkenbruchring:
+**All nine limits hold on both tracks,** with the opponents' drivers of `e01dc5a`, which are in `main`. `RULES` in `sim/racecraft/src/all/rules.rs` was 501fd75b08eac8ab. With another value the drivers, the rules of a race or the physics have changed, and the numbers may no longer hold. They are the races of `tools/check_races` from the seeds 101, 201 and 501, with limits and seeds as for the other cars. With the drivers of the release `6b46037`, two limits were broken on the Falkenbruchring:
 
-| | Allowed | Falkenbruchring, drivers of `6b46037` | Falkenbruchring, `da2f1bd` | Rabenkamm, `da2f1bd` |
+| | Allowed | Falkenbruchring, drivers of `6b46037` | Falkenbruchring, `e01dc5a` | Rabenkamm, `e01dc5a` |
 |---|---|---|---|---|
 | Contacts a race up to the end of the first bend | 2 | 0.00 | 0.00 | 0.03 |
 | Contacts a race after it | 1 | 0.15 | 0.06 | 0.05 |
@@ -383,15 +383,31 @@ As of 2026-12-27, on the Falkenbruchring.
 | Longest time off the road, by seed | 1 s | **3.00**, **2.37** and **2.03 s** | 0.00 s with each | 0.00, 0.00 and **1.74 s** |
 | Cars out, and faults | 0.01, and 0 | None | None | None |
 | Pairs side by side that hit each other | 0.04 | 0.01 | 0.01 | 0.01 |
-| Hits by the stranger above 2 m/s | no limit | 85 | 63 | 61 |
+| Hits by the stranger above 2 m/s | no limit | 85 | 63 | 62 |
 | Those above 10 m/s | no limit | 9 | 1 | 1 |
 
 Of a greatest number, the middle one of the three seeds counts, and none may be over twice the limit. That is why the Rabenkamm's 1.74 s are allowed.
 
-- **One driver left the road by itself.** In race 519 on the Rabenkamm, nobody touched it. In the first lap it came into the bend at 2650 m on an outer lane, with another car 10 m behind on the inside. Its front tyres were at their grip for 3 s, it ran wide by 6 m and was off the road for 1.74 s.
+- **One driver left the road by itself.** In race 519 on the Rabenkamm, nobody touched it. In the first lap it came into the bend at 2650 m on an outer lane, with another car 10 m behind on the inside. Its front tyres were at their grip for 3 s, it ran wide by 6 m and was off the road for 1.74 s. [RACECRAFT.md](RACECRAFT.md) has the cause, a way that it can't slow down for, as open for step 3.
 - **The stranger can still ram somebody at the first bend of the Falkenbruchring.** One hit above 10 m/s is left there, 14.0 m/s in race 228, at the same place as those below. That car stayed on the road. No case in 150 races still allows for up to about 2 in 100. If one comes back after a change to the drivers, what follows says where it comes from.
-- **Also passed with these drivers:** `starts`, `rude`, `strangers` and `chase` on the Falkenbruchring, and 40 trials of each `rude` script on the Rabenkamm, where nobody was hit.
-- **Not driven with them:** the race over 20 laps, and `starts`, `strangers` and `chase` on the Rabenkamm. On the Möwenkai, nobody has driven the 150 races with this car.
+- **On the Möwenkai, the 150 races with this car haven't been run,** nor the 20 laps, `rude`, `strangers` and `chase`. [TRACK-3.md](TRACK-3.md) has what was tried there under step 3, with the drivers of `da2f1bd`. One limit was broken: with somebody who stays on the grid, one opponent ran into another at 5.3 m/s, where 1 is allowed. [RACECRAFT.md](RACECRAFT.md) says that its cause is mended, but the trial wasn't repeated here.
+
+**The other trials** of `tools/check_races` that were run hold their limits, with the same drivers:
+
+| | Allowed | Falkenbruchring | Rabenkamm |
+|---|---|---|---|
+| Start to 60 m at strength 100, against full throttle | 0.01 s later | 0.001 s earlier | The same |
+| The same at strength 0 | 0.21 s later | 0.208 s later | 0.200 s later |
+| `rude`: hits on who brakes, stands, comes the wrong way or weaves | None, and up to 2 m/s on who weaves | None in 32 trials | None in 160 trials |
+| `strangers`, who brakes early: speed of the hits for each trial | 0.5 m/s | 0.02 m/s | 0.02 m/s |
+| `strangers`, who comes back onto the road | 1.5 m/s | 0.50 m/s | 0.06 m/s |
+| `chase`: a quicker car gets past, of 50 | 45 | 50 | 50 |
+| 20 laps with twelve cars: hardest contact | 5 m/s | 2.88 m/s | Not run |
+| 20 laps: contacts after the first bend | 1 | 1, just at the limit | Not run |
+
+- **Who comes back onto the road can be hit hard.** On the Falkenbruchring there were 6 hits in 128 trials, at up to 21.8 m/s, and one of the 6 went into that car's tail. Only the average has a limit.
+- **Not run:** the trials on the Möwenkai above, `tools/check_races --rules` with this car on any track, and the 20 laps on the Rabenkamm. Those were stopped on 2026-12-28, when it was decided that these drivers will be replaced.
+- **Who repeats this:** nobody for this car alone. The thread of the opponents' drivers owns the races of every car on every track, and drives them once the owner has tried the new drivers.
 
 ### What broke the limits with the drivers before
 
