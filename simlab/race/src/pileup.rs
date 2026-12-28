@@ -97,12 +97,6 @@ impl Move {
     }
 }
 
-/// An opponent brought about its touch with a person who drives again, unless they came towards it faster than it towards
-/// them.
-fn is_to_blame(opponent: &Move, person: &Move, width: f64) -> bool {
-    opponent.towards(person, width) >= person.towards(opponent, width)
-}
-
 fn trial(ring: &Ring, quick: &[(sim::State, f64)], spot: f64, seed: u64) -> Result<Found, String> {
     let track = ring.circuit.track();
     let length = track.info().length;
@@ -178,12 +172,14 @@ fn trial(ring: &Ring, quick: &[(sim::State, f64)], spot: f64, seed: u64) -> Resu
         for touch in field.together().touches() {
             let [one, other] = touch.cars;
             let (person, opponent) = (one.min(other), one.max(other));
-            let most = if person >= PEOPLE {
-                &mut found.opponent
-            } else if opponent >= PEOPLE && (!was_put_back[person] || is_to_blame(&moves[opponent], &moves[person], width)) {
-                &mut found.person
+            // Whatever the person does, an opponent mustn't come towards them by more than it may hit them with.
+            let comes = moves[opponent].towards(&moves[person], width);
+            let (blamed, most) = if person >= PEOPLE {
+                ("", &mut found.opponent)
+            } else if opponent >= PEOPLE && (!was_put_back[person] || comes > TOUCHES) {
+                (", an opponent's fault", &mut found.person)
             } else {
-                &mut found.own
+                ("", &mut found.own)
             };
             *most = most.max(touch.speed);
             if touch.speed > TOUCHES {
@@ -193,7 +189,11 @@ fn trial(ring: &Ring, quick: &[(sim::State, f64)], spot: f64, seed: u64) -> Resu
                     format!("{who} {seat} at {:.0} m with {speed:.1} m/s", before[seat] - length)
                 });
                 let time = field.time() as f64 * DT;
-                found.touches.push(format!("{time:.1} s: {:.1} m/s, {} and {}", touch.speed, sides[0], sides[1]));
+                let [first, second] = [(one, other), (other, one)].map(|(a, b)| moves[a].towards(&moves[b], width));
+                found.touches.push(format!(
+                    "{time:.1} s: {:.1} m/s, {} and {}, towards each other with {first:.1} and {second:.1}{blamed}",
+                    touch.speed, sides[0], sides[1]
+                ));
             }
         }
         let is_past = |seat: usize| field.runners()[seat].fate() == Fate::Out || before[seat] > spot + length + PAST;
