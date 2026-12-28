@@ -27,7 +27,7 @@ const COASTS: f64 = 1.0;
 const SLIDES: f64 = 5.0;
 /// The time in which it comes back to the line, in s, and a speed in m/s below which it doesn't.
 const COMES_BACK: f64 = 8.0;
-const CRAWLS: f64 = 5.0;
+pub(super) const CRAWLS: f64 = 5.0;
 
 /// What a car is up to: for each step the way along the track from where it was, and the offset, both in m.
 ///
@@ -157,6 +157,8 @@ pub(super) struct Rival<'a> {
     pub(super) age: f64,
     /// It is about a lap further, and the rules are on: it is let past, and stays past.
     pub(super) laps: bool,
+    /// It is about a lap behind, and the rules are on: it makes way.
+    pub(super) makes_way: bool,
     /// It has no speed, although the lights have long been out, and this car is slow. So there is time to go round it.
     pub(super) stands: bool,
     /// If it stands, by how much more than half its width it reaches to each side in m, since it may stand across the road.
@@ -179,7 +181,17 @@ impl Rival<'_> {
 
     pub(super) fn of<'a>(sight: &Sight, gap: f64, future: &'a Future, tick: u64) -> Rival<'a> {
         let age = tick.saturating_sub(future.tick) as f64 * DT;
-        Rival { gap, offset: sight.offset, speed: sight.speed, future, age, laps: false, stands: false, reaches: 0.0 }
+        Rival {
+            gap,
+            offset: sight.offset,
+            speed: sight.speed,
+            future,
+            age,
+            laps: false,
+            makes_way: false,
+            stands: false,
+            reaches: 0.0,
+        }
     }
 
     /// Its gap from where the driver is now, its offset and its speed in `time` s: by what it is up to, and in the

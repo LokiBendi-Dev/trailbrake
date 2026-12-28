@@ -521,7 +521,10 @@ fn each_keeps_to_its_side() {
     assert!(is(of(&[braking(kept - 0.05)]), f64::MIN, 0.0));
     // Not if there is room enough, or they are on one lane, or somebody has to be got round.
     assert!(of(&[(45.0, 7.0, 20.0, false)]) == free && of(&[(20.0, 7.0, 30.0, false)]) == free && of(&[braking(1.0)]) == free);
-    assert!(of(&[braking(7.0), (50.0, 0.0, -20.0, false)]) == free);
+    assert!([-20.0, 0.0, 4.0].iter().all(|&its| of(&[braking(7.0), (50.0, 0.0, its, false)]) == free));
+    // A car that it laps makes way, so it doesn't hold it up.
+    let makes_way = [Rival { makes_way: true, ..Rival::of(&Sight { speed: 20.0, ..standing(0.0, 7.0) }, 20.0, &told, 0) }];
+    assert!(sides(&circuit, &own(&makes_way), &Way::along(&circuit, 0)) == free);
     // Whoever is on the same way through a bend isn't on another lane.
     let mut way = Way::along(&circuit, 0);
     way.offsets[circuit.station(20.0)] = 7.0;
@@ -1222,6 +1225,8 @@ fn the_last_room() {
         let room = form.last_room(own, its, least);
         assert!(left(room) > 0.0 && left(room - 4.0) < 0.0, "{own} {its}: {} {}", left(room), left(room - 4.0));
     }
+    // One that is slower than the other one will ever be needs no room to brake.
+    assert!(form.last_room(20.0, 40.0, 38.0) < form.length + 1.0);
 }
 
 /// Whoever comes the wrong way counts until they have passed each other, and others also when they are behind.

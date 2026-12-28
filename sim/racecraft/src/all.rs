@@ -119,6 +119,8 @@ impl Form {
         let fast = (own / FAST).min(1.0);
         let brakes = SURE * (self.brakes + (self.hardest - self.brakes) * fast * fast);
         let least = least.clamp(0.0, its.max(0.0));
+        // Whoever is slower than that already doesn't get any nearer.
+        let own = own.max(least);
         // Down to the speed at which both go on. To a stop it would be up to 20 m more before a bend, and then the quicker one
         // of two opponents was held up more often.
         let (own_way, its_way) = ((own - least) * (own - least), (its - least) * (its - least));
