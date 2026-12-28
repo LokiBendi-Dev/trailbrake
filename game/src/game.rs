@@ -39,7 +39,7 @@ use session::{
     Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, RulesNow, Session, Timing, WheelNow,
     NOBODY,
 };
-use settings::{Keeper, Names, Setting, Settings, Values};
+use settings::{name_of_track, Keeper, Names, Setting, Settings, Values};
 use setups::{Dressed, Outcome, Setups};
 use std::sync::Arc;
 use std::thread;
@@ -499,7 +499,7 @@ impl<'a> Game<'a> {
                 online: self.online.as_deref(),
                 moment,
                 names: &self.players,
-                track: &self.label.track_name,
+                track: name_of_track(&self.label.track_name),
                 length,
                 followed: sight.number,
                 rival: sight.rival,
@@ -841,7 +841,7 @@ impl<'a> Game<'a> {
 
     /// The names of the track and the car, and of its setup if it has one.
     pub fn title(&self) -> String {
-        let track = self.options.track.as_ref().map_or("Endless plane", |path| stem(path));
+        let track = self.options.track.as_ref().map_or("Endless plane", |path| name_of_track(stem(path)));
         let title = format!("{track}, {}", self.options.garage.name(self.car));
         if self.setups.has_changes() { format!("{title}, {}", self.setups.name()) } else { title }
     }
@@ -1648,6 +1648,7 @@ impl<'a> Game<'a> {
         if own.against != self.against {
             self.against = own.against;
             say(&match own.against {
+                Some((laps::Rival::Attempt(number), ticks)) => format!("The ghost drives attempt {number} of {:.3} s", ticks as f64 * DT),
                 Some((laps::Rival::Earlier, ticks)) => {
                     format!("The ghost drives a lap of {:.3} s from an earlier version", ticks as f64 * DT)
                 }
@@ -1659,7 +1660,7 @@ impl<'a> Game<'a> {
         let has_attempts = self.settings.present().is_on(Setting::Attempts);
         // They stay as they were at the start of the piece, whatever is set meanwhile.
         let (practice, aids, is_automatic) = match &reading.practice {
-            PracticeNow::On(now) => (Some(self.diary.view(now, has_attempts)), now.aids, now.is_automatic),
+            PracticeNow::On(now) => (Some(self.diary.view(now, own.gap, has_attempts)), now.aids, now.is_automatic),
             _ => (None, self.aids(), self.is_automatic()),
         };
         let length = self.painter.track().as_ref().map_or(0.0, |track| track.info().length);
@@ -1806,10 +1807,12 @@ fn race_of(shown: &laps::Shown) -> Race {
         let laps::SectorEnd { number, ticks, against, is_valid, is_best } = end;
         Sector { number, ticks, against, is_valid, is_best }
     });
-    let rival = shown.against.map(|(rival, _)| match rival {
-        laps::Rival::Best => Rival::Best,
-        laps::Rival::Picked => Rival::Picked,
-        laps::Rival::Earlier => Rival::Earlier,
+    let rival = shown.against.and_then(|(rival, _)| match rival {
+        laps::Rival::Best => Some(Rival::Best),
+        laps::Rival::Picked => Some(Rival::Picked),
+        laps::Rival::Earlier => Some(Rival::Earlier),
+        // The display has it from the exercise.
+        laps::Rival::Attempt(_) => None,
     });
     Race { rival, gap: shown.gap, sector }
 }

@@ -649,6 +649,7 @@ fn quads_are_finite_and_in_the_window() {
         let passage = Passage { ticks: u64::MAX, braked: Braked::After(value), lowest_speed: value, last_speed: value };
         let mut practice = hud.practice.clone().unwrap();
         practice.best = Some(passage);
+        practice.gap = Some(value);
         practice.last.against = Some(passage);
         practice.own = Some(ControlInput { steering: value, throttle: value, brake: value, ..ControlInput::NONE });
         hud.set_practice(Some(practice));
@@ -1736,7 +1737,7 @@ fn written(signs: &[Sign], across: (f64, f64), up: (f64, f64)) -> String {
     letters.sort_by(|a, b| a.x.total_cmp(&b.x));
     let mut text = String::new();
     for sign in letters {
-        text.extend((b'!'..=b'~').find(|code| shape_of(*code) == Some(sign.shape)).map(|code| code as char));
+        text.extend(('!'..='~').find(|letter| shape_of(*letter) == Some(sign.shape)));
     }
     text
 }
@@ -1799,7 +1800,7 @@ fn the_signs_of_the_dash_are_on_its_glass_and_cover_nothing() {
                         }
                         assert!(i == 0 || signs[i].shape >= signs[i - 1].shape);
                     }
-                    assert!(signs.iter().all(|sign| Some(sign.shape) != shape_of(b'?')));
+                    assert!(signs.iter().all(|sign| Some(sign.shape) != shape_of('?')));
                 }
             }
         }
@@ -1992,7 +1993,7 @@ fn a_watched_car_has_its_own_aids() {
     // The strip below each word, and the word.
     let shown = |hud: &Hud, snapshot: &Snapshot| {
         let signs = hud.dash(snapshot);
-        [(24.0, shape_of(b'A')), (61.0, shape_of(b'T'))].map(|(x, first)| {
+        [(24.0, shape_of('A')), (61.0, shape_of('T'))].map(|(x, first)| {
             let strip = signs.iter().find(|sign| sign.shape == BAR && sign.x == x && sign.y == -46.0);
             let word = signs.iter().find(|sign| Some(sign.shape) == first && sign.y == -39.0).unwrap();
             let is_amber = |colour: [f32; 3]| colour == [AMBER[0], AMBER[1], AMBER[2]];
@@ -2050,6 +2051,7 @@ fn practising(stage: PracticeStage, failure: Option<&'static str>) -> Hud {
     hud.set_practice(Some(Practice {
         stage,
         number: 11,
+        gap: Some(-1_234.0),
         best: Some(passage(7_000, 84.0)),
         last,
         own: Some(ControlInput { steering: 0.5, brake: 1.0, ..ControlInput::NONE }),

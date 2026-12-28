@@ -5,6 +5,7 @@ rattle_library(
     deps = [
         "//game/session",
         "//game/store",
+        "//sim/exercise",
         "//sim/math",
         "//sim/timing",
         "//sim/trace",

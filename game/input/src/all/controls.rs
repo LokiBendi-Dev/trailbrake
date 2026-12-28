@@ -252,7 +252,7 @@ fn one(key: u32, button: Option<u32>) -> Binding {
     Binding { keys: [Some(key), None], button }
 }
 
-/// The key's name for the player, in the signs of our typeface. `on_layout` is what the keyboard's layout calls it, as the
+/// The key's name for the player, in ASCII, though our typeface has umlauts too. `on_layout` is what the keyboard's layout calls it, as the
 /// backend tells, since on a French keyboard W's place has a Z.
 pub fn key_name(scancode: u32, on_layout: Option<&str>) -> String {
     // The row of digits goes by them, also where a layout has other signs on it.
