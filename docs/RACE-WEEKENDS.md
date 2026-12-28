@@ -1,6 +1,6 @@
 # Race weekends: practice, qualifying and a race
 
-Status: a plan of 2026-12-28, reviewed by one independent reviewer, whose findings are worked in. Nothing of it is built. The owner took three of the decisions in section 7 that day. The other four stand as recommended, and they haven't spoken about them yet.
+Status: a plan of 2026-12-28, reviewed by one independent reviewer, whose findings are worked in. Step 1 is built, and nothing uses it yet: see "What step 1 found" in section 5. The owner took three of the decisions in section 7 that day. The other four stand as recommended, and they haven't spoken about them yet.
 
 ## Overview
 
@@ -44,7 +44,7 @@ Read in the code at 493237a.
 - **A correction would have to be measured again** for each car, each track and each change of the drivers, and new drivers are being built.
 - **A driven lap takes 0.40 to 0.58 s of one core** on the owner's PC, with three at a time. Eleven opponents with one lap to get going and two that count take 13 to 19 s, and the usual seven take 8 to 12 s. The player needs three to four and a half minutes for theirs.
 - **The same driver's laps differ by 0.1 to 0.3 s** from strength 60 up, and at the usual strength neighbours in a field of 11 are about 0.3 s apart. So these can change places from one weekend to the next, without any made-up luck.
-- **Not measured:** a slower PC, whether the picture stays smooth meanwhile, cold tyres, and whether all these laps would be valid. Step 1 does all four.
+- **Not measured then:** whether the picture stays smooth meanwhile, cold tyres, and whether all these laps would be valid. Step 1 did that. A really slower PC is still open.
 
 ## 2. In and out
 
@@ -107,7 +107,7 @@ The table shows what the opponents drove in their own practice, so one knows bef
 | An opponent without a valid lap | Behind those with one, by their number. One who takes more than five minutes for a lap has none. |
 | Equal times | The player is ahead, and then the lower number |
 | Setup | Can't be changed in qualifying. Before it and between it and the race it can. |
-| Cold tyres | The opponents warm theirs in the lap that gets them going, and the player has only 250 m. So the player's second lap decides then. In the roadster it loses 0.05 s ([M2-TYRES.md](M2-TYRES.md)), and step 1 looks at the other two. |
+| Cold tyres | The opponents begin on the grid and would have a whole lap to warm theirs, where the player has 250 m. So with cold tyres their lap from the grid counts as the first of their two. Then the second lap decides for all, on tyres that have done one lap. |
 | Exercises, and F5 for the car's file | Not in qualifying, whichever way one gets to them. The game says so, as in a race. |
 | Pause, or a device that is gone | All stands still and goes on from there, as in any drive |
 
@@ -136,7 +136,7 @@ They would be a list of tracks, points for each race and a table over all of the
 |---|---|
 | The weekend's rules: what is open, laps used up, the order of the table, the grid | `game/weekend`, a new crate without a window, files or threads. It hears of laps and says what comes next. |
 | The opponents' laps | `Ring` in `game/content`, which has all they need. Each drives in a `Contest` of its own, with a grid of one. The clock of `sim/timing` times them, so they keep the rules for laps that the player keeps. |
-| Computing them beside the drive | `making` in `game/content`, one thread. It begins as the weekend does, and stops early if that ends. `Ring` goes behind an `Arc` for it, since `Game` owns it now. |
+| Computing them beside the drive | `making` in `game/content`, one thread. It begins as the weekend does, and stops early if that ends. The thread has a copy of the `Circuit`, so `Ring` stays with `Game`. |
 | When a lap begins | A new `Note` of the drive's session. The notes tell only of laps that got a time. Samples hold the running lap too, but they are the first to be dropped if nobody fetches them. |
 | Grid and field | `Ring::prepare` takes a whole order and the opponents' shares. Now it makes both itself, from the setting and the race's seed. `Header` holds both already. Each race of a weekend takes the weekend's values, and not the settings of that moment. |
 | Seeds | One seed for the weekend gives the shares. Practice, qualifying and each race get their own from it, **and in the first two also each opponent.** Otherwise those with the same share would drive the same lap, and at strength 100 six of 11 have the same. |
@@ -175,12 +175,21 @@ Each can land alone, on a branch of its own.
 
 Step 4 needs your word again, and so does its release.
 
+### What step 1 found
+
+`game/content/src/all/qualifying.rs` has the laps, and `Ring::start_qualifying` begins them.
+
+- **All laps are valid:** 1,584 of them, with every car on every track, fields of 11 at strengths 0, 40, 70 and 100, on warm and on cold tyres. On warm ones, 198 laps that could be compared are within 0.23 s of section 1.
+- **It takes 13 to 20 s for 11 opponents,** with eight such fields at once.
+- **Cold tyres would have been unfair.** At strength 70, the opponents' second flying lap was 1.1 to 1.5 s quicker than their first in the GT3 and the touring car, and 0.1 s in the roadster. The player has no such lap to warm up. So the lap from the grid counts then, as section 3 says.
+- **The drive beside it stays smooth.** On the owner's PC, over 24 s and twice each, with all cores, with four and with two: no frame skipped, no tick dropped, no gap in the sound, with the laps and without. The longest frame was 24.9 ms with them, once, and 21.1 ms without. A core of a slower PC wasn't tried, only fewer of them.
+
 ## 6. Checks
 
 | Check | The mistake that it finds | Takes |
 |---|---|---|
 | Unit tests in `game/weekend` | A lap given up that comes back, an invalid lap that counts, a wrong order with equal or missing times, a button open at the wrong time | Under 1 s, a guess |
-| A unit test in `game/content`, with one opponent on a short track | Times that differ between two runs, or a slow first lap that counts | About 1 s, a guess |
+| Unit tests in `game/content`, with two opponents on a short track | Times that differ between two runs, the same laps for the same share, or a slow first lap that counts | 4.6 s with the others of that package |
 | `game/check.sh weekend`, on the short track of the `rules` check and as fast as it can | A lap that never reaches the table, opponents who are others in the race than in qualifying, a race with the old grid. A script drives a valid lap in qualifying and then the start of the race. The check compares the grid with the table and plays the recording. | About 25 s by itself, a guess: `race` takes 24 s and `rules` 56 s |
 | Some key presses more in `race`, with one opponent | Buttons that lead nowhere. It begins a weekend on its page, ends qualifying without a lap and starts last. | About 8 s more in that part, a guess |
 | Step 4: tests of the phases in `net/host` | A phase that never ends, or a lap of practice that sets the grid | Under 1 s, a guess |

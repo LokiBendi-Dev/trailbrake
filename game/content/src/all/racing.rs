@@ -4,6 +4,7 @@
 //! `Cars::rivals_of` says. The player's own has their setup besides.
 
 use crate::files;
+use crate::qualifying::Qualifying;
 use crate::worn::Worn;
 use driver::Origin;
 use racecraft::{field_of, Circuit, Contest, Seat, Start, Tyres};
@@ -115,6 +116,11 @@ impl Ring {
         };
         let start = header.start().ok_or("the car can't be read")?;
         Ok(Prepared { contest: self.begin(race, &start)?, header })
+    }
+
+    /// The opponents with these shares of the grip begin to drive their laps of qualifying, on a thread of their own.
+    pub fn start_qualifying(&self, shares: &[f64], new_tyres: NewTyres, seed: u64) -> Qualifying {
+        Qualifying::start(&self.circuit, shares, tyres(new_tyres), seed)
     }
 
     fn begin(&self, race: &RaceOptions, start: &Start) -> Result<Contest, String> {

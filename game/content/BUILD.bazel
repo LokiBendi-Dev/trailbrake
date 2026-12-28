@@ -24,6 +24,7 @@ rattle_library(
         "//sim/racecraft",
         "//sim/replay",
         "//sim/sim",
+        "//sim/timing",
         "//sim/track",
         "//types:tb_types",
         "@rattle//library/std",
