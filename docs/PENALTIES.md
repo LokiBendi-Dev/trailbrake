@@ -1,6 +1,6 @@
 # Incident points, the black flag, and other judges
 
-Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. The owner agreed to it that day, with the decisions in section 8. Step 1 is built: `races points` counts from outside, and no race uses it yet. It builds on [RACE-RULES.md](RACE-RULES.md), whose judge, flags, see-through cars and seconds stay as they are.
+Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. The owner agreed to it that day, with the decisions in section 8. Step 1 is built: `races points` counts from outside. Step 2 is built too, so a race alone in the game has the points and the black flag, and waits for the owner's three test drives. It builds on [RACE-RULES.md](RACE-RULES.md), whose judge, flags, see-through cars and seconds stay as they are.
 
 ## Overview
 
@@ -14,7 +14,7 @@ Whoever hits others, spins or leaves the road gets incident points. With too man
 
 ## 1. Where things stand
 
-| | Now |
+| | Before step 2 |
 |---|---|
 | Contact | Each blow of 0.5 m/s or more is known in each tick, with both cars and its speed. The game says nothing about it, and it costs nothing. |
 | Blame | `sim/stewards` rules only in clear cases, and no race uses that. 0 of 338 innocent ones were blamed, and 4 of 72 guilty ones found. |
@@ -269,4 +269,4 @@ All six as recommended. The exam of step 5 still needs a yes of its own, since i
 | 5 | **The AI judges on servers first,** while the race goes on, run and paid for by whoever runs the server | Only after the race, when it has more time. Or alone in the game first, with the player's own agent. |
 | 6 | **First alone in the game, then on servers, then the AI** | The AI earlier, right after step 1 |
 
-**This turns round what stands in RACE-RULES.md:** that contact costs nothing and has no message (decisions 8, 37 and 39), that being off often has no penalty (38), and that points and disqualification are out (section 2). It has to be changed there with step 2.
+**This turns round what stands in RACE-RULES.md:** that contact costs nothing and has no message (decisions 8, 37 and 39), that being off often has no penalty (38), and that points and disqualification are out (section 2). It is noted there since step 2.

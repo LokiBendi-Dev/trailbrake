@@ -112,6 +112,33 @@ fn passage(mark: &Mark) -> Passage {
     }
 }
 
+/// For the player's AI agent.
+pub fn attempt_of(outcome: &Outcome) -> coach::Attempt {
+    use coach::Verdict;
+    let Mark { ticks, keys } = &outcome.mark;
+    coach::Attempt {
+        number: outcome.number,
+        verdict: match outcome.end {
+            End::Done => Verdict::Done,
+            End::Restarted => Verdict::Restarted,
+            End::Failed(Reason::OffTrack) => Verdict::OffTrack,
+            End::Failed(Reason::Backwards) => Verdict::Backwards,
+            End::Failed(Reason::CameBack) => Verdict::CameBack,
+            End::Failed(Reason::TooSlow) => Verdict::TooSlow,
+            End::Failed(Reason::TooLong) => Verdict::TooLong,
+            End::Failed(Reason::Fault) => Verdict::Fault,
+        },
+        time: *ticks as f64 * tb_types::DT,
+        braking: match keys.braking {
+            Braking::Never => None,
+            Braking::FromTheStart => Some(0.0),
+            Braking::At(metres) => Some(metres),
+        },
+        lowest_speed: keys.lowest_speed,
+        last_speed: keys.last_speed,
+    }
+}
+
 fn attempt(outcome: &Outcome) -> Attempt {
     Attempt {
         number: outcome.number,
@@ -149,7 +176,7 @@ pub fn how_to(buttons: &str) -> String {
 /// What the driver reads once. `None` for what the display shows anyway.
 pub fn notice_of(note: &PracticeNote) -> Option<String> {
     let text = match note {
-        PracticeNote::Started | PracticeNote::Made(..) | PracticeNote::Attempt(_) => return None,
+        PracticeNote::Started | PracticeNote::Made(..) | PracticeNote::Attempt(_) | PracticeNote::Dropped(_) => return None,
         PracticeNote::Refused(Refusal::NoTrack) => "There is no track here to practise on",
         PracticeNote::Refused(Refusal::JustPut) => "Drive a few seconds first, since each attempt begins in the moving car",
         PracticeNote::Refused(Refusal::WasOff) => "The car was off the track just now, so an exercise can't start here",
@@ -196,6 +223,7 @@ pub fn why_no_start(reason: &Unmade, wished: f64, speed: impl Fn(f64) -> String)
         }
         Unmade::Way(NoWay::Missed(reached)) => format!("The computer's driver gets there at {} and not at {}, so the start stays as it is", speed(reached.speed), speed(wished)),
         Unmade::Way(NoWay::NoRoom | NoWay::Lost) => String::from("The computer's driver doesn't get through there, so the start stays as it is"),
+        Unmade::Way(NoWay::TooLong) => format!("At {} the exercise would take more than 90 s, so the start stays as it is", speed(wished)),
         Unmade::Way(NoWay::GivenUp) => String::from("The start stays as it is"),
         Unmade::Lesson(_) | Unmade::File(_) => String::from("That start can't be made, so it stays as it is"),
     }
@@ -225,7 +253,7 @@ mod tests {
 
     fn after(outcomes: &[Outcome]) -> Diary {
         let mut diary = Diary::new();
-        diary.hear(&PracticeNote::Made(outcome(0, End::Done, 9_000), Beginning { lesson: 0, speed: 0.0 }));
+        diary.hear(&PracticeNote::Made(outcome(0, End::Done, 9_000), Beginning { lesson: 0, start: Start::NONE }));
         for outcome in outcomes {
             diary.hear(&PracticeNote::Attempt(*outcome));
         }
@@ -273,7 +301,7 @@ mod tests {
         let view = diary.view(&now, None, false);
         assert!(view.attempts.is_empty() && view.stage == PracticeStage::LeadIn { left: 900, of: 2_500 });
         // Another exercise begins with none.
-        diary.hear(&PracticeNote::Made(outcome(0, End::Failed(Reason::TooSlow), 9_000), Beginning { lesson: 0, speed: 0.0 }));
+        diary.hear(&PracticeNote::Made(outcome(0, End::Failed(Reason::TooSlow), 9_000), Beginning { lesson: 0, start: Start::NONE }));
         assert!(diary.attempts().count() == 0 && diary.first().is_some_and(|first| first.failure == Some("Too slow")));
     }
 }

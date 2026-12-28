@@ -1,5 +1,5 @@
-use super::super::sheet::MONITORS;
-use super::super::{change, monitor_items, race_items, Names, Setting, Settings, Sheet};
+use super::super::sheet::{HEADSET, MONITORS};
+use super::super::{change, headset_items, monitor_items, race_items, Names, Setting, Settings, Sheet};
 use super::standard;
 use input::{Control, Controls};
 use menu::{Answer, Kind, Page};
@@ -83,8 +83,8 @@ fn every_setting_is_on_a_page_and_can_be_changed_there() {
             }
         }
     }
-    // Those of a race have a page of their own, and so have the measures of three monitors.
-    for item in race_items(&settings).into_iter().chain(monitor_items(&settings)) {
+    // Those of a race have a page of their own, and so have the measures of three monitors and the headset.
+    for item in race_items(&settings).into_iter().chain(monitor_items(&settings)).chain(headset_items(&settings)) {
         let before = settings.clone();
         let answer = match &item.kind {
             Kind::Choice { options, at } => Answer::Picked(item.id, (at + 1) % options.len()),
@@ -117,6 +117,20 @@ fn only_three_monitors_have_measures() {
     let kinds: Vec<Kind> = monitor_items(&settings).into_iter().map(|item| item.kind).collect();
     let unit = |unit: &str| kinds.iter().any(|kind| matches!(kind, Kind::Slider { unit: own, .. } if own == unit));
     assert!(kinds.len() == 5 && unit("cm") && unit("mm") && unit("%"));
+}
+
+#[test]
+fn only_a_headset_has_a_seat() {
+    let mut settings = standard();
+    let mut sheet = Sheet::new();
+    sheet.answer(&Answer::Tab(1), &mut settings, false);
+    let has_button = |sheet: &Sheet, settings: &Settings| page(sheet, settings).items.iter().any(|item| item.id == HEADSET);
+    assert!(!has_button(&sheet, &settings));
+    settings.choose(Setting::Headset, 1.0);
+    assert!(has_button(&sheet, &settings));
+    // The caller opens that page.
+    assert!(!sheet.answer(&Answer::Chosen(HEADSET), &mut settings, false));
+    assert!(headset_items(&settings).len() == 6);
 }
 
 #[test]

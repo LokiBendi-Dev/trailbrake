@@ -212,7 +212,7 @@ The bar of the player gets "Practise from here" and "Until here", at the moments
 | Step | What | Shown by |
 |---|---|---|
 | 1. Lead-in and handover | `sim/exercise`, the mode, the `Lead`, filter and shifter. Start and end from a drive. The rules for a steering wheel. | The tests below, and the time of a tick as before |
-| 2. On the display | The control, lamps, marks, time, key speeds, list, page in the pause. **First test version.** | A scripted exercise in `game/check.sh` with `--fast`: enter, fail, restart, pause, end. Then a lap still counts and the film is still there. It extends `laps` and is no part of its own. |
+| 2. On the display | The control, lamps, marks, time, key speeds, list, page in the pause. **First test version.** | A scripted exercise in `game/check.sh` with `--fast`: enter, fail, restart, pause, end. Then a lap still counts and the film is still there. It is the part `exercise`. |
 | 3. Ghost and gap | Best attempt, and before it the first drive through. **Second test version.** | Tests in `game/laps` |
 | 4. From a kept lap or a watched drive | The buttons in the bar, the lap's setup, the trial without a picture. **Third test version.** | The measurement of section 1 again, now in `simlab` and with laps of people |
 | 5 and later | The second part, in [PRACTICE-AGENT.md](PRACTICE-AGENT.md) | |
@@ -244,7 +244,7 @@ What an observer adds, such as the angle of the wheels in the picture, isn't par
 - The marks are in one panel with the lamps, at the top in the middle: white for the car, and amber for the driver.
 - While one drives, the key values of the best attempt stand at the top left, to be beaten. A failed attempt shows no difference in its speeds, since it ended somewhere else.
 - The switches of the aids and F5 refuse with a word, and the setup is off in the pause. The settings still take the aids, and they count after the exercise.
-- What becomes of a session's notes, and the list, is in `game/telling/src/all/practice.rs`. The scripted exercise is `--script practice`, and takes about 10 s in the part `laps`. That the film of the drive goes on where it stopped is shown by two tests: `the_drive_stands_still_meanwhile` in the session, and `a_film_leaps_where_the_car_did` in `game/laps`.
+- What becomes of a session's notes, and the list, is in `game/telling/src/all/practice.rs`. The scripted exercise is `--script practice`, and takes about 10 s in the part `exercise`. That the film of the drive goes on where it stopped is shown by two tests: `the_drive_stands_still_meanwhile` in the session, and `a_film_leaps_where_the_car_did` in `game/laps`.
 
 **Step 3 as built,** where it says more than the plan above:
 

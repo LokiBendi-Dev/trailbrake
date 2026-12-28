@@ -250,7 +250,7 @@ impl Online {
         let cars = if is_race { places(board, guest.standings()) } else { Vec::new() };
         for (row, (place, metres)) in order.iter_mut().zip(cars) {
             let fate = board.player(place).map_or(Fate::Empty, fate);
-            *row = Some(Standing { number: place, fate, metres, penalty: 0 });
+            *row = Some(Standing { number: place, fate, metres, penalty: 0, points: 0 });
         }
         let time = guest.tick().saturating_sub(board.go_at);
         let player = guest.place().unwrap_or(NOBODY);
@@ -273,6 +273,9 @@ impl Online {
             is_wrong_way,
             is_see_through: board.has_rules && guest.is_see_through(),
             has_penalties: false,
+            charge: None,
+            limit: 0,
+            has_black_flag: false,
             outing: match outing {
                 wire::Outing::None => Outing::None,
                 wire::Outing::Off => Outing::Off,

@@ -167,14 +167,14 @@ fn usual(
 }
 
 /// How the driver is at the wished place when nothing is wished of it.
-pub fn usual_at(circuit: &Circuit, car: &Car, wish: &Wish) -> Option<Reached> {
+pub fn usual_at(circuit: &Circuit, car: &Car, wish: &Wish, is_wanted: impl Fn() -> bool) -> Result<Reached, NoWay> {
     let limits = Limits::of(car);
-    let usual = usual(circuit, car, &limits, &circuit.plan_beside(SHARE, &[]), wish, &|| true).ok()?;
-    Some(Reached { offset: usual.offset, speed: usual.speed, gear: usual.gear })
+    let usual = usual(circuit, car, &limits, &circuit.plan_beside(SHARE, &[]), wish, &is_wanted)?;
+    Ok(Reached { offset: usual.offset, speed: usual.speed, gear: usual.gear })
 }
 
 /// Drives to the place, and on to the end if `goes_on`.
-fn drive(circuit: &Circuit, car: &Car, plan: &Plan, wish: &Wish, usual: &Usual, goes_on: bool) -> Option<Way> {
+fn drive(circuit: &Circuit, car: &Car, plan: &Plan, wish: &Wish, usual: &Usual, goes_on: bool) -> Result<Way, NoWay> {
     let track = circuit.track();
     let mut ride = usual.from.clone();
     let mut way = Way { state: ride.state, inputs: Vec::new(), start: 0, reached: how(&ride.seen) };
@@ -184,10 +184,10 @@ fn drive(circuit: &Circuit, car: &Car, plan: &Plan, wish: &Wish, usual: &Usual, 
     let mut gone = 0.0;
     while way.start == 0 {
         if way.inputs.len() > 3 * BEFORE || is_off(&ride.seen) {
-            return None;
+            return Err(NoWay::Lost);
         }
         let gear = if gone < shifts_from { None } else { wish.gear };
-        way.inputs.push(ride.step(car, track, plan, wish, gear)?);
+        way.inputs.push(ride.step(car, track, plan, wish, gear).ok_or(NoWay::Lost)?);
         gone = along.after(&ride.seen);
         if gone >= usual.before {
             way.start = way.inputs.len();
@@ -197,12 +197,12 @@ fn drive(circuit: &Circuit, car: &Car, plan: &Plan, wish: &Wish, usual: &Usual, 
     // A little further, since whoever drives this again looks at the end a tick later.
     while goes_on && (gone < usual.before + wish.length + 1.0 || way.inputs.len() < way.start + LEAST_AFTER) {
         if way.inputs.len() > way.start + MOST_AFTER {
-            return None;
+            return Err(NoWay::TooLong);
         }
-        way.inputs.push(ride.step(car, track, plan, wish, None)?);
+        way.inputs.push(ride.step(car, track, plan, wish, None).ok_or(NoWay::Lost)?);
         gone = along.after(&ride.seen);
     }
-    Some(way)
+    Ok(way)
 }
 
 /// The next aim after one that led to `error`: between the nearest ones that were too little and too much, once there are both.
@@ -263,7 +263,7 @@ pub fn approach(circuit: &Circuit, car: &Car, wish: &Wish, is_wanted: impl Fn() 
         }
         let times = clamp(math::divide_or(speed.now, usual.speed, 1.0), LEAST_TIMES, MOST_TIMES);
         let change = Change { place: wish.place, usual: usual.speed, beside: offset.now, times };
-        let Some(way) = drive(circuit, car, &change.plan(circuit, SHARE, &plan), wish, &usual, false) else {
+        let Ok(way) = drive(circuit, car, &change.plan(circuit, SHARE, &plan), wish, &usual, false) else {
             // It went off, so that was too much.
             speed.learn(0.1 * wish.speed);
             offset.now = beside;
@@ -285,5 +285,5 @@ pub fn approach(circuit: &Circuit, car: &Car, wish: &Wish, is_wanted: impl Fn() 
     if missed > 1.0 || wish.gear.is_some_and(|gear| gear != reached.gear) {
         return Err(NoWay::Missed(reached));
     }
-    drive(circuit, car, &change.plan(circuit, SHARE, &plan), wish, &usual, true).ok_or(NoWay::Lost)
+    drive(circuit, car, &change.plan(circuit, SHARE, &plan), wish, &usual, true)
 }

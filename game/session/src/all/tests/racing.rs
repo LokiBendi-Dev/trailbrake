@@ -71,7 +71,7 @@ impl Grid {
 
     fn others(&self) -> Vec<OtherCar> {
         let mut others = Vec::new();
-        self.shared.others.give(&mut others, self.shared.epochs);
+        self.shared.others.give(0, &mut others, self.shared.epochs);
         others
     }
 
@@ -249,17 +249,17 @@ fn an_opponent_off_the_road_is_not_there() {
     let seen = |number: usize, is_there: bool, snapshot: Snapshot| Seen { number, is_there, snapshot, solid: 1.0, laps: None, details: None };
     let mut others = Others::new(3);
     let mut cars = Vec::new();
-    others.give(&mut cars, 0);
+    others.give(0, &mut cars, 0);
     assert!(cars.is_empty());
     others.publish(|list| list.extend([seen(1, true, snapshot(1, 0, 5.0)), seen(7, false, snapshot(1, 0, 9.0))]));
-    others.give(&mut cars, 0);
+    others.give(0, &mut cars, 0);
     assert!(cars.len() == 1 && cars[0].number == 1);
     others.publish(|list| {
         list.clear();
         // Another order, another car, and one that is back.
         list.extend([seen(7, true, snapshot(2, 1, 50.0)), seen(2, true, snapshot(2, 0, 3.0)), seen(1, true, snapshot(2, 0, 6.0))]);
     });
-    others.give(&mut cars, 10);
+    others.give(0, &mut cars, 10);
     let places: Vec<_> = cars.iter().map(|car| (car.number, car.previous.body.position.x, car.latest.body.position.x)).collect();
     assert!(places == [(7, 50.0, 50.0), (2, 3.0, 3.0), (1, 5.0, 6.0)]);
     assert!(cars[0].previous.epoch == 11 && cars[2].latest.epoch == 10);
@@ -343,7 +343,9 @@ fn the_player_hears_of_the_rules() {
         grid.shared.orders.raw = RawInput { is_automatic: false, ..full_throttle() };
         grid.shared.orders.raw.throttle = 0.0;
         grid.until(race::Phase::Racing);
-        let none = RulesNow { has_penalties: has_rules, ..RulesNow::NONE };
+        // For a race over one lap.
+        let limit = if has_rules { 13 } else { 0 };
+        let none = RulesNow { has_penalties: has_rules, limit, ..RulesNow::NONE };
         assert!(grid.race().rules == none);
         grid.run(12_000);
         assert!(grid.race().rules == RulesNow { is_see_through: has_rules, ..none });

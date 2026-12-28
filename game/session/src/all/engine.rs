@@ -94,6 +94,8 @@ pub(super) struct Orders {
     pub(super) lesson: Option<Box<Lesson>>,
     /// One that waits for the end of the present attempt.
     pub(super) next_lesson: Option<Box<Lesson>>,
+    /// The number of one that isn't to begin any more.
+    pub(super) unwanted: Option<u32>,
     pub(super) next_car: Option<Prepared>,
     pub(super) next_setup: Option<Values>,
     pub(super) wheel: Option<WheelOrder>,
@@ -117,6 +119,7 @@ impl Orders {
             wants_practice_end: false,
             lesson: None,
             next_lesson: None,
+            unwanted: None,
             next_car: None,
             next_setup: None,
             count: 0,

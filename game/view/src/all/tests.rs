@@ -8,6 +8,7 @@ use super::*;
 
 mod dash;
 mod ghost;
+mod headset;
 mod light;
 mod mirror;
 mod others;

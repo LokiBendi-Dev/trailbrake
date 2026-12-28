@@ -15,6 +15,8 @@ const DEFAULTS: Id = 200;
 pub const WHEEL: Id = 201;
 /// The same for the page with the measures of three monitors, which has `monitor_items`.
 pub const MONITORS: Id = 202;
+/// The same for the page of whoever wears a headset, which has `headset_items`.
+pub const HEADSET: Id = 204;
 /// The same for the test of the graphics card.
 pub const GRAPHICS_TEST: Id = 203;
 
@@ -151,7 +153,7 @@ impl Sheet {
                     self.waiting = Some(Waiting { control, cell, left: PATIENCE });
                 }
             }
-            Answer::Chosen(WHEEL | MONITORS | GRAPHICS_TEST) | Answer::Back | Answer::Go | Answer::Asked(_) => return false,
+            Answer::Chosen(WHEEL | MONITORS | HEADSET | GRAPHICS_TEST) | Answer::Back | Answer::Go | Answer::Asked(_) => return false,
             _ => {}
         }
         true
@@ -209,6 +211,13 @@ pub fn monitor_items(settings: &Settings) -> Vec<Item> {
     items
 }
 
+/// The seat and the display of whoever wears a headset, in the same way.
+pub fn headset_items(settings: &Settings) -> Vec<Item> {
+    let mut items = Vec::new();
+    add_settings(&mut items, Tab::Headset, settings);
+    items
+}
+
 fn add_settings(items: &mut Vec<Item>, tab: Tab, settings: &Settings) {
     for i in 0..Setting::ALL.len() {
         let setting = Setting::ALL[i];
@@ -217,6 +226,10 @@ fn add_settings(items: &mut Vec<Item>, tab: Tab, settings: &Settings) {
             if setting == Setting::Monitors && settings.present().has_three_monitors() {
                 let help = "Their size, distance and angle, so that the picture runs on from one to the next.";
                 items.push(Item::button(MONITORS, "Measures of the monitors").with_help(help));
+            }
+            if setting == Setting::Headset && settings.present().is_on(Setting::Headset) {
+                let help = "Your seat, and where the display is.";
+                items.push(Item::button(HEADSET, "Seat and display in VR").with_help(help));
             }
         }
     }

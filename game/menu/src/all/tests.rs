@@ -1,5 +1,6 @@
 mod pointing;
 
+use super::drawing::readable;
 use super::drawing::written;
 use super::layout::{layout, View};
 use super::navigation::stepped;
@@ -331,6 +332,11 @@ fn hints_go_by_the_device_used_last() {
     assert!(player.drawn() == by_keys);
 }
 
+/// The last item that can be chosen.
+fn last_of(page: &Page) -> usize {
+    page.items.iter().rposition(|item| item.is_selectable()).unwrap()
+}
+
 #[test]
 fn everything_is_in_the_window_and_below_a_notice() {
     let mut pages = Vec::new();
@@ -355,13 +361,15 @@ fn everything_is_in_the_window_and_below_a_notice() {
     }
     for page in &pages {
         for size in SIZES {
-            for top in [0.0, 0.25 * size.1 as f64] {
+            // The last one is right below the long text.
+            for (top, focus) in [0.0, 0.25 * size.1 as f64].into_iter().flat_map(|top| [(top, 5), (top, last_of(page))]) {
                 let mut player = Player::on(page.clone());
-                player.menu.open(Some(5));
+                player.menu.open(Some(page.items[focus].id));
                 let sheet = Sheet::new();
                 let canvas = Canvas::new(&sheet, LETTERS, size.0 as f64, size.1 as f64);
-                let view = View { top, first: 0, focus: Some(5), follows: true, device: Device::Keyboard };
-                let place = layout(&canvas, page, &view);
+                let view = View { top, first: 0, focus: Some(focus), follows: true, device: Device::Keyboard };
+                // As it is drawn, with its texts tidied.
+                let place = layout(&canvas, &readable(page), &view);
                 let (left, upper) = (place.grid.across(0.0), place.grid.down(0.0));
                 let (right, lower) = (place.grid.across(place.width), place.grid.down(place.height));
                 assert!(left >= 0.0 && upper >= top.floor() && right <= size.0 as f64 && lower <= size.1 as f64);
@@ -378,6 +386,9 @@ fn everything_is_in_the_window_and_below_a_notice() {
                 }
                 let last = &place.rows[place.rows.len() - 1];
                 assert!(last.top + last.height <= place.hints_top);
+                // Whoever goes there by keys gets to see the text too, however small the window is.
+                let has_text = page.items.iter().any(|item| matches!(item.kind, Kind::Text));
+                assert!(focus == 5 || !has_text || place.rows.iter().any(|row| !row.lines.is_empty()), "{size:?} {top}");
             }
         }
     }

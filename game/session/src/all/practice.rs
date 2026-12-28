@@ -41,6 +41,9 @@ pub enum PracticeNote {
     Ended,
     /// It ends because the simulation fails in the lead-in, and would do so each time.
     Broke,
+    /// The exercise of this number waited for its turn and won't begin, nor any that was to wait before it. One that waits
+    /// as another ends goes without this.
+    Dropped(u32),
 }
 
 /// Which exercise it is. A note can be ahead of `PracticeNow`, so it says this itself.
@@ -48,8 +51,7 @@ pub enum PracticeNote {
 pub struct Beginning {
     /// What `Lesson::numbered` said, or 0.
     pub lesson: u32,
-    /// At the start of the piece, in m/s.
-    pub speed: f64,
+    pub start: Start,
 }
 
 /// How practice stands, for the display.
@@ -158,6 +160,12 @@ struct Lead {
     gear: i32,
 }
 
+impl Lead {
+    fn start(&self) -> Start {
+        Start { place: self.place, speed: self.speed, gear: self.gear, treads: self.state.treads }
+    }
+}
+
 pub(super) struct Practice {
     history: History,
     /// `None` on a road without laps.
@@ -234,7 +242,12 @@ impl Practice {
     }
 
     pub(super) fn beginning(&self) -> Beginning {
-        Beginning { lesson: self.lesson, speed: self.lead.speed }
+        Beginning { lesson: self.lesson, start: self.lead.start() }
+    }
+
+    /// The lesson's.
+    pub(super) fn number(&self) -> u32 {
+        self.lesson
     }
 
     pub(super) fn set_lesson(&mut self, number: u32) {
@@ -410,12 +423,7 @@ impl Practice {
             held: drill.held(),
             aids: self.lead.aids,
             is_automatic: self.lead.is_automatic,
-            start: Start {
-                place: self.lead.place,
-                speed: self.lead.speed,
-                gear: self.lead.gear,
-                treads: self.lead.state.treads,
-            },
+            start: self.lead.start(),
             lesson: self.lesson,
         })
     }
