@@ -67,6 +67,8 @@ pub enum WhyNot {
     Lacks,
     Graphics,
     Lost,
+    /// This build of the game has no VR.
+    NotBuilt,
 }
 
 /// How a headset is now.
@@ -108,6 +110,7 @@ impl HeadsetState {
                 5 => WhyNot::Lacks,
                 6 => WhyNot::Graphics,
                 7 => WhyNot::Lost,
+                8 => WhyNot::NotBuilt,
                 _ => WhyNot::Nothing,
             },
             wants_picture: raw.has_frame != 0,

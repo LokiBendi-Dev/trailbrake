@@ -378,7 +378,7 @@ extern TbGfx tb_gfx;
 // ---- Device ----------------------------------------------------------------------------------
 
 int32_t tb_gfx_device_init(void); // instance, surface, device, timeline and contexts
-void tb_gfx_device_shutdown(void);
+void tb_gfx_device_shutdown(bool is_free); // or else device and instance stay, since somebody else may still use them
 uint64_t tb_gfx_validation_errors(void);
 void tb_gfx_validation_reset(void);
 

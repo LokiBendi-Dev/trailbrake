@@ -355,6 +355,14 @@ impl Pages {
         self.stack.forget_race();
     }
 
+    /// What is held by a key or the mouse is let go, and nothing pauses. False if the game is to end.
+    pub fn let_go(&mut self, game: &mut Game, commands: &mut Vec<Command>) -> bool {
+        let Some(screen) = self.stack.top() else { return true };
+        let mut answers = Vec::new();
+        self.stack.menu.handle(&Event::Focus(false), &screen.page(game), &mut answers);
+        self.act(&answers, game, commands)
+    }
+
     /// Something that happened while there was no page to see.
     pub fn watch(&mut self, event: &Event) {
         self.stack.menu.watch(event);

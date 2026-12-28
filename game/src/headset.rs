@@ -36,6 +36,8 @@ pub struct Headset {
     lag: Lag,
     /// How far ahead of its picture the last frame was, in s, if that was for the headset.
     seen_in: Option<f64>,
+    /// The last picture was for its eyes, and the window has the pane.
+    has_pane: bool,
     /// The view was centred when a drive began.
     has_centred: bool,
     /// The player knows how it is.
@@ -54,7 +56,7 @@ pub enum Turn {
 
 impl Headset {
     pub fn new(is_wanted: bool) -> Headset {
-        Headset { is_wanted, state: None, period: 0.0, lag: Lag::NEW, seen_in: None, has_centred: false, has_told: false }
+        Headset { is_wanted, state: None, period: 0.0, lag: Lag::NEW, seen_in: None, has_pane: false, has_centred: false, has_told: false }
     }
 
     fn wear(&self) -> Wear {
@@ -125,15 +127,17 @@ impl Headset {
     }
 
     /// Where the eyes are, if the last `read` was for the headset. As late as possible, since the head moves on.
-    pub fn head(&self, backend: &mut Backend) -> Result<Option<Head>, String> {
+    pub fn head(&mut self, backend: &mut Backend) -> Result<Option<Head>, String> {
+        self.has_pane = false;
         let Some(state) = self.state.filter(|_| self.seen_in.is_some()) else { return Ok(None) };
         let eyes = backend.eyes().map_err(graphics)?;
+        self.has_pane = eyes.is_some();
         Ok(eyes.map(|eyes| Head { eyes, size: state.size }))
     }
 
     /// The window shows the pane as large as it fits, so what the mouse does there is told in the pane's pixels.
     pub fn on_pane(&self, event: Event, window: (u32, u32)) -> Event {
-        if self.seen_in.is_none() {
+        if !self.has_pane {
             return event;
         }
         let place = |at: [i32; 2]| {
@@ -173,6 +177,7 @@ fn told(state: &HeadsetState) -> Option<&'static str> {
         WhyNot::NoHeadset => "No VR: there is no headset. Connect it, then start the game again",
         WhyNot::Lacks => "No VR: the headset's software can't do all that the game needs",
         WhyNot::Graphics => "No VR: the headset can't use this graphics card",
+        WhyNot::NotBuilt => "This version of the game has no VR",
         WhyNot::Lost => "The VR headset is gone. It comes back with the next start",
     })
 }

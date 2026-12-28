@@ -744,6 +744,10 @@ static int32_t images_fit(VkExtent2D pane) {
     if (code == TB_OK && new_pane) {
         images_destroy(&vr.pane);
         code = images_create(pane, true, &vr.pane);
+        if (code == TB_ERR_GRAPHICS) {
+            lose();
+            return TB_SKIPPED;
+        }
     }
     if (code == TB_OK && new_eyes) {
         tb_gfx_attachments_destroy(&vr.eye_attachments);
@@ -754,7 +758,11 @@ static int32_t images_fit(VkExtent2D pane) {
         code = tb_gfx_attachments_create(pane, tb_gfx_level_memory(), &vr.pane_attachments);
     }
     if (code == TB_ERR_GRAPHICS) { // for want of memory. The next frame tries again, with less.
-        code = tb_gfx.used.quality > TB_QUALITY_LOW ? tb_gfx_settings_lower() : TB_ERR_GRAPHICS;
+        if (tb_gfx.used.quality <= TB_QUALITY_LOW) {
+            lose();
+            return TB_SKIPPED;
+        }
+        code = tb_gfx_settings_lower();
         return code == TB_OK ? TB_SKIPPED : code;
     }
     return code;
@@ -1278,7 +1286,8 @@ bool tb_vr_shutdown(void) {
         tb_log("headset: its software hangs, so its objects are left to the system");
         return false;
     }
-    if (!vr.lost) {
+    const bool lost = vr.lost;
+    if (!lost) {
         if (vr.session) {
             (void)xr.DestroySession(vr.session); // with its space and its swapchains
         }
@@ -1287,12 +1296,15 @@ bool tb_vr_shutdown(void) {
     vr.session = XR_NULL_HANDLE;
     vr.instance = XR_NULL_HANDLE;
     vr.running = false;
-    return true;
+    return !lost; // what is left of its software in this process may still use the device
 }
 
 #else // no OpenXR on this system, or in this build
 
+static bool asked;
+
 bool tb_vr_open(void) {
+    asked = true;
     tb_log("headset: this version of the game has no VR");
     return false;
 }
@@ -1351,7 +1363,7 @@ void tb_vr_submitted(const TbHeadset *headset) {
 }
 
 void tb_vr_state_get(TbVrState *out) {
-    *out = (TbVrState){.state = TB_VR_NONE, .why = TB_VR_WHY_NO_LOADER};
+    *out = (TbVrState){.state = TB_VR_NONE, .why = asked ? TB_VR_WHY_NOT_BUILT : TB_VR_WHY_NOT};
 }
 
 int32_t tb_vr_eyes_get(TbVrEye out[TB_EYES]) {

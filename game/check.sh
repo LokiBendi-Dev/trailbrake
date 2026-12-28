@@ -67,8 +67,8 @@ fi
 
 mkdir -p target/check
 cc -shared -fPIC -Wall -Werror -o target/check/hands.so game/hands.c -lSDL3 -lm
-# The made-up headset of the backend's own test, for the part `headset`.
-cc -std=c17 -shared -fPIC -O2 -Wall -Werror -o target/check/headset.so backend/tests/vr_runtime.c -lvulkan
+# The made-up headset of the backend's own test, for the part `headset`, which needs OpenXR's headers.
+[ ! -e /usr/include/openxr/openxr.h ] || cc -std=c17 -shared -fPIC -O2 -Wall -Werror -o target/check/headset.so backend/tests/vr_runtime.c -lvulkan
 # shellcheck disable=SC2086
 game/check/run.py --game "$PWD/bazel-bin/game/$game" --hands "$PWD/target/check/hands.so" $parts
 [ $is_whole = 0 ] || echo "check.sh: everything passes"

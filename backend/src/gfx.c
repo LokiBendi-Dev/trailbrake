@@ -77,11 +77,7 @@ void tb_gfx_shutdown(void) {
         tb_gfx_offscreen_free();
         tb_gfx_pipeline_shutdown();
     }
-    if (is_free) {
-        tb_gfx_device_shutdown();
-    } else if (tb_gfx.surface) {
-        SDL_Vulkan_DestroySurface(tb_gfx.instance, tb_gfx.surface, NULL); // before the window goes
-    }
+    tb_gfx_device_shutdown(is_free);
     tb_gfx = (TbGfx){0};
 }
 

@@ -445,13 +445,14 @@ int32_t tb_debug_provoke_validation(void);
 
 // Why it is TB_VR_NONE or TB_VR_LOST.
 #define TB_VR_WHY_NOT 0u         // it wasn't asked for, or it is there
-#define TB_VR_WHY_NO_LOADER 1u   // OpenXR's loader is missing, or this build has no VR
+#define TB_VR_WHY_NO_LOADER 1u   // OpenXR's loader is missing
 #define TB_VR_WHY_NO_SOFTWARE 2u // no software for a headset runs or can be started
 #define TB_VR_WHY_NO_ANSWER 3u   // it didn't answer in time. With some software, the headset has to be connected first.
 #define TB_VR_WHY_NO_HEADSET 4u  // the software is there, but no headset
 #define TB_VR_WHY_LACKS 5u       // the software can't do something that is needed
 #define TB_VR_WHY_GRAPHICS 6u    // its graphics card or its images don't do
 #define TB_VR_WHY_LOST 7u
+#define TB_VR_WHY_NOT_BUILT 8u   // this build has no VR
 
 typedef struct TbVrState {
     int64_t seen_in_ns;       // from now until the image that tb_frame_wait has asked for is seen. 0 if there is none

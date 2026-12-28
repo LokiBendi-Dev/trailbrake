@@ -161,12 +161,16 @@ static void check_report(void) {
 
 // `is_clean`: the software of the headset is still there, so nothing of it may be left.
 static void stop(bool is_clean) {
-    if (state.state == TB_VR_LOST && !atomic_load(&made->wait_hangs)) {
+    const bool is_left = state.state == TB_VR_LOST && !atomic_load(&made->wait_hangs);
+    if (is_left) {
         made->clean();
     }
     const double from = now_ms();
     tb_gfx_shutdown();
     CHECK(now_ms() - from < 4000);
+    if (is_left) {
+        made->end(); // so that the checker for leaks finds only what is ours
+    }
     CHECK(atomic_load(&made->mistakes) == 0);
     CHECK(validation_errors() == 0);
     if (is_clean) {
@@ -229,7 +233,7 @@ static void check_pictures(void) {
 }
 
 // The window shows the red square of the left eye, and the pane's green over it.
-static void check_window(void) {
+static bool window_is_right(void) {
     char path[600], command[700];
     snprintf(path, sizeof path, "%s/%s-window.ppm", out_dir, name);
     snprintf(command, sizeof command, "swaymsg -q '[title=\"^" TITLE "$\"] fullscreen enable' && sleep 0.3");
@@ -259,7 +263,15 @@ static void check_window(void) {
     // The pane, 400 x 300, fills the height, so its green, 100 x 50, is 25 / 6 % of 4 / 3 of the height squared.
     const double wanted = 100.0 * 50 * height * height / (300.0 * 300);
     printf("the window: %zu red pixels, %zu green, %.0f calculated\n", red, green, wanted);
-    CHECK(red > 1000 && fabs((double)green - wanted) < 0.03 * wanted);
+    return red > 1000 && fabs((double)green - wanted) < 0.03 * wanted;
+}
+
+// The window of another case that opens meanwhile ends the fullscreen, so then it looks once more.
+static void check_window(void) {
+    int tries = 0;
+    while (!window_is_right()) {
+        CHECK(++tries < 6);
+    }
 }
 
 static void drive(void) {
@@ -480,6 +492,21 @@ static void lost(void) {
     stop(false);
 }
 
+// The pane's images are made with the first picture. Without them the game goes on in the window, as it was.
+static void no_pane(void) {
+    made->no_pane = true;
+    start(TB_VR_WHY_NOT);
+    const uint32_t quality = tb_gfx.used.quality;
+    made->state(XR_SESSION_STATE_READY);
+    made->state(XR_SESSION_STATE_VISIBLE);
+    made->state(XR_SESSION_STATE_FOCUSED);
+    made->presence(true);
+    UNTIL(state.state == TB_VR_LOST);
+    window_goes_on();
+    CHECK(tb_gfx.used.quality == quality);
+    stop(false);
+}
+
 static void hangs(void) { // as WiVRn does when the headset is switched off
     start(TB_VR_WHY_NOT);
     tb_vr_limits.lost_ms = strcmp(name, "wakes") == 0 ? 6000 : 1800;
@@ -510,7 +537,7 @@ static const struct {
     {"drive", drive}, {"leave", leave}, {"no-presence", plain}, {"cannot-tell", plain}, {"no-software", no_software},
     {"no-manifest", no_manifest}, {"no-headset", no_headset}, {"no-time", no_time}, {"no-device", no_device},
     {"no-session", no_session}, {"no-answer", no_answer}, {"session-lost", lost}, {"instance-lost", lost}, {"gone", lost},
-    {"fails", lost}, {"hangs", hangs}, {"hangs-at-the-end", hangs}, {"wakes", hangs},
+    {"fails", lost}, {"no-pane", no_pane}, {"hangs", hangs}, {"hangs-at-the-end", hangs}, {"wakes", hangs},
 };
 
 static void run_case(const char *folder, int at) {

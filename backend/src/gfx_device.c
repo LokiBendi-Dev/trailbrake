@@ -699,7 +699,7 @@ int32_t tb_gfx_device_init(void) {
     return code;
 }
 
-void tb_gfx_device_shutdown(void) {
+void tb_gfx_device_shutdown(bool is_free) {
     if (tb_gfx.device) {
         for (uint32_t i = 0; i < TB_FRAMES_IN_FLIGHT; i++) {
             context_destroy(&tb_gfx.frames[i]);
@@ -710,7 +710,9 @@ void tb_gfx_device_shutdown(void) {
         context_destroy(&tb_gfx.offscreen.context);
         tb_gfx_memory_shutdown();
         vkDestroySemaphore(tb_gfx.device, tb_gfx.timeline, NULL);
-        vkDestroyDevice(tb_gfx.device, NULL);
+        if (is_free) {
+            vkDestroyDevice(tb_gfx.device, NULL);
+        }
     }
     if (!tb_gfx.instance) {
         return;
@@ -725,5 +727,7 @@ void tb_gfx_device_shutdown(void) {
             destroy(tb_gfx.instance, tb_gfx.messenger, NULL);
         }
     }
-    vkDestroyInstance(tb_gfx.instance, NULL);
+    if (is_free) {
+        vkDestroyInstance(tb_gfx.instance, NULL);
+    }
 }

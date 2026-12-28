@@ -42,6 +42,7 @@ static void add_presence(bool worn);
 static void add_recentred(void);
 static void add_loss(void);
 static void clean(void);
+static void end(void);
 
 __attribute__((visibility("default"))) Made made = {.width = MADE_WIDTH, .height = MADE_HEIGHT, .period_ns = MADE_PERIOD_NS};
 
@@ -91,16 +92,12 @@ static void check_caller(void) {
 
 // After the first call that failed for good, there may be no others.
 static bool told_gone;
-static const char *folder; // null if there is a test
-static void *clean_later(void *unused);
 static bool is_gone(void) {
     if (!atomic_load(&made.is_gone)) {
         return false;
     }
     EXPECT(!told_gone);
     told_gone = true;
-    pthread_t cleaner;
-    if (folder && pthread_create(&cleaner, NULL, clean_later, NULL) == 0) pthread_detach(cleaner);
     return true;
 }
 
@@ -153,6 +150,7 @@ static void add_loss(void) {
 
 // ---- Without a test --------------------------------------------------------------------------
 
+static const char *folder; // null if there is a test
 static bool wants_pictures;
 
 static FILE *file_in(const char *name, const char *mode) {
@@ -286,6 +284,7 @@ static XRAPI_ATTR XrResult XRAPI_CALL CreateInstance(const XrInstanceCreateInfo 
     made.recentred = add_recentred;
     made.loss = add_loss;
     made.clean = clean;
+    made.end = end;
     news_count = 0;
     told_gone = false;
     told_exit = false;
@@ -478,14 +477,9 @@ static void clean(void) {
     }
 }
 
-// Without a test nobody calls `clean` after a loss. The game has let go of the images by then, or the validation layer says so.
-static void *clean_later(void *unused) {
-    (void)unused;
-    sleep_ns(300000000);
-    for (int i = 0; i < MOST_CHAINS; i++) {
-        if (chains[i].lives) chain_free(&chains[i]);
-    }
-    return NULL;
+static void end(void) {
+    vkDestroyDevice(device, NULL);
+    vkDestroyInstance(vulkan, NULL);
 }
 
 static XRAPI_ATTR XrResult XRAPI_CALL DestroySession(XrSession session) {
@@ -593,6 +587,7 @@ static XRAPI_ATTR XrResult XRAPI_CALL CreateSwapchain(XrSession session, const X
     check_caller();
     EXPECT(info->sampleCount == 1 && info->arraySize == 1 && info->faceCount == 1 && info->mipCount == 1);
     EXPECT(info->width > 0 && info->width <= 4096 && info->height > 0 && info->height <= 4096);
+    if (made.no_pane && chain_number == MADE_PANE_AT) return XR_ERROR_RUNTIME_FAILURE;
     int at = 0;
     while (at < MOST_CHAINS && chains[at].lives) at++;
     if (at == MOST_CHAINS) return XR_ERROR_LIMIT_REACHED;

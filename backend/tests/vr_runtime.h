@@ -22,7 +22,7 @@ typedef struct Made {
     // What it is like. The test sets it before the headset is looked for.
     uint32_t width, height; // of an eye's picture
     int64_t period_ns;
-    bool no_software, no_headset, no_presence, cannot_tell_presence, no_time, no_vulkan_device, no_session, only_bgra;
+    bool no_software, no_headset, no_presence, cannot_tell_presence, no_time, no_vulkan_device, no_session, no_pane, only_bgra;
     atomic_bool create_hangs; // xrCreateInstance doesn't return before this is false again
     // What it does. The test may change these at any time.
     atomic_bool wait_hangs;
@@ -52,6 +52,7 @@ typedef struct Made {
     void (*recentred)(void);
     void (*loss)(void); // of the instance
     void (*clean)(void); // after a loss: frees its images, as its end would
+    void (*end)(void);   // after that and the game's end: takes away the graphics device, which has to be left to it
 } Made;
 
 #endif

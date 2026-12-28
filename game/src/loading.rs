@@ -159,7 +159,8 @@ impl Frames {
         }
         self.events.append(&mut events);
         let stats = backend.stats().map_err(graphics)?;
-        let is_worn = backend.headset().map_err(graphics)?.wants_picture;
+        // It shows nothing before it was asked where the eyes are.
+        let is_worn = backend.headset().map_err(graphics)?.wants_picture && backend.eyes().map_err(graphics)?.is_some();
         // On a big screen, since there is no car yet.
         let headset = if is_worn { view::screen_of(view::PANE) } else { Headset::NONE };
         let window = if is_worn { view::PANE } else { (stats.width, stats.height) };

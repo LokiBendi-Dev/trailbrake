@@ -553,7 +553,9 @@ impl Run<'_, '_> {
             if self.headset.is_in_use() && matches!(event, Event::Focus(false) | Event::Minimised(true)) {
                 // Whoever wears it doesn't look at the window, and drives by a wheel or a gamepad.
                 self.devices.let_go_of_keys();
-                self.pages.watch(event);
+                if !self.pages.let_go(self.game, commands) {
+                    return Ok(false);
+                }
                 continue;
             }
             if let Event::Fullscreen(is_fullscreen) = event {
