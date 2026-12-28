@@ -80,12 +80,6 @@ impl GpuTimes {
         if self.image.total == 0 { None } else { Some(self.image.quantile(0.5)) }
     }
 
-    /// Of the quickest images: what the card can do. The others were drawn while it had slowed its clock down, or had
-    /// something else to do. `None` if it has no clock.
-    pub fn quick(&self) -> Option<f64> {
-        if self.image.total == 0 { None } else { Some(self.image.quantile(0.1)) }
-    }
-
     pub fn report(&self) -> String {
         if self.image.total == 0 {
             return String::from("graphics card: not known, since it has no clock");

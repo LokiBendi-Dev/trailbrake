@@ -50,7 +50,8 @@ usage: game [OPTION]...
   --size WxH       the images' size for --measure, in pixels: 1920x1080 if left out
 For tests:
   --go             start driving at once, and not on the start screen. With --race or --watch, that is the race
-  --graphics-test  open the test of the graphics card, copy its results and quit
+  --graphics-test  open the test of the graphics card, write its results, and quit. On Windows they are in the
+                   clipboard too
   --sample-page    add a page to the start screen that shows another drive
   --frames N       quit after so many frames
   --fault-at-pause the simulation fails just as a pause opens

@@ -451,6 +451,8 @@ impl Pages {
                 self.open(Screen::EndRace(end_race::Next::Race));
                 true
             }
+            // Another car would come in the middle of the test.
+            Command::ReloadCar if self.has_graphics_test() => true,
             Command::ToggleFullscreen | Command::ReloadCar => {
                 commands.push(command);
                 true

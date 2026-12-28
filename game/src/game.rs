@@ -1642,6 +1642,10 @@ impl<'a> Game<'a> {
 
     /// Once, until there is enough.
     fn notice_lack_of_memory(&mut self, stats: &Stats) {
+        // The test says so itself, and it isn't about the player's settings.
+        if self.graphics_test.is_some() {
+            return;
+        }
         if stats.lacks_memory() && !self.lacks_memory {
             let (quality, scale) = (stats.quality().name(), stats.scale);
             let text = format!("Too little graphics memory: the quality is {quality}, at a scale of {scale}%");

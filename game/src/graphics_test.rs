@@ -7,7 +7,6 @@ use crate::looks::{self, View};
 use crate::painter::Painter;
 use crate::say;
 use crate::stage::Set;
-use crate::statistics::GpuTimes;
 use session::OtherCar;
 use std::time::{Duration, Instant};
 use tb_backend::Backend;
@@ -145,10 +144,15 @@ impl GraphicsTest {
             Ok(()) => Ok(Times { usual: median(&self.usual), hardest: self.hardest }),
             Err(why) => Err(why),
         };
-        let scale = backend.stats().map_or(0, |stats| stats.scale);
+        // What the backend chooses, also if it had no memory for that and so uses another one.
+        let scale = if quality == Quality::Low { 70 } else { 100 };
         self.report.levels.push(Level { quality, scale, times });
         self.done = 0;
         if self.is_done() {
+            // The player may have changed the window meanwhile.
+            if let Ok(stats) = backend.stats() {
+                self.report.window = (stats.width, stats.height);
+            }
             say(&self.report.text());
         }
     }
@@ -181,7 +185,7 @@ impl GraphicsTest {
         let Some(Scene { view, latest, others }) = self.scenes.get(number) else { return Ok(None) };
         self.set.others.clone_from(others);
         looks::aim(&mut self.set, backend, painter, view)?;
-        let mut times = GpuTimes::after(0);
+        let mut times = Vec::new();
         let began = Instant::now();
         for image in 0..warming + images {
             let stats = self.set.draw(backend, painter, latest, None, view.has_display, 0.0)?;
@@ -191,13 +195,23 @@ impl GraphicsTest {
             if image < warming {
                 continue;
             }
-            times.look(&stats);
+            // Offscreen, the time is that of the image just drawn. Without a clock there is none.
+            if stats.timed_images > 0 {
+                times.push(stats.image_ns as f64 * 1e-6);
+            }
             if image + 1 >= warming + LEAST && began.elapsed() > LONGEST {
                 break;
             }
         }
-        Ok(times.quick())
+        Ok(quick(times))
     }
+}
+
+/// Of the quickest images: what the card can do. The others were drawn while it had slowed its clock down, or had something
+/// else to do.
+fn quick(mut times: Vec<f64>) -> Option<f64> {
+    times.sort_by(f64::total_cmp);
+    times.get(times.len() / 10).copied()
 }
 
 /// Of the times of all places.

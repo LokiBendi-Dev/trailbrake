@@ -73,11 +73,14 @@ impl Level {
 impl Report {
     /// Which quality to choose.
     pub fn advice(&self) -> String {
+        if self.levels.iter().all(|level| level.times.is_err()) {
+            return String::from("The test didn't work on this graphics card.");
+        }
         if !self.levels.iter().any(|level| matches!(level.times, Ok(Times { hardest: Some(_), .. }))) {
             return String::from("Without times, only your eyes can tell which quality suits this card.");
         }
         match self.levels.iter().rev().find(|level| level.suits(self.window)) {
-            Some(level) => format!("{} should be smooth on this graphics card.", label(level.quality)),
+            Some(level) => format!("{} should be smooth, with the resolution of the world on Automatic.", label(level.quality)),
             None => String::from("This card is slow for the game. Choose the low quality, and 50% for the resolution of the world."),
         }
     }
@@ -148,6 +151,15 @@ mod tests {
         assert!(report(times, (640, 360)).advice().starts_with("Medium "));
         assert!(report([Some(30.0); 3], SIZE).advice().contains("50%"));
         assert!(report([None; 3], SIZE).advice().contains("your eyes"));
+    }
+
+    #[test]
+    fn a_test_that_failed_isnt_taken_for_a_card_without_a_clock() {
+        let mut report = report([None; 3], SIZE);
+        for level in &mut report.levels {
+            level.times = Err(String::from("too little graphics memory"));
+        }
+        assert!(report.advice().contains("didn't work"));
     }
 
     #[test]
