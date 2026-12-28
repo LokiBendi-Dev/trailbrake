@@ -180,7 +180,8 @@ Until the owner has agreed, `ci.sh` doesn't run `lap check` on this track.
 | **People across the road,** 18 trials | Nobody is hit by an opponent | Nobody is hit | Nobody is hit |
 
 - **The hits at Speicher, Zollhaus and Kornmarkt are gone** in the roadster. The draft had 10 in 24 trials.
-- **People across the road** is a new trial, `races pileup`. Four people stand side by side at Zollhaus, Kornmarkt or Speicher, and eight opponents come. All stop, though in the queue some touch each other, at up to 4.4 m/s, which `races starts` wouldn't allow on the grid. Then the people ask to be put back, one after the other. They stand up to 70 m further back, no opponent runs into them, nobody stays stuck or gives up, and all are past after 43 s at most. So being put back needs no change for a street. The trial's people drive roughly and hit each other and opponents at up to 6.1 m/s, and one touched an opponent beside them at 4.4 m/s. That says little about the opponents. With the rules on, people who stand become see-through before they ask, so the trial is only for races without rules.
+- **People across the road** is a new trial, `races pileup`. Four people stand side by side at Zollhaus, Kornmarkt or Speicher, and eight opponents come. All stop, though in the queue some touch each other, at up to 4.4 m/s, which `races starts` wouldn't allow on the grid. Then the people ask to be put back, one after the other. They stand up to 70 m further back, no opponent runs into them, nobody stays stuck or gives up, and all are past after 43 s at most. So being put back needs no change for a street. The trial's people drive roughly. They hit each other and opponents at up to 6.1 m/s, which says little about the opponents. With the rules on, people who stand become see-through before they ask, so the trial is only for races without rules.
+- **Who brought a touch about** is judged by how both cars moved right before it. It is the opponent if it came from behind, if its nose points into the person, or if it moved across the track towards them more quickly than they towards it. A first version only asked who was ahead, and let opponents pass that had been made to steer into people beside them. Now that is found with all three cars.
 - **The touring car's hit on the grid** is a mistake in the drivers, on any track. A car that stands on its brakes jitters around zero, and at -0.00 m/s they take it for one that comes the wrong way, and don't brake for it.
 - **In one of the roadster's 50 trials with a quicker car,** an opponent ran into a car that stood on the straight, at 27.4 m/s. Opponents see 120 m ahead, and at 52 m/s they need about 110 m to stop. This one also changed sides 86 m before it. A player who stops there would be hit too.
 - **No limit and no driver was changed.** What is over a limit waits for the owner, and the two mistakes for the opponents' branch.
@@ -329,6 +330,16 @@ It goes into `content/tracks/moewenkai.scene`, so laps, lines and recordings sta
 - **The cathedral stands on the outside of Domplatz,** straight ahead of who comes from Rosentor. On the square inside the bend one only saw it by looking sideways.
 - **Speed at 1920x1080 on Medium:** the slowest view takes 1.8 ms on the RTX 3080, of 2.3 that are allowed, and 3.4 ms on the RTX 2070, of 5.5. The Falkenbruchring takes as long on the first and 4.6 ms on the second. Loading the whole track took 0.54 s.
 - **Cameras for replays** came with step 5. Where a street has no room before a wall, they stand at its face, above its top, and see over walls, but not through the fences behind them. The Möwenkai has 21 of them, 17 of which stand so, and `moewenkai.cameras` has 12 fixed ones for whoever watches a race. None loses the car. Those of the other two tracks are the same as before. `tools/looks` draws five places of the town.
+
+### On a server
+
+**Tried on 2026-12-28,** all on one PC, with `track = moewenkai.track` in the server's settings, and with the drivers of da2f1bd:
+
+- **A race of one lap with each car,** with four scripted players and eight opponents of the computer. All players stayed online to the end, and all finished. The server was busy 10 to 12% of the time, and no input came too late. In the roadster's race each player was put back once: they drive without looking at others, and Zollhaus comes 190 m after the line.
+- **The real game joined** with `--all-tracks` while it still had the roadster on the first track. It changed to the GT3 car and the Möwenkai by itself, and raced among twelve cars without a fault.
+- **Without `--all-tracks`** it says: "Everybody drives the GT3 on the track Möwenkai there, and your game has no Möwenkai." So nobody gets there by a server before the release.
+- **No new check.** `online.py` already plays all of this on the Rabenkamm, and nothing in it depends on which track it is.
+- **Places for `--measure`** came with step 4: 14 on this track besides the common ones.
 
 ## 5. Steps
 
