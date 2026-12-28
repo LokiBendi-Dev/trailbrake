@@ -47,6 +47,16 @@ fn cells(page: &Page, label: &str) -> Vec<String> {
     }
 }
 
+/// It would move through the page meanwhile, and the next key would change what is out of sight.
+#[test]
+fn a_wheel_does_nothing_while_the_page_waits_for_a_key() {
+    let mut settings = standard();
+    let mut sheet = choose(&mut settings, "Shift up", 0);
+    let press = Event::WheelButton { wheel: tb_types::WheelId(1), button: 128, down: true };
+    assert!(sheet.handle(&press, &mut settings) && sheet.is_waiting());
+    assert!(sheet.handle(&key(41), &mut settings) && !sheet.handle(&press, &mut settings));
+}
+
 #[test]
 fn every_setting_is_on_a_page_and_can_be_changed_there() {
     let mut settings = standard();
