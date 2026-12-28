@@ -16,7 +16,7 @@ fn what_is_written_is_read_again() {
     let odd = Json::of("line\r\n\u{0}\u{7f}\u{85}\u{2028} end");
     assert_eq!(read(&odd.text()).unwrap(), odd);
     assert_eq!(odd.text().lines().count(), 1);
-    assert_eq!(Json::List(vec![Json::Number(f64::NAN), Json::rounded(-0.001, 2), Json::rounded(51.4449, 2)]).text(), "[null,0,51.44]");
+    assert_eq!(Json::List(vec![Json::Number(f64::NAN), Json::Number(51.44)]).text(), "[null,51.44]");
 }
 
 /// Of every damaged text either an error or a value comes out, and never a panic.

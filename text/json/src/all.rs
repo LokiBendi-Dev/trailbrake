@@ -30,14 +30,6 @@ impl Json {
         Json::Object(fields.into_iter().map(|(name, value)| (String::from(name), value)).collect())
     }
 
-    /// Rounded to so many digits after the point, since a long number tells an agent nothing more.
-    pub fn rounded(number: f64, digits: i32) -> Json {
-        let scale = 10f64.powi(digits);
-        let near = (number * scale).round() / scale;
-        // Never -0.
-        Json::Number(if near == 0.0 { 0.0 } else { near })
-    }
-
     /// The field of an object. Of two with the same name the last one counts, as in most programs.
     pub fn get(&self, name: &str) -> Option<&Json> {
         match self {
