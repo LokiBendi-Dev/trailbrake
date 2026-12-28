@@ -4,14 +4,15 @@ Each release has a section here, the newest first, written for the people who te
 
 ## Practise a corner, points for contact, and VR as an experiment
 
-- **Practise a corner again and again.** Press X, or A on the gamepad, a little before you brake, and again after the corner. Each attempt begins in the moving car, against the ghost of your best one. "Faster" and "Slower" change the speed at the start. You can also practise a piece of a lap or drive that you watch.
-- **Your own AI agent** can look at your laps and set you exercises. It is off at first, and `README.txt` says how to connect one.
-- **Contact, spins, wall hits and leaving the road give incident points** against the computer. With too many you get the black flag, and your race ends. In Settings, Race, Rules, "Warnings" only shows them. Servers have none yet.
-- **VR, as an experiment:** switch the headset on in Settings, Display, and start the game again. You need its software, such as SteamVR or WiVRn, and a gamepad, wheel or keyboard for the menus. We only tried a Quest 3 on Linux, so nobody has seen it with a headset on Windows yet.
-- **Three monitors, also as an experiment:** Settings, Display, Monitors. We don't have three, so tell me if it looks right.
+- **Practise a corner again and again.** When you drive alone, press X, or A on the gamepad, a little before you brake, and again after the corner. Each attempt begins in the moving car, against your best one. You can also pick a piece of a recent lap that you watch.
+- **Your own AI agent,** such as Claude, can look at your laps and set you exercises. Switch it on in Settings, Driving. It sends what it reads to its maker. `README.txt` says how to connect it.
+- **Contact, spins, wall hits and leaving the road give points** in races against the computer. With too many you get the black flag, and your race ends. The rules are on the start screen under "Race". If they still say "Warnings" there, you only see the points: choose "Penalties". Servers have no points yet.
+- **"Off the track" no longer shows in races.** The game speaks up when time gained costs you something.
+- **VR, as an experiment.** Start the headset's software, such as SteamVR or WiVRn, and connect the headset. Switch on "VR headset" in Settings, Display, and start the game again. The menus need a gamepad, wheel or keyboard. We only tried a Quest 3 on Linux, and no headset on Windows yet.
+- **Three monitors, also as an experiment:** Settings, Display, "Monitors". The window has to lie across all three. We can't try it ourselves, so tell me how it looks.
 - **Test the graphics card** in Settings, Display, to see which quality suits it.
 - The computer's drivers are the same as before. Better ones come later.
-- Everybody needs the new version to play together, servers too. Older recordings of races with flags can't be played any more.
+- Everybody needs the new version to play together, servers too. Your best times and ghosts stay.
 
 I'd like to know: does practising help you, are the points fair, and does VR work with your headset?
 
