@@ -335,7 +335,7 @@ class Builder:
                 if (pkg_dir / "src").is_dir():
                     shutil.copytree(pkg_dir / "src", gen_dir, symlinks=False)
                 # Windows can't start a script by its first line.
-                subprocess.run([sys.executable, str(stock_py), str(gen_dir)], check=True, cwd=TOP)
+                subprocess.run([sys.executable, "-I", str(stock_py), str(gen_dir)], check=True, cwd=TOP)
                 root = gen_dir / "stock.rs"
 
             out_tmp = tmp_dir / target_path.name
