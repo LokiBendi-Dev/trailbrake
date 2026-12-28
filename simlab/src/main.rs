@@ -1,7 +1,7 @@
 //! The headless simulator: it drives the car through manoeuvres and checks them against estimates that
 //! come from the car's data.
 //!
-//!     simlab MANOEUVRE [CAR]
+//!     simlab MANOEUVRE[,MANOEUVRE...] [CAR]
 //!     simlab csv FILE [CAR]
 //!
 //! `CAR` is `FILE@TYRES`, as `garage` says: `@live` is the game's car on tyres that warm and wear.
@@ -32,7 +32,7 @@ use report::Report;
 use sim::Car;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage: simlab MANOEUVRE [CAR]
+const USAGE: &str = "usage: simlab MANOEUVRE[,MANOEUVRE...] [CAR]
        simlab csv FILE [CAR]
 manoeuvres: rest, symmetry, coast, launch, gearing, brake, abs, traction, hills, skidpad, step, corner, bumps, reverse, tyres,
             timestep, determinism, threads, bench,
@@ -45,7 +45,13 @@ fn main() -> ExitCode {
     let words: Vec<String> = std::env::args().collect();
     let name = word(&words, 1, "all");
     let car_at = if name == "csv" { 3 } else { 2 };
-    if !is_manoeuvre(name) || words.len() > car_at + 1 || (name == "csv" && words.len() < 3) {
+    let is_list = name.contains(',');
+    let is_valid = if is_list {
+        name.split(',').all(|part| part != "csv" && is_single_manoeuvre(part))
+    } else {
+        is_manoeuvre(name)
+    };
+    if !is_valid || words.len() > car_at + 1 || (name == "csv" && words.len() < 3) {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     }
@@ -60,6 +66,11 @@ fn main() -> ExitCode {
     let mut report = Report::new();
     if name == "all" {
         all(&car, &mut report);
+    } else if is_list {
+        for part in name.split(',') {
+            println!("== {part}");
+            run(part, "", &car, &mut report);
+        }
     } else {
         run(name, word(&words, 2, ""), &car, &mut report);
     }
@@ -83,12 +94,16 @@ const ALL: [&str; 20] = [
     "reverse", "tyres", "timestep", "determinism", "csv", "threads", "bench",
 ];
 
-fn is_manoeuvre(name: &str) -> bool {
-    let mut is_known = name == "all" || name == "hashes" || name == "numbers";
+fn is_single_manoeuvre(name: &str) -> bool {
+    let mut is_known = false;
     for known in ALL {
         is_known = is_known || name == known;
     }
     is_known
+}
+
+fn is_manoeuvre(name: &str) -> bool {
+    name == "all" || name == "hashes" || name == "numbers" || is_single_manoeuvre(name)
 }
 
 fn run(name: &str, csv_path: &str, car: &Car, report: &mut Report) {
