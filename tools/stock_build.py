@@ -262,6 +262,10 @@ class Builder:
             "compiler": self.compiler,
             "linker": self.linker if kind != "rlib" else "",
             "flags": self.flags + extra_flags,
+            "env": {
+                "MACOSX_DEPLOYMENT_TARGET": os.environ.get("MACOSX_DEPLOYMENT_TARGET", ""),
+                "SDKROOT": os.environ.get("SDKROOT", "") if sys.platform == "darwin" else "",
+            },
             "src": hash_package_sources(pkg_dir, root_rel),
             "direct": sorted(direct_deps),
             "deps": dep_hashes,
@@ -301,8 +305,12 @@ class Builder:
         if not blob.is_file():
             copy_atomic(built_path, blob)
         meta_tmp = bucket / f".{key}.json.tmp-{os.getpid()}-{threading.get_ident()}"
-        meta_tmp.write_text(json.dumps({"extras": extras}))
-        os.replace(meta_tmp, bucket / f"{key}.json")
+        try:
+            meta_tmp.write_text(json.dumps({"extras": extras}))
+            os.replace(meta_tmp, bucket / f"{key}.json")
+        except BaseException:
+            meta_tmp.unlink(missing_ok=True)
+            raise
 
     def compile_one(self, kind, name, pkg_dir, root_rel, direct_deps, dep_closure, extra_flags, target_path):
         key = self.make_key(kind, name, pkg_dir, root_rel, direct_deps, dep_closure, extra_flags)
@@ -322,7 +330,7 @@ class Builder:
             stock_py = pkg_dir / "stock.py"
             if kind != "program" and root_rel == "src/stock.rs" and stock_py.exists():
                 gen_dir = tmp_dir / "gen"
-                if kind == "test" and (pkg_dir / "src").is_dir():
+                if (pkg_dir / "src").is_dir():
                     shutil.copytree(pkg_dir / "src", gen_dir, symlinks=False)
                 subprocess.run([str(stock_py), str(gen_dir)], check=True, cwd=TOP)
                 root = gen_dir / "stock.rs"
@@ -382,7 +390,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", required=True, type=Path)
     parser.add_argument("--cache", default=None)
-    parser.add_argument("--jobs", type=int, default=int(os.environ.get("STOCK_JOBS", min(8, os.cpu_count() or 4))))
+    default_jobs = int(os.environ.get("STOCK_JOBS") or min(8, os.cpu_count() or 4))
+    parser.add_argument("--jobs", type=int, default=default_jobs)
     parser.add_argument("--tests", action="store_true")
     parser.add_argument("--clean-rlibs", action="store_true",
                         help="remove lib*.rlib in --out that are not in --crate or known sim/game lists")
@@ -420,7 +429,8 @@ def main():
             continue
         m = re.search(r"crates=\((.*?)\)", list_path.read_text(), re.S)
         if m:
-            for tok in m.group(1).split():
+            body = re.sub(r"#[^\n]*", "", m.group(1))
+            for tok in body.split():
                 if ":" in tok:
                     c, f = tok.split(":", 1)
                     pkg_to_crate.setdefault(f, c)

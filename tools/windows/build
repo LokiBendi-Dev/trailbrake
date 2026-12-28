@@ -71,7 +71,7 @@ ln -sfn "$headers/vulkan" "$out/work/include/vulkan"
 ln -sfn "$headers/vk_video" "$out/work/include/vk_video"
 c_flags=(-std=c17 -O2 -Wall -Wextra -Werror -Wconversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes)
 headers_hash=$(hash_of tools/windows/versions.sh backend/include/*.h backend/src/*.h "$sdl_folder"/include/SDL3/*.h "$headers"/vulkan/*.h)
-cc_version=$("$cc" --version | head -n 1)
+cc_version=$("$cc" --version)
 objects=()
 c_jobs=()
 for source in backend/src/*.c backend/tb_backend/layout/layout.c; do
@@ -182,7 +182,7 @@ wait_all "$pid_game" "$pid_layout" "$pid_launcher"
 cp "$out/crates/layout.exe" "$out/tools/"
 
 echo "== the folder"
-glslc_version=$(glslc --version | head -n 1)
+glslc_version=$(glslc --version)
 shader_jobs=()
 spvs=()
 for shader in backend/shaders/*.vert backend/shaders/*.frag; do

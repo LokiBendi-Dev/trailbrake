@@ -76,7 +76,7 @@ def is_locked_exclusively(path):
     """
     try:
         st = os.stat(path)
-    except FileNotFoundError:
+    except OSError:
         return False
     proc_locks = Path("/proc/locks")
     if proc_locks.is_file():
@@ -94,7 +94,7 @@ def is_locked_exclusively(path):
             pass
     try:
         probe = try_lock(path, shared=True, create=False)
-    except FileNotFoundError:
+    except OSError:
         return False
     if probe is None:
         return True
@@ -257,7 +257,7 @@ def show_status():
             try:
                 info = json.loads(lock_path.with_suffix(".json").read_text())
                 active[info["pid"]] = info
-            except (OSError, ValueError):
+            except (OSError, ValueError, KeyError):
                 active[lock_path.stem] = {"pid": "?", "threads": 1, "label": "?", "cmd": "?", "since": "?"}
     used = sum(v.get("threads", 1) for v in active.values())
     print(f"active: {used}/{total} threads in {len(active)} job(s)")
@@ -336,17 +336,23 @@ def main():
         say(f"capping requested {wanted} threads to budget {total}")
         wanted = total
 
+    interrupted_code = None
+
     def interrupted(number, _):
-        raise SystemExit(128 + number)
+        nonlocal interrupted_code
+        interrupted_code = 128 + number
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(sig, signal.SIG_IGN)
+        raise SystemExit(interrupted_code)
 
     for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(number, interrupted)
 
+    use_systemd = has_systemd_user()
     cmd_text = " ".join(command)[:200]
     held, waited = acquire_slots(wanted, total, label, cmd_text)
     start = time.time()
     code = 1
-    use_systemd = has_systemd_user()
     unit = f"trailbrake-sim-{os.getpid()}"
     try:
         env = dict(os.environ, SIMRUN_THREADS=str(wanted))
@@ -359,9 +365,31 @@ def main():
             child = subprocess.Popen(["nice", "-n", "19", *command], env=env, preexec_fn=make_preexec(os.getpid()))
         try:
             code = child.wait()
-        except BaseException:
+        except BaseException as exc:
+            for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+                signal.signal(number, signal.SIG_IGN)
+            if interrupted_code is not None:
+                code = interrupted_code
+            elif isinstance(exc, SystemExit) and isinstance(exc.code, int):
+                code = exc.code
             if use_systemd:
+                try:
+                    child.terminate()
+                except OSError:
+                    pass
                 stop_systemd_scope(unit)
+                try:
+                    child.wait(5)
+                except subprocess.TimeoutExpired:
+                    try:
+                        child.kill()
+                    except OSError:
+                        pass
+                    stop_systemd_scope(unit)
+                    try:
+                        child.wait(5)
+                    except subprocess.TimeoutExpired:
+                        pass
             else:
                 try:
                     os.killpg(child.pid, signal.SIGTERM)
@@ -374,16 +402,24 @@ def main():
                         os.killpg(child.pid, signal.SIGKILL)
                     except ProcessLookupError:
                         pass
-            try:
-                child.wait(5)
-            except subprocess.TimeoutExpired:
-                pass
+                    try:
+                        child.wait(5)
+                    except subprocess.TimeoutExpired:
+                        pass
             raise
     finally:
-        if use_systemd:
-            stop_systemd_scope(unit)
-        record(wanted, waited, time.time() - start, code, label, cmd_text)
-        release_slots(held)
+        for number in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(number, signal.SIG_IGN)
+        if interrupted_code is not None:
+            code = interrupted_code
+        try:
+            if use_systemd:
+                stop_systemd_scope(unit)
+            record(wanted, waited, time.time() - start, code, label, cmd_text)
+        except OSError:
+            pass
+        finally:
+            release_slots(held)
     return code if code >= 0 else 128 - code
 
 
