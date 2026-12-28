@@ -1,6 +1,6 @@
 # A third track: a street circuit
 
-Status: a plan of 2026-12-27, reviewed the same evening, and being built since. The owner agreed to its main points, and then gave the word to build all of it without waiting for their input. The layout is a draft that the computer's driver has lapped with all three cars, in a copy outside the repository. No person has driven it yet. Section 8 has what the owner decided, and what was taken for now until they confirm it.
+Status: planned on 2026-12-27 and built by 2026-12-28, hidden from players until a release that the owner agrees to. The owner has driven it. Section 8 has what they decided. What the computer's drivers still miss here is under "What step 3 found".
 
 ## Overview
 
@@ -187,7 +187,7 @@ With these limits all three cars pass, on their own lines and over the kerbs. `c
 - **Whose fault a touch is:** the opponent's, if it came towards the person at more than 1 m/s, from behind, backwards or across the track, whatever the person did. Three versions before this one were wrong. They only asked who was ahead, blamed an opponent that braked on its own side while a person cut across its nose, or let opponents go because the person came faster. In the 27 touches with people above 1 m/s, these drivers came towards them at 0.7 m/s at most. Two plants are found with each car at each of the three places: opponents that steer into a person within 4 m, and opponents that also brake to be the slower one. An opponent that spins into somebody, or brakes hard right in front of them, still goes free.
 - **The touring car's hit on the grid, mended since.** With da2f1bd, car 10 ran into car 4 from behind at 5.3 m/s when somebody in place 1 stayed there. A car that stands on its brakes jitters around zero, and at -0.00 m/s the drivers took it for one that comes the wrong way, and didn't brake for it.
 - **A car that stood on the straight, mended since.** With da2f1bd, an opponent ran into it at 27.4 m/s in one of the roadster's 50 trials with a quicker car. They saw 120 m ahead, and need about 110 m to stop from 52 m/s. Now nobody is hit in any of the three cars' 50.
-- **No limit and no driver was changed. Three things are still missed:** getting away, the roadster's 43 of 50, and the GT3 car's two hits with one that comes the wrong way. The thread that works on the opponents has them, and tests the drivers that come next on this track too.
+- **No limit and no driver was changed. Three things are still missed:** getting away, the roadster's 43 of 50, and the GT3 car's two hits with one that comes the wrong way. The thread that works on the opponents has them, and tests the drivers that come next on this track too. The owner agreed on 2026-12-28 to leave the limits as they are, and to only report touches between opponents in the pile-up's queue until those drivers are there.
 
 ### What assumes a wide circuit
 
@@ -403,9 +403,9 @@ If `ci.sh` or `game/check.sh` gets more than 10 s longer, the owner decides what
 | 3. Going straight on in the roadster | Up to 90 km/h across the wall, on street circuits only | Keep 60, with much more room at Promenade, Burgberg and Zollhaus. Then it is less of a street. |
 | 4. The order | All of it is built now, without waiting for the owner's drive. Only step 3 waits, for the opponents' new racecraft. | Step 1 first, and the rest after the second track, as it was planned at first |
 
-**Proposal taken for now, the owner confirms:**
+**Confirmed by the owner on 2026-12-28,** as built. When players get it (8) is asked again with the release:
 
-| | Taken | Instead |
+| | Decided | Instead |
 |---|---|---|
 | 5. The town | An old harbour town by day, in the four parts of section 4 | A modern town with glass and concrete. Simpler shapes, but less to recognize. |
 | 6. The name | Möwenkai. The other tracks have birds in their names too. A short search on the web found no race track of this name. | Another name. None was searched for yet. |
