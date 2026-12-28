@@ -137,7 +137,7 @@ mod tests {
     }
 
     /// Each shipped track with what stands beside it, and its fixed cameras.
-    fn shipped() -> [(Track, scenery::Scene, &'static str); 2] {
+    fn shipped() -> [(Track, scenery::Scene, &'static str); 3] {
         let one = |track: &str, scene: &str, cameras: &'static str| {
             let track = track::parse_track(track).unwrap();
             let scene = scenery::read_scene(scene, track.info().length).unwrap();
@@ -146,6 +146,7 @@ mod tests {
         [
             one(include_str!("shipped/falkenbruch.track"), include_str!("shipped/falkenbruch.scene"), include_str!("shipped/falkenbruch.cameras")),
             one(include_str!("shipped/rabenkamm.track"), include_str!("shipped/rabenkamm.scene"), include_str!("shipped/rabenkamm.cameras")),
+            one(include_str!("shipped/moewenkai.track"), include_str!("shipped/moewenkai.scene"), include_str!("shipped/moewenkai.cameras")),
         ]
     }
 
@@ -251,6 +252,16 @@ mod tests {
         let mut seen = 0;
         for piece in &found {
             let mut near = Segment::UNKNOWN;
+            // By the sea the ground is another one than without a scene, and the sea goes on below it. Neither rises,
+            // nor throws a shadow.
+            let rises = piece.shape.vertices.iter().any(|vertex| {
+                let [x, y, z] = vertex.position;
+                let point = piece.origin + vec3(x as f64, y as f64, z as f64);
+                point.z > track.ground(point, &mut near).point.z + 0.01
+            });
+            if !rises && !piece.casts {
+                continue;
+            }
             for vertex in &piece.shape.vertices {
                 let [x, y, z] = vertex.position;
                 let point = piece.origin + vec3(x as f64, y as f64, z as f64);

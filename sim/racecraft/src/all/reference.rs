@@ -2,7 +2,7 @@
 //! kind of car.
 
 use driver::{Limits, Plan};
-use race::Reference;
+use race::{Race, Reference};
 use sim::Car;
 
 use super::circuit::Circuit;
@@ -12,16 +12,23 @@ use super::contest::Contest;
 const SLOWEST: f64 = 0.1;
 
 impl Contest {
-    /// Cars that differ only in their setup are of one kind. At each place the quickest of them counts, each with its own
-    /// setup. The opponents' car always counts for its kind, as it comes with the game.
     pub fn reference(&self) -> Reference {
-        let own = &self.circuit.car;
+        self.circuit.reference(&self.race)
+    }
+}
+
+impl Circuit {
+    /// For the judge of a race on this track, also of one without the computer's drivers. Cars that differ only in their
+    /// setup are of one kind. At each place the quickest of them counts, each with its own setup. The opponents' car always
+    /// counts for its kind, as it comes with the game.
+    pub fn reference(&self, race: &Race) -> Reference {
+        let own = &self.car;
         // Those of each kind that aren't the same.
         let mut cars: Vec<Vec<&Car>> = Vec::new();
-        let mut kinds = Vec::with_capacity(self.race.count());
-        for place in 0..self.race.count() {
+        let mut kinds = Vec::with_capacity(race.count());
+        for place in 0..race.count() {
             // Nobody asks about an empty place.
-            let car = self.race.car(place).unwrap_or(own);
+            let car = race.car(place).unwrap_or(own);
             let known = cars.iter().position(|others| car_file::is_same_but_for_setup(car, others[0]));
             let kind = known.unwrap_or(cars.len());
             if known.is_none() {
@@ -32,7 +39,7 @@ impl Contest {
             }
             kinds.push(kind);
         }
-        Reference { times: cars.iter().map(|cars| self.circuit.quickest(cars, self.race.pieces())).collect(), kinds }
+        Reference { times: cars.iter().map(|cars| self.quickest(cars, race.pieces())).collect(), kinds }
     }
 }
 

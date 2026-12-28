@@ -9,13 +9,8 @@ from ground import Ground
 CROSSFALL = 1.0
 # How far the surface takes to lean over to the other side on a straight.
 TURNOVER = 70.0
-# The file has one offset for each row of a wall. Where a wall comes closer or goes away, it is rows whose offsets differ
-# by up to this much in m, and `sim/track` leads one smoothly over into the next.
-WALL_STEP = 3.0
 # `sim/track` takes a wall only up to this share of the way to where another stretch is as near.
 ROOM_FOR_WALLS = 0.95
-# About how far apart the points of the centreline are. See `check.py` for how well a smooth curve through them fits.
-SPACING = 5.0
 
 SIDES = (LEFT, RIGHT)
 
@@ -37,7 +32,7 @@ class Circuit:
         self.walls = self._walls()
         self.stands = [(a % self.length, b % self.length, *rest) for a, b, *rest in layout.stands(at)]
         self.trees = [(a % self.length, b % self.length, *rest) for a, b, *rest in layout.trees(at)]
-        count = round(self.length / SPACING)
+        count = round(self.length / self.targets.spacing)
         self.stations = [i * self.length / count for i in range(count)]
         self._rooms = None
         self.lie = Ground(self)
@@ -129,7 +124,7 @@ class Circuit:
         """Rows of from, to, side, offset and height."""
         rows = []
         for side in SIDES:
-            steps = self.wall_lines[side].steps(WALL_STEP)
+            steps = self.wall_lines[side].steps(self.targets.wall_step)
             for start, end, nose_side, offset in self.noses:
                 if nose_side == side:
                     steps = [part for a, b, o in steps for part in ((a, min(b, start), o), (max(a, end), b, o)) if part[0] < part[1]]

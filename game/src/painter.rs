@@ -318,6 +318,7 @@ impl Painter {
         look.viewer.set_shot(seen.watch.as_ref().map_or(beside, |watch| watch.shot));
         look.viewer.set_absent(seen.watch.as_ref().is_some_and(|watch| watch.is_missing));
         look.hud.set_laps(seen.laps, Some(seen.reading.details.laps));
+        look.hud.set_spoiled_by_wall(seen.reading.details.is_spoiled_by_wall);
         look.hud.set_race(seen.race);
         look.hud.set_race_view(seen.race_view.clone());
         look.hud.set_radar(if self.has_radar { Some(nearby::radar(latest, seen.others, look.hud.car_length())) } else { None });

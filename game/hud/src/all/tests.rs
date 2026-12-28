@@ -94,6 +94,7 @@ fn standing() -> Snapshot {
         rack_force: 0.0,
         place: None,
         last_blow: None,
+        wall_speed: 0.0,
     }
 }
 
@@ -886,6 +887,10 @@ fn a_lap_that_does_not_count_is_marked() {
     let invalid = look(times, &mut hud);
     // A panel of 7 quads and the 7 letters of "INVALID".
     assert!(invalid.len() == valid.len() + 14);
+    // "HIT A WALL" has 8 letters.
+    hud.set_spoiled_by_wall(true);
+    assert!(look(times, &mut hud).len() == valid.len() + 15);
+    hud.set_spoiled_by_wall(false);
     // The clock goes on, in grey.
     let cell = size_of(&sheet, 43.0).cell(b'8').unwrap();
     let colour = |quads: &[Quad]| {

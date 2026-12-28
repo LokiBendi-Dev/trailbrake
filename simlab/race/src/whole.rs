@@ -48,6 +48,12 @@ impl Marks {
                 start: [252.0, 397.0, 442.0, 793.0],
                 exits: [397.0, 596.0, 793.0, 1_354.0, 2_387.0, 2_706.0, 3_425.0, 3_706.0],
             }),
+            // Walls stand beside the road, so nobody can run wide there as the judge's trial wants it.
+            "moewenkai" => Ok(Marks {
+                first_bend: 225.0,
+                start: [170.0, 212.0, 663.0, 930.0],
+                exits: [212.0, 791.0, 1_260.0, 1_509.0, 1_859.0, 2_260.0, 2_719.0, 3_064.0],
+            }),
             _ => Err(format!("simlab/race/src/whole.rs doesn't know where the first bends of {track} are")),
         }
     }

@@ -114,6 +114,17 @@ fn draws_only_pieces_that_can_be_seen() {
     assert!(seen == [100, 102, 103, 105, 107]);
 }
 
+/// At the sea, the scenery shows the land up to the horizon, and no other land may lie on the water.
+#[test]
+fn scenery_with_a_horizon_takes_the_lands_place() {
+    for (radius, count) in [(9500.0, 1), (28_000.0, 0)] {
+        let mut viewer = viewer_of(&car());
+        viewer.set_scenery(vec![Placed { mesh: Mesh(50), origin: ZERO, radius, casts: false, flags: 0 }]);
+        let picture = look(&mut viewer, &at_rest(), FRAME);
+        assert!(picture.draws.iter().filter(|draw| draw.mesh == WORLD.land).count() == count);
+    }
+}
+
 #[test]
 fn finds_the_ground_by_the_wheels() {
     for normal in [UP, vec3(0.1, 0.0, 1.0), vec3(-0.05, 0.12, 1.0), vec3(0.0, -0.3, 1.0)] {

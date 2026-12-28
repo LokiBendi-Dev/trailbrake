@@ -76,6 +76,7 @@ pub(super) fn last(times: &LapTimes) -> (String, Colour) {
 pub(super) fn draw(
     canvas: &mut Canvas<'_>,
     times: &LapTimes,
+    is_by_wall: bool,
     finished: &Option<Finished>,
     rival: Option<Rival>,
     scale: f64,
@@ -93,7 +94,7 @@ pub(super) fn draw(
     canvas.text(left, grid.down(33.0), Align::Left, scale * LABEL, &state, QUIET);
     // A tag says why the time is grey.
     if let Lap::Timed { is_valid: false, .. } = times.lap {
-        let word = "INVALID";
+        let word = if is_by_wall { "HIT A WALL" } else { "INVALID" };
         let width = canvas.measure(word, scale * LABEL) / scale + 16.0;
         let tag = grid.area(WIDTH - PAD - width, 16.0, width, 23.0);
         canvas.panel(tag, scale * 5.0, AMBER);

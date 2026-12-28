@@ -1359,3 +1359,45 @@ fn a_race_runs_on_the_real_thread_and_ends_at_once() {
     let timing = session.stop(&mut notes);
     assert!(notes.is_empty() && timing.steps > 100 && timing.faults == 0);
 }
+
+/// Hits are told once each with their greatest speed, and leaning on a wall isn't one.
+#[test]
+fn a_hit_is_noted_with_its_place() {
+    let mut stage = Stage::on(Ring::new(), ());
+    carry(&mut stage, 0, 10);
+    let mut seen = stage.latest();
+    let raw = RawInput::NONE;
+    let mut notebook = super::notes::Notebook::new();
+    for time in 0..1000 {
+        seen.tick += 1;
+        seen.wall_speed = match time {
+            100 => 2.0,
+            130 => 5.0,
+            140 => 1.0,
+            500..=700 => 0.01,
+            850 => 0.8,
+            960 => 3.0,
+            _ => 0.0,
+        };
+        seen.place = Some(TrackPoint { distance: time as f64, offset: 0.0 });
+        notebook.tick(&super::notes::Moment { time, snapshot: &seen, laps: None, details: timing::Details::NONE, raw: &raw });
+    }
+    // The drive ends less than 0.1 s after the last one.
+    notebook.finish();
+    let hits: Vec<Note> = notebook.fresh.into_iter().filter(|note| matches!(note, Note::Hit(_))).collect();
+    let hit = |speed: f64, distance: f64| Note::Hit(crate::Hit { speed, distance: Some(distance) });
+    assert!(hits == [hit(5.0, 130.0), hit(0.8, 850.0), hit(3.0, 960.0)]);
+}
+
+/// Nobody fetches the notes, and the car hits wall after wall. Its laps still have room.
+#[test]
+fn hits_leave_room_for_laps() {
+    let mut mailbox = super::notes::Mailbox::new();
+    let lap = Note::Lap(Lapped { end: 1, ticks: 1, splits: timing::Details::NONE.last, is_valid: true, aids: Aids::NONE, is_automatic: false });
+    let mut fresh = vec![Note::Hit(crate::Hit { speed: 5.0, distance: None }); 1000];
+    mailbox.put(&mut fresh);
+    let hits = mailbox.notes().len();
+    fresh.push(lap);
+    mailbox.put(&mut fresh);
+    assert!(hits > 10 && mailbox.notes().len() == hits + 1);
+}

@@ -344,7 +344,7 @@ As of 2026-12-27. The owner accepted the shape: longer and flatter than a compac
 
 As of 2026-12-27, on the Falkenbruchring.
 
-- **The lines** are `content/tracks/falkenbruch.touring.line` and `rabenkamm.touring.line`. `ci.sh` makes them again and compares them, as for the other two cars. After a change to the car or its driver, copy the new ones, from where `ci.sh` says.
+- **The lines** are `content/tracks/falkenbruch.touring.line`, `rabenkamm.touring.line` and `moewenkai.touring.line`. `ci.sh` makes the first two again and compares them, as for the other two cars, but not yet that of the Möwenkai. After a change to the car or its driver, copy the new ones, from where `ci.sh` says.
 - **The start was lost by the driver, not by the car.** The front wheels slip more than driven rear ones, so the engine asks for second gear at 17.9 m/s, where first would still do by the driver's own rule. It shifted straight back down, and up again. And it steered towards its line while the front wheels were spinning, which costs push. Now a driver with driven front wheels never shifts down before the start is over, and steers less the more its wheels spin, unless somebody who is slower by more than 1 m/s is less than 40 m ahead, in any lane. With driven rear wheels it does what it always did.
 
 | 60 m from the grid | Before | Now | Allowed |
@@ -371,7 +371,7 @@ As of 2026-12-27, on the Falkenbruchring.
 
 ### The 150 races
 
-**All nine limits hold,** with the drivers of step 2 of [RACECRAFT.md](RACECRAFT.md), whose changes to the drivers end at `fad25fb`. These are the races of `tools/check_races` from the seeds 101, 201 and 501, with limits and seeds as for the other cars. With the drivers before that, those of the release `6b46037`, two limits were broken:
+**All nine limits hold,** with the drivers of step 2 of [RACECRAFT.md](RACECRAFT.md) as of `fad25fb`. Those will change once more, and then these races have to be driven again. These are the races of `tools/check_races` from the seeds 101, 201 and 501, with limits and seeds as for the other cars. With the drivers before that, those of the release `6b46037`, two limits were broken:
 
 | | Allowed | Drivers before | Drivers now |
 |---|---|---|---|
@@ -385,6 +385,8 @@ As of 2026-12-27, on the Falkenbruchring.
 | Those above 10 m/s | no limit | 9 | 1 |
 
 **The cause is rarer now, but not gone.** One hit above 10 m/s is left, 11.7 m/s in race 220, at the same place at the first bend as those below. That car stayed on the road. No case in 150 races still allows for up to about 2 in 100. If one comes back after a change to the drivers, what follows says where it comes from.
+
+**On the Rabenkamm all nine hold as well,** with the same drivers and seeds: the hardest contacts are 2.90, 2.68 and 2.64 m/s, and nobody leaves the road. The stranger hits others 55 times above 2 m/s, at up to 13.4 m/s. Nobody has driven these races on the Möwenkai yet.
 
 ### What broke the limits with the drivers before
 

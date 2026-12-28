@@ -4,6 +4,7 @@ use math::{vec3, Vec3, UP};
 use tb_types::{Road, Segment, TrackPoint};
 
 use track::Track;
+use track::parts::side_of;
 
 /// A camera beside the track, for the cars from `from` in m up to where the next one takes over.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -34,6 +35,11 @@ const CAR: f64 = 0.6;
 const SPARE: f64 = 0.3;
 /// So far from the middle of a board, one looks past it, in m.
 const BOARD: f64 = 1.6;
+/// In a street there is no room before a wall, so the camera is at its face, only so far before it in m. If it is higher
+/// than the wall, one sees over walls from there, but only so far behind their faces: next come the fences, through which
+/// one sees badly, and their posts would hide a car.
+const ON_WALL: f64 = 0.15;
+const TO_FENCE: f64 = 0.2;
 /// Without a wall, trees and stands may begin so far from the centreline in m.
 const FREE: f64 = 20.0;
 /// How many metres of sight it is worth to stand on the outside of a bend.
@@ -82,7 +88,7 @@ pub(super) fn all(track: &Track) -> Vec<Post> {
     posts
 }
 
-/// `side` is 1 on the left and -1 on the right. `None` if there is no room between the asphalt and the wall, or if
+/// `side` is 1 on the left and -1 on the right. `None` if the wall is next to the asphalt, or if
 /// another part of the track is there.
 fn eye_at(track: &Track, distance: f64, side: f64) -> Option<Vec3> {
     let centre = track.centre(distance);
@@ -91,7 +97,11 @@ fn eye_at(track: &Track, distance: f64, side: f64) -> Option<Vec3> {
     let least = edge + LEAST_ASIDE;
     let aside = edge + MOST_ASIDE;
     let offset = wall.map_or(aside.min(FREE - 1.0).max(least), |wall| aside.min(wall - WALL_GAP));
-    if offset < least {
+    let offset = match wall {
+        Some(wall) if offset < least => wall - ON_WALL,
+        _ => offset,
+    };
+    if offset < edge + 1.0 {
         return None;
     }
     let eye = track.ground_at(TrackPoint { distance, offset: side * offset }).point + UP * HEIGHT;
@@ -131,18 +141,21 @@ pub(super) fn hides(board: Vec3, eye: Vec3, car: Vec3) -> bool {
 }
 
 /// No hill, wall or tree is between the camera and a car in the middle of the road, or nearer than `spare` to the line
-/// between them, in m.
+/// between them, in m. A camera above the top of a wall, at its face, sees over walls as well.
 pub(super) fn sees(track: &Track, eye: Vec3, distance: f64, spare: f64) -> bool {
     let car = track.centre(distance).position + UP * CAR;
     let way = car - eye;
     let count = (way.length() / SIGHT_STEP).ceil();
     let mut near = Segment::UNKNOWN;
+    let is_on_wall = behind_wall(track, eye, &mut near).is_some_and(|(behind, above)| behind.abs() < 2.0 * ON_WALL && above > 0.0);
     let mut i = 1.0;
     while i < count {
         let point = eye + way * (i / count);
         let Some(place) = track.place(point, &mut near) else { return false };
         let [left, right] = track.walls(place.distance);
-        if place.offset + spare > left.unwrap_or(FREE) || spare - place.offset > right.unwrap_or(FREE) {
+        let is_behind = place.offset + spare > left.unwrap_or(FREE) || spare - place.offset > right.unwrap_or(FREE);
+        let is_over = || behind_wall(track, point, &mut near.clone()).is_some_and(|(behind, above)| behind < TO_FENCE && above > spare);
+        if is_behind && !(is_on_wall && is_over()) {
             return false;
         }
         if track.ground(point, &mut near).point.z + spare > point.z {
@@ -151,4 +164,16 @@ pub(super) fn sees(track: &Track, eye: Vec3, distance: f64, spare: f64) -> bool 
         i += 1.0;
     }
     true
+}
+
+/// How far a point is behind the face of the nearest place's wall and above its top, in m. `None` without a wall there.
+fn behind_wall(track: &Track, point: Vec3, near: &mut Segment) -> Option<(f64, f64)> {
+    let place = track.place(point, near)?;
+    let parts = track.parts();
+    let line = &parts.lay.line;
+    let side = side_of(place.offset);
+    let segment = ((place.distance / line.step) as usize).min(line.pieces.len() - 1);
+    let wall = parts.walls.at(segment, place.distance, side, line.length)?;
+    let top = track.ground_at(TrackPoint { distance: place.distance, offset: place.offset }).point.z;
+    Some((place.offset.abs() - track.walls(place.distance)[side]?, point.z - top - wall.height_at(wall.range.past(place.distance, line.length))))
 }

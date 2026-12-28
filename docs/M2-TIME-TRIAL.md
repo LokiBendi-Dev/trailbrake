@@ -60,7 +60,7 @@ So 50 a second it stays. The tyres' new numbers will add to the size.
 | State | Clock | Ghost | Gap | Leaves when |
 |---|---|---|---|---|
 | Run-up, after the start or a reset | None | None | None | Over the line forward: a lap |
-| Lap, valid | Runs | Where it was after the same time | Shown | Over the line: a lap ends and the next begins. Off the track: invalid |
+| Lap, valid | Runs | Where it was after the same time | Shown | Over the line: a lap ends and the next begins. Off the track, or a hard hit against a wall: invalid |
 | Lap, invalid | Grey | The same | Grey | Over the line: shown as the last lap, never kept |
 | Lap without a time: it jumped across the infield, or went back over the line | Grey | The same | None | Over the line forward: a lap. This one leaves no trace. |
 | Out-lap, after a recovery, a fault, or another car or setup | None | None | None | Over the line forward: a lap |
@@ -78,7 +78,7 @@ A lap has `Rules`: three numbers that have to be equal, or its time isn't compar
 | Car | A digest of the car file without comments and blanks, before any setup |
 | Track | The same, without `name`, `start`, `[stands]` and `[trees]` |
 
-- **Nobody can forget it.** `ci.sh` runs the reference drives, `simlab/physics`, and fails if they differ from its `drives.txt`. Whoever changed them then says which it is: `physics rounding`, and `PHYSICS` stays, or `physics driving`, and it becomes the new digest. Two branches can't take the same number for different physics, as they could with a count.
+- **Nobody can forget it.** `ci.sh` runs the reference drives, `simlab/physics`, and fails if they differ from its `drives.txt`. Whoever changed them then says which it is: `physics rounding` or `physics rules`, and `PHYSICS` stays, or `physics driving`, and it becomes the new digest. `physics rules` is for which laps count, and leaves the best times from before as they are. Two branches can't take the same number for different physics, as they could with a count.
 - **Aids, automatic shifting and the setup don't split the table**. Each lap says what it was driven with. An aid counts if it was on in any tick of the lap. ABS and TC gain a clean driver 0.02 s a lap in simulation.
 - **After an update** that changes one of the numbers, the table starts empty. The laps before it stay on disk and in the list, marked as of an earlier version.
 

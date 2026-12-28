@@ -21,7 +21,9 @@
 #define TB_MATERIAL_SKY 15 // the sky in the direction where it is, whatever its colour
 #define TB_MATERIAL_DIRT 16
 #define TB_MATERIAL_NET 17 // a fence of wire, for TB_DRAW_GLASS. `place` is where on the fence a point is, in m
-#define TB_MATERIAL_COUNT 18
+#define TB_MATERIAL_WATER 18 // level, with waves that don't move. Only where nothing is transparent
+#define TB_MATERIAL_PAVING 19 // slabs of stone, along the world's axes
+#define TB_MATERIAL_COUNT 20
 
 // The kinds of tb_images_set.
 #define TB_IMAGES_COLOUR 0 // of surfaces

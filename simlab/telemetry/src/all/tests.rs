@@ -51,6 +51,7 @@ fn turning(tick: u64) -> Snapshot {
         rack_force: 0.0,
         place: Some(TrackPoint { distance: tick as f64 * 0.02, offset: -1.5 }),
         last_blow: None,
+        wall_speed: 0.0,
     }
 }
 

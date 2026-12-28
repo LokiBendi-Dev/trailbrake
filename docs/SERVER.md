@@ -49,6 +49,13 @@ Everybody drives freely at first. The race begins after `practice_minutes`, or a
 
 **And on the same track,** which `track` in `server.txt` names. The game changes to that by itself too, if it offers it. For a track of your own, everybody needs the same file and has to start the game with `--track FILE`.
 
+**Races have rules,** as a race alone does. `rules = warnings` in `server.txt` is the usual setting, also if the line is missing, and `rules = off` leaves them out. The table shows it to everybody.
+
+- Players see blue and yellow flags, "Wrong way", "Off the track", and a message if they gained time off the road. The server decides that, so everybody gets the same.
+- Nobody can hit a car that drives the wrong way, stands in the way, or whose connection stalls. Others see it half transparent.
+- **Nobody gets a penalty.** The times and the order stay as they were driven.
+- **`server.txt` of this version doesn't work with an older server,** which stops at the line `rules`. Take the line out before you go back to one.
+
 Who loses the connection keeps their place for a while, and gets it back when the game reaches the server again.
 
 ## Show the race to others
@@ -72,6 +79,10 @@ Somebody can broadcast the race, for a stream or for friends. They join with "Jo
 ## The log
 
 It goes to the screen: who joined and left, laps, results, and once a minute how busy the server was. **It holds the names and the internet addresses of your players.** Keep it only as long as you need it.
+
+With rules, there is also a line for each longer stretch that a player drove off the road in a race. It says how far into the race that was, on which lap and from where to where in metres from the line, how long it took, what time it was compared with, and whether the player was told. So you can look afterwards at what the judge said. Another line says when a player's inputs stayed out or came too late for a quarter of a second, and how often that was so in this race.
+
+If the server says at the start that the judge has no reference lap, the file with the practised line is missing for this car on this track. Then it compares a player only once they have driven that piece of the track cleanly themselves in this race, from 1,000 m after the start on, and says nothing before.
 
 If many inputs came "too late", the server or a connection is overloaded. A few are normal.
 

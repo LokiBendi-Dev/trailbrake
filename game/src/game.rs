@@ -1733,6 +1733,11 @@ fn log_laps(notes: &[Note]) {
             let validity = if lap.is_valid { "valid" } else { "not valid" };
             say(&format!("Lap of {:.3} s, {validity}", lap.ticks as f64 * DT));
         }
+        if let Note::Hit(hit) = note {
+            let place = hit.distance.map_or(String::new(), |distance| format!(" at {distance:.0} m"));
+            let result = if hit.speed >= timing::HARD_HIT { "too hard for a lap that counts" } else { "light enough" };
+            say(&format!("Hit a wall{place} by {:.1} km/h, {result}", 3.6 * hit.speed));
+        }
     }
 }
 
