@@ -15,6 +15,8 @@ const DEFAULTS: Id = 200;
 pub const WHEEL: Id = 201;
 /// The same for the page with the measures of three monitors, which has `monitor_items`.
 pub const MONITORS: Id = 202;
+/// The same for the test of the graphics card.
+pub const GRAPHICS_TEST: Id = 203;
 
 /// How long a new key may take, in seconds.
 const PATIENCE: f64 = 5.0;
@@ -59,6 +61,10 @@ impl Sheet {
     pub fn page(&self, settings: &Settings, names: &Names) -> Page {
         let mut items = Vec::new();
         add_settings(&mut items, self.tab, settings);
+        if self.tab == Tab::Display {
+            let help = "How fast it draws at each quality, and which one suits it. Takes less than a minute on most.";
+            items.push(Item::button(GRAPHICS_TEST, "Test the graphics card").with_help(help));
+        }
         if self.tab == Tab::Controls {
             self.add_controls(&mut items, names);
         }
@@ -145,7 +151,7 @@ impl Sheet {
                     self.waiting = Some(Waiting { control, cell, left: PATIENCE });
                 }
             }
-            Answer::Chosen(WHEEL | MONITORS) | Answer::Back | Answer::Go | Answer::Asked(_) => return false,
+            Answer::Chosen(WHEEL | MONITORS | GRAPHICS_TEST) | Answer::Back | Answer::Go | Answer::Asked(_) => return false,
             _ => {}
         }
         true
