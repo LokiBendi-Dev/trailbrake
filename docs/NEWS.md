@@ -2,8 +2,12 @@
 
 Each release has a section here, the newest first, written for the people who test the game. `tools/publish` posts the top one to the Discord channel for releases, and stops if it is still the one of the last release.
 
-## Flags and warnings on servers
+## Two new tracks, and flags on servers
 
+- **Rabenkamm,** a hilly track: up to a ridge and down again, mostly to the left, with vines beside the road. Some bends show themselves late.
+- **Möwenkai,** a street circuit through a harbour town, between walls all the way, with right angles and two fast corners.
+- **Choose the track** on the start screen, below the car. Laps, the ghost and best times are kept for each one. A server can have them too, with `track = rabenkamm.track` or `track = moewenkai.track` in `server.txt`.
+- **Known: the computer's drivers brake too much around others,** so they are easy to pass, on every track. On the new tracks their races are less tested, and on the Möwenkai they don't do everything as well as they should. Better ones come later.
 - **The messages come on servers now, too.** Races there have the same rules as when you race the computer: flags, the wrong way, "Off the track", and how much time you gained off the road. The server decides, so everybody gets the same. There are no penalties on servers.
 - **Against the computer there are penalties now.** Time gained off the road costs about twice as much, but at most some 5 s more than you gained: 1.2 s gained is a 3 s penalty. It counts at the finish, so you can lose a place after the line. The computer's drivers get penalties too. If you don't want them, choose "Warnings" in Settings, Race, Rules. If you have changed any setting since there are rules, your game still has "Warnings": choose "Penalties" there.
 - **Nobody can hit you while you drive the wrong way, stand in the way, or your connection stalls.** Others see your car half transparent then.
@@ -13,7 +17,7 @@ Each release has a section here, the newest first, written for the people who te
 - **A hard hit against a wall makes the lap invalid,** from 15 km/h into the wall, on every track. A light touch is still free. Best times that you already have stay.
 - Everybody needs the new version to play together, servers too. Races against the computer that you recorded with an older version, also with the last one, can't be played any more.
 
-I'd like to know: was any warning or penalty wrong, and was one missing?
+I'd like to know: how do you like the new tracks, and does the Möwenkai run smoothly on your PC? Was any warning or penalty wrong, and was one missing?
 
 ## A display in the car, and your own paint
 
