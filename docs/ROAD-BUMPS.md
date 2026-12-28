@@ -1,6 +1,6 @@
 # Bumps in the road
 
-Status on 2026-12-28: the owner agreed to section 7 and to begin. Steps 1 to 3 are built on the branch `road-bumps`, and step 2 needed no change. Nothing of it is in `main`. A tester with a direct drive wheel has yet to compare the roads of an earlier prototype, whose measurements are below.
+Status on 2026-12-28: the owner agreed to section 7 and to begin. Steps 1 to 3 are built, and step 2 needed no change. The owner drove it on 2026-12-29 and wanted it in `main` before the opponents were looked at, so step 5 is still to be done by the racecraft thread: only the practised lines are new. A tester with a direct drive wheel has yet to compare the roads of an earlier prototype, whose measurements are below.
 
 ## Overview
 
@@ -172,6 +172,17 @@ First values, to be driven and changed. "Before" is the braking zone. Fast place
 - **Step 5 belongs to the racecraft thread,** which is building new drivers now. The bumps should come before the long races of those drivers, or right after their merge. Otherwise the long races run twice.
 - **The checks don't get longer** than about 10 s: the lap checks run on the same laps as today.
 - **Servers** have to be renewed together with the release, since both sides need the same track. That is a deployment of its own, with its own go-ahead.
+
+### What the laps showed
+
+On the Falkenbruchring, two limits of the lap checks were just missed, and the owner took both on 2026-12-29. They hold for that track alone:
+
+| | Limit | Smooth | With bumps | Limit now |
+|---|---|---|---|---|
+| Hottest tread of the GT3 car | 115 °C | 112.7 | 115.1 | 116 °C |
+| What cold tyres cost the touring car in the first lap | 1 s at least | 1.17 | 0.67 | 0.5 s at least |
+
+`races rules check` and `physics check` find no change, since both drive on tracks of their own. Best times begin anew because a lap knows its track.
 
 ## 6. Risks
 
