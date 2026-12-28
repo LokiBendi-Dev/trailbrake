@@ -1,6 +1,6 @@
 # VR: sitting in the car
 
-Status: a plan of 2026-12-27. Four independent reviewers have checked it, and what they found is worked in. The owner has decided what was open, see section 7, and wants only the plan for now. Nothing is built but a mock-up, which has never been in a headset. Step 0, whether the headset answers, was done on 2026-12-28, and section 2 has what it showed.
+Status: being built since 2026-12-28, after the owner's go-ahead. Steps 0 to 2 are done, and step 3, the owner's first drive in a headset, is next. Section 9 has what was built differently from this plan of 2026-12-27, which four independent reviewers had checked.
 
 ## Overview
 
@@ -262,17 +262,25 @@ After step 3 the work can stop at little cost, if it doesn't feel right.
 ## 7. Decided by the owner on 2026-12-27
 
 1. **The game may use OpenXR's loader.** It is loaded only with VR. The rule in [PLAN.md](PLAN.md), which allows only SDL3 and Vulkan, gets this exception when VR is built. The other way was a loader of our own, about 200 lines, which leaves out the add-ons that many sim racers use with OpenXR.
-2. **VR isn't built now.** This is only the plan, and no step begins before the owner asks for it.
+2. **VR is built after triple screens.** The owner said so on 2026-12-28, and gave the go-ahead once those were merged.
 3. **Cockpit and bonnet are in 3D, and nothing else.** The camera behind the car would be little work, but it swings after the car, which makes more people sick.
 
 The owner's tests settle the view over bumps and the place of the display.
 
 ## 8. What to know before
 
-- **Not beside [triple screens](TRIPLE-SCREENS.md) or the split of the game's code.** All three change `game/src/play.rs`, `painter.rs` or the backend's drawing. The split is in `main` now. Triple screens are being built since 2026-12-28, so VR waits until they are merged.
+- **Not beside [triple screens](TRIPLE-SCREENS.md) or the split of the game's code.** All three change `game/src/play.rs`, `painter.rs` or the backend's drawing. Both are in `main` now, and VR is built on top of them.
 - **Read the code again first.** This plan goes by fe20993.
 - **Nobody has tried it on Windows with a headset.** SteamVR, Meta's software and Virtual Desktop should all take Vulkan through OpenXR and tell the time as the game needs it, but only testers can say. Office One would need such software and the Quest 3 for a time, if the owner wants to try it there.
 - **What stays usable once the headset's software is gone,** such as the graphics device that it made, only the test without Wi-Fi can tell. If it doesn't, the game saves and ends.
 - **A start with VR can take seconds,** since it may start SteamVR first.
 - **The code for the headset is C, so nothing about it is proved,** as with the rest of the backend. The proofs take its functions as safe for any arguments, so each one checks what it gets.
 - **`types` changes,** so nearly every crate is proved again.
+
+## 9. What was built differently
+
+- **The names:** `types` has `Headset` in `Scene.headset`, with an `EyeView` for each eye. `session` keeps 24 ticks and not 16. The game's part is `game/src/headset.rs`, and its check `game/check/parts/headset.sh`, on the made-up headset of `backend/tests/vr_runtime.c`.
+- **The lag of the car's time** also jumps after more than five pictures in a row that leave too little time. Following slowly, it left a race uneven for some frames.
+- **The mirror, the big screen and the control for centring** came with step 2 already. Left for steps 4 and 5: the mouse's pointer on the pane, loading in the headset, the page "VR", and the offer to go on without VR.
+- **Nobody tests the graphics card with a headset on,** since that test holds the pictures up.
+- **On the made-up headset,** a race at 90 Hz and 1440x1544 for each eye took the RTX 3080 3.2 ms in the median, and the car was off by about 0.02 ms. The real one, which nobody wore, gave the game its device and the size of 2476x2594 without an error.
