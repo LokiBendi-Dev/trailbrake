@@ -131,7 +131,7 @@ The A and AAAA records come last in step 4, since they make the server's address
 
 | Risk | Response |
 |---|---|
-| Someone has rights to the name | A search on the web found no such trademark. The Swiss, EU and US registers themselves haven't been searched. |
+| Someone has rights to the name | No such trademark was in the US register, Swissreg or TMview, which covers the EU, on 2026-12-28. [STEAM.md](STEAM.md) has more. |
 | The game crashes for the first strangers | Step 5 comes before the opening. The page says "early test version" beside the button. |
 | Players can't join a server after a release, since all need the same version | The page about servers says so |
 | The site falls behind the game | News and version come from the release, and pictures from a script |
