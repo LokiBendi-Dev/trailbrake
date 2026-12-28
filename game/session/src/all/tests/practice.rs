@@ -230,7 +230,7 @@ fn the_drive_stands_still_meanwhile() {
     drive.tick(0);
     let made = practice_notes(&mut drive.stage);
     assert!(made.len() == 2 && made[0] == PracticeNote::Started);
-    assert!(matches!(made[1], PracticeNote::Made(outcome) if outcome.number == 0 && outcome.end == End::Done));
+    assert!(matches!(made[1], PracticeNote::Made(outcome, _) if outcome.number == 0 && outcome.end == End::Done));
     assert!(drive.stage.shared.reading(0).laps.is_none());
     drive.to_the_handover();
     // The button does nothing now, and a reset gives up.
@@ -491,7 +491,7 @@ fn each_drive_through_the_piece_has_its_samples() {
                 assert!(!is_break && piece.last().is_none_or(|last| (1..=20).contains(&(sample.time - last.time))));
                 piece.push(*sample);
             }
-            Note::Practice(PracticeNote::Made(outcome) | PracticeNote::Attempt(outcome)) => {
+            Note::Practice(PracticeNote::Made(outcome, _) | PracticeNote::Attempt(outcome)) => {
                 assert!(piece[0].time == 0 && piece[0].snapshot.body == start);
                 if outcome.end == End::Done {
                     assert!(piece[piece.len() - 1].time == outcome.mark.ticks);

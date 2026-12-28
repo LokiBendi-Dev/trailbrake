@@ -6,6 +6,7 @@ pub mod cars;
 pub mod files;
 pub mod places;
 pub mod racing;
+pub mod starts;
 pub mod tracks;
 pub mod worn;
 

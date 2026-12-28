@@ -3,15 +3,18 @@
 //! The recording is driven again without a picture, and `Practice` hears of it as if it were driven now. Where the watched
 //! moments come by, its button is pressed. So the rules are those of a drive, and the state at the start is that of the
 //! recorded drive, to the last bit.
+//!
+//! It can also come out of a drive that the computer's driver did just for it, which `approach` makes.
 
 use exercise::{Forgotten, Refusal};
 use replay::{CarFile, FileHash, Jump, Played, Player, Recording};
-use tb_types::{RawInput, Snapshot};
+use sim::{Car, Observer, State};
+use tb_types::{ControlInput, RawInput, Snapshot};
 
 use super::course::Course;
 use super::hands::Hands;
 use super::notes::Note;
-use super::practice::{Practice, PracticeNote};
+use super::practice::{Practice, PracticeNote, PracticeNow};
 use super::runner::Prepared;
 
 /// A moment of a recorded drive, as a path shows it.
@@ -57,7 +60,65 @@ pub struct Lesson {
     pub(super) first: Vec<Note>,
 }
 
+/// A drive of the computer's driver through a piece.
+pub struct Shown<'a> {
+    pub state: State,
+    /// One for each tick from that state on.
+    pub inputs: &'a [ControlInput],
+    /// The piece begins after so many ticks, and is so long, in m along the track.
+    pub start: usize,
+    pub length: f64,
+    /// For the attempts.
+    pub is_automatic: bool,
+}
+
 impl Lesson {
+    /// Out of a drive that was made for it, with a car that has to be valid. Its time stays the one to beat until an attempt
+    /// is quicker.
+    pub fn of_a_show<C: Course>(car: Car, file: Option<CarFile>, course: &C, shown: &Shown) -> Result<Lesson, NoLesson> {
+        let Some(prepared) = Prepared::of(car, file) else { return Err(NoLesson::OtherCar) };
+        let car = &prepared.car;
+        let mut state = shown.state;
+        let mut practice = Practice::of_a_show(course.laps(), &state);
+        let mut hands = Hands::new(&sim::info(car));
+        let mut observer = Observer::new(car);
+        let mut seen = observer.begin(car, course, &state);
+        let mut notes = Vec::new();
+        for (tick, input) in shown.inputs.iter().enumerate() {
+            let before = seen;
+            practice.keep(&state, input);
+            let Ok(feedback) = sim::step(car, course, &mut state, input) else { return Err(NoLesson::NotThere) };
+            seen = observer.after(car, course, &state, input, &feedback);
+            hands.copy(input, &before);
+            let raw = RawInput { aids: input.aids, is_automatic: shown.is_automatic, ..RawInput::NONE };
+            practice.see(&seen, &raw, &mut notes);
+            let is_end = matches!(practice.now(), PracticeNow::Started { progress } if progress >= shown.length);
+            if tick + 1 != shown.start && !is_end {
+                continue;
+            }
+            let is_made = practice.press(&seen, &raw, &hands, &mut notes);
+            if let Some(Note::Practice(PracticeNote::Refused(why))) = notes.last() {
+                return Err(NoLesson::Refused(*why));
+            }
+            if is_made {
+                notes.retain(|note| matches!(note, Note::Piece { .. }));
+                return Ok(Lesson { car: prepared, practice, first: notes });
+            }
+        }
+        Err(NoLesson::NotThere)
+    }
+
+    /// `ExerciseNow` shows this number, so that whoever gave several lessons knows which one has begun.
+    pub fn numbered(mut self, number: u32) -> Lesson {
+        self.practice.set_lesson(number);
+        self
+    }
+
+    /// The car's file with its setup. `None` if it is too long for a recording.
+    pub fn file(&self) -> Option<&CarFile> {
+        self.car.file.as_ref()
+    }
+
     /// The piece goes `from` one moment `to` a later one. `suits` says whether a car's file is one of the present car. This
     /// takes about 15 s for an hour of driving.
     pub fn find<C: Course>(

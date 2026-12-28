@@ -70,6 +70,7 @@ pub enum Trick {
     Recover,
     /// As the pause does.
     EndPractice,
+    Faster,
     Fault,
 }
 
@@ -178,7 +179,7 @@ const STRAY: (f64, f64, f64) = (40.0, 70.0, 9.0);
 const GHOST_PAUSE: f64 = 0.5;
 
 /// When in s from the beginning of the drive, on the same ring. `game/check.sh` expects just what comes of these.
-const PRACTICE: [(f64, Trick); 11] = [
+const PRACTICE: [(f64, Trick); 12] = [
     (8.0, Trick::Do(Command::Practise)),
     (12.0, Trick::Do(Command::Practise)),
     // The first attempt is done, and the car leaves the track in the second. The third one is given up.
@@ -188,6 +189,8 @@ const PRACTICE: [(f64, Trick); 11] = [
     (37.5, Trick::Do(Command::TogglePause)),
     (38.0, Trick::Do(Command::ToggleAbs)),
     (38.1, Trick::Do(Command::Practise)),
+    // It counts after that attempt.
+    (38.2, Trick::Faster),
     (42.5, Trick::Do(Command::TogglePause)),
     (43.0, Trick::Do(Command::TogglePause)),
     (47.0, Trick::EndPractice),
