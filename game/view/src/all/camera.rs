@@ -1,6 +1,6 @@
 //! Where the camera is, and its matrix.
 
-use math::{clamp, vec3, Mat4, Vec3, FORWARD, LEFT, UP};
+use math::{clamp, vec3, Mat4, Vec3, FORWARD, LEFT, UP, ZERO};
 use tb_types::{Body, Camera, Light, Road};
 
 use super::car::Places;
@@ -118,6 +118,8 @@ pub(super) struct Lens {
     pub pixels: f64,
     /// How far the picture's middle is to the right of what is straight ahead, in halves of its width.
     pub shift: f64,
+    /// How far it is above that, in halves of its height.
+    pub rise: f64,
     /// Nothing nearer is drawn, in m.
     pub near: f64,
 }
@@ -130,14 +132,14 @@ pub(super) fn lens(field: f64, size: (u32, u32)) -> Lens {
     let shape = width / height;
     let usual = 1.0 / (0.5 * field).tan();
     let upward = usual * clamp(shape / 1.3, 0.0, 1.0) * (shape / 2.6).max(1.0);
-    Lens { across: upward / shape, upward, pixels: 0.5 * height * upward, shift: 0.0, near: NEAR }
+    Lens { across: upward / shape, upward, pixels: 0.5 * height * upward, shift: 0.0, rise: 0.0, near: NEAR }
 }
 
 /// The same for a picture whose width is known, as `Lens::across`.
 pub(super) fn lens_across(across: f64, size: (u32, u32)) -> Lens {
     let width = size.0.max(1) as f64;
     let height = size.1.max(1) as f64;
-    Lens { across, upward: across * width / height, pixels: 0.5 * width * across, shift: 0.0, near: NEAR }
+    Lens { across, upward: across * width / height, pixels: 0.5 * width * across, shift: 0.0, rise: 0.0, near: NEAR }
 }
 
 /// The angle from the left to the right side of the mirror's image.
@@ -150,14 +152,21 @@ pub(super) fn mirror_lens(size: (u32, u32)) -> Lens {
 
 /// From the world's axes with the eye at the origin to the picture.
 pub(super) fn matrix(eye: &Eye, lens: &Lens) -> [f32; 16] {
-    let (x, y, z) = (eye.left * -lens.across - eye.forward * lens.shift, eye.up * -lens.upward, eye.forward);
+    matrix_at(eye, lens, ZERO)
+}
+
+/// The same with the eye at `place` from the origin.
+pub(super) fn matrix_at(eye: &Eye, lens: &Lens, place: Vec3) -> [f32; 16] {
+    let x = eye.left * -lens.across - eye.forward * lens.shift;
+    let y = eye.up * -lens.upward + eye.forward * lens.rise;
+    let z = eye.forward;
     // The rows are x, y, depth and w. Depth is `near / w`, so it is 1 there and 0 at infinity.
     let matrix = Mat4 {
         columns: [
             [x.x, y.x, 0.0, z.x],
             [x.y, y.y, 0.0, z.y],
             [x.z, y.z, 0.0, z.z],
-            [0.0, 0.0, lens.near, 0.0],
+            [0.0 - x.dot(place), 0.0 - y.dot(place), lens.near, 0.0 - z.dot(place)],
         ],
     };
     matrix.to_f32()

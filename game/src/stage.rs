@@ -66,6 +66,7 @@ impl Stage {
             audio: false,
             vsync: false,
             fullscreen: false,
+            headset: false,
         };
         let mut backend = match Backend::start(&config, &options.name, &options.shaders) {
             Ok(backend) => backend,
