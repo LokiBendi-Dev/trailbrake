@@ -163,7 +163,7 @@ First version with all that the trial uses, from [Mozilla's compatibility data](
 | Physics, driver, track, display, camera | Unchanged | Unchanged |
 | The car's thread | 60 changed lines in `game/session`, so that the page's loop does the steps | `Session::start_drawn`, with a test that the drive is the same as with a thread. It makes up at most 0.1 s and counts the rest as given up. No thread, so the site needs no special headers (COOP and COEP). |
 | Other threads: loading, best laps, saving, recording | Loading runs at once. Saving and recording are off. | Done at once where there are no threads, in `content`, `laps` and `store`. Nothing is recorded. |
-| **Ghost** | None | `game/laps/ghost` drives it anew in each build, since it counts only for the same physics, car and track. The page puts it where the player's laps are. |
+| **Ghost** | None | `game/content/ghost` drives it anew in each build, since it counts only for the same physics, car and track. The page puts it where the player's laps are. |
 | **Pages** | Not looked at | `--demo`, also on a PC: a short pause page, no start page, and only settings that work. `game/check.sh demo` tries it. |
 | **After a lap** | None | The page reads what the game prints anyway |
 | Drawing | `gfx_web.c`, 550 lines in place of 3,900 for Vulkan | `backend/web/gfx_web.c`. No side monitors and no headset. |
@@ -187,8 +187,8 @@ For players on Linux and Windows, neither the pictures nor the hashes may change
 
 ### Staying in step, and small
 
-- **It is built from the released commit,** as the site's news are. There is no second copy of the game's code, only of the drawing part. In the last 7 days, 39 commits touched the Vulkan one, its shaders or its headers.
-- **It may stay behind.** Nothing connects it to servers or other players, so an older demo harms nobody. Its built files then have to be kept, since each deployment sends the whole site.
+- **It is built from the commit of the website,** and `tools/website/deploy` refuses one from another commit. There is no second copy of the game's code, only of the drawing part. In the last 7 days, 39 commits touched the Vulkan one, its shaders or its headers.
+- **It may stay behind.** Nothing connects it to servers or other players, so an older demo harms nobody until the next deployment, which builds it anew.
 - **One check, before a release and not in `ci.sh`:** `tools/web/check` takes about 20 s. It finds what no other check can: whether page, rules and packed files fit together, and whether driving, full screen, pausing and a lost graphics card work in real browsers.
 - **A limit on the size:** the build stops above 7.5 MB with Brotli.
 - **The tools** (Emscripten) take 1.6 GB, in a folder of their own as for Windows.

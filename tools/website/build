@@ -4,7 +4,8 @@
     tools/website/build                 build into target/website, for looking at it
     tools/website/build --to FOLDER     build into another folder
     tools/website/build --reload        let the pages load again by themselves after each build
-    tools/website/build --publication   refuse as long as website/site.json still waits for something
+    tools/website/build --rehearsal     refuse unless tools/web/build has made the demo from this very commit
+    tools/website/build --publication   the same, and refuse as long as website/site.json still waits for something
 
 News and the guide for servers come from the released commit that website/site.json names, since main is ahead of what
 people can download. The page on which one drives in the browser, and the links to it, are only there if
@@ -261,10 +262,11 @@ def main():
     options = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     options.add_argument("--to", type=Path, default=TOP / "target/website")
     options.add_argument("--reload", action="store_true")
+    options.add_argument("--rehearsal", action="store_true")
     options.add_argument("--publication", action="store_true")
     chosen = options.parse_args()
     site = json.loads((SITE / "site.json").read_text())
-    if chosen.publication and chosen.reload:
+    if (chosen.publication or chosen.rehearsal) and chosen.reload:
         sys.exit("--reload is only for looking at it")
     if chosen.publication and (site["waiting for"] or None in site["links"].values()):
         sys.exit("Not ready to go online. website/site.json still waits for: " + "; ".join(site["waiting for"]))
@@ -285,6 +287,10 @@ def main():
     for old in to.glob("drive*"):
         old.unlink()
     demo = json.loads((DEMO / "demo.json").read_text()) if (DEMO / "demo.json").is_file() else None
+    if chosen.publication or chosen.rehearsal:
+        here = subprocess.run(["git", "rev-parse", "HEAD"], cwd=TOP, capture_output=True, text=True, check=True).stdout.strip()
+        if not demo or demo["commit"] != here:
+            sys.exit("The demo isn't there, or not from this commit. Run tools/web/build first")
 
     news = released(site["release"], "docs/NEWS.md")
     # Two old sections speak of proofs, and the site never says that a download is proved.
@@ -310,8 +316,8 @@ def main():
         for path in DEMO.glob("drive-*"):
             shutil.copyfile(path, to / path.name)
         shutil.copyfile(SITE / "drive.js", to / "drive.js")
-        drive = (SITE / "pages/drive.html").read_text().replace("{demo:packed}", str(sum(file["packed"] for file in demo.values())))
-        for kind, file in demo.items():
+        drive = (SITE / "pages/drive.html").read_text().replace("{demo:packed}", str(sum(file["packed"] for file in demo["files"].values())))
+        for kind, file in demo["files"].items():
             drive = drive.replace("{demo:%s}" % kind, file["name"]).replace("{demo:%s:bytes}" % kind, str(file["bytes"]))
         bodies["drive"] = drive
     else:

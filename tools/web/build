@@ -34,7 +34,8 @@ crates=()
 for list in sim/stock.sh tools/windows/build; do
     while read -r entry; do crates+=(--crate "$entry"); done < <(sed -n '/^crates=(/,/)$/p' "$list" | tr -d '()' | sed 's/^crates=//' | xargs -n 1)
 done
-flags=(--target "$target" --edition 2024 -C opt-level=3 -C panic=abort -C overflow-checks=on)
+# Panics name their source, and nobody needs to know in which folder of whose computer that was.
+flags=("--remap-path-prefix=$PWD=." --target "$target" --edition 2024 -C opt-level=3 -C panic=abort -C overflow-checks=on)
 rust_args=(--out "$out/crates" --clean-rlibs --lib-flag=-A --lib-flag=warnings)
 for flag in "${flags[@]}"; do rust_args+=("--flag=$flag"); done
 python3 tools/stock_build.py "${rust_args[@]}" "${crates[@]}" > "$out/work/crates.log" 2>&1 &
@@ -67,7 +68,7 @@ cp content/images/trees.shapes "$out/content/images/"
     done
 } > "$out/work/images.log" 2>&1 &
 jobs+=($!)
-tools/rbuild quick //game/laps/ghost -- "$PWD/content" "$car" "$track" "$share" "$out/player" > "$out/work/ghost.log" 2>&1 &
+tools/rbuild quick //game/content/ghost -- "$PWD/content" "$car" "$track" "$share" "$out/player" > "$out/work/ghost.log" 2>&1 &
 jobs+=($!)
 if ! wait_all "${jobs[@]}"; then
     tail -n 20 "$out"/work/{crates,images,ghost}.log >&2
@@ -95,11 +96,10 @@ rustc "${flags[@]}" -A warnings -C linker=emcc -C strip=symbols -L "$out/crates"
 
 echo "== the folder"
 {
-    echo "The demo of Trailbrake is under the MIT License. It contains parts of the following. All licences are below."
+    echo "The demo of Trailbrake is under the MIT License: https://github.com/palemdev/trailbrake/blob/main/LICENSE"
+    echo "It contains parts of the following, whose licences are below."
     printf '\n  SDL 3\n  The Rust standard library\n  Emscripten, with the C library musl\n'
-    printf '\n\n======== Trailbrake ========\n\n'
-    cat LICENSE
-    for file in cache/ports/sdl3/*/LICENSE.txt rust/share/doc/rust/licenses/{MIT,Apache-2.0}.txt emscripten/emscripten/LICENSE \
+        for file in cache/ports/sdl3/*/LICENSE.txt rust/share/doc/rust/licenses/{MIT,Apache-2.0}.txt emscripten/emscripten/LICENSE \
         emscripten/emscripten/system/lib/libc/musl/COPYRIGHT; do
         for file in "$toolchain"/$file; do
             printf '\n\n======== %s ========\n\n' "${file#"$toolchain/"}"
@@ -108,5 +108,9 @@ echo "== the folder"
     done
 } > "$out/demo.new/drive-licences.txt"
 tools/web/folder.py "$out" "$most_bytes"
+if grep -rlaF -e "$HOME" -e "$USER@" "$out"/work/game.{js,wasm} "$out/content" "$out/player" "$out/demo.new"; then
+    echo "build: these name a folder of this computer" >&2
+    exit 1
+fi
 rm -rf "$out/demo"
 mv "$out/demo.new" "$out/demo"

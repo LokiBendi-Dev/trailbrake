@@ -1,23 +1,21 @@
 //! What one needs to drive off, in brief. The settings have all controls.
 
-use crate::game::Game;
+use super::Names;
 use input::Control;
 use menu::{Device, Item};
-use settings::Names;
 
 const PRACTISE: &str = "Practise from here";
 
 /// The gamepad's button if it has one for this, or the keys.
-pub(super) fn presses(device: Device, names: &Names, control: Control) -> String {
+pub fn presses(device: Device, names: &Names, control: Control) -> String {
     match (device, names.button(control)) {
         (Device::Gamepad(_), button) if button != "-" => String::from(button),
         _ => names.keys(control),
     }
 }
 
-/// The most important ones on this device.
-pub(super) fn in_brief(game: &Game) -> Vec<Item> {
-    let (device, names) = (game.device, &game.names);
+/// The most important ones on this device. The website's demo has no exercises.
+pub fn controls_in_brief(device: Device, names: &Names, is_demo: bool) -> Vec<Item> {
     let mut items = vec![Item::heading("Controls")];
     let lines = if let Device::Gamepad(_) = device {
         [
@@ -41,7 +39,7 @@ pub(super) fn in_brief(game: &Game) -> Vec<Item> {
         ]
     };
     for (control, place) in &lines {
-        if game.options.demo && *control == PRACTISE {
+        if is_demo && *control == PRACTISE {
             continue;
         }
         items.push(Item::fact(control, place));

@@ -1,7 +1,7 @@
 //! The pause.
 
 use super::start::agents;
-use super::{attempts, controls, end_race, graphics, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
+use super::{attempts, end_race, graphics, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
 use pages::player::Player;
 use crate::game::Game;
 use crate::practice::{how_to, speed_text};
@@ -69,9 +69,9 @@ impl Pause {
             Item::button(QUIT, "Quit"),
         ]);
         add_force(&mut items, game);
-        items.extend(controls::in_brief(game));
+        items.extend(settings::controls_in_brief(game.device, &game.names, game.options.demo));
         if game.laps.has_track() {
-            items.push(Item::text(&how_to(&controls::presses(game.device, &game.names, Control::Practise))));
+            items.push(Item::text(&how_to(&settings::presses(game.device, &game.names, Control::Practise))));
         }
         Page {
             subtitle: game.title(),
@@ -89,7 +89,7 @@ impl Pause {
             Item::button(RECOVER, "Back on the track").with_help("Where the car was last on the road. This lap won't count."),
             Item::button(SETTINGS, "Settings"),
         ];
-        items.extend(controls::in_brief(game));
+        items.extend(settings::controls_in_brief(game.device, &game.names, game.options.demo));
         Page {
             subtitle: game.title(),
             is_sudden: self.is_sudden,
@@ -125,7 +125,7 @@ impl Pause {
             items.push(Item::heading(&told.title));
             items.extend(told.note.as_ref().map(|note| Item::text(note)));
         }
-        items.extend(controls::in_brief(game));
+        items.extend(settings::controls_in_brief(game.device, &game.names, game.options.demo));
         Page {
             subtitle: game.title(),
             is_sudden: self.is_sudden,
@@ -165,7 +165,7 @@ impl Pause {
             Item::button(QUIT, "Quit"),
         ];
         add_force(&mut items, game);
-        items.extend(controls::in_brief(game));
+        items.extend(settings::controls_in_brief(game.device, &game.names, game.options.demo));
         Page {
             subtitle: game.title(),
             is_sudden: self.is_sudden,

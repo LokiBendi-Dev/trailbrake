@@ -38,8 +38,9 @@ def main():
 
     with ThreadPoolExecutor() as pool:
         told = dict(pool.map(pack, wanted))
-    (to / "demo.json").write_text(json.dumps(told, indent=1) + "\n")
     whole = sum(file["packed"] for file in told.values())
+    commit = subprocess.run(["git", "describe", "--always", "--abbrev=40", "--match=", "--dirty"], capture_output=True, text=True, check=True).stdout.strip()
+    (to / "demo.json").write_text(json.dumps({"commit": commit, "files": told}, indent=1) + "\n")
     print("build: target/web/demo, " + ", ".join(f"{kind} {file['packed'] / 1e6:.2f} MB" for kind, file in told.items())
           + f", together {whole / 1e6:.2f} MB")
     if whole > most:

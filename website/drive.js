@@ -6,7 +6,7 @@ const has = stand.dataset;
 
 // What this browser lacks for the game, or nothing. WebAssembly.Suspending lets the game wait for the next picture.
 const lacks = () => {
-  if (!("Suspending" in WebAssembly)) return "This browser is too old for the game. It runs in Chrome or Edge from 137, Firefox from 159 and Safari from 27.";
+  if (typeof WebAssembly === "undefined" || !("Suspending" in WebAssembly)) return "This browser can't run the game: it is too old, or WebAssembly is switched off. The game runs in Chrome or Edge from 137, Firefox from 159 and Safari from 27.";
   const drawn = document.createElement("canvas").getContext("webgl2");
   if (!drawn) return "This browser draws no 3D pictures here (WebGL2). Perhaps its graphics acceleration is switched off.";
   const missing = ["EXT_clip_control", "EXT_texture_compression_bptc"].filter(name => !drawn.getExtension(name));
@@ -18,14 +18,14 @@ const lacks = () => {
 const tries = async work => {
   for (let i = 0; ; i++) {
     try { return await work(); } catch (error) {
-      if (i === 2) throw error;
+      if (i === 2 || error.isGone) throw error;
       await new Promise(go => setTimeout(go, 1000 * (i + 1)));
     }
   }
 };
 const load = (name, bytes, came) => tries(async () => {
   const answer = await fetch(name);
-  if (!answer.ok) throw new Error(`${name}: ${answer.status}`);
+  if (!answer.ok) throw Object.assign(new Error(`${name}: ${answer.status}`), {isGone: answer.status === 404});
   const all = new Uint8Array(bytes), reader = answer.body.getReader();
   let length = 0;
   for (;;) {
@@ -115,11 +115,11 @@ const drive = async () => {
     console.error(error);
     loading.hidden = true;
     // Without the program, one may try once more. With it, only a new page starts afresh.
-    const again = !window.Module;
+    const again = !window.Module && !error.isGone;
     drives = false;
     start.hidden = !again;
     start.textContent = "Try again";
-    tell(again ? "It couldn't be loaded. Is the internet there?" : "The game couldn't start. Load the page again to try once more.");
+    tell(error.isGone ? "There is a newer version of this page. Load it again to drive." : again ? "It couldn't be loaded. Is the internet there?" : "The game couldn't start. Load the page again to try once more.");
     return;
   }
   runs = true;

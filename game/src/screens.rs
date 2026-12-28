@@ -5,7 +5,6 @@
 //! `Step` where to go on. The car waits as long as any is open, or rolls on with nobody at the wheel on a server.
 
 mod attempts;
-mod controls;
 mod end_race;
 mod graphics;
 mod graphics_test;
