@@ -175,7 +175,7 @@ impl<C: Course, T: Tape> Runner<C, T> {
             Ok(feedback) => {
                 let seen = self.observer.after(&self.car, &self.course, &self.state, &control, &feedback);
                 self.see(seen, None, raw);
-                self.practice.see(&self.latest, &mut self.notebook.fresh);
+                self.practice.see(&self.latest, raw, &mut self.notebook.fresh);
                 if is_on_road(&self.latest) {
                     self.on_road = self.latest.place;
                 }
@@ -362,10 +362,13 @@ impl<C: Course, T: Tape> Engine for Runner<C, T> {
             let stand = self.back_on_the_road();
             self.put(Jump::Recovery, &stand, self.same_tyres(), &orders.raw);
         } else if !has_new_car {
-            if orders.wants_practice {
-                self.practise(&orders.raw);
+            if !orders.wants_practice {
+                return self.go_on(now, &orders);
             }
-            return self.go_on(now, &orders);
+            self.practise(&orders.raw);
+            // What came of it is told also if a pause begins with it.
+            let news = self.go_on(now, &orders);
+            return news.or_else(|| Some(self.news(now)));
         }
         Some(self.news(now))
     }

@@ -32,6 +32,8 @@ pub enum Refusal {
 pub enum Forgotten {
     TooLong,
     TooFar,
+    /// The driver has other aids now, or another way of shifting.
+    Changed,
     /// The car was put somewhere else.
     Put,
 }
@@ -94,6 +96,11 @@ impl Maker {
         self.since_put = 0;
         self.since_off = 0;
         self.start.take().map(|_| Forgotten::Put)
+    }
+
+    /// The driving aids or how the car shifts have changed. A first drive with others couldn't be compared.
+    pub fn change(&mut self) -> Option<Forgotten> {
+        self.start.take().map(|_| Forgotten::Changed)
     }
 
     /// Call it for each tick. It says so if the start is forgotten.

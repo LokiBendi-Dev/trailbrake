@@ -4,6 +4,11 @@ use input::Control;
 use menu::{Device, Item};
 use settings::Names;
 
+/// The gamepad's button, or the keys, as in `in_brief`.
+pub(super) fn presses(device: Device, names: &Names, control: Control) -> String {
+    if let Device::Gamepad(_) = device { String::from(names.button(control)) } else { names.keys(control) }
+}
+
 /// The most important ones on this device.
 pub(super) fn in_brief(device: Device, names: &Names) -> Vec<Item> {
     let mut items = vec![Item::heading("Controls")];

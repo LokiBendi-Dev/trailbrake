@@ -256,6 +256,16 @@ fn a_wheel_has_a_force_only_while_the_driver_has_the_car() {
         drill.after(car.go(50.0));
     }
     assert!(ticks == (300..2000 + DONE - 100).collect::<Vec<u32>>());
+    // It has to wait for as long if the attempt fails at once.
+    let (mut drill, mut car) = driving();
+    car.seen.body.velocity = car.seen.body.velocity * -1.0;
+    assert!(matches!(drill.after(&car.seen), Next::Over(_)));
+    let waited = (1..FAILED).filter(|_| {
+        let has_none = !drill.has_force();
+        drill.after(&car.seen);
+        has_none
+    });
+    assert!(waited.count() == 299 + 99);
 }
 
 #[test]

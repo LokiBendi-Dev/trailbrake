@@ -13,6 +13,8 @@ pub struct Diary {
     attempts: Vec<Outcome>,
     /// The drive that the exercise was made from.
     first: Option<Outcome>,
+    /// Of all, also of those that aren't kept any more, but for the median.
+    sum: Sum,
 }
 
 /// What the attempts come to.
@@ -20,25 +22,39 @@ pub struct Diary {
 pub struct Sum {
     /// Of those with a time, in ticks.
     pub best: Option<u64>,
+    /// Of the last `MOST` attempts.
     pub median: Option<u64>,
     pub done: usize,
     pub failed: usize,
     pub restarted: usize,
 }
 
+impl Sum {
+    const NONE: Sum = Sum { best: None, median: None, done: 0, failed: 0, restarted: 0 };
+}
+
 impl Diary {
     pub fn new() -> Diary {
-        Diary { attempts: Vec::new(), first: None }
+        Diary { attempts: Vec::new(), first: None, sum: Sum::NONE }
     }
 
     pub fn hear(&mut self, note: &PracticeNote) {
         match note {
-            PracticeNote::Made(first) => *self = Diary { attempts: Vec::new(), first: Some(*first) },
+            PracticeNote::Made(first) => *self = Diary { first: Some(*first), ..Diary::new() },
             PracticeNote::Attempt(outcome) => {
                 if self.attempts.len() >= MOST {
                     self.attempts.remove(0);
                 }
                 self.attempts.push(*outcome);
+                let (ticks, sum) = (outcome.mark.ticks, &mut self.sum);
+                match outcome.end {
+                    End::Done => {
+                        sum.done += 1;
+                        sum.best = Some(sum.best.map_or(ticks, |best| best.min(ticks)));
+                    }
+                    End::Failed(_) => sum.failed += 1,
+                    End::Restarted => sum.restarted += 1,
+                }
             }
             _ => {}
         }
@@ -59,9 +75,7 @@ impl Diary {
         let count = times.len();
         // Of an even number, the mean of the two in the middle.
         let median = if count == 0 { None } else { Some((times[(count - 1) / 2] + times[count / 2]) / 2) };
-        let restarted = self.attempts.iter().filter(|one| one.end == End::Restarted).count();
-        let failed = self.attempts.len() - count - restarted;
-        Sum { best: times.first().copied(), median, done: count, failed, restarted }
+        Sum { median, ..self.sum }
     }
 
     /// For the display.
@@ -123,6 +137,11 @@ pub fn start_is_set(buttons: &str) -> String {
     format!("The start is set. Press {buttons} again where the exercise ends")
 }
 
+/// How one makes an exercise, for the pause.
+pub fn how_to(buttons: &str) -> String {
+    format!("To practise a corner: on the straight, a little before you brake, press {buttons}. Press it again after the corner.")
+}
+
 /// What the driver reads once. `None` for what the display shows anyway.
 pub fn notice_of(note: &PracticeNote) -> Option<String> {
     let text = match note {
@@ -133,6 +152,7 @@ pub fn notice_of(note: &PracticeNote) -> Option<String> {
         PracticeNote::Refused(Refusal::TooClose) => "The end has to be at least 20 m after the start",
         PracticeNote::Forgotten(Forgotten::TooLong) => "The start of the exercise is forgotten, since it was 90 s ago",
         PracticeNote::Forgotten(Forgotten::TooFar) => "The start of the exercise is forgotten, since it is too far back",
+        PracticeNote::Forgotten(Forgotten::Changed) => "The start of the exercise is forgotten, since the driving aids changed",
         PracticeNote::Forgotten(Forgotten::Put) => "The start of the exercise is forgotten",
         PracticeNote::IsOn => "The exercise is on. You can end it in the pause",
         PracticeNote::Ended => "The exercise is over",
@@ -184,10 +204,12 @@ mod tests {
 
     #[test]
     fn the_newest_are_shown_and_the_oldest_go() {
-        let all: Vec<Outcome> = (1..=203).map(|number| outcome(number, End::Done, 8_000)).collect();
+        let all: Vec<Outcome> = (1..=203).map(|number| outcome(number, End::Done, 8_000 - u64::from(number == 1))).collect();
         let mut diary = after(&all);
         let numbers: Vec<u32> = diary.attempts().map(|attempt| attempt.number).collect();
         assert!(numbers.len() == 200 && numbers[0] == 203 && numbers[199] == 4);
+        // The best one still counts, as on the display.
+        assert!(diary.sum().best == Some(7_999) && diary.sum().done == 203);
         let mut now = ExerciseNow {
             stage: Stage::Over { left: DONE },
             number: 203,

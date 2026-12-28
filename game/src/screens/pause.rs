@@ -3,6 +3,8 @@
 use super::{attempts, controls, end_race, graphics, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
 use pages::player::Player;
 use crate::game::Game;
+use crate::practice::how_to;
+use input::Control;
 use menu::{Answer, Id, Item, Page};
 use settings::Sheet;
 use tb_types::Command;
@@ -58,6 +60,9 @@ impl Pause {
         ]);
         add_force(&mut items, game);
         items.extend(controls::in_brief(game.device, &game.names));
+        if game.laps.has_track() {
+            items.push(Item::text(&how_to(&controls::presses(game.device, &game.names, Control::Practise))));
+        }
         Page {
             subtitle: game.title(),
             is_sudden: self.is_sudden,

@@ -73,6 +73,7 @@ grep -q "^body: .*, 28 meshes of cars" "$out/full-card" || fail "a refused car l
 start practice 60 --script practice --fast --track "$out/ring.track" --mute --data "$out/players/practice" \
     --recordings "$out/recordings" --frames 4500
 finish practice 70000
+track="$out/ring.track" replays practice 7
 said=$(sed -n 's/^Exercise: //p; s/^\(Lap\) of .* s, \(.*\)$/\1 \2/p; s/^\(ABS is .*\)$/\1/p' "$out/practice" | sed 's/ of [0-9.]* s//' | paste -sd ';')
 expected="Started;drive 0, Done;attempt 1, Done;attempt 2, Failed(OffTrack);attempt 3, Restarted;IsOn;attempt 4, Done;Ended;ABS is off;Lap valid"
 [ "$said" = "$expected" ] || fail "the exercise went \"$said\" and not \"$expected\""

@@ -4,7 +4,7 @@
 //! In a normal drive it keeps the last seconds of inputs, and the car's state from time to time. The same state with the
 //! same inputs leads to the same place, to the last bit, so a lead-in needs no driver of its own.
 
-use exercise::{Drill, Forgotten, Mark, Maker, Next, Outcome, Press, Refusal, Stage, LEAD};
+use exercise::{Drill, Forgotten, Mark, Maker, Next, Outcome, Press, Refusal, Stage, LEAD, NO_FORCE_YET};
 use math::blend;
 use sim::State;
 use tb_types::{Aids, ControlInput, RawInput, Snapshot, Source, TrackInfo};
@@ -17,8 +17,8 @@ const EVERY: usize = 100;
 /// A lead-in has at least so many ticks, and at most `LEAD`.
 const LEAST_LEAD: usize = LEAD as usize - EVERY;
 /// With a steering wheel, the car goes over to the driver's hands and feet in so many ticks. Nothing else would hold a jump
-/// back, since the filter does nothing to a wheel.
-const GOES_OVER: u64 = 300;
+/// back, since the filter does nothing to a wheel. The force comes back after that.
+const GOES_OVER: u64 = NO_FORCE_YET;
 
 /// About an exercise, each once.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -152,8 +152,10 @@ impl Practice {
     }
 
     /// After each tick.
-    pub(super) fn see(&mut self, seen: &Snapshot, notes: &mut Vec<Note>) {
-        if let Some(forgotten) = self.maker.as_mut().and_then(|maker| maker.after(seen)) {
+    pub(super) fn see(&mut self, seen: &Snapshot, raw: &RawInput, notes: &mut Vec<Note>) {
+        let has_changed = raw.aids != self.lead.aids || raw.is_automatic != self.lead.is_automatic;
+        let forget = |maker: &mut Maker| maker.after(seen).or_else(|| if has_changed { maker.change() } else { None });
+        if let Some(forgotten) = self.maker.as_mut().and_then(forget) {
             notes.push(Note::Practice(PracticeNote::Forgotten(forgotten)));
         }
     }
@@ -208,16 +210,18 @@ impl Practice {
     pub(super) fn control(&mut self, raw: &RawInput, hands: &mut Hands, latest: &Snapshot) -> ControlInput {
         self.ticks += 1;
         self.own = None;
+        let held = self.drill.as_ref().map_or(GOES_OVER, |drill| drill.held());
         match self.drill.as_ref().map(|drill| drill.stage()) {
             Some(Stage::LeadIn { left }) => {
                 self.own = Some(hands.follow(raw, latest));
                 let at = self.lead.inputs.len().saturating_sub(left as usize);
                 self.lead.inputs.get(at).copied().unwrap_or(ControlInput::NONE)
             }
-            Some(Stage::Driving { ticks }) if raw.source == Source::Wheel && ticks < GOES_OVER => {
+            // Also if the attempt is over by then.
+            Some(_) if raw.source == Source::Wheel && held < GOES_OVER => {
                 let to = hands.control(raw, latest);
                 let from = self.lead.inputs.last().copied().unwrap_or(to);
-                let share = (ticks + 1) as f64 / GOES_OVER as f64;
+                let share = (held + 1) as f64 / GOES_OVER as f64;
                 ControlInput {
                     steering: blend(from.steering, to.steering, share),
                     throttle: blend(from.throttle, to.throttle, share),

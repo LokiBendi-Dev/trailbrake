@@ -46,7 +46,7 @@ Roll slowly for each of these. Every time, the force has to go away at once, and
 In an exercise the car drives by itself for 2.5 s before each attempt. The wheel must have no force then, and get it back softly.
 
 1. In Settings, Controls, "Steering wheel", put "Practise from here" on a button of the wheel. The X key does it too.
-2. At walking pace, press it before a bend, and again in the middle of the bend, with the wheel turned. Keep your thumbs outside the rim.
+2. At about 30 km/h, press it before a bend, and again in the middle of the bend, with the wheel turned. Keep your thumbs outside the rim. Below 8 km/h an attempt ends as "Too slow".
 3. Hold the wheel loosely through three attempts. At each restart the force has to go away, and after the handover it has to come back within a second, without a jerk.
 4. Now turn the wheel to the other side while the car drives by itself. At the handover the car has to go over to your steering within a moment, also without a jerk in your hands.
 5. If all of that was calm, do the same faster. Is there anything that you didn't expect?

@@ -12,7 +12,7 @@ const FIRST: Id = 100;
 
 /// The entry on other pages.
 pub(super) fn entry(id: Id) -> Item {
-    Item::button(id, "Attempts").with_help("The last 200, with the best one and the one in the middle.")
+    Item::button(id, "Attempts").with_help("The last 200, with your best time and the median.")
 }
 
 pub(super) fn page(game: &Game) -> Page {

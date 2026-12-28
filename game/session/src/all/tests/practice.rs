@@ -394,3 +394,73 @@ fn a_wheel_takes_over_without_a_force_or_a_jerk() {
     }
     assert!(has_driven && has_pushed);
 }
+
+/// The same if the attempt fails before the wheel has the car alone: nothing goes faster then. The first drive goes straight
+/// on in the bend, and its start is pressed just before the car is off the track.
+#[test]
+fn a_wheel_takes_over_as_calmly_if_the_attempt_fails_at_once() {
+    let on_the_ring = |lane: &mut super::wheel::Lane<Runner<Ring, ()>>, ms: u64, throttle: f64| {
+        for _ in 0..ms {
+            let car = lane.engine.latest;
+            lane.hold(0.35 * steering(&car), if car.body.velocity.length() < 12.0 { throttle } else { 0.1 });
+            lane.run(1);
+        }
+    };
+    let straight_on = |start: Option<u64>| {
+        let mut lane = super::wheel::on_the_ring();
+        lane.run(20);
+        on_the_ring(&mut lane, 4000, 0.5);
+        lane.hold(0.0, 0.1);
+        let mut ticks = 0;
+        while !timing::is_off(&lane.engine.latest) {
+            lane.orders.wants_practice = start == Some(ticks);
+            lane.run(1);
+            ticks += 1;
+        }
+        (lane, ticks)
+    };
+    let (_, until_off) = straight_on(None);
+    let (mut lane, _) = straight_on(Some(until_off - 100));
+    // The end has to be a good way further along the track. On the grass the wheels spin with more throttle.
+    on_the_ring(&mut lane, 8000, 0.2);
+    lane.orders.wants_practice = true;
+    let (mut before, mut failed, mut most) = (lane.engine.latest.control, 0, 0.0f64);
+    for _ in 0..9000 {
+        lane.hold(0.4, 0.9);
+        let level = lane.run(1);
+        let PracticeNow::On(now) = lane.engine.news(0).practice else { panic!() };
+        let control = lane.engine.latest.control;
+        // From here on the car is on its way from the lead-in to the driver.
+        if let (Step::Over { left }, 1..) = (now.stage, now.number) {
+            assert!(now.last.end == End::Failed(Reason::OffTrack) && now.last.mark.ticks < 200);
+            let held = now.last.mark.ticks + (2000 - left) as u64;
+            assert!(held > 300 || level == 0.0, "{held}: {level}");
+            assert!((control.steering - before.steering).abs() < 0.005, "{held}");
+            assert!((control.throttle - before.throttle).abs() < 0.005, "{held}");
+            failed += 1;
+            most = most.max(control.steering);
+        }
+        before = control;
+    }
+    assert!(failed > 1000 && near(most, 0.4, 1e-3), "{failed} {most}");
+}
+
+/// The first drive had others than the attempts would get.
+#[test]
+fn other_aids_forget_the_start() {
+    let mut drive = Drive::to_the_start(by_stick, no_shifts);
+    drive.step(by_stick(&drive.stage.latest(), 0));
+    drive.step(RawInput { is_automatic: false, ..by_stick(&drive.stage.latest(), 1) });
+    let said = practice_notes(&mut drive.stage);
+    assert!(said == [PracticeNote::Started, PracticeNote::Forgotten(exercise::Forgotten::Changed)]);
+}
+
+/// The page of a pause has to know that there is an exercise.
+#[test]
+fn an_exercise_that_begins_with_a_pause_is_told_at_once() {
+    let mut drive = Drive::to_the_start(by_stick, no_shifts);
+    drive.through();
+    drive.stage.shared.orders.is_paused = true;
+    drive.stage.run_to(drive.stage.wakes + 5_000);
+    assert!(drive.exercise().number == 0);
+}

@@ -31,6 +31,6 @@ mod run;
 #[cfg(test)]
 mod tests;
 
-pub use drill::{Drill, End, Next, Outcome, Stage, DONE, FAILED};
+pub use drill::{Drill, End, Next, Outcome, Stage, DONE, FAILED, NO_FORCE_YET};
 pub use maker::{Forgotten, Made, Maker, Press, Refusal, LEAD};
 pub use run::{Braking, Keys, Mark, Reason};

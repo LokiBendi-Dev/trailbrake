@@ -13,7 +13,7 @@ const MOST_TIMES: u64 = 3;
 const MOST_MORE: u64 = 10_000;
 /// A steering wheel's force waits for so many ticks after the driver has the car, and it is let go so many before the car is
 /// put back, which is how long the limiter takes for that.
-const NO_FORCE_YET: u64 = 300;
+pub const NO_FORCE_YET: u64 = 300;
 const LETS_GO: u32 = 100;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +74,8 @@ pub struct Drill {
     last: Outcome,
     /// The simulation has failed, and the car can't move.
     is_stuck: bool,
+    /// So many ticks the driver has had the car since the last lead-in, whatever became of the attempt.
+    held: u64,
 }
 
 impl Drill {
@@ -89,11 +91,13 @@ impl Drill {
             best: if end == End::Done { Some((0, made.first)) } else { None },
             last: Outcome { number: 0, end, mark: made.first, against: None },
             is_stuck: false,
+            held: NO_FORCE_YET,
         }
     }
 
     /// After each tick that went well, with the car at its end.
     pub fn after(&mut self, seen: &Snapshot) -> Next {
+        self.held = self.held.saturating_add(1);
         match self.stage {
             Stage::LeadIn { left } if left > 1 => {
                 self.stage = Stage::LeadIn { left: left - 1 };
@@ -105,6 +109,7 @@ impl Drill {
                 self.run = Some(Run::new(self.made.length, place, seen));
                 self.count = self.count.saturating_add(1);
                 self.stage = Stage::Driving { ticks: 0 };
+                self.held = 0;
                 Next::HandOver
             }
             Stage::Driving { .. } => self.drive(seen),
@@ -190,9 +195,14 @@ impl Drill {
     pub fn has_force(&self) -> bool {
         match self.stage {
             Stage::LeadIn { .. } => false,
-            Stage::Driving { ticks } => ticks >= NO_FORCE_YET,
-            Stage::Over { left } => left > LETS_GO && !self.is_stuck,
+            Stage::Driving { .. } => self.held >= NO_FORCE_YET,
+            Stage::Over { left } => self.held >= NO_FORCE_YET && left > LETS_GO && !self.is_stuck,
         }
+    }
+
+    /// For how many ticks the driver has had the car, also after the attempt. It means nothing in a lead-in.
+    pub fn held(&self) -> u64 {
+        self.held
     }
 
     pub fn is_stuck(&self) -> bool {
