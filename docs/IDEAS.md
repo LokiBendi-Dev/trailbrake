@@ -48,6 +48,17 @@ Tried on 2026-12-27 with throwaway shaders, and put off by the owner. [GT3-EXTRA
 - **In one trial, faint rings showed in the lamps' light,** where the picture is darkest.
 - **A deep night is much more work:** lamps along the track, lit pits and stands, light of all cars, glare, and a picture that adapts to the dark.
 
+## Sharp only where the eye looks, in VR
+
+Noted on 2026-12-28, after a tester with a Bigscreen Beyond 2e, which has eye tracking, brought it up. [VR.md](VR.md) leaves it out, and VR itself comes first.
+
+- **Four pictures instead of two (quad views):** each eye gets a coarse one of everything and a small sharp one where it looks. The headset's software joins them.
+- **It may not gain much.** By calculation, both eyes take an RTX 3080 4.4 ms at Medium, in the median of a lap, of the 11.1 that a frame has at 90 Hz. It saves pixels, but the world is drawn four times instead of twice. Weaker cards and very high resolutions would gain most. So measure normal VR first.
+- **What it needs:** two more passes, and trees, haze and reflections that match in both pictures of an eye, or else the edge between them shows.
+- **On Windows it may need an add-on,** which the player installs or the game brings along. The second would be one more library for the owner to allow. [Quad-Views-Foveated](https://github.com/mbucchia/Quad-Views-Foveated) says that it takes Vulkan and, [through SteamVR, this headset](https://github.com/mbucchia/Quad-Views-Foveated/wiki/Using-Eye-Tracking). Nobody has tried it with the game.
+- **Only a tester can judge it,** since we have no headset with eye tracking.
+- **Effort:** roughly 1 to 3 hours for an agent once VR works, which is a guess, and the tester's time.
+
 ## A road that isn't perfectly smooth
 
 Noted on 2026-12-23, with the kerbs of M2. Kerbs have ribs now, and the rest of the road is as smooth as glass. The same means could give it small bumps: a shape in the track file, already smoothed as a tyre's footprint does it, that the wheels feel and the body doesn't.
