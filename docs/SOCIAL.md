@@ -16,6 +16,6 @@ The game is on [itch.io](https://strikeside.itch.io/trailbrake), and the public 
 
 - **Every post, answer and change of a profile needs the owner's go-ahead** for that very content. They can give it for several at once, if they have seen them.
 - **The accounts don't name the owner,** and neither do posts.
-- **Bluesky's name hangs on the domain:** the DNS record `_atproto.trailbrake.gg` has to stay.
+- **Bluesky's name depends on the domain:** the DNS record `_atproto.trailbrake.gg` has to stay.
 - **Somebody has to sign in to every account about once a month.** X asks for that, and TikTok may take a name back after 180 days without it.
 - What the texts may claim about the game is in [WEBSITE.md](WEBSITE.md), under "What the page may say".
