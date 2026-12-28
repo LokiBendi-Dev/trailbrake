@@ -71,7 +71,7 @@ by = 1.4            # m/s
 
 **The risk is here.** Nobody has tried whether the driver gets to a place, offset and speed well enough, above all in the middle of a corner. So step 5 begins with a measurement, and goes on only if it is good:
 
-- **The wishes are fixed beforehand:** every 200 m on each of the three tracks with each of the three cars, at the driver's own speed and 5 and 10 km/h above and below, on its line and 1.5 m to each side. That is about 60 places, and some 2,600 drives.
+- **The wishes are fixed beforehand:** every 200 m on each of the three tracks with each of the three cars, at the driver's own speed and 5 and 10 km/h above and below, on its line and 1.5 m to each side. That is 63 places, and some 2,800 drives.
 - **Above the driver's own speed,** only places count where the car could be 10 km/h quicker at full throttle.
 - **They go on from kept states** of one lap for each car and track, so that it takes minutes.
 - **If fewer than nine of ten succeed, the owner hears of it** before anything else is built, with the misses by kind.
