@@ -124,7 +124,7 @@ fn stop_after(car: &Car, track: &Track, speed: f64, distance: f64, before: i32, 
         let (at, going) = (state.chassis.position, state.chassis.velocity);
         let place = tb_types::Road::place(track, at, &mut near).unwrap_or(TrackPoint { distance, offset: 0.0 });
         let ahead = track.centre(place.distance + 0.15 * speed);
-        let heading = going.dot(ahead.left).atan2(going.dot(ahead.forward));
+        let heading = elementary::atan2(going.dot(ahead.left), going.dot(ahead.forward));
         let steering = if before > 300 { ((2.5 * ahead.curvature - 0.5 * heading - 0.01 * place.offset) / lock).clamp(-1.0, 1.0) } else { 0.0 };
         if sim::step(car, track, &mut state, &ControlInput { steering, brake, aids, ..ControlInput::NONE }).is_err() {
             way = f64::NAN;
