@@ -51,6 +51,7 @@ _Static_assert(sizeof(TbEvent) == 32, "TbEvent");
 _Static_assert(sizeof(TbStats) == 88, "TbStats");
 _Static_assert(sizeof(TbWheelAxes) == 24, "TbWheelAxes");
 _Static_assert(sizeof(TbWheelAbout) == 92, "TbWheelAbout");
+_Static_assert(sizeof(TbComputer) == 596, "TbComputer");
 _Static_assert(sizeof(TbWheelStats) == 48, "TbWheelStats");
 _Static_assert(sizeof(TbVertex) == 40 && offsetof(TbVertex, packed_normal) == 8 * sizeof(float), "TbVertex");
 _Static_assert(sizeof(TbLineVertex) == 7 * sizeof(float), "TbLineVertex");
@@ -441,6 +442,32 @@ int32_t tb_key_name(uint32_t scancode, uint8_t *out, size_t out_len) {
     if (out == NULL) return TB_ERR_ARGUMENT;
     memcpy(out, name, length);
     return (int32_t)length;
+}
+
+// Any thread: `admit`. Any arguments: at most TB_MAX_COPIED bytes are read, into a buffer that ends with a zero. SDL keeps
+// a copy of its own.
+int32_t tb_copy_text(const uint8_t *text, size_t text_len) {
+    int32_t refused = admit();
+    if (refused != TB_OK) return refused;
+    if (text_len > TB_MAX_COPIED) return TB_ERR_LIMIT;
+    if (text == NULL && text_len > 0) return TB_ERR_ARGUMENT;
+    if (tb_platform_window() == NULL) return TB_ERR_STATE;
+    char copy[TB_MAX_COPIED + 1] = {0};
+    if (text_len > 0) memcpy(copy, text, text_len);
+    if (tb_platform_copy(copy)) return TB_OK;
+    tb_log("copying a text: %s", SDL_GetError());
+    return TB_ERR_PLATFORM;
+}
+
+// Any thread: `admit`. Any arguments: null is refused, and one whole struct is written.
+int32_t tb_computer(TbComputer *out) {
+    int32_t refused = admit();
+    if (refused != TB_OK) return refused;
+    if (out == NULL) return TB_ERR_ARGUMENT;
+    memset(out, 0, sizeof *out);
+    tb_platform_computer(out);
+    tb_gfx_computer(out);
+    return TB_OK;
 }
 
 // Any thread: `admit`. Any arguments: null is refused, and one whole struct is written.

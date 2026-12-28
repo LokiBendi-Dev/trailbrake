@@ -34,7 +34,7 @@ pub fn measure(
     track: Option<Making<Built>>,
 ) -> Result<String, String> {
     let mut stage = Stage::open(options, car, track, options.size.unwrap_or(SIZE))?;
-    let (width, height) = stage.size;
+    let (width, height) = stage.set.size;
     let monitors = options.has_three.then(|| measured(&Values::standard()));
     let mut seen = 0;
 
@@ -46,7 +46,7 @@ pub fn measure(
         if views.is_empty() {
             stage.show_track()?;
         }
-        let latest = looks::set_up(&mut stage, view)?;
+        let latest = looks::set_up(&mut stage.set, &mut stage.backend, &mut stage.painter, view)?;
         stage.painter.monitors = monitors;
         for _ in 0..WARMING {
             seen = stage.draw(&latest, None, true, 0.0)?.timed_images;
@@ -55,24 +55,24 @@ pub fn measure(
         let mut lists = ListTimes::new();
         for _ in 0..IMAGES {
             times.look(&stage.draw(&latest, None, true, 0.0)?);
-            lists.add(stage.list_time);
+            lists.add(stage.set.list_time);
         }
         views.push((view.name, times, lists));
     }
 
-    let usual = stage.usual;
+    let usual = stage.set.usual;
     stage.backend.set_graphics(usual).map_err(graphics)?;
-    stage.dress(false)?;
-    stage.painter.renew_viewer(&stage.info);
-    (stage.ghost, stage.others, stage.shot) = (None, Vec::new(), None);
-    let (car, info, track) = (stage.car.clone(), stage.info.clone(), stage.track.clone());
+    stage.set.dress(&mut stage.backend, &mut stage.painter, false)?;
+    stage.painter.renew_viewer(&stage.set.info);
+    (stage.set.ghost, stage.set.others, stage.set.shot) = (None, Vec::new(), None);
+    let (car, info, track) = (stage.set.car.clone(), stage.set.info.clone(), stage.set.track.clone());
     let mut lap = Lap::begin(&car, &info, &track);
     let mut times = GpuTimes::after(stage.draw(&lap.latest, None, true, 0.0)?.timed_images);
     let mut lists = ListTimes::new();
     while lap.ticks < LONGEST && lap.laps.is_none_or(|laps| laps.last.is_none()) {
         lap.go_on(STEP)?;
         times.look(&stage.draw(&lap.latest, lap.laps, true, STEP as f64 * DT)?);
-        lists.add(stage.list_time);
+        lists.add(stage.set.list_time);
     }
     let Some(last) = lap.laps.and_then(|laps| laps.last) else {
         return Err(String::from("the car didn't get round the track"));

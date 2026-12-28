@@ -52,6 +52,8 @@ usage: game [OPTION]...
                    three together
 For tests:
   --go             start driving at once, and not on the start screen. With --race or --watch, that is the race
+  --graphics-test  open the test of the graphics card, write its results, and quit. On Windows they are in the
+                   clipboard too
   --sample-page    add a page to the start screen that shows another drive
   --frames N       quit after so many frames
   --fault-at-pause the simulation fails just as a pause opens
@@ -140,6 +142,8 @@ pub struct Options {
     pub validation: bool,
     pub go: bool,
     pub has_sample_page: bool,
+    /// Open that page at once, and quit after it.
+    pub tests_graphics: bool,
     pub fails_at_pause: bool,
     pub failing_upload: Option<u64>,
     pub failing_track: Option<u64>,
@@ -195,6 +199,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         validation: false,
         go: false,
         has_sample_page: false,
+        tests_graphics: false,
         fails_at_pause: false,
         failing_upload: None,
         failing_track: None,
@@ -215,6 +220,10 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             }
             "--fault-at-pause" => {
                 options.fails_at_pause = true;
+                continue;
+            }
+            "--graphics-test" => {
+                options.tests_graphics = true;
                 continue;
             }
             "--sample-page" => {

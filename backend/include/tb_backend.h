@@ -124,6 +124,25 @@ int32_t tb_typing(uint32_t on);
 // TB_ERR_STATE without a window.
 int32_t tb_key_name(uint32_t scancode, uint8_t *out, size_t out_len);
 
+// Puts UTF-8 text into the system's clipboard, up to its first zero. TB_ERR_LIMIT above TB_MAX_COPIED bytes, and
+// TB_ERR_STATE without a window.
+#define TB_MAX_COPIED 4096u
+int32_t tb_copy_text(const uint8_t *text, size_t text_len);
+
+// The computer, as its parts name themselves. The names have no terminating zero, and a length of 0 is not known.
+typedef struct TbComputer {
+    uint32_t card_length;
+    uint32_t driver_length;
+    uint32_t processor_length;
+    uint32_t threads;   // that the processor runs at once
+    uint32_t memory_mb; // without the graphics card's
+    uint8_t card[256];
+    uint8_t driver[256]; // with its version
+    uint8_t processor[64];
+} TbComputer;
+
+int32_t tb_computer(TbComputer *out);
+
 // ---- Wheels and pedals -----------------------------------------------------------------------
 //
 // Every joystick that isn't a gamepad: a wheel, pedals with a plug of their own, or anything else. Buttons come as
