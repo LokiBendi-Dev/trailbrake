@@ -203,7 +203,7 @@ impl Sheet {
             Event::PadButton { button, down: true, .. } if button == START || (button == EAST && !is_button) => None,
             Event::PadButton { button, down: true, .. } if is_button => Some(button),
             // The other device: it may be hit by chance.
-            Event::Key { down: true, .. } | Event::PadButton { down: true, .. } => return true,
+            Event::Key { down: true, .. } | Event::PadButton { down: true, .. } | Event::WheelButton { down: true, .. } => return true,
             Event::MouseButton { down: true, .. } => None,
             _ => return false,
         };

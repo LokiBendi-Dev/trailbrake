@@ -2,6 +2,8 @@
 
 A sim racing game with its own engine and physics, written in [Rattle](https://github.com/anthropics/rattle).
 
+**[trailbrake.gg](https://trailbrake.gg)** shows the game and leads to the download. You can also [drive a lap in your browser](https://trailbrake.gg/drive.html), without a download.
+
 ![Twelve GT3 cars just after the start, each with its own livery](assets/itch/screenshot-1.jpg)
 
 **Status:** an early test version, with three cars, from an open roadster to a GT3, and three tracks: the Falkenbruchring, the hilly Rabenkamm and the Möwenkai, a street circuit. The first three milestones are done: the test of Rattle (M0), the first drive with the real car, the track and their feel (M1), and ghosts, menus, car setup, tyre heat and a new look (M2). [docs/PLAN.md](docs/PLAN.md) has the plan and what comes next, and [docs/CONVENTIONS.md](docs/CONVENTIONS.md) tells how the code is laid out.
