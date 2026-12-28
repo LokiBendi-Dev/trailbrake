@@ -1,6 +1,6 @@
 # A second track
 
-Status: a plan, reviewed by several models in the night to 2026-12-27. All six steps are built and in `main`. "As built in step 2" and "As built in step 6" in section 4 have what was made. The owner accepted the scenery on 2026-12-27, after pictures and a drive. "Step 4 so far" in section 4 has what is measured of the races, what was missed and what wasn't run. The long races come once, with the next drivers. Players get the track with a release that the owner agrees to. Section 8 has what was decided that night, for the owner to confirm.
+Status: a plan, reviewed by several models in the night to 2026-12-27. Steps 1 to 6 are built and in `main`. The long races of step 4 are missing, and so is the entry in `NEWS.md` of step 7. "As built in step 2" and "As built in step 6" in section 4 have what was made. The owner accepted the scenery on 2026-12-27, after pictures and a drive. "Step 4 so far" in section 4 has what is measured of the races, what was missed and what wasn't run. The long races come once, with the next drivers. Players get the track once `tools/check_races` keeps its limits there with the final drivers, in a release that the owner agrees to. Section 8 has what was decided that night, for the owner to confirm.
 
 ## Overview
 
@@ -261,9 +261,9 @@ What one sees is as for the car, whose pattern is in `main`:
 
 - **In 9 more trials with the GT3 car and 2 with the touring car** the other car never came to brake, so they don't count.
 - **The practised lines of all three cars** come out the same as those in `content/tracks`.
-- **Not run:** the 150 races, `strangers`, `chase 50` and the 20 single races, with the roadster and with the GT3 car. They were stopped, since these drivers will be replaced. Only the first 50 races with the roadster had ended, from seed 101: no opponent was put back, and none drove into anybody at more than 2 m/s. The test person drove into others 9 times, at up to 3.8 m/s.
-- **The touring car's 150 races** are in section 13 of [TOURING-CAR.md](TOURING-CAR.md), which says with which drivers.
-- **Open: on the Falkenbruchring the GT3 car hit a car that comes the wrong way** twice in the 64 trials of `races car gt3 rude 64 trace`, at 34.2 and 29.3 m/s near 2960 m (round 5, trials 4 and 6). That was with the drivers of 37550ce, and nobody has tried it with those of e01dc5a.
+- **Not run:** the 150 races, `strangers` and `chase 50` with the roadster and with the GT3 car, and the race over 20 laps with any car. They were stopped or left out, since these drivers will be replaced. Only the first 50 races with the roadster had ended, from seed 101: no opponent was put back, and none drove into anybody at more than 2 m/s. The test person drove into others 9 times, at up to 3.8 m/s. The other limits weren't printed, so these races say nothing about them.
+- **The touring car's 150 races** kept all limits with these same drivers: section 13 of [TOURING-CAR.md](TOURING-CAR.md).
+- **Open: on the Falkenbruchring the GT3 car hit a car that comes the wrong way** twice in the 64 trials of `races car gt3 rude 64 trace`, at 34.2 and 29.3 m/s near 2960 m (round 5, trials 4 and 6). That was with the drivers of 37550ce. RACECRAFT.md says that seeing them from further away, as the drivers of e01dc5a do, didn't change it. There is no run with exactly those of e01dc5a.
 
 **The judge there,** by `races car CAR@rabenkamm judge` with the same drivers. Goals that are missed are in bold:
 
@@ -280,10 +280,11 @@ What one sees is as for the car, whose pattern is in `main`:
 
 - **Players see none of what is wrong here,** since neither contact nor a place won off the road has a message in the game.
 - **The wrong ruling** is a gap in the judge's rule on any track: braking for nothing excuses the car behind only if the one ahead gets slower than it was there a lap earlier. This one was hit at 6.2 m/s while it was still quicker than that (trial `Dabs 9018`).
-- **The ways over the grass** are on a made-up track, so they come out the same from the Falkenbruchring. The trial was wrong, and not the judge: the person was past the opponent before the grass began.
-- **The thread for the race rules has both,** on the branch `judge-findings`.
+- **The ways over the grass** are on a made-up track, so they come out the same from the Falkenbruchring. The trial was wrong, and not the judge. In six, the person was past the opponent before the grass began. In the seventh they won the place on the grass without gaining time, which the trial didn't expect.
+- **The trial is mended** on the branch `judge-findings`, which isn't in `main` yet. **The gap in the rule is open,** and has to be closed before the game tells anybody of a hit.
+- **Too few hits to judge by:** with the GT3 car and the touring car, no wrong ruling among so few says less than it would among 300.
 - **That it finds too few hits** is known from the Falkenbruchring: see [RACE-RULES.md](RACE-RULES.md).
-- **With a careful driver and over a slow connection** nobody was hit with any car, so these trials say nothing.
+- **The trials with a careful driver and with a slow connection say nothing:** the careful driver hit nobody hard from behind, and the one with the slow connection never so hit the car that the trial is about.
 
 ### Server
 
@@ -363,7 +364,7 @@ The times are from a busy PC, and what counts is how much longer the whole run t
 
 - **It drives well for the computer and badly for a person.** That is why the first test version comes right after step 1. The layout may still change then, and the lines are only made afterwards.
 - **The GT3 car off the road is a hard hit** at some places, though none is worse than on the first track. The places are in section 1.
-- **A car that comes the wrong way** was hit head-on by a GT3 opponent in 3 of 8 trials with the final layout, each time between Hang and Viadukt, where the road is narrow and fast. One cause was that opponents saw only 120 m ahead, too little for two cars that near each other at 65 m/s and more. With the drivers of e01dc5a no car does it there any more, in 160 trials each. On the Falkenbruchring it was still open with the GT3 car when it was last tried (section 4).
+- **A car that comes the wrong way** was hit head-on by a GT3 opponent in 3 of 8 trials with the final layout, each time between Hang and Viadukt, where the road is narrow and fast. One cause was that opponents saw only 120 m ahead, too little for two cars that near each other at 65 m/s and more. With the drivers of e01dc5a no car does it there any more, in 160 trials each. On the Falkenbruchring it is open with the GT3 car (section 4).
 - **The dip at Talsohle** may press the outer wheels onto their bump stops, in both cars. That was an estimate, and step 1 has measured it: the dip stays as it is. On a practised lap a wheel uses at most 64% of its way to the stop in the roadster and 76% in the GT3 car, and 73% and 87% with the softest springs. Only with the softest anti-roll bars too does one wheel of the GT3 car touch its stop, for 0.14 s and by 0.5 mm. With that setup the roadster leans on a stop for 1.0 s in Kessel, by 1.2 mm, which is the long bend and not the dip.
 - **The new beginning in the same window** ends and starts the car's thread, sound and wheel, which today happens once for each run. A steering wheel must not jerk, and the sound must not crack.
 - **Speed of the picture:** from the ridge one sees more of the track at once than anywhere on the Falkenbruchring. `--measure` has to get places of its own there, and tells in step 1.
