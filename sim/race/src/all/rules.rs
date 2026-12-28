@@ -8,6 +8,24 @@ use track::Track;
 use super::field::{Fate, Runner};
 use super::race::{speed_along, Race};
 
+/// How strict a race is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Level {
+    /// There is no judge.
+    Off,
+    /// The judge shows flags, makes cars see-through and says who gained time off the road.
+    Warnings,
+    /// That time also costs seconds in the result.
+    Penalties,
+}
+
+/// What time gained off the road costs, in s: twice as much, rounded up, but at most 5 s more than the gain. It goes by
+/// the tenths that the driver is told, so that they can work it out themselves.
+pub fn penalty_for(gain: f64) -> u32 {
+    let tenths = (gain * 10.0).round().clamp(0.0, 1e6) as u32;
+    (2 * tenths).min(tenths + 50).div_ceil(10)
+}
+
 /// Slower than this forwards in m/s, a car doesn't slide.
 const SLIDES_FROM: f64 = 3.0;
 

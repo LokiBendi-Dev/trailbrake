@@ -26,6 +26,7 @@ pub use player::{PlayError, Player};
 pub use recorder::Recorder;
 pub use recording::{OpenError, Recording};
 
+use race::Level;
 use racecraft::{Seat, Start, Tyres};
 use replay::{CarFile, FileHash, TrackFile};
 
@@ -59,8 +60,8 @@ pub struct Header {
     pub laps: u32,
     pub tyres: Tyres,
     pub seed: u64,
-    /// Whether there was a judge, as `Contest::with_rules` says.
-    pub has_rules: bool,
+    /// As in `Contest::with_level`.
+    pub level: Level,
     /// The version of the program that recorded. At most 64 bytes are kept.
     pub program: String,
 }

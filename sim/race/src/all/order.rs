@@ -26,6 +26,8 @@ impl Field {
             (Fate::Finished(own), Fate::Finished(its)) => {
                 if own.laps != its.laps {
                     own.laps > its.laps
+                } else if own.ticks_with(a.penalty) != its.ticks_with(b.penalty) {
+                    own.ticks_with(a.penalty) < its.ticks_with(b.penalty)
                 } else if own.ticks != its.ticks {
                     own.ticks < its.ticks
                 } else {
@@ -39,7 +41,7 @@ impl Field {
     }
 
     /// The laps that a car will have done when it next crosses the line.
-    fn laps_to_come(&self, runner: &Runner) -> u32 {
+    pub(super) fn laps_to_come(&self, runner: &Runner) -> u32 {
         (runner.progress.metres() / self.length).ceil().max(0.0) as u32
     }
 }

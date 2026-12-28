@@ -1,7 +1,7 @@
 //! A race of people against drivers of the computer.
 
 use driver::Limits;
-use race::{Dice, Digest, Entry, Fate, Field, Order, Race, Refusal};
+use race::{Dice, Digest, Entry, Fate, Field, Level, Order, Race, Refusal};
 use sim::{Car, State};
 use tb_types::ControlInput;
 
@@ -118,8 +118,17 @@ impl Contest {
 
     /// The same race with a judge, as `race::Race::with_reference` says. Only before the first tick.
     pub fn with_rules(self) -> Result<Contest, Refusal> {
+        self.with_level(Level::Warnings)
+    }
+
+    /// The same for any of the levels.
+    pub fn with_level(self, level: Level) -> Result<Contest, Refusal> {
+        if level == Level::Off {
+            return Ok(self);
+        }
         let reference = self.reference();
-        let race = self.race.with_reference(reference)?;
+        let race = if level == Level::Penalties { self.race.with_penalties() } else { self.race.with_rules() };
+        let race = race.with_reference(reference)?;
         Ok(Contest { field: race.begin(), race, ..self })
     }
 

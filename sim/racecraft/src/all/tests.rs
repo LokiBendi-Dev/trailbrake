@@ -515,6 +515,8 @@ fn each_keeps_to_its_side() {
     assert!(is(stranger(20.0, 20.0), f64::MIN, 0.0) && is(of(&[(20.0, -7.0, 20.0, true)]), 0.0, f64::MAX));
     let free = (f64::MIN, f64::MAX);
     assert!(stranger(40.0, 20.0) == free && stranger(20.0, 30.0) == free && stranger(60.0, -20.0) == free);
+    // Whoever only rolls back a little doesn't come towards it.
+    assert!(stranger(40.0, -1.0) == stranger(40.0, 0.0) && stranger(40.0, -1.0) != free);
     // It doesn't go behind an opponent for whom it could no longer brake, but as far as beside them, and away from them.
     let (braking, kept) = (|offset: f64| (20.0, offset, 20.0, false), 2.0 * half - 0.3);
     assert!(is(of(&[braking(7.0)]), f64::MIN, 7.0 - kept) && is(of(&[braking(-7.0)]), kept - 7.0, f64::MAX));
@@ -1259,6 +1261,23 @@ fn how_far_it_sees() {
     }
 }
 
+/// Its choice of a way also counts a car that hardly moves from there on, and one that drives only from nearer.
+#[test]
+fn it_compares_ways_for_a_slow_car_far_ahead() {
+    let contest = Contest::new(&oval(), &start(&[0.9], 1)).unwrap();
+    let (states, runners) = (contest.field().states(), contest.field().runners());
+    let mut cars: Vec<_> = states.iter().zip(runners).map(|(state, runner)| (state.clone(), runner.progress().metres())).collect();
+    let place = runners[1].place().unwrap();
+    cars[1].0.chassis.velocity = contest.circuit.track().centre(place.distance).forward * 50.0;
+    let mut contest = contest.moving(&cars);
+    let mut ways = |speed: f64| {
+        // The tick in which the driver in seat 1 decides.
+        asked(&mut contest, 33, false, &[Sight { speed, ..standing(place.distance + 140.0, place.offset) }]);
+        contest.reason(1).unwrap().scores.iter().flatten().count()
+    };
+    assert!(ways(0.0) == TARGETS && ways(4.0) == TARGETS && ways(20.0) < TARGETS);
+}
+
 /// Only cars that still race lap each other, and only from half a lap on.
 #[test]
 fn who_laps_whom() {
@@ -1276,6 +1295,7 @@ fn who_is_near() {
     let length = oval().form.length;
     assert!(is_near(length, 3.0, 50.0, -40.0) && is_near(length, -10.0, 50.0, -40.0) && !is_near(length, -30.0, 50.0, -40.0));
     assert!(is_near(length, -30.0, 50.0, 40.0) && !is_near(length, 9.0, 50.0, -40.0) && !is_near(length, 9.0, 50.0, 40.0));
+    assert!(is_near(length, -30.0, 50.0, -1.0));
 }
 
 /// Opponents close behind each other don't brake where the road is free, so the last one isn't left behind.

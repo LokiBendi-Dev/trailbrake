@@ -15,6 +15,7 @@ mod back;
 mod faults;
 mod finish;
 mod laps;
+mod penalties;
 mod phases;
 mod rules;
 

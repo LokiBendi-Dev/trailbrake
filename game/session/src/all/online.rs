@@ -248,11 +248,12 @@ impl Online {
         let cars = if is_race { places(board, guest.standings()) } else { Vec::new() };
         for (row, (place, metres)) in order.iter_mut().zip(cars) {
             let fate = board.player(place).map_or(Fate::Empty, fate);
-            *row = Some(Standing { number: place, fate, metres });
+            *row = Some(Standing { number: place, fate, metres, penalty: 0 });
         }
         let time = guest.tick().saturating_sub(board.go_at);
         let player = guest.place().unwrap_or(NOBODY);
-        Some(RaceNow { phase, time, laps: board.laps, player, are_results_open: false, rules: self.rules(guest, board), order })
+        let rules = self.rules(guest, board);
+        Some(RaceNow { phase, time, laps: board.laps, player, are_results_open: false, can_be_passed: false, rules, order })
     }
 
     /// What the server's judge has to say to the player.
@@ -269,6 +270,7 @@ impl Online {
             },
             is_wrong_way,
             is_see_through: board.has_rules && guest.is_see_through(),
+            has_penalties: false,
             outing: match outing {
                 wire::Outing::None => Outing::None,
                 wire::Outing::Off => Outing::Off,

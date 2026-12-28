@@ -1,0 +1,44 @@
+#!/bin/bash
+# Runs everything once, as before a merge into `main`: ci.sh, then game/check.sh. About 17 minutes on a busy PC.
+#
+#   tools/full-checks              run it in this checkout, after whoever is running it already
+#   tools/full-checks --release    the same with game/check.sh --release
+#   tools/full-checks COMMAND...   run only this command, such as tools/publish, while nobody else runs the checks
+#
+# Only one checkout does it at a time, since parts of it measure time. Leave the checkout alone meanwhile.
+# What the two said is in target/ci-all.txt and target/check-all.txt.
+set -euo pipefail
+cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.."
+
+lock=$HOME/.cache/trailbrake/full-checks.lock
+mkdir -p "${lock%/*}" target
+exec 9> "$lock"
+if ! flock -n 9; then
+    echo "full-checks: another checkout runs them, waiting"
+    flock 9
+fi
+
+args=()
+case ${1-} in
+    "") ;;
+    --release) args=(--release) ;;
+    -*) echo "full-checks: see the top of this file" >&2; exit 2 ;;
+    *) status=0; "$@" 9>&- || status=$?; exit $status ;;
+esac
+
+commit=$(git describe --always --dirty)
+failed=0
+SECONDS=0
+./ci.sh > target/ci-all.txt 2>&1 9>&- || failed=1
+echo "ci.sh $([ $failed = 0 ] && echo passes || echo FAILED) after $SECONDS s"
+SECONDS=0
+checked=0
+game/check.sh "${args[@]}" > target/check-all.txt 2>&1 9>&- || checked=1
+echo "game/check.sh $([ $checked = 0 ] && echo passes || echo FAILED) after $SECONDS s"
+grep -hE 'FAILED|quota' target/ci-all.txt target/check-all.txt || true
+if [ "$commit" != "$(git describe --always --dirty)" ]; then
+    echo "full-checks: the checkout changed meanwhile, so this says nothing about it" >&2
+    exit 1
+fi
+echo "full-checks: $commit"
+exit $((failed | checked))

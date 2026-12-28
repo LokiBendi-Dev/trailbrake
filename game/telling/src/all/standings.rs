@@ -76,6 +76,7 @@ impl Standings {
             is_beside_left: is_beside(1.0),
             is_beside_right: is_beside(-1.0),
             is_see_through: race.rules.is_see_through,
+            penalty: index.map_or(0, |index| cars[index].penalty),
             dots: others
                 .iter()
                 .map(|other| Dot { place: other.latest.body.position, colour: paints.colour(other.number) })
@@ -141,7 +142,7 @@ mod tests {
 
     /// Car 5 leads car 2, the player's, and car 0. They do 50 m/s, 100 m and 50 m apart.
     fn race(time: u64) -> RaceNow {
-        let car = |number: usize, lead: f64| Standing { number, fate: Fate::Racing, metres: lead + 0.05 * time as f64 };
+        let car = |number: usize, lead: f64| Standing { number, fate: Fate::Racing, metres: lead + 0.05 * time as f64, penalty: 0 };
         RaceNow::new(Phase::Racing, time, 3, 2, &[car(5, 100.0), car(2, 0.0), car(0, -50.0)])
     }
 
@@ -173,7 +174,7 @@ mod tests {
     #[test]
     fn a_gap_needs_a_car_that_drives_or_has_finished() {
         let race = |time: u64, ahead: Fate, behind: Fate| {
-            let car = |number: usize, fate: Fate, lead: f64| Standing { number, fate, metres: lead + 0.05 * time as f64 };
+            let car = |number: usize, fate: Fate, lead: f64| Standing { number, fate, metres: lead + 0.05 * time as f64, penalty: 0 };
             RaceNow::new(Phase::Racing, time, 3, 2, &[car(5, ahead, 100.0), car(2, Fate::Racing, 0.0), car(0, behind, -50.0)])
         };
         let home = Fate::Finished(race::Finish { ticks: 14_000, past: 0.0, laps: 3 });
@@ -213,13 +214,17 @@ mod tests {
     }
 
     #[test]
-    fn the_driver_learns_that_nobody_can_touch_them() {
+    fn the_driver_learns_what_the_judge_did_to_them() {
         let is_told = |is_see_through: bool| {
             let mut race = race(1000);
             race.rules.is_see_through = is_see_through;
             Standings::new().look(&race, &at(1000, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info()).is_see_through
         };
         assert!(is_told(true) && !is_told(false));
+        // The player's penalties, and nobody else's.
+        let car = |number: usize, penalty: u32| Standing { number, fate: Fate::Racing, metres: 0.0, penalty };
+        let race = RaceNow::new(Phase::Racing, 1000, 3, 2, &[car(5, 7), car(2, 3), car(0, 9)]);
+        assert!(Standings::new().look(&race, &at(1000, 0.0, 0.0), &[], &Paints::new(None, 0), LENGTH, &info()).penalty == 3);
     }
 
     /// The car looks along x, so a greater y is on its left. Turned around, it is on the right.

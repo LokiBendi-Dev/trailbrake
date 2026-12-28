@@ -5,7 +5,7 @@ mod damage;
 
 use std::sync::Arc;
 
-use race::{Dice, Order, Phase, Refusal, Wish};
+use race::{Dice, Level, Order, Phase, Refusal, Wish};
 use racecraft::{Circuit, Contest};
 use replay::End;
 use tb_types::{Aids, ControlInput};
@@ -63,7 +63,7 @@ fn header() -> Header {
         laps: 2,
         tyres: Tyres::Cold,
         seed: 9,
-        has_rules: true,
+        level: Level::Warnings,
         program: String::from("test 1"),
     }
 }
@@ -168,16 +168,33 @@ fn a_race_plays_back() {
 /// Before version 2, there was no judge, and no word of one.
 #[test]
 fn older_recordings_open() {
-    let header = Header { has_rules: false, ..header() };
+    let header = Header { level: Level::Off, ..header() };
     let mut bytes = Recorder::new(&header).flush();
     bytes.truncate(bytes.len() - 8);
     // After the magic, the version, and the numbers of the physics and the rules.
-    assert!(bytes[4] == 2 && bytes.remove(22) == 0);
+    assert!(bytes[4] == 3 && bytes.remove(22) == 0);
     bytes[4] = 1;
     let mut checksum = replay::parts::Checksum::new();
     checksum.add(&bytes);
     bytes.extend(checksum.value().to_le_bytes());
     assert!(*Recording::open(bytes).unwrap().header() == header);
+}
+
+/// Version 2 knew no penalties, and is as good as today's otherwise.
+#[test]
+fn a_race_is_as_strict_as_it_was() {
+    for level in [Level::Off, Level::Warnings, Level::Penalties] {
+        let bytes = Recorder::new(&Header { level, ..header() }).flush();
+        let player = Player::new(Recording::open(bytes.clone()).unwrap(), &files(), &circuit()).unwrap();
+        assert!(player.contest().race().level() == level);
+        let mut older = bytes[..bytes.len() - 8].to_vec();
+        older[4] = 2;
+        let mut checksum = replay::parts::Checksum::new();
+        checksum.add(&older);
+        older.extend(checksum.value().to_le_bytes());
+        let opened = Recording::open(older);
+        assert!(if level == Level::Penalties { opened.is_err() } else { opened.is_ok_and(|old| old.header().level == level) });
+    }
 }
 
 /// Any input comes back, also numbers that aren't any.
