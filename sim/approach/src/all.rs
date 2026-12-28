@@ -65,6 +65,8 @@ pub enum NoWay {
     Missed(Reached),
     /// It didn't get there at all, or not on to the end.
     Lost,
+    /// It needs more than 90 s from the place to the end, and no exercise is longer.
+    TooLong,
     /// Nobody wants it any more.
     GivenUp,
 }

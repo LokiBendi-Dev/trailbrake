@@ -10,7 +10,7 @@ use trace::{Sample, Sampler, EVERY};
 mod files;
 mod piece;
 
-use super::head::Head;
+use lap_head::Head;
 use super::*;
 use std::sync::Arc;
 use tb_types::{AxleInfo, CarInfo};

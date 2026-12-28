@@ -26,7 +26,7 @@ const DEVICES: usize = 4;
 const SECTIONS: [&str; DEVICES] = ["device 1", "device 2", "device 3", "device 4"];
 const SIDES: [&str; 2] = ["as asked", "reversed"];
 /// What may be on a wheel's button.
-const BUTTONS: [(Control, &str); 10] = [
+const BUTTONS: [(Control, &str); 11] = [
     (Control::ShiftUp, "shift up"),
     (Control::ShiftDown, "shift down"),
     (Control::Recover, "recover"),
@@ -37,6 +37,7 @@ const BUTTONS: [(Control, &str); 10] = [
     (Control::TractionControl, "traction control"),
     (Control::Automatic, "automatic"),
     (Control::Practise, "practise from here"),
+    (Control::Centre, "centre the view"),
 ];
 
 /// A device as it is known again.

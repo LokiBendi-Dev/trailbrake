@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. The lines "Off the track" and "No penalty" were taken out again on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. The lines "Off the track" and "No penalty" were taken out again on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. [PENALTIES.md](PENALTIES.md) plans points for contact, the black flag and other judges, such as an AI. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
 
 ## Overview
 
@@ -80,7 +80,8 @@ Grass has 0.4 of the grip and slows the car, and walls on both sides leave no wa
 | Driving through the pits, or stop and go | **Out** | No pit lane. Slowing down on the track as a penalty is dangerous, and hard to check. |
 | Damage | **Out** | A blow costs time already. With damage, the one who was hit would pay for what no judge can decide. |
 | Pit stops | **Out** | No pit lane, no fuel, and tyres last for a race of this length |
-| Safety car, disqualification, points | **Out** | For leagues and championships |
+| Safety car | **Out** | For leagues and championships |
+| Incident points, and disqualification for too many | In since 2026-12-28, alone in the game | [PENALTIES.md](PENALTIES.md) has them. They were out at first. |
 | Race control by a person | A plan of its own | As [BROADCASTING.md](BROADCASTING.md) says |
 
 ## 3. Design
@@ -522,7 +523,7 @@ While step 1 was built, these came up:
 
 | | Decided | Instead |
 |---|---|---|
-| 8 | **No message "you hit somebody", and nobody becomes see-through for it,** since contact misses its goals | The loose limits, which find 4 in 10 and blame the wrong car in 1 of 20 traps. Or another try with the drivers' pedals. |
+| 8 | **Turned round on 2026-12-28 by [PENALTIES.md](PENALTIES.md):** the points of a contact are told, without saying whose fault it was. Before: **No message "you hit somebody", and nobody becomes see-through for it,** since contact misses its goals | The loose limits, which find 4 in 10 and blame the wrong car in 1 of 20 traps. Or another try with the drivers' pedals. |
 | 9 | **The careful limits stay in the code,** so that `races judged` can list clear cases of an evening | The loose ones |
 | 10 | **A known failure keeps the full `races judge` out of `tools/check_races`** | Lower goals, which would hide what is open |
 | 11 | **Flags and see-through are in the crate already,** with tests, but no race uses them. Its hash comes with step 2, which needs it first. | |
@@ -575,7 +576,7 @@ While step 4 was built, these came up:
 2. **A reference lap for each car, worked out when the race loads.** It judges time gained off the road from the start on, where there is no clean lap to compare with, and together with the clean laps later. First as messages, then with seconds.
 3. **On the Falkenbruchring it will hardly ever speak up.** The owner was off the road 12 times. Nine of these could be compared, and all nine lost time. No bend is known there in which leaving the road is worth it.
 4. **Places won off the road are the other half.** In the crowd of the first lap somebody can cut a bend, win three places and still be slower than any reference. The judge notes such cases first, and says nothing. Seconds for them come once it has shown that it is right.
-5. **Contact costs nothing,** and has no message.
+5. **Contact costs nothing,** and has no message. Turned round on 2026-12-28: it gives points, see [PENALTIES.md](PENALTIES.md).
 
 ### Why they saw nothing
 
@@ -929,8 +930,8 @@ Both came up with the touring car in `races judge`, and neither shows in the gam
 | 34 | **The reference is worked out when the race loads, from the opponents' line, and judges where there is no clean lap yet,** with 0.5 s and 5% free. Later laps go by today's rule, until decision 40. | The reference in all laps, which finds less in later ones |
 | 35 | **It isn't scaled to slower drivers,** so small gains in the first lap go unpunished | Scaled, with more than 1 s free |
 | 36 | **Places won off the road are only listed at first,** and cost 5 s later unless one gives them back | A message in the game at once. Or only time counts, and the crowd of the first lap stays open to abuse. |
-| 37 | **Seconds for time gained come alone in the game, before the server's step,** once 4c was right in your races. Contact costs nothing. | Seconds only after the second test version, as planned until now |
-| 38 | **No penalty for being off often** | Three times free, then 5 s each: 10 to 15 s in your second race |
-| 39 | **The limit for a hit from behind stays,** and contact has no message | A line that blames nobody, "Contact with Anna", as the one for being off the road. Or 3 m/s for all, which blames 10 of 236 wrongly with the touring car. |
+| 37 | **Seconds for time gained come alone in the game, before the server's step,** once 4c was right in your races. Contact costs no seconds. **Turned round on 2026-12-28 by [PENALTIES.md](PENALTIES.md):** it gives points. | Seconds only after the second test version, as planned until now |
+| 38 | **No penalty for being off often**. **Turned round on 2026-12-28 by [PENALTIES.md](PENALTIES.md):** each time gives a point. | Three times free, then 5 s each: 10 to 15 s in your second race |
+| 39 | **The limit for a hit from behind stays,** and contact has no message. **Turned round on 2026-12-28 by [PENALTIES.md](PENALTIES.md):** it has one, which blames nobody. | A line that blames nobody, "Contact with Anna", as the one for being off the road. Or 3 m/s for all, which blames 10 of 236 wrongly with the touring car. |
 | 40 | **In later laps a car has to be quicker than both,** the least clean times and the reference, by 0.5 s and at least 2% | The least clean times alone, which blame quick drivers among slow ones. Or 0.4 s, which finds more small gains, and would have been wrong once in the owner's races. |
 | 41 | **The reference is the quickest of its kind in the race,** each with its own setup | The car as it comes, with 0.6 s free for everybody. As safe in the trials, and it finds more gains over 800 m. |

@@ -6,6 +6,7 @@ rattle_library(
     const_eval = True,
     test_deps = ["//game/menu"],
     deps = [
+        "//game/coach",
         "//game/laps",
         "//game/model",
         "//game/scenery",
@@ -17,6 +18,7 @@ rattle_library(
         "//sim/approach",
         "//sim/car_file",
         "//sim/driver",
+        "//sim/exercise",
         "//sim/race",
         "//sim/race/tape",
         "//sim/racecraft",

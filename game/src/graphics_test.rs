@@ -137,10 +137,10 @@ impl GraphicsTest {
             self.set.usual = graphics_of(quality);
             (self.usual, self.hardest) = (Vec::new(), None);
         }
-        // A view has one monitor, and the window's next picture has the player's again.
-        let monitors = painter.monitors;
+        // A view has one monitor and no headset, which somebody may have put on meanwhile. The next picture has them again.
+        let (monitors, head) = (painter.monitors, painter.head.take());
         let result = self.turn(backend, painter);
-        painter.monitors = monitors;
+        (painter.monitors, painter.head) = (monitors, head);
         self.done += 1;
         let is_over = self.done >= self.turns();
         let times = match result {

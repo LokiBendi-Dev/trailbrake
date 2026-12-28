@@ -31,6 +31,8 @@ usage: game [OPTION]...
   --broadcast      with --join: show the cars of the others to viewers, without one of your own
   --code CODE      with --broadcast, if the server wants a code for that
   --player NAME    what the others call you there, in place of the name from the page Multiplayer
+  --vr             use the VR headset, whatever the settings say; V or the D-pad's down centres the view
+  --no-vr          don't look for one
   --window         open in a window, whatever the settings say; F11 changes it at any time
   --no-abs         start with ABS off; 1 or the D-pad's left switches it at any time
   --no-tc          start with traction control off; 2 or the D-pad's right switches it at any time
@@ -60,8 +62,9 @@ For tests:
   --fail-upload N  with F5 or a lap to watch, the graphics card doesn't take the car's mesh number N, from 0
   --fail-track N   the graphics card doesn't take the mesh number N, from 0, of a track that is chosen on the start screen
   --script NAME    drive by a script instead of the devices: drive, restless, lifecycle, aids, tyres, models, lap, ghost,
-                   practice or rules, of which the last four need a track, and rules a race on simlab/race/narrow.track. This is
-                   recorded only with --recordings, and reads and saves settings only with --data
+                   practice, rules or rough, of which the last five need a track, rules a race on
+                   simlab/race/narrow.track, and rough a race between walls. This is recorded only with --recordings, and reads and saves settings only
+                   with --data
   --fast           don't wait for the screen or the clock: each frame is a sixtieth of a second of the drive, and is over as
                    soon as it is calculated and drawn. Only with --script, and without sound
   --frame-rate N   draw no more frames than this each second
@@ -126,6 +129,8 @@ pub struct Options {
     pub mute: bool,
     pub graphics: Graphics,
     pub window: bool,
+    /// Look for a headset. `None` leaves it to the settings.
+    pub headset: Option<bool>,
     /// The player's folder. `None` if there is none, and in a script that isn't given one.
     pub data: Option<String>,
     /// The folder for them. `None` records nothing.
@@ -187,6 +192,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         mute: false,
         graphics: Graphics::AUTOMATIC,
         window: false,
+        headset: None,
         data: None,
         recordings: None,
         frames: None,
@@ -236,6 +242,10 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             }
             "--window" => {
                 options.window = true;
+                continue;
+            }
+            "--vr" | "--no-vr" => {
+                options.headset = Some(name == "--vr");
                 continue;
             }
             "--measure" => {

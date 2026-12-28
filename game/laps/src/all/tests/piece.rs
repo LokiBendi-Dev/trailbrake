@@ -28,7 +28,7 @@ impl Exercise {
         let mut one = Exercise { drive: Drive::new(), number: 0, held: 0, last: outcome(0, End::Done, 0, false), share: 1.0 };
         one.begin(0);
         one.go(20.0, PIECE);
-        one.drive.notes.push(Note::Practice(PracticeNote::Made(outcome(0, End::Done, one.held, true), Beginning { lesson: 0, speed: 0.0 })));
+        one.drive.notes.push(Note::Practice(PracticeNote::Made(outcome(0, End::Done, one.held, true), Beginning { lesson: 0, start: Start::NONE })));
         one.look(Stage::Over { left: 1500 });
         one
     }
@@ -119,6 +119,10 @@ fn an_attempt_goes_against_the_first_drive_and_then_the_best_attempt() {
     assert!(near(way_of(&shown), 50.0, 0.01) && shown.gap.is_none() && shown.against == Some((Rival::Attempt(0), 5000)));
     let shown = one.look(Stage::LeadIn { left: 100 });
     assert!(shown.ghost.is_none() && shown.against == Some((Rival::Attempt(1), 2500)));
+    // The agent gets both, each from its start to its end, and only once.
+    let read = |(_, number, bytes): (u32, u32, Vec<u8>)| (number, trace::file::read(&bytes).unwrap().1.end());
+    assert!(one.drive.laps.take_attempts(|_| true).into_iter().map(read).eq([(0, 5000), (1, 2500)]));
+    assert!(one.drive.laps.take_attempts(|_| true).is_empty());
     // Slower than that, and off the track. The ghost is through, rolls on and is gone.
     one.begin(2);
     one.go(20.0, 40.0);
@@ -133,6 +137,23 @@ fn an_attempt_goes_against_the_first_drive_and_then_the_best_attempt() {
     one.look(Stage::LeadIn { left: 100 });
     one.begin(3);
     assert!(one.drives().against == Some((Rival::Attempt(1), 2500)));
+}
+
+/// One can end as the next exercise begins, and before anybody has asked for its path.
+#[test]
+fn an_attempt_stays_with_its_exercise() {
+    let mut one = Exercise::new();
+    one.begin(1);
+    one.go(40.0, PIECE);
+    one.end(End::Done, true);
+    one.begin(0);
+    one.go(20.0, PIECE);
+    one.drive.notes.push(Note::Practice(PracticeNote::Made(outcome(0, End::Done, one.held, true), Beginning { lesson: 7, start: Start::NONE })));
+    one.look(Stage::Over { left: 1500 });
+    one.drive.notes.push(Note::Practice(PracticeNote::Ended));
+    one.look(Stage::Over { left: 1400 });
+    let of = |(lesson, number, _): (u32, u32, Vec<u8>)| (lesson, number);
+    assert!(one.drive.laps.take_attempts(|_| true).into_iter().map(of).eq([(0, 0), (0, 1), (7, 0)]));
 }
 
 /// Better none than one that isn't what the times are compared with.
@@ -160,7 +181,7 @@ fn a_best_attempt_with_a_hole_has_no_ghost() {
 fn an_exercise_begins_without_the_ghost_of_another() {
     let mut one = Exercise::new();
     let failed = outcome(0, End::Failed(Reason::OffTrack), 5000, false);
-    one.drive.notes.push(Note::Practice(PracticeNote::Made(failed, Beginning { lesson: 0, speed: 0.0 })));
+    one.drive.notes.push(Note::Practice(PracticeNote::Made(failed, Beginning { lesson: 0, start: Start::NONE })));
     one.look(Stage::LeadIn { left: 100 });
     one.begin(1);
     assert!(one.drives().against.is_none());
