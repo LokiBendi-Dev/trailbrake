@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use race::{Digest, Fate, Flag, Order, Wish};
+use race::{Digest, Fate, Flag, Level, Order, Wish};
 use racecraft::{Circuit, Tyres, JUDGE, RULES};
 use replay::{CarFile, FileHash};
 use tape::{Header, Place};
@@ -88,7 +88,7 @@ fn race(ring: &Ring, seed: u64, tyres: Tyres, (begins, swerve): (u64, f64)) -> R
     places.push(Place::Person(ring.files.car.clone()));
     let grid = vec![2, 3, 4, 0, 5, 6, 7, 8, 9];
     let circuit = ring.files.clone();
-    let header = Header { circuit, places, grid, laps: 2, tyres, seed, has_rules: false, program: String::new() };
+    let header = Header { circuit, places, grid, laps: 2, tyres, seed, level: Level::Off, program: String::new() };
     let driven = drive(ring, &header, |contest| {
         let time = contest.field().time();
         let steering = match time.checked_sub(begins) {
@@ -123,7 +123,7 @@ fn front_driven() -> Result<Driven, String> {
     places.extend(racecraft::field_of(80.0, 2, 4).iter().map(|share| Place::Driver(*share)));
     let circuit = ring.files.clone();
     let grid = vec![1, 0, 2];
-    let header = Header { circuit, places, grid, laps: 1, tyres: Tyres::Warm, seed: 4, has_rules: false, program: String::new() };
+    let header = Header { circuit, places, grid, laps: 1, tyres: Tyres::Warm, seed: 4, level: Level::Off, program: String::new() };
     let driven = drive(&ring, &header, |contest| {
         let wish = if contest.field().time() == 45_000 { Wish::Leave } else { Wish::None };
         vec![Order { input: ControlInput { brake: 1.0, ..throttle(0.0) }, wish }]
@@ -136,13 +136,15 @@ fn throttle(throttle: f64) -> ControlInput {
     ControlInput { throttle, aids: Aids::ALL, ..ControlInput::NONE }
 }
 
-/// What a race with the rules on has to have: ticks in which somebody was see-through and was shown a flag, and rulings.
+/// What a race with the rules on has to have: ticks in which somebody was see-through and was shown a flag, rulings, and
+/// seconds for them.
 #[derive(Debug, Default)]
 struct Told {
     see_through: u64,
     blue: u64,
     yellow: u64,
     rulings: usize,
+    penalties: u32,
 }
 
 /// With the rules on, on a track whose straights are side by side. The first person waits until the others have come
@@ -163,7 +165,7 @@ fn judged() -> Result<(Driven, Told), String> {
         laps: 2,
         tyres: Tyres::Warm,
         seed: 1,
-        has_rules: true,
+        level: Level::Penalties,
         program: String::new(),
     };
     let mut told = Told::default();
@@ -187,8 +189,9 @@ fn judged() -> Result<(Driven, Told), String> {
         vec![Order { input: first, wish: wish(92_000) }, Order { input: second, wish: wish(80_000) }]
     })?;
     told.rulings = driven.contest.field().stewards().map_or(0, |stewards| stewards.rulings().len());
+    told.penalties = driven.contest.field().runners().iter().map(|runner| runner.penalty()).sum();
     play_back(&ring, &driven.bytes)?;
-    if told.see_through == 0 || told.blue == 0 || told.yellow == 0 || told.rulings == 0 {
+    if told.see_through == 0 || told.blue == 0 || told.yellow == 0 || told.rulings == 0 || told.penalties == 0 {
         return Err(format!("change simlab/race/src/rules.rs until its race with the rules on has it all: {told:?}"));
     }
     Ok((driven, told))
@@ -239,7 +242,7 @@ fn lapped() -> Result<(Driven, Vec<f64>), String> {
         laps: 4,
         tyres: Tyres::Warm,
         seed: 1,
-        has_rules: true,
+        level: Level::Warnings,
         program: String::new(),
     };
     let (mut blue, mut stalled) = (0, 0);

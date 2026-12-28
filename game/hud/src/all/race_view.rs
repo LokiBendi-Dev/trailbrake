@@ -45,6 +45,8 @@ pub struct RaceView {
     pub is_beside_right: bool,
     /// Nobody can touch the player's car.
     pub is_see_through: bool,
+    /// The player's, all together in s.
+    pub penalty: u32,
     pub dots: Vec<Dot>,
 }
 
@@ -112,6 +114,11 @@ fn panel(canvas: &mut Canvas<'_>, view: &RaceView, times: Option<&LapTimes>, sca
     canvas.panel(grid.area(0.0, 0.0, laps::WIDTH, HEIGHT), scale * CORNER, PANEL);
     let (left, right) = (grid.across(PAD), grid.across(laps::WIDTH - PAD));
     canvas.text(left, grid.down(33.0), Align::Left, scale * LABEL, "PLACE", QUIET);
+    if view.penalty > 0 {
+        let beside = left + canvas.measure("PLACE", scale * LABEL) + scale * 8.0;
+        let penalty = format!("+{} s", view.penalty.min(999));
+        canvas.text(beside, grid.down(33.0), Align::Left, scale * ROW, &penalty, AMBER);
+    }
     let (place, cars) = place(view);
     canvas.text(left, grid.down(92.0), Align::Left, scale * PLACE, &place, INK);
     let beside = left + canvas.measure(&place, scale * PLACE) + scale * 6.0;

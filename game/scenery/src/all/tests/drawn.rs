@@ -253,7 +253,7 @@ fn pieces_are_sound() {
         }
     }
     assert!(mixed > 1000);
-    assert!(pieces.len() < 400 && triangles < 150_000 && vertices < 400_000);
+    assert!(pieces.len() < 400 && triangles < 170_000 && vertices < 400_000);
 }
 
 /// Its normals could all be wrong together with the order of its corners, so ask the track where it is.

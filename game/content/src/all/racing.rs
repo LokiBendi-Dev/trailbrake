@@ -7,6 +7,7 @@ use crate::files;
 use crate::worn::Worn;
 use driver::Origin;
 use racecraft::{field_of, Circuit, Contest, Seat, Start, Tyres};
+use race::Level;
 use replay::{FileHash, TrackFile};
 use session::{NewTyres, NOBODY};
 use std::sync::Arc;
@@ -21,7 +22,7 @@ pub struct RaceOptions {
     /// From 0 to 100.
     pub strength: f64,
     pub grid: GridPlace,
-    pub has_rules: bool,
+    pub level: Level,
 }
 
 /// Where the player starts.
@@ -109,7 +110,7 @@ impl Ring {
             laps: race.laps,
             tyres: tyres(new_tyres),
             seed,
-            has_rules: race.has_rules,
+            level: race.level,
             program: String::from(program),
         };
         let start = header.start().ok_or("the car can't be read")?;
@@ -118,8 +119,7 @@ impl Ring {
 
     fn begin(&self, race: &RaceOptions, start: &Start) -> Result<Contest, String> {
         let contest = Contest::new(&self.circuit, start);
-        let contest = if race.has_rules { contest.and_then(|contest| contest.with_rules()) } else { contest };
-        contest.map_err(|refusal| refusal.to_string())
+        contest.and_then(|contest| contest.with_level(race.level)).map_err(|refusal| refusal.to_string())
     }
 }
 

@@ -19,6 +19,9 @@ pub(super) fn page(game: &Game) -> Page {
     if let Some(race) = &game.race {
         title = title_of(race);
         items.push(Item::heading("Results"));
+        if race.can_be_passed {
+            items.push(Item::text("Your place can still change."));
+        }
         items.extend(rows(race).iter().map(|(name, result)| Item::fact(name, result)));
     }
     Page { subtitle: game.title(), back: None, ..side(&title, items) }

@@ -178,6 +178,8 @@ fn the_names_and_defaults_are_these() {
     let found = read_text("[race]\nopponents = 11\nlaps = 20\nstrength = 0\ngrid = front\nrules = off\n");
     let race = [Setting::Opponents, Setting::RaceLaps, Setting::Strength, Setting::GridPlace, Setting::Rules];
     assert!(found.complaint.is_none() && race.map(|setting| found.values.number(setting)) == [11.0, 20.0, 0.0, 2.0, 0.0]);
+    let found = read_text("[race]\nrules = penalties\n");
+    assert!(found.complaint.is_none() && found.values.choice(Setting::Rules) == 2);
     let found = read_text("[driving]\ncar = gt3\n");
     assert!(found.complaint.is_none() && CARS[found.values.choice(Setting::Car)].name == "GT3");
     let found = read_text("[driving]\nnew_tyres = cold\n");
