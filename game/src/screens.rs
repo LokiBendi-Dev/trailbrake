@@ -8,6 +8,7 @@ mod attempts;
 mod controls;
 mod end_race;
 mod graphics;
+mod graphics_test;
 mod laps;
 mod monitors;
 mod multiplayer;
@@ -46,6 +47,8 @@ pub enum Screen {
     Settings(Sheet),
     /// What viewers of a race see.
     Graphics,
+    /// How fast the graphics card is.
+    GraphicsTest,
     /// The steering wheel's.
     Wheel,
     /// The measures of three.
@@ -151,6 +154,7 @@ impl Screen {
             Screen::Connecting => online::connecting(game),
             Screen::Settings(sheet) => settings::page(sheet, game),
             Screen::Graphics => graphics::page(game),
+            Screen::GraphicsTest => graphics_test::page(game),
             Screen::Wheel => game.wheel.desk.page(),
             Screen::Monitors => monitors::page(game),
             Screen::Setups { is_driving } => setups::page(*is_driving, game),
@@ -176,6 +180,7 @@ impl Screen {
             Screen::Connecting => online::answer_connecting(answer, game),
             Screen::Settings(sheet) => settings::answer(sheet, answer, game),
             Screen::Graphics => graphics::answer(answer, game),
+            Screen::GraphicsTest => graphics_test::answer(answer, game),
             Screen::Wheel => wheel::answer(answer, game),
             Screen::Monitors => monitors::answer(answer, game),
             Screen::Setups { .. } => setups::answer(answer, game),
@@ -283,6 +288,12 @@ impl Pages {
         self.stack.menu.open(Some(start::Start::FOCUS));
     }
 
+    /// For `--graphics-test`, above the start screen.
+    pub fn open_graphics_test(&mut self) {
+        self.open_start_screen();
+        self.open(Screen::GraphicsTest);
+    }
+
     /// Above the start screen. `is_asking` if the game is on the way to a server already.
     pub fn open_multiplayer(&mut self, is_asking: bool) {
         self.open_start_screen();
@@ -342,6 +353,11 @@ impl Pages {
     /// Whether the steering wheel's page is open, and not only below another one.
     pub fn has_wheel_page(&self) -> bool {
         self.stack.top().is_some_and(|screen| matches!(screen, Screen::Wheel))
+    }
+
+    /// Whether the graphics card is to be tested, or its results are open.
+    pub fn has_graphics_test(&self) -> bool {
+        self.stack.top().is_some_and(|screen| matches!(screen, Screen::GraphicsTest))
     }
 
     /// A pause that nobody asked for, as when a device is gone.
@@ -446,6 +462,8 @@ impl Pages {
                 self.open(Screen::EndRace(end_race::Next::Race));
                 true
             }
+            // Another car would come in the middle of the test.
+            Command::ReloadCar if self.has_graphics_test() => true,
             Command::ToggleFullscreen | Command::ReloadCar | Command::Centre => {
                 commands.push(command);
                 true
@@ -553,7 +571,10 @@ impl Pages {
     fn is_too_early(&self, game: &Game) -> bool {
         let is_above = self.has_start_screen()
             && self.stack.top().is_some_and(|screen| {
-                matches!(screen, Screen::Settings(_) | Screen::Graphics | Screen::Wheel | Screen::Monitors)
+                matches!(
+                    screen,
+                    Screen::Settings(_) | Screen::Graphics | Screen::GraphicsTest | Screen::Wheel | Screen::Monitors
+                )
             });
         is_above && game.is_changing()
     }

@@ -261,7 +261,7 @@ test_crate() { # NAME ROOT
 for entry in elementary:sim/elementary math:sim/math tb_types:types tb_text:text tyre:sim/tyre aids:sim/aids \
     powertrain:sim/powertrain chassis:sim/chassis sim:sim/sim car_file:sim/car_file track:sim/track timing:sim/timing exercise:sim/exercise \
     codec:sim/codec fields:sim/fields replay:sim/replay trace:sim/trace garage:simlab/garage telemetry:simlab/telemetry \
-    driver:sim/driver stewards:sim/stewards race:sim/race racecraft:sim/racecraft tape:sim/race/tape wheel_limit:game/wheel/limit wheel:game/wheel \
+    driver:sim/driver stewards:sim/stewards race:sim/race racecraft:sim/racecraft approach:sim/approach tape:sim/race/tape wheel_limit:game/wheel/limit wheel:game/wheel \
     wire:net/wire guest:net/guest host:net/host link:net/link drives:simlab/physics/drives \
     model:game/model moment:game/moment view:game/view scenery:game/scenery canvas:game/canvas hud:game/hud caption:game/caption menu:game/menu input:game/input \
     wheel_seat:game/wheel/seat wheel_file:game/wheel/file wheel_desk:game/wheel/desk audio:game/audio session:game/session \

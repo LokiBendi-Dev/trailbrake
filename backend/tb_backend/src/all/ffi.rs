@@ -6,6 +6,7 @@
 
 use tb_types::{AllWheelAxes, Camera, Draw, HeadEye, Headset, LineVertex, Mirror, Quad, Side, Vertex};
 
+use super::computer::RawComputer;
 use super::headset::RawState;
 use super::stats::Stats;
 use super::wheel::{RawAbout, WheelStats};
@@ -64,6 +65,8 @@ unsafe extern "C" {
     pub safe fn tb_mouse_mode(mode: u32) -> i32;
     pub safe fn tb_typing(on: u32) -> i32;
     pub safe fn tb_key_name(scancode: u32, out: &mut [u8]) -> i32;
+    pub safe fn tb_copy_text(text: &[u8]) -> i32;
+    pub safe fn tb_computer(out: &mut RawComputer) -> i32;
     pub safe fn tb_stats(out: &mut Stats) -> i32;
 
     pub safe fn tb_graphics_set(quality: u32, scale: u32) -> i32;

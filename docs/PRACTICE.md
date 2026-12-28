@@ -234,7 +234,7 @@ What an observer adds, such as the angle of the wheels in the picture, isn't par
 
 - A place that jumps by more than 5 m in a tick counts as off the track.
 - The end point is the furthest place that the car got to in the first drive through, which is where it is unless it rolled back. So the first drive's time follows the same rule as all others.
-- The first attempt that is done takes the place of the first drive as the best, also if it is slower.
+- The first attempt that is done takes the place of the first drive as the best, also if it is slower. Not so if the computer drove first, as after "Faster": then its time stays the one to beat.
 - In the drive's film an exercise takes no time, so that it doesn't push out what was driven before.
 - A tick takes 5.7 microseconds with and without it, and the one in which the button is pressed about 9 more (stock Rust, 2026-12-28).
 

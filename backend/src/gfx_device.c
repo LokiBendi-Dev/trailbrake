@@ -1,6 +1,7 @@
 #include "gfx_internal.h"
 #include <SDL3/SDL_vulkan.h>
 #include <stdatomic.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -308,6 +309,27 @@ static void log_device(void) {
     vkGetPhysicalDeviceProperties2(tb_gfx.physical, &properties);
     tb_log("the GPU is %s, with %s %s%s", properties.properties.deviceName, driver.driverName, driver.driverInfo,
            tb_gfx.clock_mask == 0 ? ", and has no clock" : "");
+}
+
+static uint32_t keep_name(uint8_t *out, size_t room, const char *name) {
+    size_t length = strlen(name);
+    if (length > room) length = room;
+    memcpy(out, name, length);
+    return (uint32_t)length;
+}
+
+void tb_gfx_computer(TbComputer *out) {
+    if (!tb_gfx.initialised) return;
+    VkPhysicalDeviceDriverProperties driver = {.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DRIVER_PROPERTIES};
+    VkPhysicalDeviceProperties2 properties = {
+        .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+        .pNext = &driver,
+    };
+    vkGetPhysicalDeviceProperties2(tb_gfx.physical, &properties);
+    char text[sizeof driver.driverName + sizeof driver.driverInfo + 1];
+    (void)snprintf(text, sizeof text, "%s %s", driver.driverName, driver.driverInfo);
+    out->card_length = keep_name(out->card, sizeof out->card, properties.properties.deviceName);
+    out->driver_length = keep_name(out->driver, sizeof out->driver, text);
 }
 
 static int32_t choose_device(void) {

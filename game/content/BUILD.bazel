@@ -14,6 +14,7 @@ rattle_library(
         "//game/setups",
         "//game/store",
         "//game/view",
+        "//sim/approach",
         "//sim/car_file",
         "//sim/driver",
         "//sim/race",

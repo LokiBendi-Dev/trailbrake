@@ -3,6 +3,7 @@
 //! Everything that is only for tests is an option, and `options.rs` lists them.
 
 mod game;
+mod graphics_test;
 mod headset;
 mod loading;
 mod looks;
@@ -22,7 +23,7 @@ mod statistics;
 mod wheel;
 
 // Modules of the packages below, which this program's files know as `crate::files`.
-use content::{angles, bodywork, cars, files, places, racing, tracks, worn};
+use content::{angles, bodywork, cars, files, places, racing, starts, tracks, worn};
 pub use content::complain;
 use spectator::{cameras, watching};
 use telling::{captions, flags, nearby, notice, online, paint, practice, results, servers, standings};

@@ -236,6 +236,8 @@ fn begin(game: &mut Game, pages: &mut Pages, waits: bool) -> Result<(), String> 
         let casts = options.broadcast.then(|| options.code.clone().unwrap_or_default());
         let is_asking = game.join(Wish { address, name, casts });
         pages.open_multiplayer(is_asking);
+    } else if options.tests_graphics {
+        pages.open_graphics_test();
     } else if waits {
         pages.open_start_screen();
     } else if options.watch && !game.prepare_show() {
@@ -430,6 +432,7 @@ impl Run<'_, '_> {
                         Trick::Do(Command::TogglePause) => is_held = !is_held && reading.phase != Phase::Faulted,
                         Trick::Do(command) => commands.push(*command),
                         Trick::Recover => commands.push(Command::Recover),
+                        Trick::Faster => self.game.start_faster(1.0),
                         Trick::EndPractice => self.game.session.end_practice(),
                         Trick::Fault => {}
                     }
@@ -465,6 +468,9 @@ impl Run<'_, '_> {
                 self.pages.notice_fault(&reading);
                 self.pages.notice_results(reading.race.as_ref());
                 self.pages.notice_connection(self.game);
+            }
+            if self.game.pass_graphics_test(backend, self.pages.has_graphics_test()) {
+                break;
             }
             // From here on, `seen` is what the picture and the sound go by.
             let seen = self.game.watch(&reading, frame_time);

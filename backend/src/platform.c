@@ -5,6 +5,9 @@
 // SDL installs its handlers without SA_RESTART, so a system call that blocks on any other thread may
 // return EINTR when such a signal arrives.
 #include "tb_internal.h"
+#if defined(__x86_64__)
+#include <cpuid.h>
+#endif
 #include <math.h>
 #include <string.h>
 
@@ -239,6 +242,40 @@ static void paste(void) {
     char *text = SDL_GetClipboardText(); // the caller's to free, and empty if there is none
     keep_typed(text);
     SDL_free(text);
+}
+
+bool tb_platform_copy(const char *text) {
+    return SDL_SetClipboardText(text);
+}
+
+// Writes the processor's own name for itself, of 48 bytes with zeros at the end, or nothing.
+static uint32_t name_processor(uint8_t *out) {
+#if defined(__x86_64__)
+    unsigned int words[12] = {0};
+    for (unsigned int i = 0; i < 3; i++) {
+        unsigned int *four = &words[4 * i];
+        if (!__get_cpuid(0x80000002u + i, &four[0], &four[1], &four[2], &four[3])) return 0;
+    }
+    char name[sizeof words + 1] = {0};
+    memcpy(name, words, sizeof words);
+    const char *first = name;
+    while (*first == ' ') first++;
+    size_t length = strlen(first);
+    while (length > 0 && first[length - 1] == ' ') length--;
+    memcpy(out, first, length);
+    return (uint32_t)length;
+#else
+    (void)out;
+    return 0;
+#endif
+}
+
+void tb_platform_computer(TbComputer *out) {
+    _Static_assert(sizeof out->processor >= 48, "a processor's name fits");
+    out->processor_length = name_processor(out->processor);
+    const int threads = SDL_GetNumLogicalCPUCores(), memory = SDL_GetSystemRAM();
+    out->threads = threads > 0 ? (uint32_t)threads : 0;
+    out->memory_mb = memory > 0 ? (uint32_t)memory : 0;
 }
 
 bool tb_platform_typing(bool on) {
