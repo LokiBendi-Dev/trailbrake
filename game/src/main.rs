@@ -147,6 +147,10 @@ fn settled(options: &Options, store: &Store) -> Opened {
     if options.new_tyres == NewTyres::Cold {
         opened.settings.suppose(Setting::NewTyres, 1.0);
     }
+    if options.demo {
+        // It comes out of a web page, where other sounds are quieter.
+        opened.settings.suppose(Setting::Volume, 50.0);
+    }
     if let Some(race) = &options.race {
         opened.settings.suppose(Setting::Opponents, race.opponents as f64);
         opened.settings.suppose(Setting::RaceLaps, race.laps as f64);
