@@ -1,6 +1,6 @@
 //! The player's folder. Whoever asks waits for the answer, since the agent does too.
 
-use std::path::Path;
+use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -66,9 +66,10 @@ fn waited(ticket: Ticket) -> Outcome {
     }
 }
 
-/// Where the program is, by the word that started it.
+/// Where the program is. If the system doesn't say, it is by the word that started it.
 pub fn folder_of(program: &str) -> String {
-    match Path::new(program).parent().and_then(|folder| folder.to_str()) {
+    let own = std::env::current_exe().unwrap_or(PathBuf::from(program));
+    match own.parent().and_then(|folder| folder.to_str()) {
         Some(folder) if !folder.is_empty() => String::from(folder),
         _ => String::from("."),
     }
