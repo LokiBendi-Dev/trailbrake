@@ -1,0 +1,300 @@
+#!/usr/bin/python3 -I
+"""Machine-wide queue and low-priority runner for background simulations (`races`, `check_setups`, labs).
+
+usage:
+  tools/simrun [--threads N] [--name LABEL] [--] COMMAND [ARG]...
+  tools/simrun status
+
+Keeps background simulations from overloading the PC or spoiling timing-sensitive checks:
+  - Enforces a machine-wide thread budget across all worktrees (default: half of CPU cores, min 4; override via SIMRUN_BUDGET).
+  - Pauses starting new queued jobs while `ci.sh` / `game/check.sh` holds `~/.cache/trailbrake/full-checks.lock` or while
+    an `# Alone:` GPU check holds `/tmp/trailbrake-gpu.lock` exclusively.
+  - Runs each job in `trailbrake-sim.slice` with `CPUWeight=5`, `IOWeight=10`, and `nice -n 19`, so builds, `ci.sh`,
+    `game/check.sh`, and desktop work always win CPU/IO immediately.
+  - Exports `SIMRUN_THREADS=N` to the child process. Locks release automatically if a process dies.
+"""
+import ctypes
+import fcntl
+import json
+import os
+import signal
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+HOME = Path(os.environ.get("SIMRUN_HOME", str(Path.home() / ".cache/trailbrake/simrun")))
+FULL_CHECKS_LOCK = Path(os.environ.get("SIMRUN_CHECKS_LOCK", str(Path.home() / ".cache/trailbrake/full-checks.lock")))
+GPU_LOCK = Path(os.environ.get("SIMRUN_GPU_LOCK", "/tmp/trailbrake-gpu.lock"))
+DEFAULT_BUDGET = max(4, (os.cpu_count() or 8) // 2)
+
+
+def say(text):
+    print("simrun: " + text, file=sys.stderr, flush=True)
+
+
+def fail(text):
+    say("error: " + text)
+    sys.exit(2)
+
+
+def budget():
+    raw = os.environ.get("SIMRUN_BUDGET", "")
+    if raw:
+        try:
+            n = int(raw)
+            if n >= 1:
+                return n
+        except ValueError:
+            pass
+    return DEFAULT_BUDGET
+
+
+def try_lock(path, shared=False):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    file = open(path, "a+")
+    mode = (fcntl.LOCK_SH if shared else fcntl.LOCK_EX) | fcntl.LOCK_NB
+    try:
+        fcntl.flock(file, mode)
+    except BlockingIOError:
+        file.close()
+        return None
+    return file
+
+
+def is_locked_exclusively(path):
+    """True if another process holds an exclusive flock on `path` (probed via non-blocking shared lock)."""
+    if not path.exists():
+        return False
+    probe = try_lock(path, shared=True)
+    if probe is None:
+        return True
+    probe.close()
+    return False
+
+
+def checks_hold_floor():
+    """True if full checks or an exclusive `# Alone:` GPU check currently owns the machine."""
+    if is_locked_exclusively(FULL_CHECKS_LOCK):
+        return "full-checks"
+    if is_locked_exclusively(GPU_LOCK):
+        return "gpu-alone"
+    return None
+
+
+class Ticket:
+    """FIFO ticket in the queue; automatically reaped if its owner dies."""
+
+    def __init__(self, what):
+        self.folder = HOME / "queue"
+        self.folder.mkdir(parents=True, exist_ok=True)
+        self.path = self.folder / ("%020d-%d" % (time.time_ns(), os.getpid()))
+        hidden = self.folder / ("." + self.path.name)
+        self.file = try_lock(hidden)
+        self.file.write(what)
+        self.file.flush()
+        hidden.rename(self.path)
+
+    def ahead(self):
+        count = 0
+        for path in sorted(self.folder.glob("[0-9]*")):
+            if path.name >= self.path.name:
+                break
+            try:
+                dead = try_lock(path)
+            except FileNotFoundError:
+                continue
+            if dead:
+                path.unlink(missing_ok=True)
+                dead.close()
+            else:
+                count += 1
+        return count
+
+    def leave(self):
+        self.path.unlink(missing_ok=True)
+        self.file.close()
+
+
+def acquire_slots(wanted, total, label, cmd_text):
+    """Wait in FIFO order until `wanted` slots are free and no timing-sensitive check holds the floor."""
+    slots_dir = HOME / "slots"
+    slots_dir.mkdir(parents=True, exist_ok=True)
+    ticket = Ticket(f"{wanted}t {label}: {cmd_text}")
+    held = []
+    told = None
+    start = time.time()
+    try:
+        while True:
+            ahead = ticket.ahead()
+            blocker = checks_hold_floor()
+            if ahead == 0 and blocker is None:
+                for i in range(total):
+                    if len(held) >= wanted:
+                        break
+                    lock_path = slots_dir / f"{i}.lock"
+                    if any(p == lock_path for p, _ in held):
+                        continue
+                    f = try_lock(lock_path)
+                    if f is not None:
+                        held.append((lock_path, f))
+                if len(held) == wanted:
+                    info = json.dumps({
+                        "pid": os.getpid(),
+                        "threads": wanted,
+                        "label": label,
+                        "cmd": cmd_text,
+                        "since": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    })
+                    for p, _ in held:
+                        p.with_suffix(".json").write_text(info)
+                    return held, time.time() - start
+                # Release partial slots so we never deadlock with another waiter.
+                for _, f in held:
+                    f.close()
+                held.clear()
+
+            state = (ahead, blocker)
+            if state != told:
+                if blocker:
+                    say(f"waiting for {blocker} to finish ({wanted} threads requested)")
+                else:
+                    say(f"waiting for {wanted}/{total} sim threads ({ahead} ahead)")
+                told = state
+            time.sleep(0.5)
+    finally:
+        ticket.leave()
+
+
+def release_slots(held):
+    for p, f in held:
+        p.with_suffix(".json").unlink(missing_ok=True)
+        f.close()
+
+
+def die_with_parent():
+    try:
+        ctypes.CDLL(None).prctl(1, signal.SIGTERM)
+    except Exception:
+        pass
+
+
+def has_systemd_user():
+    res = subprocess.run(["systemd-run", "--user", "--scope", "--quiet", "--collect", "--", "true"],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    return res.returncode == 0
+
+
+def record(threads, waited, took, code, label, cmd_text):
+    HOME.mkdir(parents=True, exist_ok=True)
+    line = [time.strftime("%Y-%m-%d %H:%M:%S"), str(threads), f"{waited:.0f}", f"{took:.1f}", str(code), label, cmd_text]
+    with open(HOME / "log.tsv", "a") as log:
+        log.write("\t".join(line) + "\n")
+
+
+def show_status():
+    total = budget()
+    blocker = checks_hold_floor()
+    print(f"budget: {total} threads" + (f" (paused for {blocker})" if blocker else ""))
+    slots_dir = HOME / "slots"
+    active = {}
+    if slots_dir.is_dir():
+        for i in range(total):
+            lock_path = slots_dir / f"{i}.lock"
+            if not lock_path.exists():
+                continue
+            probe = try_lock(lock_path)
+            if probe is not None:
+                probe.close()
+                lock_path.with_suffix(".json").unlink(missing_ok=True)
+                continue
+            try:
+                info = json.loads(lock_path.with_suffix(".json").read_text())
+                active[info["pid"]] = info
+            except (OSError, ValueError):
+                active[f"slot-{i}"] = {"pid": "?", "threads": 1, "label": "?", "cmd": "?", "since": "?"}
+    used = sum(v.get("threads", 1) for v in active.values())
+    print(f"active: {used}/{total} threads in {len(active)} job(s)")
+    for info in active.values():
+        print(f"  pid={info['pid']}  {info['threads']:2d}t  since {info['since']}  {info['label']}: {info['cmd']}")
+    queue_dir = HOME / "queue"
+    if queue_dir.is_dir():
+        for path in sorted(queue_dir.glob("[0-9]*")):
+            probe = try_lock(path)
+            if probe is not None:
+                path.unlink(missing_ok=True)
+                probe.close()
+            else:
+                print(f"  waiting  {path.read_text().strip()}")
+    log = HOME / "log.tsv"
+    if log.exists():
+        print("\nwhen, threads, waited_s, took_s, exit, label, command")
+        print("".join(log.read_text().splitlines(keepends=True)[-10:]), end="")
+
+
+def main():
+    args = sys.argv[1:]
+    if not args or args[0] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        return 0 if args else 2
+    if args[0] == "status":
+        show_status()
+        return 0
+
+    total = budget()
+    wanted = min(4, total)
+    label = Path.cwd().name
+    i = 0
+    while i < len(args):
+        if args[i] == "--":
+            i += 1
+            break
+        if args[i] in ("-t", "--threads") and i + 1 < len(args):
+            try:
+                wanted = int(args[i + 1])
+            except ValueError:
+                fail("--threads expects a positive integer")
+            if wanted < 1:
+                fail("--threads expects a positive integer")
+            i += 2
+        elif args[i] in ("-n", "--name") and i + 1 < len(args):
+            label = args[i + 1]
+            i += 2
+        elif args[i].startswith("-"):
+            fail(f"unknown option {args[i]}")
+        else:
+            break
+    command = args[i:]
+    if not command:
+        fail("missing COMMAND")
+    if wanted > total:
+        say(f"capping requested {wanted} threads to budget {total}")
+        wanted = total
+
+    cmd_text = " ".join(command)[:200]
+    held, waited = acquire_slots(wanted, total, label, cmd_text)
+    start = time.time()
+    code = 1
+    try:
+        env = dict(os.environ, SIMRUN_THREADS=str(wanted))
+        prefix = (["systemd-run", "--user", "--scope", "--quiet", "--collect", "--slice=trailbrake-sim.slice",
+                   "-p", "CPUWeight=5", "-p", "IOWeight=10", "--", "nice", "-n", "19"]
+                  if has_systemd_user() else ["nice", "-n", "19"])
+        child = subprocess.Popen([*prefix, *command], env=env, preexec_fn=die_with_parent)
+        try:
+            code = child.wait()
+        except BaseException:
+            child.terminate()
+            try:
+                child.wait(5)
+            except subprocess.TimeoutExpired:
+                child.kill()
+            raise
+    finally:
+        record(wanted, waited, time.time() - start, code, label, cmd_text)
+        release_slots(held)
+    return code if code >= 0 else 128 - code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
