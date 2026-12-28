@@ -23,7 +23,8 @@ struct Pane {
     top: f64,
 }
 
-/// Its lower edge is just above the dashboard, since it lies over everything, also over what is nearer.
+/// Its lower edge is just above the dashboard, since it lies over everything, also over what is nearer. With a level seat that
+/// is so on a level road.
 const IN_CAR: Pane = Pane { ahead: 1.0, width: 1.2, top: 0.375 };
 const SCREEN: Pane = Pane { ahead: 2.0, width: 2.4, top: 0.675 };
 
@@ -183,7 +184,7 @@ pub fn screen_of(size: (u32, u32)) -> Headset {
 /// How fast the seat follows the car's body, per second. Of what shakes it ten times a second, a fifth is left.
 const RATE: f64 = 6.0;
 /// The seat is never further off than this, in rad and in m, so that the head stays out of the dashboard, and whoever is in a car
-/// that rolls over goes with it.
+/// that rolls over goes with it. A level seat turns further, by `levelled`, but only about the driver's eyes.
 const MOST_TILT: f64 = 3.0 * std::f64::consts::PI / 180.0;
 const MOST_HEAVE: f64 = 0.03;
 

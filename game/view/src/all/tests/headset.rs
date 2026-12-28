@@ -340,7 +340,7 @@ fn the_player_says_how_the_seat_goes_with_the_car() {
 /// Also on a banked hill it faces where the car does.
 #[test]
 fn a_level_seat_keeps_the_horizon() {
-    for (left, nose, lean) in [(0.0, 0.0, 0.0), (2.0, 0.2, 0.0), (-1.0, 0.0, 0.2), (3.0, -0.15, -0.15)] {
+    for (left, nose, lean) in [(0.0, 0.0, 0.0), (2.0, 0.2, 0.0), (-1.0, 0.0, 0.2), (3.0, -0.15, -0.15), (1.0, 0.42, 0.0)] {
         let car = Quat::about(UP, left).times(Quat::about(LEFT, nose)).times(Quat::about(FORWARD, lean));
         let turn = levelled(car);
         let forward = turn.rotate(FORWARD);
