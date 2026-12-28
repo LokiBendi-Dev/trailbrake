@@ -280,12 +280,22 @@ def main():
     shutil.copyfile(SITE / "licences.txt", to / "licences.txt")
 
     news = released(site["release"], "docs/NEWS.md")
+    # Two old sections speak of proofs, and the site never says that a download is proved.
+    news = re.sub(r",(\*\*)? and (the|its) safety proofs have(n't)? run( again)?", r"\1", news)
+    if re.search(r"\bproo?ve?[ds]?\b|\bproofs?\b", news):
+        sys.exit("docs/NEWS.md speaks of proofs, which the site doesn't")
     sections = re.split(r"^## ", news, flags=re.M)[1:]
     latest = "\n".join(f"    <li>{words(section.splitlines()[0])}</li>" for section in sections[:3])
+    # The page says where the folder is, and leaves out the Mac, for which there is no download.
+    server = released(site["release"], "docs/SERVER.md")
+    server, folders = re.subn(r"^1\. Unpack the whole folder\.$", "1. Get the server for Windows or Linux from [itch.io]({download}), and unpack the whole folder.", server, flags=re.M)
+    server, macs = re.subn(r"^ *- \*\*macOS:\*\* .*\n", "", server, flags=re.M)
+    if (folders, macs) != (1, 1):
+        sys.exit("docs/SERVER.md has changed, so look at what the page about servers says")
     bodies = {
         "index": (SITE / "pages/index.html").read_text().replace("{latest}", latest),
         "news": markdown("# What is new\n\n" + "".join("## " + section for section in sections)),
-        "server": markdown(released(site["release"], "docs/SERVER.md")),
+        "server": markdown(server),
         "made": markdown((SITE / "pages/made.md").read_text()),
         "privacy": markdown((SITE / "pages/privacy.md").read_text()),
     }
