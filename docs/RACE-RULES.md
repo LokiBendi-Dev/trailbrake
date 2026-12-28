@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, as messages. Step 5 is built too, on a branch, and brings them to servers. See "What step 1 found" and the four after it in section 4, and "What step 4c found" and "After step 4c" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, as messages. Step 5 brought them to servers. Step 6a is built too, on a branch: alone in the game, time gained can cost seconds, if one chooses "Penalties". See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
 
 ## Overview
 
@@ -220,9 +220,9 @@ This is how it is built, since step 4c with the reference lap of section 9, and 
 |---|---|---|---|---|
 | `off` | | | | |
 | `warnings` | Yes | Yes | Yes | |
-| `penalties`, from step 6 on | Yes | Yes | Yes | Yes |
+| `penalties`, alone in the game only | Yes | Yes | Yes | Yes |
 
-- **Alone** it is the row "Rules" on the race page. **On a server** it is `rules = warnings` in `server.txt`, for all, and the table shows it.
+- **Alone** it is the row "Rules" on the race page, where "Warnings" is the usual one. **On a server** it is `rules = warnings` in `server.txt`, for all, and the table shows it.
 - **The numbers can't be set.** They are tested as they are.
 
 ### Strangers on a server
@@ -260,8 +260,8 @@ They see flags on nobody, and see-through cars as half clear. The line "Ben hit 
 
 ### Recordings and settings
 
-- **Race recording:** version 2 has the level. The rulings come out of the race again. It needs no mark for a stalled connection, since only races alone are recorded.
-- **`racecraft::JUDGE`** is the digest of two reference races with the rules on, both in `simlab/race/src/rules.rs`. `judged` has flags, see-through cars and a ruling. In `lapped`, a driver of the computer makes way for a leader and a person's connection stalls. That person has a setup of their own, and at the end the judge is asked what it would compare them with, over 200 and 800 m, with a clean lap and without one. Otherwise a change of any of these wouldn't show: the limits of "After step 4c" at first left the number as it was. It is apart from `RULES`, so only recordings with the rules on are lost when the judge changes, and older ones can still be played.
+- **Race recording:** version 2 says whether the rules were on, and version 3 which of the three levels it was. The rulings come out of the race again. It needs no mark for a stalled connection, since only races alone are recorded.
+- **`racecraft::JUDGE`** is the digest of two reference races with the rules on, both in `simlab/race/src/rules.rs`. `judged` has flags, see-through cars, a ruling and its penalty. In `lapped`, a driver of the computer makes way for a leader and a person's connection stalls. That person has a setup of their own, and at the end the judge is asked what it would compare them with, over 200 and 800 m, with a clean lap and without one. Otherwise a change of any of these wouldn't show: the limits of "After step 4c" at first left the number as it was. It is apart from `RULES`, so only recordings with the rules on are lost when the judge changes, and older ones can still be played.
 - **The owner's four races:** step 1 wrote down what the judge saw in them, into a file beside the recordings on the owner's PC. It never comes into the repository.
 - **Settings:** `rules` in "Race".
 
@@ -467,7 +467,8 @@ These connections are made up, and nobody has measured the players' real ones. T
 | `races clean`, by hand: whole races, whose clean stretches are judged as if they had been off the road | A reference or a limit that blames clean drivers, after a change of cars, drivers or numbers | 1 to 2 minutes for 8 races |
 | Seven tests in `net/host` with real guests on the made-up net, where one packet in five gets lost | A ruling or a flag that doesn't arrive or goes to somebody else, a car that others don't see through, `rules = off` that is ignored, a reference that is missing, stalls that are counted wrongly, a line in the log for each time that a computer driver is off the road, and anything of a race that goes over into the next one | About 35 s of work in all, spread over the 12 parts of that test, so a few seconds more in `ci.sh`. `server/check.sh` can't do it: it plays for 20 s, and the first ruling can come after 24. |
 | Tests in `game/session` with a made-up board | A ruling that is told again with each board, or to somebody who has joined since | None that one could measure |
-| `game/check.sh rules`, with `--fast`: goes backwards, is lapped, cuts across over the grass, and plays the recording back | A flag, "Off the track" or a ruling that doesn't reach the driver, and a recording that leaves the rules out | 27 s, beside three other parts. So about 7 s more in all. |
+| Tests of `sim/race` in `penalties.rs`, and one each in the recording, the panel and the results | Seconds that are added twice, with "Warnings" or not at the line, an order that leaves them out or puts them before the laps, a recording that forgets the level, and a sum that isn't shown | Under a second |
+| `game/check.sh rules`, with `--fast` and `rules = penalties`: goes backwards, is lapped, cuts across over the grass, and plays the recording back | A flag, "Off the track", a ruling or its penalty that doesn't reach the driver, and a recording that leaves the rules out | 27 s, beside three other parts. So about 7 s more in all. |
 
 **Bugs to plant:** the two cars of a blow exchanged, a reason that never ends, "in the way" counted from the lights coming on, the reference taken from cars off the road, a level that is ignored on a server, a blue flag for whoever fights for a place, a ruling shown again with each board.
 
@@ -894,6 +895,19 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 
 - **A quick setup isn't blamed in later laps either.** These people hardly gained on both measures, 0.02 s at most.
 - **0.4 s in later laps would have been right here, too.** Only the owner's races speak for 0.5 s.
+
+### What step 6a found
+
+**"Penalties" is the third choice of "Rules", alone in the game.** Servers have flags and warnings only, and "Warnings" stays the usual choice until the owner has tried both.
+
+- **The seconds go by the tenths that the driver is shown.** A gain of 1.54 s is shown as 1.5 and costs 3 s, not 4. So everybody can work the sum out from the message.
+- **All times in the results have the penalty in them:** "1:42.310, with 3 s penalty" for the winner, and "+0.310, with 3 s penalty" for others. The captions of a replay use the same sums, but don't name the penalty. The panel shows "+3 s" beside "PLACE".
+- **One's place at the finish is only "for now"** as long as somebody on the way can still get ahead: "You are 2nd for now", and in the results "Your place can still change." Without that, the game would say "You came 2nd" and then "You came 3rd". It looks at each car that will have as many laps, and at the soonest that it can be home.
+- **Nobody loses a place to a car that they lapped,** whatever the penalty.
+- **The computer's drivers get penalties like people,** and drive on as before.
+- **A race with "Warnings" has the same hash as before,** and the same race with "Penalties" differs only from the first penalty on. Races recorded with the rules on before this step can't be played, since `JUDGE` is another.
+- **What came after this section was planned changes nothing here.** The rule for walls makes a lap of the time trial invalid and isn't part of a race. The third track has a reference lap like the others.
+- **No bend of the tracks in the game is known to be worth a penalty** (see "Overview" of this plan), so a player who tries it on the Falkenbruchring sees "No penalty". On a made-up track whose road goes 60 m round a meadow, driving straight on with full throttle costs 8 to 10 s with each car. With half a heart it costs 2 s or nothing, since the grass is slow.
 
 ### Decided
 

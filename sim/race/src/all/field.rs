@@ -200,8 +200,8 @@ impl Field {
     }
 
     /// The places of all cars from the first to the last. Finished cars go by their laps and then by their time
-    /// with its penalties, others by their progress. One that still drives is ahead of a finished one if it will have more laps at the line. Those that
-    /// are out come last, by progress.
+    /// with its penalties, others by their progress. One that still drives is ahead of a finished one if it will have more
+    /// laps at the line. Those that are out come last, by progress.
     pub fn order(&self) -> &[usize] {
         &self.order
     }

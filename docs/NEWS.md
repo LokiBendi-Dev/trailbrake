@@ -4,7 +4,8 @@ Each release has a section here, the newest first, written for the people who te
 
 ## Flags and warnings on servers
 
-- **The messages come on servers now, too.** Races there have the same rules as when you race the computer: flags, the wrong way, "Off the track", and how much time you gained off the road. The server decides, so everybody gets the same. There are still no penalties.
+- **The messages come on servers now, too.** Races there have the same rules as when you race the computer: flags, the wrong way, "Off the track", and how much time you gained off the road. The server decides, so everybody gets the same. There are no penalties on servers.
+- **Against the computer you can have penalties now,** with Settings, Race, Rules: "Penalties". Time gained off the road then costs about twice as much: 1.2 s gained is a 3 s penalty. It counts at the finish, so you can lose a place after the line. "Warnings" stays the usual choice, and costs nothing.
 - **Nobody can hit you while you drive the wrong way, stand in the way, or your connection stalls.** Others see your car half transparent then.
 - **For whoever runs a server:** the rules are on, also without a word about them in `server.txt`. `rules = off` leaves them out.
 - **In the touring car, the computer's drivers race you in touring cars now,** no longer in roadsters.
@@ -12,7 +13,7 @@ Each release has a section here, the newest first, written for the people who te
 - **A hard hit against a wall makes the lap invalid,** from 15 km/h into the wall, on every track. A light touch is still free. Best times that you already have stay.
 - Everybody needs the new version to play together, servers too. Races against the computer that you recorded with an older version, also with the last one, can't be played any more.
 
-I'd like to know: was any warning on the server wrong, and was one missing?
+I'd like to know: was any warning or penalty wrong, and was one missing?
 
 ## A display in the car, and your own paint
 
