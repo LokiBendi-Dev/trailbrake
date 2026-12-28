@@ -1,6 +1,6 @@
 use super::*;
 use input::{label, AxisAt, PedalAxis, Rig, RimAxis};
-use menu::{Id, Kind, Press};
+use menu::{Device, Id, Kind, Menu, Press};
 use tb_types::{PadId, WheelAxes};
 
 const BASE: WheelId = WheelId(3);
@@ -401,6 +401,15 @@ fn the_menus_follow_the_wheel_but_the_setup_does_not() {
     }
     give(&mut player, "Pause", 5);
     assert!(presses(&player)[1] == Some(Press::Back));
+
+    let mut menu = Menu::new(tb_types::WHITE, Device::Keyboard);
+    let page = player.desk.page();
+    let mut answers = Vec::new();
+    for (button, is_used) in [(5, true), (9, false)] {
+        let press = Event::WheelButton { wheel: BASE, button, down: true };
+        assert!(player.desk.lead(&press, &mut menu, &page, &mut answers) == is_used);
+    }
+    assert!(answers == [Answer::Back] && menu.device() == Device::Wheel(player.desk.hints()));
 
     let road = Event::WheelButton { wheel: BASE, button: 4, down: true };
     let back = Event::WheelButton { wheel: BASE, button: 5, down: true };

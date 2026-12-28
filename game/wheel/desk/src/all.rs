@@ -8,7 +8,7 @@ mod page;
 mod tests;
 
 use input::{Control, MenuControl, Rig, RigFinder, WheelButton, WheelButtons};
-use menu::{Answer, Page, Press, WheelHints};
+use menu::{Answer, Menu, Page, Press, WheelHints};
 use tb_types::{AllWheelAxes, Event, WheelId};
 use wheel::{Failure, Found, Outcome, Tuning, ROOM};
 use wheel_file::{Kept, Known};
@@ -266,6 +266,18 @@ impl Desk {
     /// Whether hands may be on the rim.
     fn is_free(&self) -> bool {
         matches!(self.stage, Stage::Overview | Stage::Done(_))
+    }
+
+    /// Gives an event to the open page, whichever it is, with what it means there if it is a button of the wheel. True if
+    /// it must have no other effect.
+    pub fn lead(&self, event: &Event, menu: &mut Menu, page: &Page, answers: &mut Vec<Answer>) -> bool {
+        let Event::WheelButton { wheel, button, down: true } = *event else {
+            return menu.handle(event, page, answers);
+        };
+        let Some(press) = self.press_of(wheel, button) else { return false };
+        menu.press_on_wheel((wheel, button), press, self.hints(), page, answers);
+        // Also if the page has no use for it, or it would do its job on the road.
+        true
     }
 
     /// The buttons that the menus' hints name.
