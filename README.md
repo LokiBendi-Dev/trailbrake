@@ -1,6 +1,6 @@
 # Trailbrake
 
-A sim racing game with its own engine and physics, written in [Rattle](https://github.com/anthropics/rattle). The name is a working title.
+A sim racing game with its own engine and physics, written in [Rattle](https://github.com/anthropics/rattle).
 
 ![Twelve GT3 cars just after the start, each with its own livery](assets/itch/screenshot-1.jpg)
 

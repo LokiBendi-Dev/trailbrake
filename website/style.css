@@ -116,7 +116,7 @@ body{margin:0}
 .tb .film{position:relative;display:block}
 .tb .film .play{position:absolute;left:14px;bottom:14px;padding:9px 14px;border-radius:5px;background:var(--signal);color:var(--ink);font-weight:700;font-size:15px}
 .tb .film .play:before{content:"";display:inline-block;margin-right:9px;border:solid transparent;border-width:6px 0 6px 10px;border-left-color:currentColor}
-.tb .film:hover .play,.tb .film:focus-visible .play{background:#fff}
+.tb .film:hover .play,.tb .film:focus-visible .play{background:#fff;color:var(--ink)}
 .tb a:focus-visible,.tb video:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
 .tb .coach>video,.tb .cast video{display:block;width:100%;aspect-ratio:16/9;background:var(--ink)}
 .tb .cast{margin-top:84px;padding:72px 0;background:var(--ink);color:#fff}
