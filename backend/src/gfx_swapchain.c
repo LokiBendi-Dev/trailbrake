@@ -87,7 +87,7 @@ static void note_surface_lost(const char *what) {
     tb_gfx.surface_loss_logged = true;
 }
 
-// An 8-bit sRGB format that the surface takes. Keeps the current one if it can.
+// An 8-bit sRGB format that the surface takes, and the headset if there is one. Keeps the current one if it can.
 int32_t tb_gfx_surface_format(VkFormat *out) {
     VkSurfaceFormatKHR formats[128];
     uint32_t count = 128;
@@ -105,6 +105,9 @@ int32_t tb_gfx_surface_format(VkFormat *out) {
         if ((format != VK_FORMAT_B8G8R8A8_SRGB && format != VK_FORMAT_R8G8B8A8_SRGB) ||
             formats[i].colorSpace != VK_COLOR_SPACE_SRGB_NONLINEAR_KHR) {
             continue;
+        }
+        if (tb_vr_is_open() && !tb_vr_has_format(format)) {
+            continue; // both draw with the same pipelines
         }
         if (found == VK_FORMAT_UNDEFINED || format == tb_gfx.format) {
             found = format;
@@ -459,13 +462,13 @@ static void note_suboptimal(void) {
 }
 
 // TB_SKIPPED if the time is up.
-static int32_t wait_for_fence(VkFence fence, const char *what) {
-    VkResult result = vkWaitForFences(tb_gfx.device, 1, &fence, VK_TRUE, TB_ACQUIRE_TIMEOUT);
+static int32_t wait_for_fence(VkFence fence, uint64_t patience, const char *what) {
+    VkResult result = vkWaitForFences(tb_gfx.device, 1, &fence, VK_TRUE, patience);
     return result == VK_SUCCESS ? TB_OK : result == VK_TIMEOUT ? TB_SKIPPED : tb_gfx_fail(result, what);
 }
 
 // Acquires an image from the current swapchain, or goes on with the one that is held.
-static int32_t image_acquire(void) {
+static int32_t image_acquire(uint64_t patience) {
     TbChain *chain = &tb_gfx.chain;
     if (!chain->holding) {
         VkResult result = vkResetFences(tb_gfx.device, 1, &chain->acquired);
@@ -473,7 +476,7 @@ static int32_t image_acquire(void) {
             return tb_gfx_fail(result, "vkResetFences");
         }
         uint32_t image = 0;
-        result = vkAcquireNextImageKHR(tb_gfx.device, chain->handle, TB_ACQUIRE_TIMEOUT, VK_NULL_HANDLE,
+        result = vkAcquireNextImageKHR(tb_gfx.device, chain->handle, patience, VK_NULL_HANDLE,
                                        chain->acquired, &image);
         if (result == VK_TIMEOUT || result == VK_NOT_READY) {
             return TB_SKIPPED;
@@ -489,7 +492,7 @@ static int32_t image_acquire(void) {
         }
     }
     if (chain->acquiring) {
-        int32_t code = wait_for_fence(chain->acquired, "waiting for a swapchain image");
+        int32_t code = wait_for_fence(chain->acquired, patience, "waiting for a swapchain image");
         if (code != TB_OK) {
             return code;
         }
@@ -497,7 +500,7 @@ static int32_t image_acquire(void) {
     }
     if (chain->presenting[chain->image]) {
         // Its last presentation has to be over before its semaphore and fence are used again.
-        int32_t code = wait_for_fence(chain->presented[chain->image], "waiting for a presentation");
+        int32_t code = wait_for_fence(chain->presented[chain->image], patience, "waiting for a presentation");
         if (code != TB_OK) {
             return code;
         }
@@ -591,26 +594,33 @@ int32_t tb_gfx_chain_wait(void) {
     return code;
 }
 
-int32_t tb_gfx_chain_acquire(void) {
-    if (is_hidden()) {
-        return TB_SKIPPED;
-    }
-    int32_t code = tb_gfx.paced ? TB_OK : pace();
-    tb_gfx.paced = false;
-    if (code != TB_OK) {
-        return code;
-    }
+static int32_t chain_acquire(uint64_t patience) {
+    int32_t code = TB_OK;
     // Out of date on the first try: replace the swapchain and go on with this frame.
     for (int attempt = 0; attempt < 2; attempt++) {
         code = chain_ensure();
         if (code == TB_OK) {
-            code = image_acquire();
+            code = image_acquire(patience);
         }
         if (code != TB_SKIPPED || !tb_gfx.chain_stale) {
             break;
         }
     }
     return code;
+}
+
+int32_t tb_gfx_chain_acquire(void) {
+    if (is_hidden()) {
+        return TB_SKIPPED;
+    }
+    int32_t code = tb_gfx.paced ? TB_OK : pace();
+    tb_gfx.paced = false;
+    return code == TB_OK ? chain_acquire(TB_ACQUIRE_TIMEOUT) : code;
+}
+
+int32_t tb_gfx_chain_acquire_free(void) {
+    tb_gfx.paced = false;
+    return is_hidden() ? TB_SKIPPED : chain_acquire(0);
 }
 
 int32_t tb_gfx_chain_present(void) {

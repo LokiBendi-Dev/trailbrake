@@ -41,7 +41,7 @@
 #define MIN_AUDIO_RATE 8000u
 #define MAX_AUDIO_RATE 192000u
 #define ALL_INIT_FLAGS (TB_INIT_VALIDATION | TB_INIT_HEADLESS | TB_INIT_NO_AUDIO | TB_INIT_VSYNC \
-    | TB_INIT_FULLSCREEN)
+    | TB_INIT_FULLSCREEN | TB_INIT_VR)
 #define TITLE_BYTES 256u       // with the terminating zero; well below Wayland's 4096-byte messages
 #define SHADER_DIR_BYTES 4096u // Linux's PATH_MAX, which counts the terminating zero too
 
@@ -56,8 +56,9 @@ _Static_assert(sizeof(TbVertex) == 40 && offsetof(TbVertex, packed_normal) == 8 
 _Static_assert(sizeof(TbLineVertex) == 7 * sizeof(float), "TbLineVertex");
 _Static_assert(sizeof(TbCamera) == 192 * sizeof(float), "TbCamera");
 _Static_assert(sizeof(TbSide) == 68 && offsetof(TbSide, draws) == 16 * sizeof(float), "TbSide");
-_Static_assert(sizeof(TbEye) == 19 * sizeof(float) && sizeof(TbHeadset) == 228
-    && offsetof(TbHeadset, pane_width) == 54 * sizeof(float), "TbHeadset");
+_Static_assert(sizeof(TbEye) == 19 * sizeof(float) && sizeof(TbHeadset) == 292
+    && offsetof(TbHeadset, pane_width) == 70 * sizeof(float), "TbHeadset");
+_Static_assert(sizeof(TbVrState) == 64 && offsetof(TbVrState, state) == 40 && sizeof(TbVrEye) == 44, "TbVrState");
 _Static_assert(sizeof(TbDraw) == 88 && offsetof(TbDraw, mesh) == 20 * sizeof(float), "TbDraw");
 _Static_assert(sizeof(TbQuad) == 56 && offsetof(TbQuad, texture) == 12 * sizeof(float), "TbQuad");
 _Static_assert(sizeof(size_t) == 8, "products of checked lengths need 64 bits");
@@ -153,6 +154,7 @@ static bool copy_text(char *out, size_t out_bytes, const uint8_t *text, size_t l
 static bool valid_config(const TbConfig *config) {
     return valid_side(config->width, MAX_WINDOW_SIDE) && valid_side(config->height, MAX_WINDOW_SIDE)
         && (config->flags & ~ALL_INIT_FLAGS) == 0
+        && (config->flags & (TB_INIT_VR | TB_INIT_HEADLESS)) != (TB_INIT_VR | TB_INIT_HEADLESS)
         && config->audio_rate >= MIN_AUDIO_RATE && config->audio_rate <= MAX_AUDIO_RATE;
 }
 
@@ -591,6 +593,34 @@ int32_t tb_debug_provoke_validation(void) {
     if (refused != TB_OK) return refused;
     if ((init_flags & TB_INIT_VALIDATION) == 0) return TB_ERR_STATE;
     return tb_gfx_provoke_validation();
+}
+
+// ---- Headset ---------------------------------------------------------------------------------
+
+// Any thread: `admit`. Any arguments: null is refused, and one whole struct is written.
+int32_t tb_vr_state(TbVrState *out) {
+    int32_t refused = admit();
+    if (refused != TB_OK) return refused;
+    if (out == NULL) return TB_ERR_ARGUMENT;
+    memset(out, 0, sizeof *out);
+    tb_vr_state_get(out);
+    return TB_OK;
+}
+
+// Any thread: `admit`. Any arguments: only a slice of exactly two is taken, and is always written whole.
+int32_t tb_vr_eyes(TbVrEye *out, size_t out_len) {
+    int32_t refused = admit();
+    if (refused != TB_OK) return refused;
+    if (out == NULL || out_len != TB_EYES) return TB_ERR_ARGUMENT;
+    memset(out, 0, TB_EYES * sizeof *out);
+    return tb_vr_eyes_get(out);
+}
+
+// Any thread: `admit`. No arguments.
+int32_t tb_vr_centre(void) {
+    int32_t refused = admit();
+    if (refused != TB_OK) return refused;
+    return tb_vr_centre_view();
 }
 
 // ---- Audio -----------------------------------------------------------------------------------

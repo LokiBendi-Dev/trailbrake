@@ -138,6 +138,9 @@ static void call_all_refused(bool state_allowed, bool thread_allowed) {
     REFUSED(tb_frame_draw(bad, bad, 1, bad, 2, bad, 1, bad, bad, 1, bad, 2, bad, 1, bad));
     REFUSED(tb_frame_wait());
     REFUSED(tb_draw_offscreen(16, 16, bad, bad, 1, bad, 2, bad, 1, bad, bad, 1, bad, 2, bad, 1, bad, bad, 1024));
+    REFUSED(tb_vr_state(bad));
+    REFUSED(tb_vr_eyes(bad, 2));
+    REFUSED(tb_vr_centre());
     REFUSED(tb_debug_provoke_validation());
     REFUSED(tb_audio_push(bad, 100));
     REFUSED(tb_audio_queued());
@@ -333,7 +336,8 @@ static int32_t init_text(const char *title, size_t title_len, const char *dir, s
 static void test_init_arguments(void) {
     const TbConfig bad[] = {
         { 0, 480, 0, 48000 }, { 640, 0, 0, 48000 }, { 16385, 480, 0, 48000 }, { 640, UINT32_MAX, 0, 48000 },
-        { 640, 480, 32, 48000 }, { 640, 480, UINT32_MAX, 48000 }, { 640, 480, 0, 0 }, { 640, 480, 0, 7999 },
+        { 640, 480, 64, 48000 }, { 640, 480, UINT32_MAX, 48000 },
+        { 640, 480, TB_INIT_VR | TB_INIT_HEADLESS, 48000 }, { 640, 480, 0, 0 }, { 640, 480, 0, 7999 },
         { 640, 480, 0, 192001 }, { 640, 480, 0, UINT32_MAX },
     };
     for (size_t i = 0; i < COUNT(bad); i++) {
@@ -462,6 +466,16 @@ static void test_arguments(void) {
     CHECK(tb_poll_events(NULL, 1) == TB_ERR_ARGUMENT);
     CHECK(tb_poll_events(garbage(), 0) == 0);
     CHECK(tb_stats(NULL) == TB_ERR_ARGUMENT);
+    TbVrState headset_state;
+    memset(&headset_state, 0xaa, sizeof headset_state);
+    CHECK(tb_vr_state(NULL) == TB_ERR_ARGUMENT);
+    CHECK(tb_vr_state(&headset_state) == TB_OK && headset_state.eye_width == 7 && headset_state.spare == 0);
+    TbVrEye seen[3];
+    memset(seen, 0xaa, sizeof seen);
+    CHECK(tb_vr_eyes(NULL, 2) == TB_ERR_ARGUMENT && tb_vr_eyes(seen, 1) == TB_ERR_ARGUMENT);
+    CHECK(tb_vr_eyes(seen, 3) == TB_ERR_ARGUMENT && tb_vr_eyes(garbage(), SIZE_MAX) == TB_ERR_ARGUMENT);
+    CHECK(tb_vr_eyes(seen, 2) == TB_OK && seen[0].place[0] == 0 && seen[1].sides[3] == 7);
+    CHECK(tb_vr_centre() == TB_ERR_STATE);
     TbStats stats;
     memset(&stats, 0xff, sizeof stats);
     CHECK(tb_stats(&stats) == TB_OK && stats.audio_underruns == 0 && stats.validation_errors == 0);
@@ -1472,7 +1486,7 @@ static void fuzz_scene(void) {
     headset.flags = below(2);
     const TbHeadset *headset_address = one_in(2) ? NULL : &headset;
     if (headset_address != NULL && headset.pane_width != 0) {
-        valid = valid && side_count == 0 && headset.pane_width <= 8192 && floats_finite(&headset, 54);
+        valid = valid && side_count == 0 && headset.pane_width <= 8192 && floats_finite(&headset, 70);
     }
     Slice lines = make_slice(sizeof(TbLineVertex), 60, TB_MAX_LINE_VERTICES, hostile);
     if (lines.memory != NULL) {

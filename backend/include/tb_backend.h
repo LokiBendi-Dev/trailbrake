@@ -43,6 +43,9 @@ extern "C" {
 #define TB_INIT_NO_AUDIO 4u    // the two functions for sound return TB_ERR_STATE
 #define TB_INIT_VSYNC 8u
 #define TB_INIT_FULLSCREEN 16u  // the window covers the monitor, and has its size only once it no longer does
+// Look for a headset too, which can take 10 s, and starts its software if need be. It isn't an error if there is none, see
+// tb_vr_state. Not together with TB_INIT_HEADLESS.
+#define TB_INIT_VR 32u
 
 typedef struct TbConfig {
     uint32_t width;    // of the window, in pixels: 1 to 16384
@@ -328,7 +331,8 @@ typedef struct TbEye {
 // light. The mirror and the quads are on the pane, and count their pixels from its top left corner.
 typedef struct TbHeadset {
     TbEye eyes[TB_EYES];  // left and right
-    float pane[16];       // from the pane to camera-relative world: x and y from (0, 0) at its top left to (1, 1), and z 0
+    float seat[16];       // from the seat of tb_vr_eyes to camera-relative world
+    float pane[16];       // from the pane to the seat: x and y from (0, 0) at its top left to (1, 1), and z 0
     uint32_t pane_width;  // in pixels, 1 to 8192; 0: there is no headset, and all else counts for nothing
     uint32_t pane_height;
     // TB_PANE_HAS_WORLD: the camera's whole picture is on the pane, as on a screen, and the eyes see nothing but that in one
@@ -378,6 +382,9 @@ int32_t tb_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8
 // With TB_INIT_VSYNC, a call waits until the last frame is on the screen, so frames come at the display's
 // rate. Without it, they come as fast as the GPU draws them. Call tb_frame_wait first to have that wait
 // before the input is read.
+//
+// With a `headset`, the image goes there if the headset wants one: see TbVrState.has_frame. Else the result is TB_SKIPPED. The
+// window then shows what the left eye sees, but only if it can take an image at once. Without one, the headset goes without.
 int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_count,
                       const TbLineVertex *lines, size_t line_vertex_count,
                       const TbQuad *quads, size_t quad_count,
@@ -388,6 +395,7 @@ int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_c
 // So the order is: wait, poll, draw. The picture is then as fresh as it can be. Returns TB_OK, an error, or
 // TB_SKIPPED for the same reasons and after the same times as tb_frame_draw. Draw also after TB_SKIPPED, since
 // only a new frame shows whether the window is visible again.
+// While a headset runs, it sets the pace. TB_SKIPPED then means that it hasn't asked for an image within 0.1 s.
 int32_t tb_frame_wait(void);
 // The same scene into an image of the given size. Fills `rgba` (width * height * 4 bytes, sRGB, top
 // row first). Works with TB_INIT_HEADLESS and while the window is minimised.
@@ -403,6 +411,57 @@ int32_t tb_draw_offscreen(uint32_t width, uint32_t height, const TbCamera *camer
 // Makes one harmless invalid Vulkan call, so that a test can see that validation is on. Returns
 // TB_ERR_STATE without TB_INIT_VALIDATION. The caller checks TbStats.validation_errors.
 int32_t tb_debug_provoke_validation(void);
+
+// ---- Headset ---------------------------------------------------------------------------------
+
+// How it is.
+#define TB_VR_NONE 0u   // it wasn't asked for, or can't be had
+#define TB_VR_ASLEEP 1u // its software is there, but wants no images. The window sets the pace.
+#define TB_VR_UNSEEN 2u // it wants images at its pace, but shows them to nobody, or has stopped asking for them
+#define TB_VR_UNWORN 3u // nobody wears it
+#define TB_VR_BEHIND 4u // the images are seen, with something of its software in front that has the input
+#define TB_VR_IN_USE 5u
+#define TB_VR_LOST 6u   // it was there, and won't come back before the next start. The window goes on.
+#define TB_VR_ENDED 7u  // the player has ended the game from the headset
+
+// Why it is TB_VR_NONE or TB_VR_LOST.
+#define TB_VR_WHY_NOT 0u         // it wasn't asked for, or it is there
+#define TB_VR_WHY_NO_LOADER 1u   // OpenXR's loader is missing, or this build has no VR
+#define TB_VR_WHY_NO_SOFTWARE 2u // no software for a headset runs or can be started
+#define TB_VR_WHY_NO_ANSWER 3u   // it didn't answer in time. With some software, the headset has to be connected first.
+#define TB_VR_WHY_NO_HEADSET 4u  // the software is there, but no headset
+#define TB_VR_WHY_LACKS 5u       // the software can't do something that is needed
+#define TB_VR_WHY_GRAPHICS 6u    // its graphics card or its images don't do
+#define TB_VR_WHY_LOST 7u
+
+typedef struct TbVrState {
+    int64_t seen_in_ns;       // from now until the image that tb_frame_wait has asked for is seen. 0 if there is none
+    uint64_t period_ns;       // from one image to the next
+    uint64_t frames;          // that the headset got
+    uint64_t late;            // images for which it got none in time
+    uint64_t longest_wait_ns; // in tb_frame_wait
+    uint32_t state;           // TB_VR_*
+    uint32_t why;             // TB_VR_WHY_*
+    uint32_t has_frame;       // 1: it wants an image now, so call tb_vr_eyes, and tb_frame_draw with a TbHeadset
+    uint32_t eye_width;       // of each eye's image
+    uint32_t eye_height;
+    uint32_t spare;           // 0
+} TbVrState;
+
+// As seen from the seat: x is forward, y left, z up, in m. It is where the head was when the view was centred, and level.
+typedef struct TbVrEye {
+    float place[3];
+    float turn[4];  // a quaternion x, y, z, w
+    float sides[4]; // how far it sees to the left, right, up and down, as tangents. All are above 0 where the lens isn't askew.
+} TbVrEye;
+
+int32_t tb_vr_state(TbVrState *out);
+// Where the eyes will be when the image that tb_frame_wait has asked for is seen, or where they were last known to be. The
+// later it is called, the better it knows. The eyes of the next tb_frame_draw have to be these. TB_SKIPPED if they aren't
+// known, and `out` is all zeros then.
+int32_t tb_vr_eyes(TbVrEye *out, size_t out_len); // out_len has to be TB_EYES
+// Brings the seat to where the head is, as soon as that is known. TB_ERR_STATE without a headset.
+int32_t tb_vr_centre(void);
 
 // ---- Audio -----------------------------------------------------------------------------------
 

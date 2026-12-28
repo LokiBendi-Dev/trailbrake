@@ -4,13 +4,6 @@
 
 #define MIN_STREAM_SIZE ((VkDeviceSize)64 << 10)
 
-typedef struct TbTarget {
-    VkImage image;
-    VkImageView view;
-    VkExtent2D extent;
-    const TbAttachments *attachments;
-} TbTarget;
-
 // What a picture shows of a scene.
 typedef struct TbShown {
     const TbScene *scene;
@@ -584,6 +577,19 @@ static void record_pane(VkCommandBuffer cmd, VkDescriptorSet image, const float 
 
 // ---- Window ----------------------------------------------------------------------------------
 
+// The semaphore makes the write visible to the presentation.
+static void to_present(VkCommandBuffer cmd, VkImage image) {
+    tb_gfx_image_barrier(cmd, &(TbImageBarrier){
+                                  .image = image,
+                                  .aspect = VK_IMAGE_ASPECT_COLOR_BIT,
+                                  .from = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+                                  .to = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
+                                  .before = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                                  .before_access = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                                  .after = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                              });
+}
+
 static int32_t frame_draw(const TbScene *scene) {
     tb_gfx_resource_collect();
     tb_gfx_chain_collect();
@@ -613,16 +619,7 @@ static int32_t frame_draw(const TbScene *scene) {
         .attachments = &chain->attachments,
     };
     record_scene(context, scene, &target);
-    // The semaphore makes the write visible to the presentation.
-    tb_gfx_image_barrier(context->cmd, &(TbImageBarrier){
-                                           .image = target.image,
-                                           .aspect = VK_IMAGE_ASPECT_COLOR_BIT,
-                                           .from = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                                           .to = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
-                                           .before = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                                           .before_access = VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
-                                           .after = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                                       });
+    to_present(context->cmd, target.image);
     code = tb_gfx_context_submit(context, chain->rendered[chain->image]);
     if (code != TB_OK) {
         return code;
@@ -639,7 +636,101 @@ int32_t tb_gfx_frame_wait(void) {
         return TB_ERR_DEVICE_LOST;
     }
     int32_t code = tb_gfx_wait(tb_gfx.frames[tb_gfx.frame].serial, TB_FRAME_TIMEOUT);
-    return code == TB_OK ? tb_gfx_chain_wait() : code;
+    if (code != TB_OK) {
+        return code;
+    }
+    if (!tb_vr_is_running()) {
+        return tb_gfx_chain_wait();
+    }
+    tb_gfx.paced = true; // whatever the window shows, the headset sets the pace
+    return tb_vr_wait();
+}
+
+// Brings an image from its corner (0, 0) to (1, 1) into the middle of one of the size `to`, in its own proportions: as large
+// as it fits, or so large that it covers all of it.
+static void matrix_place(float out[16], VkExtent2D from, VkExtent2D to, bool covers) {
+    const float across = (float)to.width / (float)from.width, down = (float)to.height / (float)from.height;
+    const float scale = covers ? fmaxf(across, down) : fminf(across, down);
+    const float x = scale / across, y = scale / down; // half of the image, where the whole is 2 wide
+    memcpy(out, (float[16]){2 * x, 0, 0, 0, 0, 2 * y, 0, 0, 0, 0, 1, 0, -x, -y, 0, 1}, 16 * sizeof *out);
+}
+
+// The left eye's picture without its edges, and all of the pane on it. If the pane is the only thing there, just that.
+static void record_window(VkCommandBuffer cmd, const TbScene *scene, const TbVrTarget *from, const TbTarget *window) {
+    const VkClearColorValue black = {.float32 = {0, 0, 0, 1}};
+    const VkRenderingAttachmentInfo colour = {
+        .sType = VK_STRUCTURE_TYPE_RENDERING_ATTACHMENT_INFO,
+        .imageView = window->view,
+        .imageLayout = VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
+        .loadOp = VK_ATTACHMENT_LOAD_OP_CLEAR,
+        .storeOp = VK_ATTACHMENT_STORE_OP_STORE,
+        .clearValue = {.color = black},
+    };
+    to_attachment(cmd, window->image, VK_IMAGE_LAYOUT_UNDEFINED, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, 0);
+    begin_rendering(cmd, window->extent, &colour, NULL);
+    vkCmdEndRendering(cmd);
+    float matrix[16];
+    if ((scene->headset->flags & TB_PANE_HAS_WORLD) == 0) {
+        matrix_place(matrix, from->eyes[0].extent, window->extent, true);
+        record_pane(cmd, from->left_set, matrix, window);
+    }
+    matrix_place(matrix, from->pane.extent, window->extent, false);
+    record_pane(cmd, from->pane_set, matrix, window);
+}
+
+// For a headset, and for the window if that has an image to spare.
+static int32_t headset_draw(const TbScene *scene) {
+    tb_gfx_resource_collect();
+    tb_gfx_chain_collect();
+    TbContext *context = &tb_gfx.frames[tb_gfx.frame];
+    int32_t code = tb_gfx_wait(context->serial, TB_FRAME_TIMEOUT);
+    if (code == TB_OK) {
+        code = tb_gfx_settings_apply();
+    }
+    TbVrTarget target;
+    if (code == TB_OK) {
+        code = tb_vr_acquire(scene->headset, &target);
+    }
+    bool has_window = false;
+    if (code == TB_OK) {
+        const int32_t window = tb_gfx_chain_acquire_free();
+        has_window = window == TB_OK;
+        // A window that fails is no reason to leave the headset without an image. If the device is lost, that is another matter.
+        code = tb_gfx.lost ? window : TB_OK;
+    }
+    if (code == TB_OK) {
+        code = tb_gfx_context_begin(context, 0);
+    }
+    if (code == TB_OK) {
+        code = buffers_fill(context, scene);
+    }
+    if (code != TB_OK) {
+        return code;
+    }
+    VkCommandBuffer cmd = context->cmd;
+    record_headset(context, scene, target.eyes, &target.pane);
+    TbChain *chain = &tb_gfx.chain;
+    if (has_window) {
+        const TbTarget window = {chain->images[chain->image], chain->views[chain->image], chain->extent, &chain->attachments};
+        to_be_read(cmd, target.eyes[0].image);
+        to_be_read(cmd, target.pane.image);
+        record_window(cmd, scene, &target, &window);
+        to_present(cmd, window.image);
+        // The headset wants them back as they were.
+        to_attachment(cmd, target.eyes[0].image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0);
+        to_attachment(cmd, target.pane.image, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT, 0);
+    }
+    tb_gfx_context_mark(context, TB_MARK_END);
+    code = tb_gfx_context_submit(context, has_window ? chain->rendered[chain->image] : VK_NULL_HANDLE);
+    if (code != TB_OK) {
+        return code;
+    }
+    tb_gfx.frame = (tb_gfx.frame + 1) % TB_FRAMES_IN_FLIGHT;
+    tb_vr_submitted(scene->headset);
+    if (has_window) {
+        code = tb_gfx_chain_present();
+    }
+    return code == TB_SKIPPED ? TB_OK : code;
 }
 
 int32_t tb_gfx_frame(const TbScene *scene) {
@@ -651,8 +742,9 @@ int32_t tb_gfx_frame(const TbScene *scene) {
     }
     int32_t code = scene_check(scene);
     if (code == TB_OK) {
-        code = frame_draw(scene);
+        code = scene->headset ? headset_draw(scene) : frame_draw(scene);
     }
+    tb_vr_drop(); // if it still waits for an image, there is none
     if (code == TB_OK) {
         tb_gfx.frames_presented++;
     } else if (code == TB_SKIPPED) {
@@ -759,15 +851,17 @@ static int32_t offscreen_create(VkExtent2D extent, const TbHeadset *headset) {
     return code == TB_OK ? tb_gfx_image_set_create(pane->image.view, &pane->set) : code;
 }
 
-// out = a * b
+// out = a * b, which may be the same
 static void multiply(float out[16], const float a[16], const float b[16]) {
+    float product[16];
     for (uint32_t i = 0; i < 16; i++) {
         double sum = 0.0;
         for (uint32_t k = 0; k < 4; k++) {
             sum += (double)a[k * 4 + i % 4] * b[i / 4 * 4 + k];
         }
-        out[i] = (float)sum;
+        product[i] = (float)sum;
     }
+    memcpy(out, product, sizeof product);
 }
 
 // Draws into those images and copies them into the readback, both eyes side by side.
@@ -787,7 +881,8 @@ static void offscreen_record(VkExtent2D extent, const TbScene *scene) {
     to_be_read(context->cmd, pane->image.handle);
     for (uint32_t i = 0; i < TB_EYES; i++) {
         float matrix[16];
-        multiply(matrix, scene->headset->eyes[i].view_projection, scene->headset->pane);
+        multiply(matrix, scene->headset->eyes[i].view_projection, scene->headset->seat);
+        multiply(matrix, matrix, scene->headset->pane);
         record_pane(context->cmd, pane->set, matrix, &eyes[i]);
     }
     tb_gfx_context_mark(context, TB_MARK_END);

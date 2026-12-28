@@ -167,7 +167,7 @@ static int32_t check_scene(const TbScene *scene) {
     if (scene->headset != NULL) {
         CHECK(scene->side_count == 0 && scene->headset->pane_width > 0 && scene->headset->pane_width <= TB_MAX_PANE_SIDE);
         CHECK(scene->headset->pane_height > 0 && scene->headset->pane_height <= TB_MAX_PANE_SIDE);
-        check_floats(scene->headset->eyes[0].view_projection, 54);
+        check_floats(scene->headset->eyes[0].view_projection, 70);
     }
     for (size_t i = 0; i < scene->quad_count; i++) {
         const TbQuad *quad = &scene->quads[i];
@@ -197,6 +197,22 @@ int32_t tb_gfx_offscreen(uint32_t width, uint32_t height, const TbScene *scene, 
     int32_t result = check_scene(scene);
     if (result == TB_OK) memset(rgba, 0x5a, (size_t)width * height * 4);
     return result;
+}
+
+void tb_vr_state_get(TbVrState *out) {
+    check_owner();
+    out->eye_width = 7;
+}
+
+int32_t tb_vr_eyes_get(TbVrEye out[TB_EYES]) {
+    check_owner();
+    out[TB_EYES - 1].sides[3] = 7;
+    return TB_OK;
+}
+
+int32_t tb_vr_centre_view(void) {
+    check_owner();
+    return TB_ERR_STATE;
 }
 
 int32_t tb_gfx_provoke_validation(void) {

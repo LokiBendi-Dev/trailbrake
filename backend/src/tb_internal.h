@@ -87,6 +87,10 @@ int32_t tb_gfx_images_set(uint32_t kind, uint32_t side, uint32_t layers, const u
 int32_t tb_gfx_frame(const TbScene *scene);
 int32_t tb_gfx_frame_wait(void);
 int32_t tb_gfx_offscreen(uint32_t width, uint32_t height, const TbScene *scene, uint8_t *rgba);
+// After tb_gfx_init, whether or not there is a headset.
+void tb_vr_state_get(TbVrState *out);
+int32_t tb_vr_eyes_get(TbVrEye out[TB_EYES]); // TB_SKIPPED leaves `out` as it is
+int32_t tb_vr_centre_view(void);
 int32_t tb_gfx_provoke_validation(void);
 int32_t tb_gfx_graphics_set(uint32_t quality, uint32_t scale);
 void tb_gfx_stats(TbStats *out); // fills all but audio_underruns

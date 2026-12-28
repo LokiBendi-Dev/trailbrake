@@ -1149,7 +1149,9 @@ static void test_eyes(const char *out_dir) {
     // The pane fills the view, 2 m before the camera: its right is -y, and its lower end -z.
     TbHeadset headset = {.pane_width = WIDTH, .pane_height = HEIGHT};
     const float wide = 2.0f * WIDTH / HEIGHT, high = 2;
-    memcpy(headset.pane, (float[16]){0, -2 * wide, 0, 0, 0, 0, -2 * high, 0, 0, 0, 0, 0, 2, wide, high, 1}, sizeof headset.pane);
+    memcpy(headset.pane, (float[16]){-2 * wide, 0, 0, 0, 0, 0, -2 * high, 0, 0, 0, 0, 0, wide, -2, high, 1}, sizeof headset.pane);
+    // The seat is turned to the left, and the pane is where it would be without that.
+    memcpy(headset.seat, (float[16]){0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1}, sizeof headset.seat);
     for (int i = 0; i < 2; i++) {
         memcpy(headset.eyes[i].view_projection, camera.view_projection, sizeof camera.view_projection);
     }

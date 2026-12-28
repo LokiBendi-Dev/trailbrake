@@ -430,8 +430,8 @@ int32_t tb_gfx_pipeline_init(void) {
         return tb_gfx_fail(result, "vkCreateDescriptorPool");
     }
     // For the window's attachments, those of old swapchains, those of an offscreen image, and new ones in place of any. Then
-    // twice for a pane: its picture and its world's.
-    const VkDescriptorPoolSize world_size = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, TB_MAX_RETIRED_CHAINS + 8};
+    // twice for a pane: its picture and its world's. A headset has the same again, and each image that the window reads.
+    const VkDescriptorPoolSize world_size = {VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, TB_MAX_RETIRED_CHAINS + 12 + 2 * TB_MAX_VR_IMAGES};
     const VkDescriptorPoolCreateInfo world_pool = {
         .sType = VK_STRUCTURE_TYPE_DESCRIPTOR_POOL_CREATE_INFO,
         .flags = VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT,
