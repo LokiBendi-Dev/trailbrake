@@ -6,7 +6,7 @@ use stewards::{Flag, Kind, Stewards};
 
 use super::*;
 
-fn judge(field: &Field) -> &Stewards {
+pub(super) fn judge(field: &Field) -> &Stewards {
     field.stewards().unwrap()
 }
 
@@ -23,7 +23,7 @@ fn standing(race: &Race) -> Field {
 }
 
 /// Keeps cars at these speeds along the track, whatever slows them.
-fn hold(race: &Race, field: &mut Field, ticks: u64, cars: &[(usize, f64)]) {
+pub(super) fn hold(race: &Race, field: &mut Field, ticks: u64, cars: &[(usize, f64)]) {
     for _ in 0..ticks {
         for &(place, speed) in cars {
             let at = field.runners()[place].place().unwrap().distance;
@@ -198,11 +198,18 @@ fn a_blue_flag_until_the_finish() {
 
 /// Carries these cars, one through the other, from the first straight across the grass to the end of the bend, since a
 /// wall stands beside this road. `lap` is where that begins in m.
-fn cut(race: &Race, field: &mut Field, lap: f64, cars: &[usize]) {
+pub(super) fn cut(race: &Race, field: &mut Field, lap: f64, cars: &[usize]) {
+    carry(race, field, lap + 60.0, 312.0, cars);
     let speeds: Vec<(usize, f64)> = cars.iter().map(|&place| (place, 60.0)).collect();
-    cars.iter().for_each(|&place| put(race, field, place, lap + 60.0, 60.0));
+    hold(race, field, 3_000, &speeds);
+}
+
+/// The way across the grass alone, between two places in m. The second one is on the lap.
+pub(super) fn carry(race: &Race, field: &mut Field, start: f64, end: f64, cars: &[usize]) {
+    let speeds: Vec<(usize, f64)> = cars.iter().map(|&place| (place, 60.0)).collect();
+    cars.iter().for_each(|&place| put(race, field, place, start, 60.0));
     hold(race, field, 20, &speeds);
-    let (from, to) = (field.states[cars[0]].chassis.position, race.track().centre(312.0).position);
+    let (from, to) = (field.states[cars[0]].chassis.position, race.track().centre(end).position);
     let ticks = ((to - from).length() / 0.12) as u64;
     for tick in 1..=ticks {
         for &place in cars {
@@ -212,7 +219,6 @@ fn cut(race: &Race, field: &mut Field, lap: f64, cars: &[usize]) {
         }
         race.step(field, &[]);
     }
-    hold(race, field, 3_000, &speeds);
 }
 
 #[test]

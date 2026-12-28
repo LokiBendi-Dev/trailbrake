@@ -31,7 +31,7 @@ use input::{Control, Devices};
 use laps::{Film, Laps, Opening};
 use menu::{Answer, Device};
 use moment::{Car as Seat, Moment};
-use race::{Fate, Flag, Phase as RacePhase, Ruling};
+use race::{Fate, Flag, Level, Phase as RacePhase, Ruling};
 use racecraft::Contest;
 use session::{
     Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, RulesNow, Session, Timing, WheelNow,
@@ -1400,9 +1400,13 @@ impl<'a> Game<'a> {
         }
         if let Some(ruling) = rules.ruling.filter(|ruling| ruling.number > self.ruling) {
             self.ruling = ruling.number;
-            let text = ruling_text(&ruling);
+            let text = ruling_text(&ruling, rules.has_penalties);
             say(&format!("Ruling at tick {}: {text}", reading.latest.tick));
             self.notice.rule(self.painter.hud(), text);
+            let player = reading.race.and_then(|race| race.standings().find(|car| car.number == race.player).copied());
+            if let Some(car) = player.filter(|car| car.penalty > 0) {
+                say(&format!("Penalties: {} s in all", car.penalty));
+            }
         }
         let time = reading.race.map_or(0, |race| race.time);
         let outing = outing_text(rules.outing, time, reading.has_rolled_over);
@@ -1765,7 +1769,11 @@ fn race_options(values: &Values) -> RaceOptions {
             1 => GridPlace::Middle,
             _ => GridPlace::Front,
         },
-        has_rules: values.choice(Setting::Rules) > 0,
+        level: match values.choice(Setting::Rules) {
+            0 => Level::Off,
+            1 => Level::Warnings,
+            _ => Level::Penalties,
+        },
     }
 }
 

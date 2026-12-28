@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use driver::{Driver, Hands, Limits, Origin, Plan, PractisedLine, Style};
-use race::{Fate, Finish, Order, Phase, Wish};
+use race::{Fate, Finish, Level, Order, Phase, Wish};
 use racecraft::{field_of, Circuit, Contest, Start, Tyres};
 use replay::{CarFile, FileHash, TrackFile};
 use tape::{CircuitFiles, Header, Place, Player, Recorder, Recording};
@@ -145,10 +145,8 @@ pub struct Driven {
 /// `person` gives the orders of all people.
 pub fn drive(ring: &Ring, header: &Header, mut person: impl FnMut(&Contest) -> Vec<Order>) -> Result<Driven, String> {
     let start = header.start().ok_or("a car can't be read")?;
-    let mut contest = Contest::new(&ring.circuit, &start).map_err(|refusal| refusal.to_string())?;
-    if header.has_rules {
-        contest = contest.with_rules().map_err(|refusal| refusal.to_string())?;
-    }
+    let contest = Contest::new(&ring.circuit, &start).and_then(|contest| contest.with_level(header.level));
+    let mut contest = contest.map_err(|refusal| refusal.to_string())?;
     let mut recorder = Recorder::new(header);
     let (mut bytes, mut hashes, mut blows, mut hardest) = (Vec::new(), Vec::new(), 0, 0.0_f64);
     let mut times = [0.0_f64; 2];
@@ -200,7 +198,7 @@ pub fn header(ring: &Ring, cars: usize, laps: u32, seed: u64) -> Header {
         laps,
         tyres: Tyres::Warm,
         seed,
-        has_rules: ring.has_rules,
+        level: if ring.has_rules { Level::Warnings } else { Level::Off },
         program: String::from("simlab"),
     }
 }

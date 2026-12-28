@@ -14,26 +14,27 @@ pub fn title_of(race: &RaceNow) -> String {
     }
 }
 
-/// Who came where, and how much later than the winner.
+/// Who came where, and how much later than the winner. Penalties are in the times.
 pub fn rows(race: &RaceNow) -> Vec<(String, String)> {
-    let mut winner: Option<Finish> = None;
+    let mut winner: Option<(Finish, u64)> = None;
     let mut rows = Vec::new();
     for (i, car) in race.standings().enumerate() {
-        let result = match (car.fate, winner) {
-            (Fate::Finished(finish), None) => {
-                winner = Some(finish);
-                clock(finish.ticks)
+        let mut result = match (car.finish(), winner) {
+            (Some((finish, ticks)), None) => {
+                winner = Some((finish, ticks));
+                clock(ticks)
             }
-            (Fate::Finished(finish), Some(first)) if finish.laps < first.laps => match first.laps - finish.laps {
+            (Some((finish, _)), Some((first, _))) if finish.laps < first.laps => match first.laps - finish.laps {
                 1 => String::from("1 lap behind"),
                 laps => format!("{laps} laps behind"),
             },
-            (Fate::Finished(finish), Some(first)) => {
-                format!("+{:.3}", finish.ticks.saturating_sub(first.ticks) as f64 * tb_types::DT)
-            }
-            (Fate::Out, _) => String::from("Out"),
-            _ => String::from("On the way"),
+            (Some((_, ticks)), Some((_, first))) => format!("+{:.3}", ticks.saturating_sub(first) as f64 * tb_types::DT),
+            (None, _) if car.fate == Fate::Out => String::from("Out"),
+            (None, _) => String::from("On the way"),
         };
+        if car.penalty > 0 && car.finish().is_some() {
+            result.push_str(&format!(", with {} s penalty", car.penalty));
+        }
         rows.push((format!("{}  {}", i + 1, name_of(car.number, race.player)), result));
     }
     rows
@@ -75,7 +76,7 @@ mod tests {
             (3, Fate::Racing),
             (0, Fate::Out),
         ];
-        let cars: Vec<Standing> = fates.map(|(number, fate)| Standing { number, fate, metres: 0.0 }).into();
+        let cars: Vec<Standing> = fates.map(|(number, fate)| Standing { number, fate, metres: 0.0, penalty: 0 }).into();
         let race = RaceNow::new(Phase::Over, 303_000, 3, 2, &cars);
         let (names, results): (Vec<String>, Vec<String>) = rows(&race).into_iter().unzip();
         assert!(results == ["5:00.250", "+1.250", "1 lap behind", "2 laps behind", "On the way", "Out"], "{results:?}");
@@ -83,5 +84,15 @@ mod tests {
         assert!(title_of(&race) == "You came 3rd");
         assert!(title_of(&RaceNow::new(Phase::Over, 303_000, 3, 3, &cars)) == "You didn't finish");
         assert!(title_of(&RaceNow::new(Phase::Over, 303_000, 3, NOBODY, &cars)) == "The race is over");
+    }
+
+    /// The winner on the road is second with them. Somebody who isn't home has no result yet.
+    #[test]
+    fn penalties_are_in_the_times_and_beside_them() {
+        let finished = |ticks: u64, laps: u32| Fate::Finished(Finish { ticks, past: 0.0, laps });
+        let cars = [(1, finished(102_000, 3), 0), (0, finished(99_310, 3), 3), (2, finished(99_900, 2), 13), (3, Fate::Racing, 4)]
+            .map(|(number, fate, penalty)| Standing { number, fate, metres: 0.0, penalty });
+        let results: Vec<String> = rows(&RaceNow::new(Phase::Over, 103_000, 3, 0, &cars)).into_iter().map(|row| row.1).collect();
+        assert!(results == ["1:42.000", "+0.310, with 3 s penalty", "1 lap behind, with 13 s penalty", "On the way"], "{results:?}");
     }
 }

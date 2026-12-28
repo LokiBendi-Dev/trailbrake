@@ -1,7 +1,7 @@
 //! What the bytes of a recording are.
 //!
 //! ```text
-//! "TBRC"  version u16  physics u64  rules u64  judge: 0 u8 | 1 u8, u64  track: hash u64, name: Text  line u64  car: File  seed u64  laps u32
+//! "TBRC"  version u16  physics u64  rules u64  judge: 0 u8 | 1 or 2 u8, u64  track: hash u64, name: Text  line u64  car: File  seed u64  laps u32
 //! tyres u8 (0 warm, 1 cold)  places u8, each: 0 empty | 1 person, car: File | 2 driver, share f64
 //! grid u8, each a place u8  program: Text  checksum u64
 //! entries, each a byte that says which it is, and then:
@@ -12,14 +12,14 @@
 //!   128 + bits  a tick: the change of the first person's input as in a single drive, and then that of each other one
 //! ```
 //!
-//! The judge is there with the rules on, and says which one it was. Version 1 hasn't got this field, since no recorded race
-//! had the rules on then. It is read like a 0.
+//! The judge is there with the rules on, and says which one it was: 1 for warnings alone, and 2 for penalties too. Version 1
+//! hasn't got this field, since no recorded race had the rules on then. It is read like a 0. Version 2 had no penalties.
 //!
 //! Text, File, short, hash and checksum are as in `sim/replay`, but the hash is that of the whole race. People are
 //! counted in the order of their places. Since checks stand at fixed places, 1000 ticks take at least 20 bytes.
 
 use codec::{Reader, Writer};
-use race::{Wish, MOST_CARS, MOST_LAPS};
+use race::{Level, Wish, MOST_CARS, MOST_LAPS};
 use racecraft::Tyres;
 use replay::parts::{
     read_car, read_change, read_text, write_car, write_change, write_name, Change, Checksum, Stop, MOST_NAME,
@@ -31,7 +31,7 @@ use super::{CircuitFiles, Header, Place};
 /// The file starts with "TBRC", whose first letter is the lowest byte.
 const MAGIC: u32 = 0x4352_4254;
 /// Counts up when the format changes.
-pub(super) const VERSION: u16 = 2;
+pub(super) const VERSION: u16 = 3;
 /// The oldest that can be read.
 const OLDEST: u16 = 1;
 /// A second.
@@ -69,13 +69,17 @@ fn append(bytes: &mut Vec<u8>, write: impl FnOnce(&mut Writer)) {
 
 /// Into an empty `bytes`. It gives the checksum of all of it.
 pub(super) fn write_header(bytes: &mut Vec<u8>, header: &Header) -> Checksum {
-    let Header { circuit: CircuitFiles { track, line, car }, places, grid, laps, tyres, seed, has_rules, program } = header;
+    let Header { circuit: CircuitFiles { track, line, car }, places, grid, laps, tyres, seed, level, program } = header;
     append(bytes, |to| {
         to.write_header(MAGIC, VERSION);
         to.write_u64(sim::PHYSICS);
         to.write_u64(racecraft::RULES);
-        to.write_u8(*has_rules as u8);
-        if *has_rules {
+        to.write_u8(match level {
+            Level::Off => 0,
+            Level::Warnings => 1,
+            Level::Penalties => 2,
+        });
+        if *level != Level::Off {
             to.write_u64(racecraft::JUDGE);
         }
         to.write_u64(track.hash.0);
@@ -144,12 +148,13 @@ pub(super) fn read_header(bytes: &[u8]) -> Result<(Header, usize), HeaderError> 
     if number(&mut from)? != racecraft::RULES {
         return Err(HeaderError::OtherRules);
     }
-    let has_rules = match if version > 1 { byte(&mut from)? } else { 0 } {
-        0 => false,
-        1 => true,
+    let level = match if version > 1 { byte(&mut from)? } else { 0 } {
+        0 => Level::Off,
+        1 => Level::Warnings,
+        2 if version > 2 => Level::Penalties,
         _ => return Err(HeaderError::Stop(Stop::Damaged)),
     };
-    if has_rules && number(&mut from)? != racecraft::JUDGE {
+    if level != Level::Off && number(&mut from)? != racecraft::JUDGE {
         return Err(HeaderError::OtherRules);
     }
     let hash = FileHash(number(&mut from)?);
@@ -186,7 +191,7 @@ pub(super) fn read_header(bytes: &[u8]) -> Result<(Header, usize), HeaderError> 
     if number(&mut from)? != checksum.value() {
         return Err(HeaderError::Stop(Stop::Damaged));
     }
-    Ok((Header { circuit, places, grid, laps, tyres, seed, has_rules, program }, bytes.len() - from.remaining()))
+    Ok((Header { circuit, places, grid, laps, tyres, seed, level, program }, bytes.len() - from.remaining()))
 }
 
 fn read_place(from: &mut Reader<'_>) -> Result<Place, Stop> {

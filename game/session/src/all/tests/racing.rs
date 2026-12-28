@@ -4,7 +4,7 @@ use super::*;
 use super::super::engine::IDLE;
 use super::super::racer::{last_about, solidity, RaceTape, Racer, RulesNow};
 use super::super::OtherCar;
-use race::{Fate, Kind, Order, Ruling, Wish};
+use race::{Fate, Kind, Level, Order, Ruling, Wish};
 use racecraft::{Circuit, Contest, Seat, Start, Tyres};
 use std::sync::Arc;
 
@@ -338,14 +338,15 @@ fn whoever_begins_anew_has_no_old_shifts() {
 /// The player stands on the grid, and then goes backwards.
 #[test]
 fn the_player_hears_of_the_rules() {
-    let mut grids = [Grid::new(&[0.8], 1), Grid::of(contest(&[0.8], 1).with_rules().unwrap())];
+    let mut grids = [Grid::new(&[0.8], 1), Grid::of(contest(&[0.8], 1).with_level(Level::Penalties).unwrap())];
     for (has_rules, grid) in [false, true].into_iter().zip(&mut grids) {
         grid.shared.orders.raw = RawInput { is_automatic: false, ..full_throttle() };
         grid.shared.orders.raw.throttle = 0.0;
         grid.until(race::Phase::Racing);
-        assert!(grid.race().rules == RulesNow::NONE);
+        let none = RulesNow { has_penalties: has_rules, ..RulesNow::NONE };
+        assert!(grid.race().rules == none);
         grid.run(12_000);
-        assert!(grid.race().rules == RulesNow { is_see_through: has_rules, ..RulesNow::NONE });
+        assert!(grid.race().rules == RulesNow { is_see_through: has_rules, ..none });
         // Near the player, others see it less.
         let field = grid.racer.contest.field();
         let place = field.runners()[0].snapshot().body.position;
