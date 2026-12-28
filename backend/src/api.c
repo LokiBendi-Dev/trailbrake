@@ -476,6 +476,25 @@ int32_t tb_copy_text(const uint8_t *text, size_t text_len) {
     return TB_ERR_PLATFORM;
 }
 
+// Any thread: `admit`. Any arguments: at most TB_MAX_COMMAND bytes are read, and the last has to be a zero. SDL keeps a copy
+// of its own.
+int32_t tb_helper(const uint8_t *command, size_t command_len) {
+    int32_t refused = admit();
+    if (refused != TB_OK) return refused;
+    if (command_len > TB_MAX_COMMAND) return TB_ERR_LIMIT;
+    if (command == NULL || command_len == 0 || command[0] == 0 || command[command_len - 1] != 0) return TB_ERR_ARGUMENT;
+    const char *words[TB_MAX_WORDS + 1] = { NULL };
+    size_t count = 0;
+    for (size_t i = 0; i < command_len; i++) {
+        if (i > 0 && command[i - 1] != 0) continue;
+        if (count == TB_MAX_WORDS) return TB_ERR_LIMIT;
+        words[count++] = (const char *)command + i;
+    }
+    if (tb_platform_helper(words)) return TB_OK;
+    tb_log("starting %s: %s", words[0], SDL_GetError());
+    return TB_ERR_PLATFORM;
+}
+
 // Any thread: `admit`. Any arguments: null is refused, and one whole struct is written.
 int32_t tb_computer(TbComputer *out) {
     int32_t refused = admit();

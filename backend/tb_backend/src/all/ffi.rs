@@ -66,6 +66,7 @@ unsafe extern "C" {
     pub safe fn tb_typing(on: u32) -> i32;
     pub safe fn tb_key_name(scancode: u32, out: &mut [u8]) -> i32;
     pub safe fn tb_copy_text(text: &[u8]) -> i32;
+    pub safe fn tb_helper(command: &[u8]) -> i32;
     pub safe fn tb_computer(out: &mut RawComputer) -> i32;
     pub safe fn tb_stats(out: &mut Stats) -> i32;
 

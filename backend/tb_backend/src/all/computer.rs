@@ -1,4 +1,4 @@
-//! What the computer is made of, and its clipboard.
+//! What the computer is made of, its clipboard, and a program beside the game.
 
 use super::{done, ffi, Backend, Error};
 
@@ -57,6 +57,17 @@ impl Backend {
     /// Puts the text into the system's clipboard. A `Limit` error means that it has more than 4096 bytes.
     pub fn copy_text(&mut self, text: &str) -> Result<(), Error> {
         done(ffi::tb_copy_text(text.as_bytes()))
+    }
+
+    /// Starts a program with these words, of which the first is its name. It sees the game's end by that of its standard
+    /// input. As long as it runs, it gets an empty line there instead, and no second one is started.
+    pub fn open_helper(&mut self, words: &[String]) -> Result<(), Error> {
+        let mut command = String::new();
+        for word in words {
+            command.push_str(word);
+            command.push('\0');
+        }
+        done(ffi::tb_helper(command.as_bytes()))
     }
 }
 

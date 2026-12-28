@@ -418,13 +418,21 @@ fn hints(canvas: &Canvas<'_>, scale: f64, width: f64, page: &Page, item: Option<
     }
     let measured = |text: &str| divide_or(canvas.measure(text, scale * SMALL), scale, 0.0);
     let mut hints = Vec::new();
+    let mut end = width - PAD;
+    // It keeps its place at the right, whatever the hints are.
+    if let Some(aside) = &page.aside {
+        let chip = measured(aside) + 16.0;
+        let x = end - chip;
+        hints.push(Hint { x, chip, width: chip, button: aside.clone(), what: String::new(), press: Some(Press::Aside) });
+        end = x - 28.0;
+    }
     let mut x = PAD;
     for (button, what, press) in found {
         let (button, what) = if button.is_empty() { (what, "") } else { (button, what) };
         let chip = measured(button) + 16.0;
         let whole = if what.is_empty() { chip } else { chip + 10.0 + measured(what) };
         // What doesn't fit is left out. The most useful ones come first.
-        if x + whole > width - PAD + 1.0 {
+        if x + whole > end + 1.0 {
             break;
         }
         hints.push(Hint { x, chip, width: whole, button: String::from(button), what: String::from(what), press });

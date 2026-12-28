@@ -150,10 +150,11 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE before, PWSTR arguments, int s
     }
     LONGLONG begin = log_file != INVALID_HANDLE_VALUE ? size_of(log_file) : 0;
     SetEnvironmentVariableW(L"RUST_BACKTRACE", L"1");
-    // If this process is ended, by the itch app for example, the game ends with it.
+    // If this process is ended, by the itch app for example, the game ends with it. What the game starts doesn't, since that
+    // may be the player's browser.
     HANDLE job = CreateJobObjectW(NULL, NULL);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {0};
-    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_SILENT_BREAKAWAY_OK;
     if (job) SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof limits);
 
     STARTUPINFOW start = {.cb = sizeof start, .dwFlags = STARTF_USESTDHANDLES};

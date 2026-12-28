@@ -51,6 +51,11 @@ SETTINGS
   starts with its defaults.
 
 MORE TRACKS
+  "Draw a track", at the bottom of the start screen's menu, opens a page in
+  your browser, on which you draw one with the mouse. The game changes to it
+  once it is ready. This needs Python: without a program python3, the button
+  is missing.
+
   Somebody has drawn one and sent you its files? Put them into the folder
   "tracks" there, and start the game again. The start screen offers it after
   the game's own ones.

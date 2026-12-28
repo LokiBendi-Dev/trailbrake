@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -I
 """Draws a track in the browser, for whoever wants one of their own.
 
-    maker.py [--out FOLDER] [--player FOLDER] [--port N] [--no-browser]
+    maker.py [--out FOLDER] [--player FOLDER] [--port N] [--no-browser] [--game]
 
 It opens a page on which one draws a lap with the mouse. The page makes straights and corners of it, which can be pulled
 about, and says what is wrong and how long a lap takes. Then the road can get heights, and single corners a camber.
@@ -12,6 +12,9 @@ the track into the player's folder, where the game finds it for its list. Share 
 
 The game and the tool for the lines have to be built before: by tools/windows/build, or on Linux by
 `tools/rbuild build //game //simlab/lap`. Only programs on this computer reach the page. Ctrl+C ends it.
+
+The game starts it with --game, by "Draw a track" on its start screen. The game changes to a track that is created then. As
+long as it runs, its standard input is open: each line there shows the page again, and its end is that of this program.
 """
 import argparse
 import base64
@@ -24,6 +27,7 @@ import re
 import shutil
 import subprocess
 import sys
+import threading
 import webbrowser
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
@@ -46,7 +50,10 @@ from props import KINDS, Land, Placed, props_of
 from sketch import corners_of
 
 IS_WINDOWS = sys.platform == "win32"
-LAP = track.TOP / ("target/windows/tools/lap.exe" if IS_WINDOWS else "bazel-bin/simlab/lap/lap")
+# The game's package has it in the first place, and the repository in the other.
+LAP = track.TOP / ("tools/lap.exe" if IS_WINDOWS else "tools/lap")
+if not LAP.is_file():
+    LAP = track.TOP / ("target/windows/tools/lap.exe" if IS_WINDOWS else "bazel-bin/simlab/lap/lap")
 GAME = track.TOP / ("target/windows/Trailbrake/Trailbrake.exe" if IS_WINDOWS else "tools/play")
 # What the browser gets, and from which file here.
 PAGES = {"/": ("text/html", "maker.html"), "/model.js": ("text/javascript", "model.js")}
@@ -54,6 +61,8 @@ PAGES = {"/": ("text/html", "maker.html"), "/model.js": ("text/javascript", "mod
 NAME = re.compile("[A-Za-zÄÖÜäöü]([A-Za-zÄÖÜäöü ]{0,22}[A-Za-zÄÖÜäöü])?")
 SPELLED = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", " ": "-"})
 MOST_ASKED = 1_000_000
+# For the game. The browser keeps the present drawing for an address, so that stays the same if nothing else has it.
+PORT = 47810
 HOW_TO = """\
 {name}, a track for Trailbrake
 
@@ -84,6 +93,8 @@ class Folders(NamedTuple):
     """Where the drawings and the finished tracks are, and what the game knows as --data."""
     made: Path
     player: Path
+    # The game has started this program, and waits for a track.
+    has_game: bool = False
 
 
 def usual_player():
@@ -205,9 +216,9 @@ def shape(asked, _):
     }
 
 
-def kinds(_, __):
-    """Which props there are, and what a slider sets of each."""
-    return {"kinds": {kind: {"name": name, "sliders": sliders} for kind, (name, sliders) in KINDS.items()}}
+def kinds(_, folders):
+    """Which props there are, and what a slider sets of each. And whether the game waits for a track."""
+    return {"has_game": folders.has_game, "kinds": {kind: {"name": name, "sliders": sliders} for kind, (name, sliders) in KINDS.items()}}
 
 
 def props(asked, _):
@@ -309,6 +320,16 @@ def offer(path, player):
     return folder / path.name
 
 
+def hand_over(path, folders):
+    """Offers a track that is ready, and leaves a note of it if the game waits for one. game/content/src/all/drawn.rs reads that."""
+    offered = offer(path, folders.player)
+    if folders.has_game:
+        new = folders.player / "new-track.new"
+        new.write_text(path.stem, encoding="utf-8")
+        new.replace(folders.player / "new-track.txt")
+    return {"track": str(offered)}
+
+
 def create(asked, folders):
     """Writes the files. An older version of the track is replaced, but one that wasn't created here only if `replace` says so.
     The drivers don't practise again if only the looks changed."""
@@ -328,13 +349,13 @@ def create(asked, folders):
     is_known = has_lines(path, circuit)
     path.with_suffix(".scene").write_text(scene, encoding="utf-8", newline="\n")
     if is_known:
-        return {"track": str(offer(path, folders.player))}
+        return hand_over(path, folders)
     path.write_text(track.file_text(circuit)[0], encoding="utf-8", newline="\n")
     with ThreadPoolExecutor() as pool:
         for car, problem in zip(cars(), pool.map(lambda car: practise(path, car), cars())):
             if problem:
                 raise LayoutError(f"the driver of the {car.stem} finds no way round: {problem}")
-    return {"track": str(offer(path, folders.player))}
+    return hand_over(path, folders)
 
 
 def practise(path, car):
@@ -411,19 +432,53 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # Windows would give a port to two programs then.
+    allow_reuse_address = not IS_WINDOWS
+
+
+def opened(options):
+    if options.game and not options.port:
+        try:
+            return Server(("127.0.0.1", PORT), Handler)
+        except OSError:
+            pass
+    return Server(("127.0.0.1", options.port), Handler)
+
+
+def input_of_game():
+    """The standard input, which the programs that this one starts don't get. On Windows they would hang at their start for as
+    long as this one waits for a line."""
+    lines = open(os.dup(0), encoding="utf-8")
+    with open(os.devnull) as nothing:
+        os.dup2(nothing.fileno(), 0)
+    return lines
+
+
+def follow_game(server, lines, show):
+    for _ in lines:
+        show()
+    server.shutdown()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=track.TOP / "target/tracks", help="the folder for the tracks")
     parser.add_argument("--player", type=Path, default=usual_player(), help="the player's folder, for the game's list of tracks")
     parser.add_argument("--port", type=int, default=0, help="of the page: any free one if left out")
     parser.add_argument("--no-browser", action="store_true", help="only say where the page is")
+    parser.add_argument("--game", action="store_true", help="the game has started this, and says so on the standard input")
     options = parser.parse_args()
-    with ThreadingHTTPServer(("127.0.0.1", options.port), Handler) as server:
-        server.folders = Folders(options.out.resolve(), options.player.resolve())
+    with opened(options) as server:
+        server.folders = Folders(options.out.resolve(), options.player.resolve(), options.game)
         address = f"http://127.0.0.1:{server.server_port}/"
-        print(f"the page is at {address}, and Ctrl+C ends it", flush=True)
-        if not options.no_browser:
-            webbrowser.open(address)
+        show = (lambda: None) if options.no_browser else (lambda: webbrowser.open(address))
+        # The game may write a film to the standard output, which is this program's too.
+        print(f"the page is at {address}, and {'the end of the game' if options.game else 'Ctrl+C'} ends it", flush=True,
+              file=sys.stderr if options.game else sys.stdout)
+        if options.game:
+            threading.Thread(target=follow_game, args=(server, input_of_game(), show), daemon=True).start()
+        show()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

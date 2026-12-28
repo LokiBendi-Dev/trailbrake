@@ -132,6 +132,14 @@ int32_t tb_key_name(uint32_t scancode, uint8_t *out, size_t out_len);
 #define TB_MAX_COPIED 4096u
 int32_t tb_copy_text(const uint8_t *text, size_t text_len);
 
+// Starts a program beside the game, without a window of its own. `command` has its words in UTF-8, and a zero ends each of
+// them: first the program, then what it gets. Its standard input stays open until tb_shutdown or the end of this process,
+// so it can see that and end too. As long as it runs, no second one is started, and it gets an empty line instead.
+// TB_ERR_LIMIT above TB_MAX_COMMAND bytes or TB_MAX_WORDS words.
+#define TB_MAX_COMMAND 4096u
+#define TB_MAX_WORDS 16u
+int32_t tb_helper(const uint8_t *command, size_t command_len);
+
 // The computer, as its parts name themselves. The names have no terminating zero, and a length of 0 is not known.
 typedef struct TbComputer {
     uint32_t card_length;

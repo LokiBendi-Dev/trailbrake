@@ -34,10 +34,10 @@ log=$(mktemp)
 trap 'rm -f "$log"' EXIT
 if [ -n "$stock" ]; then
     tools/release/stock-linux target/linux-stock > "$log" 2>&1 || { cat "$log" >&2; exit 1; }
-    game=target/linux-stock/game agent=target/linux-stock/agent shaders=target/linux-stock/shaders
+    game=target/linux-stock/game agent=target/linux-stock/agent lap=target/linux-stock/crates/lap shaders=target/linux-stock/shaders
 else
-    tools/rbuild build //game //agent //backend:shaders > "$log" 2>&1 || { cat "$log" >&2; exit 1; }
-    game=bazel-bin/game/game agent=bazel-bin/agent/agent shaders=bazel-bin/backend/shaders
+    tools/rbuild build //game //agent //simlab/lap //backend:shaders > "$log" 2>&1 || { cat "$log" >&2; exit 1; }
+    game=bazel-bin/game/game agent=bazel-bin/agent/agent lap=bazel-bin/simlab/lap/lap shaders=bazel-bin/backend/shaders
 fi
 
 version="alpha $(git show -s --format=%cs) $(git rev-parse --short HEAD)"
@@ -59,6 +59,7 @@ install -m 755 "$(realpath "$out"/sdl/usr/lib/x86_64-linux-gnu/libdecor-0.so.0)"
 install -m 755 "$openxr/libopenxr_loader.so.1" "$ship/program/lib/"
 install -m 644 "$shaders"/*.spv "$ship/program/shaders/"
 cp -r content "$ship/program/content"
+tools/track/pack "$ship/program" "$lap"
 echo "$version" > "$ship/program/version"
 install -m 755 tools/release/start-linux "$ship/Trailbrake"
 printf '[[actions]]\nname = "play"\npath = "Trailbrake"\n' > "$ship/.itch.toml"
@@ -86,6 +87,6 @@ sed "s/VERSION/$version/" tools/release/README-linux.txt > "$ship/README.txt"
 } > "$ship/LICENCES.txt"
 rm -rf "$out/sdl"
 
-newest=$(objdump -T "$ship"/program/{game,TrailbrakeAgent,libSDL3.so.0,older/libdecor-0.so.0,lib/libopenxr_loader.so.1} | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -n 1)
+newest=$(objdump -T "$ship"/program/{game,TrailbrakeAgent,tools/lap,libSDL3.so.0,older/libdecor-0.so.0,lib/libopenxr_loader.so.1} | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -n 1)
 [ "$(printf '%s\n' "$newest" GLIBC_2.34 | sort -V | tail -n 1)" = GLIBC_2.34 ] || { echo "release/linux: it needs $newest now, and README-linux.txt says 2.34" >&2; exit 1; }
 echo "release/linux: target/release/linux/Trailbrake is $version, $(du -sh "$ship" | cut -f1)"

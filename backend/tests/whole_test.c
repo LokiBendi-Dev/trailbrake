@@ -172,6 +172,7 @@ static void call_all_refused(int32_t one, int32_t other) {
     REFUSED(tb_mouse_mode(1));
     REFUSED(tb_key_name(26, bad, many));
     REFUSED(tb_copy_text(bad, many));
+    REFUSED(tb_helper(bad, many));
     REFUSED(tb_computer(bad));
     REFUSED(tb_stats(bad));
     REFUSED(tb_graphics_set(TB_QUALITY_LOW, 100));

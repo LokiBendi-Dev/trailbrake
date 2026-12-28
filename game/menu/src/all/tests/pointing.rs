@@ -198,6 +198,30 @@ fn tabs_and_hints_can_be_clicked() {
     assert!(answers == [Answer::Back] && place.hints[0].button == "Right click" && place.hints[0].what == "Default");
 }
 
+/// It stays at the right, no hint is in its way, and it belongs to no key.
+#[test]
+fn the_button_beside_the_hints_can_be_clicked() {
+    let mut player = with_mouse(Page { aside: Some(String::from("Draw a track")), ..full() });
+    let mut at_right = Vec::new();
+    for device in [Device::Keyboard, Device::Gamepad(PadKind::PlayStation), Device::Mouse] {
+        player.menu.device = device;
+        let place = seen(&player, SIZE, 0.0);
+        let aside = &place.hints[0];
+        assert!(aside.button == "Draw a track" && place.hints.len() > 1);
+        assert!(place.hints[1..].iter().all(|hint| hint.x + hint.width < aside.x));
+        at_right.push(aside.x + aside.width);
+        if device == Device::Mouse {
+            let at = pixel(&place, aside.x + 0.5 * aside.width, place.hints_top + 28.0);
+            assert!(clicks(&mut player, at) == [Answer::Aside]);
+            // Nobody presses it before they have read a page that asks something.
+            player.page.is_sudden = true;
+            player.menu.open(None);
+            assert!(clicks(&mut player, at).is_empty());
+        }
+    }
+    assert!(at_right.iter().all(|right| (right - at_right[0]).abs() < 0.01));
+}
+
 fn clicks_right(player: &mut Player, at: [i32; 2]) -> Vec<Answer> {
     player.does(moved(at));
     let mut answers = player.does(Event::MouseButton { button: 3, down: true, at });

@@ -11,7 +11,8 @@ source tools/windows/versions.sh
 
 if [ "${1:-}" != --again ] && [ "$(cat "$toolchain/installed" 2> /dev/null)" = "$wanted" ]; then
     openxr=$(tools/openxr)
-    echo "setup: $toolchain is ready, and $openxr"
+    python=$(tools/windows/python)
+    echo "setup: $toolchain is ready, and $openxr and $python"
     exit
 fi
 
@@ -65,3 +66,5 @@ echo "$wanted" > "$toolchain/installed"
 echo "setup: $toolchain has $wanted"
 openxr=$(tools/openxr)
 echo "setup: OpenXR for VR is in $openxr"
+python=$(tools/windows/python)
+echo "setup: Python for drawing tracks is in $python"

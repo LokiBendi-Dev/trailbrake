@@ -3,6 +3,8 @@
 pub mod angles;
 pub mod bodywork;
 pub mod cars;
+pub mod dates;
+pub mod drawn;
 pub mod files;
 pub mod places;
 pub mod racing;

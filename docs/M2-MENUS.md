@@ -38,7 +38,7 @@ Read in the code at 6a24a97, or measured on this machine.
 
 | Screen | Shows | Back (B, Escape) |
 |---|---|---|
-| Start | Drive, *Laps and saved drives, Car setup*, Settings, Quit | Asks whether to quit |
+| Start | Drive, *Laps and saved drives, Car setup*, Settings, Quit; at the bottom right a small button for the mouse, *Draw a track* | Asks whether to quit |
 | Pause | Continue, Start again, Back on the track, *Ghost, Watch this drive, Car setup*, Settings, Start screen, Quit | Continues |
 | Settings | Tabs: Driving, Display, Sound, Controls | To the screen before |
 | Stopped, after three faults | What happened; Start again, Start screen, Quit | Does nothing |
@@ -83,6 +83,7 @@ If the focus or the gamepad in use is lost on a page, repeats, a dragged slider 
 | Back | B | Escape | "Back" at the bottom |
 | Tabs | Shoulders | Page up, page down | Click |
 | Second action, such as "default" | X | Delete | Right click. A hint for it can't be clicked, since the pointer passes other items on the way there |
+| The small button at the bottom right | | | Click. It is for what needs a mouse anyway |
 | Continue, or drive from the start screen | Start | P, or what else pauses | |
 
 - Held directions repeat after 0.4 s, ten times a second. The stick counts from 60% of its way and lets go below 40%.

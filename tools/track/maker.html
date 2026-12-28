@@ -206,7 +206,7 @@ const map = get("map");
 let points = [], hills = [], shape = null, stroke = null, before = [], isBusy = false;
 // What stands beside the track, as props.py has it, or null while the program thinks of it by itself. `scenery` is what
 // the last ones gave, `kinds` what there is, and `adding` the kind that the next click on the map puts there.
-let props = null, scenery = null, kinds = {}, adding = null;
+let props = null, scenery = null, kinds = {}, adding = null, hasGame = false;
 // The part of the map that one sees with the props: its middle and how wide it is in m. All of it if null.
 let view = null;
 // "corners", "heights", "camber" or "props". With the heights and the camber, one looks at a model of the track in space.
@@ -378,7 +378,7 @@ async function ask(path, more = {}) {
     const answer = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked) });
     return answer.ok ? await answer.json() : { error: "the program doesn't understand the page: load it again" };
   } catch {
-    return { error: "the program has ended: start maker.py again" };
+    return { error: hasGame ? "The game has ended, and this page with it. Start the game and choose “Draw a track” there: your drawing stays here." : "the program has ended: start maker.py again" };
   }
 }
 
@@ -1427,7 +1427,7 @@ get("create").addEventListener("click", async () => {
   get("made").hidden = !!answer.error;
   if (answer.error) panel();
   else await kept();
-  say(answer.error ?? "It is ready. When the game starts the next time, its list of tracks has it too.", !!answer.error);
+  say(answer.error ?? (hasGame ? "It is ready. Go back to the game: its start screen changes to your track." : "It is ready. When the game starts the next time, its list of tracks has it too."), !!answer.error);
 });
 
 get("race").addEventListener("click", async () => {
@@ -1452,7 +1452,12 @@ if (last) {
   get("width").value = last.width;
   ({ points, hills = [], props = null, opened = null } = last);
 }
-ask("/kinds").then(answer => { ({ kinds = {} } = answer); panel(); });
+ask("/kinds").then(answer => {
+  ({ kinds = {}, has_game: hasGame = false } = answer);
+  // It changes to the track by itself.
+  get("race").hidden = hasGame;
+  panel();
+});
 draw();
 if (points.length) {
   changed();

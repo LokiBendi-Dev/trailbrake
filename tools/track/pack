@@ -1,0 +1,16 @@
+#!/bin/bash
+# Puts the program for drawing tracks into a download of the game, which offers it as "Draw a track". The builds call it.
+#
+#   tools/track/pack FOLDER LAP     FOLDER has the game's content, and LAP is the built simlab/lap
+set -euo pipefail
+cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
+[ $# = 2 ] || { sed -n '2,4s/^# \{0,1\}//p' pack >&2; exit 2; }
+to=$1/tools
+mkdir -p "$to/track"
+# The same folders as in the repository, so that it finds the content.
+for file in *.py *.html *.js; do
+    [ "$file" = test_track.py ] || cp "$file" "$to/track/"
+done
+case $2 in *.exe) name=lap.exe ;; *) name=lap ;; esac
+cp "$2" "$to/$name"
+chmod 755 "$to/$name"

@@ -135,6 +135,7 @@ pub(super) fn page(desk: &Desk) -> Page {
         darkness: 0.5,
         is_sudden: false,
         back: Some(String::from(if matches!(desk.stage, Stage::Overview) { "Back" } else { "Stop the setup" })),
+        aside: None,
     }
 }
 

@@ -5,6 +5,7 @@
 //! The next track is read and built beside the game, while the old one stays. Once it is there, the game ends and another
 //! one begins in the same window, so nothing of the old track can stay behind. `play.rs` does that.
 
+use crate::drawn;
 use crate::files::{stem, Built, Making};
 use settings::{Setting, Settings, Values, TRACKS};
 use store::{Kind, Store};
@@ -41,6 +42,11 @@ pub struct Tracks {
     given: Option<usize>,
     /// The player's own one of the last time.
     last: Option<usize>,
+    /// The content's folder for tracks.
+    folder: String,
+    /// The player's folder.
+    data: Option<String>,
+    maker: Option<Vec<String>>,
 }
 
 impl Tracks {
@@ -53,7 +59,7 @@ impl Tracks {
                 entries.push(Entry { path, name, origin: Origin::Shipped(number) });
             }
         }
-        let mut tracks = Tracks { entries, given: None, last: None };
+        let mut tracks = Tracks { entries, given: None, last: None, folder: String::from(folder), data: None, maker: None };
         if let Some(path) = given {
             let known = tracks.entries.iter().position(|entry| entry.path == path);
             if known.is_none() {
@@ -73,14 +79,42 @@ impl Tracks {
         find_in(&folder, MOST_DEPTH, &mut paths);
         paths.sort_unstable();
         for path in paths {
-            // The command line may name one of them, on Windows with other separators.
-            match self.entries.iter_mut().find(|entry| entry.path.replace('\\', "/") == path.replace('\\', "/")) {
-                Some(known) => known.origin = Origin::Own,
-                None => self.entries.push(Entry { name: name_in(&path), path, origin: Origin::Own }),
-            }
+            // The command line may name one of them.
+            let number = self.take_in(&path);
+            self.entries[number].origin = Origin::Own;
         }
         let last = std::fs::read_to_string(format!("{data}/{LAST_NAME}{}", LAST.ending)).unwrap_or_default();
         self.last = self.entries.iter().position(|entry| entry.origin == Origin::Own && stem(&entry.path) == last.trim());
+        self.maker = drawn::maker(&format!("{}/../..", self.folder), data);
+        self.data = Some(String::from(data));
+    }
+
+    /// The number of this file, which gets one if it has none. The player may have made it just now, or once more.
+    pub fn take_in(&mut self, path: &str) -> usize {
+        let Some(number) = self.number_of(path) else {
+            self.entries.push(Entry { name: name_in(path), path: String::from(path), origin: Origin::Own });
+            return self.entries.len() - 1;
+        };
+        if self.entries[number].origin == Origin::Own {
+            self.entries[number].name = name_in(path);
+        }
+        number
+    }
+
+    /// Windows knows a path by other separators too.
+    fn number_of(&self, path: &str) -> Option<usize> {
+        self.entries.iter().position(|entry| entry.path.replace('\\', "/") == path.replace('\\', "/"))
+    }
+
+    /// The words that start the program for drawing tracks, if this copy of the game has it.
+    pub fn maker(&self) -> Option<&[String]> {
+        self.maker.as_deref()
+    }
+
+    /// The track that has come from there since the last call, with its number. One without a name here gets the next.
+    pub fn take_new(&self) -> Option<(usize, String)> {
+        let path = drawn::take_new(self.data.as_deref()?)?;
+        Some((self.number_of(&path).unwrap_or(self.count()), path))
     }
 
     pub fn count(&self) -> usize {
@@ -91,9 +125,9 @@ impl Tracks {
         self.entries.get(number).map_or("", |entry| &entry.path)
     }
 
-    /// For whoever chooses one.
+    /// For whoever chooses one. One that isn't among them is on its way there.
     pub fn name(&self, number: usize) -> &str {
-        self.entries.get(number).map_or("", |entry| &entry.name)
+        self.entries.get(number).map_or("Your new track", |entry| &entry.name)
     }
 
     pub fn about(&self, number: usize) -> &str {
@@ -183,6 +217,11 @@ impl<T> Coming<T> {
             return;
         }
         self.on_its_way = if number == present { None } else { Some((number, start())) };
+    }
+
+    /// This one is another than before, even if its number is that of the present one.
+    pub fn begin(&mut self, number: usize, making: Making<Result<T, String>>) {
+        self.on_its_way = Some((number, making));
     }
 
     pub fn number(&self) -> Option<usize> {
@@ -301,6 +340,26 @@ mod tests {
     }
 
     #[test]
+    fn a_track_that_was_just_made_gets_a_number() {
+        let data = Data::new("made");
+        data.write("tracks/a.track", "");
+        let mut tracks = data.tracks(None);
+        assert!(tracks.take_new().is_none() && tracks.maker().is_none());
+        let next = tracks.count();
+        data.write("tracks/aa/aa.track", "[track]\nname = Ää\n");
+        data.write("new-track.txt", "aa\n");
+        let (number, path) = tracks.take_new().unwrap();
+        assert!(number == next && tracks.name(number) == "Your new track");
+        assert!(tracks.take_in(&path) == next && tracks.count() == next + 1 && tracks.name(next) == "Ää");
+        // Once more, with another name. Those before keep their numbers.
+        data.write("tracks/aa/aa.track", "[track]\nname = AA\n");
+        data.write("new-track.txt", "aa");
+        assert!(tracks.take_new() == Some((next, path.clone())) && tracks.take_in(&path) == next && tracks.name(next) == "AA");
+        // One of the game's keeps its name.
+        assert!(tracks.take_in(&String::from(tracks.path(0))) == 0 && tracks.name(0) == "Falkenbruchring");
+    }
+
+    #[test]
     fn the_next_time_begins_where_the_last_one_ended() {
         let data = Data::new("last");
         let mut settings = Settings::new(Values::standard());
@@ -336,6 +395,9 @@ mod tests {
         coming.choose(1, 0, || making(|| Ok(10)));
         coming.choose(0, 0, || panic!());
         assert!(coming.number().is_none() && coming.take().is_none());
+        // The present one, which is new.
+        coming.begin(0, making(|| Ok(30)));
+        assert!(wait(&mut coming) == (0, Ok(30)));
         coming.choose(1, 0, || making(|| Err(String::from("no"))));
         assert!(wait(&mut coming) == (1, Err(String::from("no"))) && coming.number().is_none());
     }

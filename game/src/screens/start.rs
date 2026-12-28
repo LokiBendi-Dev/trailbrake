@@ -33,6 +33,9 @@ impl Start {
     pub(super) const FOCUS: Id = DRIVE;
 
     pub(super) fn pass(&mut self, game: &mut Game) -> Step {
+        if !game.is_changing() {
+            game.fetch_new_track();
+        }
         if game.is_changing() {
             return Step::Stay;
         }
@@ -96,7 +99,7 @@ fn livery(game: &Game) -> Item {
 fn track(game: &Game) -> Option<Item> {
     let tracks = &game.options.tracks;
     let at = game.chosen_track().filter(|_| tracks.count() > 1)?;
-    let options = (0..tracks.count()).map(|number| String::from(tracks.name(number))).collect();
+    let options = (0..tracks.count().max(at + 1)).map(|number| String::from(tracks.name(number))).collect();
     Some(Item::new(TRACK, "Track", Kind::Choice { options, at }).with_help(tracks.about(at)))
 }
 
@@ -132,6 +135,7 @@ pub(super) fn page(game: &Game) -> Page {
         subtitle: game.title(),
         darkness: 0.0,
         back: Some(String::from("Quit")),
+        aside: game.options.tracks.maker().map(|_| String::from("Draw a track")),
         ..side("Trailbrake", items)
     }
 }
@@ -148,6 +152,10 @@ fn answer(answer: &Answer, game: &mut Game) -> Step {
         }
         Answer::Picked(TRACK, at) => {
             game.choose_track(*at);
+            Step::Stay
+        }
+        Answer::Aside => {
+            game.wants_maker = true;
             Step::Stay
         }
         Answer::Chosen(DRIVE) => Step::Drive(None),

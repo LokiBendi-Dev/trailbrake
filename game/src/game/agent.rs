@@ -5,10 +5,10 @@
 //! at any other time it waits for the player's button.
 
 use super::{new_tyres, Coming, Game, Search, Wished};
+use crate::dates;
 use crate::files::{making, stem, Making};
 use crate::notice::LONG;
 use crate::practice;
-use crate::recording;
 use crate::starts::{Ground, Usual};
 use crate::{complain, say};
 use coach::{Exercise, Folder, Now, Part, Plan, Report, Start, State};
@@ -148,7 +148,7 @@ impl Game<'_> {
     /// Once per frame, after the notes.
     pub(super) fn follow_agent(&mut self, seconds: f64) {
         let now = Now {
-            time: recording::seconds_since_1970(),
+            time: dates::seconds_since_1970(),
             program: self.label.program.clone(),
             track: self.label.track_name.clone(),
             car: self.car_name(),

@@ -48,7 +48,7 @@ The game for Windows is built on Linux, a Mac or Windows, also with stock Rust a
 
 ### A track of your own
 
-`tools/track/maker.py` opens a page on which you draw a track with the mouse, and then drive on it. [docs/TRACK-MAKER.md](docs/TRACK-MAKER.md) says how.
+"Draw a track", at the bottom of the start screen's menu, opens a page in your browser, on which you draw a track with the mouse. Then the game changes to it. [docs/TRACK-MAKER.md](docs/TRACK-MAKER.md) says how.
 
 ## Taking part
 

@@ -14,6 +14,7 @@ cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../.."
 source tools/windows/versions.sh
 need_toolchain
 openxr=$(tools/openxr)
+python=$(tools/windows/python)
 
 wants_zip=
 for option in "$@"; do
@@ -214,11 +215,15 @@ cp "$out/crates/game.exe" "$sdl_folder/bin/SDL3.dll" "$openxr/openxr_loader.dll"
 cp "$out/crates/agent.exe" "$ship/program/TrailbrakeAgent.exe"
 cp "$sdl_folder/bin/SDL3.dll" "$out/tools/"
 cp -r content "$ship/program/content"
+tools/track/pack "$ship/program" "$out/tools/lap.exe"
+mkdir "$ship/program/tools/python"
+cp "$python"/*.* "$ship/program/tools/python/"
+rm "$ship/program/tools/python/LICENCE.txt"
 printf '[[actions]]\nname = "play"\npath = "Trailbrake.exe"\n' > "$ship/.itch.toml"
 sed -e "s/VERSION/$version/" -e $'s/$/\r/' tools/windows/README.txt > "$ship/README.txt"
 {
     echo "Trailbrake is under the MIT License. It contains parts of the following. All licences are below."
-    printf '\n  SDL 3, in SDL3.dll\n  The loader of OpenXR, with JsonCpp, in openxr_loader.dll\n  The Rust standard library, in game.exe and TrailbrakeAgent.exe\n  mingw-w64 and LLVM, in all three programs\n'
+    printf '\n  SDL 3, in SDL3.dll\n  The loader of OpenXR, with JsonCpp, in openxr_loader.dll\n  The Rust standard library, in game.exe and TrailbrakeAgent.exe\n  mingw-w64 and LLVM, in all three programs\n  Python, in program/tools/python\n'
     printf '\n\n======== Trailbrake ========\n\n'
     cat LICENSE
     for file in "$toolchain/sdl/LICENSE.txt" "$toolchain"/rust/share/doc/rust/licenses/{MIT,Apache-2.0}.txt \
@@ -228,6 +233,8 @@ sed -e "s/VERSION/$version/" -e $'s/$/\r/' tools/windows/README.txt > "$ship/REA
     done
     printf '\n\n======== OpenXR ========\n\n'
     cat "$openxr/LICENCES.txt"
+    printf '\n\n======== Python ========\n\n'
+    cat "$python/LICENCE.txt"
 } | LC_ALL=C sed $'s/\r*$/\r/' > "$ship/LICENCES.txt"
 echo "$version" > "$ship/program/version"
 tools/server/pack "$out/crates/trailbrake_server.exe" "$out/TrailbrakeServer" "$version" "$toolchain/llvm/LICENSE.TXT" \

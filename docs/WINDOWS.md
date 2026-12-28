@@ -31,6 +31,7 @@ Proton isn't Windows. The trial says nothing about real graphics drivers, Window
 |---|---|
 | `tools/windows/setup` | Gets the toolchain, once per machine, and checks its hashes: Rust 1.100.1 with the target `x86_64-pc-windows-gnullvm`, llvm-mingw 20261215 (UCRT) and SDL 3.4.22. It lives in `/home/pat/Projects/windows-toolchain`, or in `~/.trailbrake/windows-toolchain` on a Mac, and takes 1.4 GB. |
 | `tools/openxr` | Gets OpenXR's headers and loader for VR, 35 MB, and checks their hashes. The other scripts call it. They are kept in `~/.cache/trailbrake`. |
+| `tools/windows/python` | Gets Python for the page on which players draw a track, and checks its hash. `build` calls it, and puts 12 MB of it into the package. It is kept in `~/.cache/trailbrake`. |
 | `tools/windows/build` | Makes `target/windows/Trailbrake`, a folder that is ready to ship, in ten seconds. `--zip` packs it too. |
 | `tools/windows/check` | Compares it with the Linux build under Proton: the structs of the backend's interface, 360 seconds of states, and recordings in both directions. `ci.sh` runs it at every merge. |
 | `tools/windows/check --window` | Also starts the game on the invisible desktop, plays its recording back on Linux, and provokes six failures to see that each is explained. |

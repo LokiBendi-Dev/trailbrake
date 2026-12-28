@@ -45,6 +45,8 @@ pub(super) enum Press {
     Choose,
     Second,
     Back,
+    /// No key or button does it.
+    Aside,
     TabBefore,
     TabAfter,
     /// The last character of a field.
@@ -566,9 +568,9 @@ impl Menu {
         // Back also counts as a choice: it goes on driving, for one.
         let is_too_early = !self.takes_choices(page);
         match press {
-            Press::Back => {
+            Press::Back | Press::Aside => {
                 if !is_too_early {
-                    answers.push(Answer::Back);
+                    answers.push(if press == Press::Back { Answer::Back } else { Answer::Aside });
                 }
                 return true;
             }

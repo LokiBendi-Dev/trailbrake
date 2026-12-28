@@ -5,6 +5,7 @@
 //! early leaves a good recording that lacks a second at most.
 
 use crate::complain;
+use crate::dates::{is_stamped, seconds_since_1970, stamp};
 use replay::{CarFile, Header, Recorder, TrackFile};
 use race::Order;
 use racecraft::Contest;
@@ -14,7 +15,6 @@ use std::fs::{self, File};
 use std::io::{ErrorKind, Write};
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{SystemTime, UNIX_EPOCH};
 use tb_types::ControlInput;
 
 /// The folder keeps so many recordings of each kind, and the oldest ones go.
@@ -362,7 +362,7 @@ fn make_room(folder: &str, new: &str, ending: &str) {
     for entry in entries {
         let Ok(entry) = entry else { continue };
         let Ok(name) = entry.file_name().into_string() else { continue };
-        if is_our_name(&name, ending) && name != new {
+        if is_stamped(&name, ending) && name != new {
             names.push(name);
         }
     }
@@ -382,15 +382,11 @@ pub fn drive_at(folder: &str, track: &str, time: u64) -> Option<String> {
     for entry in fs::read_dir(folder).ok()?.flatten() {
         let Ok(name) = entry.file_name().into_string() else { continue };
         // By their names, which begin with the time.
-        if is_our_name(&name, ending) && name.len() == last.len() && name <= last && name > found {
+        if is_stamped(&name, ending) && name.len() == last.len() && name <= last && name > found {
             found = name;
         }
     }
     if found.is_empty() { None } else { Some(format!("{folder}/{found}")) }
-}
-
-pub fn seconds_since_1970() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |passed| passed.as_secs())
 }
 
 /// Such as `2026-12-23-141530Z-falkenbruch.replay`.
@@ -398,66 +394,8 @@ fn name(seconds: u64, track: &str, ending: &str) -> String {
     format!("{}-{track}{ending}", stamp(seconds))
 }
 
-/// The time of now for the name of a file.
-pub fn stamp_of_now() -> String {
-    stamp(seconds_since_1970())
-}
-
 /// For a lap that ends now.
 pub fn now() -> laps::Now {
     let seconds = seconds_since_1970();
     laps::Now { seconds, stamp: stamp(seconds) }
-}
-
-/// Such as `2026-12-23-141530Z`. The time is UTC, so it goes on evenly when clocks change.
-fn stamp(seconds: u64) -> String {
-    let (year, month, day) = date(seconds / 86_400);
-    let of_day = seconds % 86_400;
-    let (hour, minute, second) = (of_day / 3600, of_day / 60 % 60, of_day % 60);
-    format!("{year:04}-{month:02}-{day:02}-{hour:02}{minute:02}{second:02}Z")
-}
-
-/// How long ago that was, for people. After a month it is the day.
-pub fn ago(seconds: u64) -> String {
-    let passed = seconds_since_1970().saturating_sub(seconds);
-    match passed {
-        0..60 => String::from("just now"),
-        60..3600 => format!("{} min ago", passed / 60),
-        3600..86_400 => format!("{} h ago", passed / 3600),
-        86_400..172_800 => String::from("1 day ago"),
-        172_800..2_592_000 => format!("{} days ago", passed / 86_400),
-        _ => {
-            let (year, month, day) = date(seconds / 86_400);
-            format!("{year:04}-{month:02}-{day:02}")
-        }
-    }
-}
-
-fn is_our_name(name: &str, ending: &str) -> bool {
-    const PATTERN: &[u8] = b"0000-00-00-000000Z-";
-    let bytes = name.as_bytes();
-    if bytes.len() < PATTERN.len() || !name.ends_with(ending) {
-        return false;
-    }
-    for i in 0..PATTERN.len() {
-        let fits = if PATTERN[i] == b'0' { bytes[i].is_ascii_digit() } else { bytes[i] == PATTERN[i] };
-        if !fits {
-            return false;
-        }
-    }
-    true
-}
-
-/// The year, month and day that begins so many days after 1 January 1970.
-fn date(days: u64) -> (u64, u64, u64) {
-    // From 1 March of the year 0, so that a leap day is the last of its year. 400 years have 146,097 days.
-    let days = days + 719_468;
-    let (era, of_era) = (days / 146_097, days % 146_097);
-    let year = (of_era - of_era / 1460 + of_era / 36_524 - of_era / 146_096) / 365;
-    let of_year = of_era - (365 * year + year / 4 - year / 100);
-    // From March on, five months have 153 days.
-    let month = (5 * of_year + 2) / 153;
-    let day = of_year - (153 * month + 2) / 5 + 1;
-    let (month, is_next_year) = if month < 10 { (month + 3, 0) } else { (month - 9, 1) };
-    (era * 400 + year + is_next_year, month, day)
 }

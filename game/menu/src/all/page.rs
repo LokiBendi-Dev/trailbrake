@@ -25,6 +25,9 @@ pub struct Page {
     pub is_sudden: bool,
     /// What Back does, for its hint. `None` if it does nothing.
     pub back: Option<String>,
+    /// Something that the page offers beside its items, as a small button at the bottom right. Only the mouse can press it, so it is
+    /// for what needs a mouse anyway.
+    pub aside: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -129,6 +132,8 @@ pub enum Answer {
     /// Another tab.
     Tab(usize),
     Back,
+    /// The small button beside the hints.
+    Aside,
     /// Drive, or go on with what waits. The game sends this one, for the control that pauses.
     Go,
     /// One of the player's own controls that the page has no use for. The game sends this one too.

@@ -56,6 +56,9 @@ pub(super) fn readable(page: &Page) -> Page {
     if let Some(back) = &mut clean.back {
         tidy(back);
     }
+    if let Some(aside) = &mut clean.aside {
+        tidy(aside);
+    }
     for tab in &mut clean.tabs {
         tidy(tab);
     }

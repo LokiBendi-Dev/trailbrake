@@ -9,6 +9,8 @@ import json
 import math
 import multiprocessing
 import os
+import socket
+import subprocess
 import sys
 import tempfile
 import threading
@@ -644,6 +646,51 @@ class Maker(unittest.TestCase):
             self.answer("/race", width=13)
         opened.assert_called_once_with([maker.GAME, "--track", self.server.folders.made / "mein-oel.track"])
         self.assertEqual(theirs.read_text(encoding="utf-8"), "a friend's")
+
+    def test_the_game_hears_of_a_track_that_is_ready(self):
+        note = self.server.folders.player / "new-track.txt"
+        self.answer("/create")
+        self.assertFalse(note.exists() or self.answer("/kinds")["has_game"])
+        self.server.folders = self.server.folders._replace(has_game=True)
+        self.assertTrue(self.answer("/kinds")["has_game"])
+        self.answer("/save")
+        self.assertFalse(note.exists())
+        # Whether the drivers practise again or not.
+        for width in (12, 13):
+            self.answer("/create", width=width)
+            self.assertEqual(note.read_text(encoding="utf-8"), "mein-oel")
+            note.unlink()
+
+    def test_it_works_while_the_game_says_nothing(self):
+        folder = self.server.folders.player
+        command = [sys.executable, maker.__file__, "--game", "--no-browser", "--port", "0", "--player", folder, "--out", folder / "drawings"]
+        with subprocess.Popen(command, stdin=subprocess.PIPE, stderr=subprocess.PIPE, text=True) as program:
+            # It ends by itself once this closes its input, but a test that fails mustn't wait for that.
+            late = threading.Timer(60, program.kill)
+            late.start()
+            self.addCleanup(late.cancel)
+            port = int(program.stderr.readline().split("127.0.0.1:")[1].split("/")[0])
+            with mock.patch.object(self.server, "server_port", port):
+                self.assertEqual(self.answer("/examine")["errors"], [])
+            program.stdin.close()
+            self.assertEqual(program.wait(), 0)
+
+    def test_it_ends_with_the_game(self):
+        shown = []
+        maker.follow_game(self.server, io.StringIO("\n\n"), lambda: shown.append(True))
+        self.assertEqual(len(shown), 2)
+        with self.assertRaises(OSError):
+            self.server.server_close()
+            self.ask("GET", "/")
+
+    def test_the_page_for_the_game_keeps_its_address(self):
+        options = mock.Mock(game=True, port=0)
+        with socket.socket() as free:
+            free.bind(("127.0.0.1", 0))
+            port = free.getsockname()[1]
+        with mock.patch.object(maker, "PORT", port), maker.opened(options) as first, maker.opened(options) as second:
+            self.assertEqual(first.server_port, port)
+            self.assertNotEqual(second.server_port, port)
 
     def test_a_track_cant_have_the_name_of_one_of_the_game(self):
         self.assertIn("track of its own with this name", self.answer("/create", name="Falkenbruch")["error"])

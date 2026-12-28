@@ -38,6 +38,8 @@ pub fn read_car(path: &str, models: &Models) -> Result<NewCar, String> {
 }
 
 pub struct NewTrack {
+    /// Of its file.
+    pub path: String,
     pub track: Track,
     /// See `laps::number_of_track`.
     pub number: u64,
@@ -50,7 +52,7 @@ pub fn read_track(path: &str) -> Result<NewTrack, String> {
     let (track, text) = parsed("track", path, track::parse_track)?;
     let (_, name) = parts(path);
     let scene = read_scene(path, &track);
-    Ok(NewTrack { track, number: laps::number_of_track(&text), file: TrackFile::new(name, text.as_bytes()), scene })
+    Ok(NewTrack { path: String::from(path), track, number: laps::number_of_track(&text), file: TrackFile::new(name, text.as_bytes()), scene })
 }
 
 /// From the file beside the track's that ends in `.scene`. Without a good one, there are only walls and stands.

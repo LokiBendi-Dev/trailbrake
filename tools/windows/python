@@ -1,0 +1,28 @@
+#!/bin/bash
+# Fetches Python for "Draw a track" in the game for Windows, and tells the folder: the few files of python.org's package
+# for programs that bring their own Python, and LICENCE.txt. It is 12 MB to download. The file has to have the hash below.
+# All worktrees share the folder.
+set -euo pipefail
+
+version=3.14.11
+# The hash of this script is in the name, so that a change of it makes all anew.
+folder=${XDG_CACHE_HOME:-$HOME/.cache}/trailbrake/python-$version-$(sha256sum < "${BASH_SOURCE[0]}" | cut -c 1-8)
+if [ ! -e "$folder" ]; then
+    mkdir -p "$(dirname "$folder")"
+    # Another run may be at it too, so what is made only gets its name once it is whole.
+    work=$(mktemp -d "$folder.new-XXXXXX")
+    trap 'rm -rf "$work"' EXIT
+    curl -sSfL --retry 3 -o "$work/python.zip" "https://www.python.org/ftp/python/$version/python-$version-embed-amd64.zip"
+    # The sha256sum of macOS can't check by itself.
+    [ "$(sha256sum < "$work/python.zip" | cut -d ' ' -f 1)" = 52b9775fe08eb7344068fb2ea161482cd78fdccbbe921603271cd60aaaec5964 ] ||
+        { echo "python: the download has the wrong hash" >&2; exit 1; }
+    mkdir "$work/made"
+    # The rest is for encryption, databases and the like. The .pth file keeps out what is installed on the PC.
+    unzip -q "$work/python.zip" python.exe python314.dll python314.zip python314._pth vcruntime140.dll _multiprocessing.pyd \
+        _socket.pyd select.pyd unicodedata.pyd LICENSE.txt -d "$work/made"
+    mv "$work/made/LICENSE.txt" "$work/made/LICENCE.txt"
+    # If another run was faster, its folder is as good.
+    [ -e "$folder" ] || mv "$work/made" "$folder"
+    rm -rf "${folder:?}/made" # where it lands if the other one came in between
+fi
+echo "$folder"

@@ -130,6 +130,7 @@ static void call_all_refused(bool state_allowed, bool thread_allowed) {
     REFUSED(tb_typing(1));
     REFUSED(tb_key_name(UINT32_MAX, bad, 100));
     REFUSED(tb_copy_text(bad, 100));
+    REFUSED(tb_helper(bad, 100));
     REFUSED(tb_computer(bad));
     REFUSED(tb_stats(bad));
     REFUSED(tb_graphics_set(UINT32_MAX, UINT32_MAX));
@@ -1050,6 +1051,53 @@ static void test_copy_and_computer(void) {
     CHECK(tb_shutdown() == TB_OK);
 }
 
+// Waits up to 5 s for a file with exactly this in it.
+static bool gets(const char *path, const char *wanted) {
+    for (int i = 0; i < 500; i++) {
+        size_t size = 0;
+        char *there = SDL_LoadFile(path, &size);
+        const bool is_right = there != NULL && size == strlen(wanted) && memcmp(there, wanted, size) == 0;
+        SDL_free(there);
+        if (is_right) return true;
+        SDL_Delay(10);
+    }
+    return false;
+}
+
+static int32_t helper(const char *command, size_t size) {
+    return tb_helper((const uint8_t *)command, size);
+}
+
+static void test_helper(void) {
+    CHECK(start(0) == TB_OK);
+    CHECK(tb_helper(garbage(), TB_MAX_COMMAND + 1) == TB_ERR_LIMIT);
+    CHECK(tb_helper(NULL, 1) == TB_ERR_ARGUMENT);
+    CHECK(helper("a", 0) == TB_ERR_ARGUMENT);
+    CHECK(helper("a", 1) == TB_ERR_ARGUMENT);
+    CHECK(helper("\0a", 3) == TB_ERR_ARGUMENT);
+    static const char many[2 * TB_MAX_WORDS + 2] = "a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a\0a";
+    CHECK(helper(many, sizeof many) == TB_ERR_LIMIT);
+    CHECK(helper("/no/such/program", 17) == TB_ERR_PLATFORM);
+    // One that has ended makes room for the next.
+    CHECK(helper("/bin/true", 10) == TB_OK);
+    SDL_Delay(300);
+
+    // It writes down each line that it gets, and then that its input has ended.
+    char path[64], command[256];
+    snprintf(path, sizeof path, "/tmp/trailbrake-helper-%d", (int)getpid());
+    const int length = snprintf(command, sizeof command,
+                                "/bin/sh%c-c%cprintf b > \"$1\"; while read x; do printf l >> \"$1\"; done; printf e >> \"$1\"%csh%c%s",
+                                0, 0, 0, 0, path);
+    CHECK(helper(command, (size_t)length + 1) == TB_OK);
+    CHECK(gets(path, "b"));
+    // A second one doesn't start as long as it runs.
+    CHECK(helper(command, (size_t)length + 1) == TB_OK);
+    CHECK(gets(path, "bl"));
+    CHECK(tb_shutdown() == TB_OK);
+    CHECK(gets(path, "ble"));
+    remove(path);
+}
+
 static void test_key_names(void) {
     uint8_t name[64];
     CHECK(start(TB_INIT_NO_AUDIO) == TB_OK);
@@ -1874,6 +1922,7 @@ static const struct Case {
     { "pad-kinds", test_pad_kinds },
     { "key-names", test_key_names },
     { "copy-and-computer", test_copy_and_computer },
+    { "helper", test_helper },
     { "typing", test_typing },
     { "mouse-modes", test_mouse_modes },
     { "audio", test_audio },

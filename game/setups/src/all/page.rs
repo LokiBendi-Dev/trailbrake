@@ -362,6 +362,7 @@ fn page(title: &str, items: Vec<Item>) -> Page {
         darkness: 0.5,
         is_sudden: false,
         back: Some(String::from("Back")),
+        aside: None,
     }
 }
 

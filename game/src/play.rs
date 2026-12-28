@@ -193,11 +193,11 @@ fn driven(
         timing = timing.and(left.timing);
         paths.extend(left.paths);
         let next = match (outcome, &looks) {
-            (Ok(Over::Track(number, built)), Some(looks)) => {
+            (Ok(Over::Track(built)), Some(looks)) => {
                 frames = Frames::new(monitors::of(kept.settings.present(), options).is_some());
                 let devices = &mut devices;
                 Next { backend, options, devices, kept: &mut kept, frames: &mut frames, looks }
-                    .round(left.painter, (left.car, left.base), number, built)
+                    .round(left.painter, (left.car, left.base), built)
             }
             (outcome, _) => outcome.map(|_| None),
         };
@@ -298,12 +298,13 @@ struct Next<'n> {
 }
 
 impl Next<'_> {
-    /// The same car, with the one that the player chose last, on the track with this number, or on the one before if the graphics card doesn't take it. `None` if the
+    /// The same car, with the one that the player chose last, on this track, or on the one before if the graphics card doesn't take it. `None` if the
     /// window was closed.
-    fn round(mut self, painter: Painter, cars: (usize, usize), number: usize, built: Built) -> Result<Option<Round>, String> {
+    fn round(mut self, painter: Painter, cars: (usize, usize), built: Built) -> Result<Option<Round>, String> {
         let before = self.options.track_number().unwrap_or(COMMON);
         let common = painter.give_back(self.backend)?;
         let mut complaint = None;
+        let number = self.options.tracks.take_in(&built.track.path);
         self.options.set_track(number);
         let failing = self.options.failing_track;
         let loaded = match self.load(built, failing) {
@@ -381,7 +382,7 @@ struct Run<'r, 'o> {
 enum Over {
     End,
     /// The player has chosen another track, or joins a server that has another one. By its number in `Tracks`.
-    Track(usize, Built),
+    Track(Built),
 }
 
 impl Run<'_, '_> {
@@ -448,7 +449,7 @@ impl Run<'_, '_> {
             self.game.go_on_with_reload(backend)?;
             if self.pages.is_at_start() || self.game.joins().is_some() {
                 match self.game.take_track() {
-                    Some((number, Some(built))) => return Ok(Over::Track(number, built)),
+                    Some((_, Some(built))) => return Ok(Over::Track(built)),
                     Some((_, None)) => self.pages.forget_drive(),
                     None => {}
                 }

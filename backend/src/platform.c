@@ -24,6 +24,7 @@ typedef struct Pad {
 } Pad;
 
 static SDL_Window *window = NULL;
+static SDL_Process *helper = NULL;
 static Pad pads[MAX_PADS];
 static bool minimised = false;
 // Until then, on SDL's clock, the window's limits hold it at the size that was asked for. 0: they don't.
@@ -126,6 +127,12 @@ int32_t tb_platform_init(const TbConfig *config, const char *title) {
     return TB_OK;
 }
 
+// This closes its standard input, and doesn't wait for it.
+static void leave_helper(void) {
+    SDL_DestroyProcess(helper);
+    helper = NULL;
+}
+
 // Also called after a part of tb_platform_init has failed.
 void tb_platform_shutdown(void) {
     const bool wheels_ended = tb_wheels_shutdown();
@@ -135,6 +142,7 @@ void tb_platform_shutdown(void) {
     }
     if (window != NULL) SDL_DestroyWindow(window);
     window = NULL;
+    leave_helper();
     resize_until = 0;
     typing = false;
     typed_at = typed_end = 0;
@@ -246,6 +254,22 @@ static void paste(void) {
 
 bool tb_platform_copy(const char *text) {
     return SDL_SetClipboardText(text);
+}
+
+bool tb_platform_helper(const char *const *words) {
+    if (helper != NULL) {
+        if (!SDL_WaitProcess(helper, false, NULL) && SDL_WriteIO(SDL_GetProcessInput(helper), "\n", 1) == 1) return true;
+        leave_helper();
+    }
+    const SDL_PropertiesID wanted = SDL_CreateProperties();
+    if (wanted == 0) return false;
+    // SDL only reads the words.
+    if (SDL_SetPointerProperty(wanted, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, (void *)(uintptr_t)words) &&
+        SDL_SetNumberProperty(wanted, SDL_PROP_PROCESS_CREATE_STDIN_NUMBER, SDL_PROCESS_STDIO_APP)) {
+        helper = SDL_CreateProcessWithProperties(wanted);
+    }
+    SDL_DestroyProperties(wanted);
+    return helper != NULL;
 }
 
 // Writes the processor's own name for itself, of 48 bytes with zeros at the end, or nothing.

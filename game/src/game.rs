@@ -6,6 +6,7 @@ mod agent;
 use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
 use crate::captions::{Facts, Sectors};
+use crate::dates;
 use crate::graphics_test::GraphicsTest;
 use crate::files::{self, making, stem, Built, LooksFrom, Making, NewCar};
 use crate::flags::{ruling_text, PointsTold};
@@ -280,6 +281,8 @@ pub struct Game<'a> {
     pub raw: RawInput,
     /// A new drive is to begin with this frame's input.
     wants_begin: bool,
+    /// The player wants to draw a track.
+    pub wants_maker: bool,
     /// A page shows another drive, whose car has the picture and the sound.
     has_guest: bool,
     /// The latest epoch that the picture has seen.
@@ -419,6 +422,7 @@ impl<'a> Game<'a> {
             device: Device::Keyboard,
             raw: RawInput::NONE,
             wants_begin: false,
+            wants_maker: false,
             has_guest: false,
             epoch: 0,
             has_track,
@@ -1053,6 +1057,24 @@ impl<'a> Game<'a> {
         self.next_track.choose(number, present, || files::start_track(options.tracks.path(number), looks));
     }
 
+    /// The player has just made this one, maybe out of the present one.
+    pub fn fetch_new_track(&mut self) {
+        let options = self.options;
+        let (Some(_), Some((number, path))) = (options.track_number(), options.tracks.take_new()) else { return };
+        let looks = LooksFrom::Card { has_woods: self.painter.has_woods() };
+        self.next_track.begin(number, files::start_track(&path, looks));
+        self.notice.show(self.painter.hud(), String::from("Your new track is here"), LONG);
+    }
+
+    /// The page for drawing a track. If it is open already, the browser shows it again.
+    fn open_maker(&mut self, backend: &mut Backend) {
+        let Some(words) = self.options.tracks.maker() else { return };
+        let result = backend.open_helper(words);
+        say(&format!("the maker of tracks: {result:?}"));
+        let text = if result.is_ok() { "The page to draw on opens in your browser" } else { "The page to draw on can't be opened" };
+        self.notice.show(self.painter.hud(), String::from(text), LONG);
+    }
+
     /// Whether the car or the track is another one soon, so that a drive would begin with the wrong one.
     pub fn is_changing(&self) -> bool {
         self.next_track.number().is_some() || self.is_changing_car()
@@ -1090,7 +1112,7 @@ impl<'a> Game<'a> {
     }
 
     pub fn answer_setups(&mut self, answer: &Answer) -> Outcome {
-        self.setups.answer(answer, &self.store, &recording::stamp_of_now())
+        self.setups.answer(answer, &self.store, &dates::stamp_of_now())
     }
 
     /// The car gets what is chosen now. It has it before the pause ends, so no step is driven without it.
@@ -1416,6 +1438,9 @@ impl<'a> Game<'a> {
     /// Gives the car to the graphics card once its file is read, and then to the session. If one of them doesn't take it,
     /// the old car drives on.
     pub fn go_on_with_reload(&mut self, backend: &mut Backend) -> Result<(), String> {
+        if std::mem::take(&mut self.wants_maker) {
+            self.open_maker(backend);
+        }
         self.follow_choice();
         // Only a drive alone can take another car. The others wait for one that is on its way, so this is never the case.
         if self.is_race || self.is_show || self.is_online {
