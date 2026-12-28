@@ -28,6 +28,7 @@ _DEPS = [
     "//game/wheel/seat:wheel_seat",
     "//net/guest",
     "//net/wire",
+    "//sim/car_file",
     "//sim/exercise",
     "//sim/math",
     "//sim/race",

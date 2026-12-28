@@ -12,15 +12,18 @@ use crate::recording;
 use crate::starts::{Ground, Usual};
 use crate::{complain, say};
 use coach::{Exercise, Folder, Now, Part, Plan, Report, Start, State};
-use exercise::Outcome;
+use car_file::Setup;
+use exercise::{End, Outcome};
 use laps::{Film, Opening, Playing};
 use pages::Wanted;
 use session::{Beginning, Lesson, NewTyres, NoLesson, PracticeNow, Spot};
 use settings::Setting;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tb_types::DT;
+use tb_types::{Aids, DT};
 
+const OFF: &str = "The player has switched the agent off.";
+const NEWER: &str = "A newer one took its place.";
 const RACES: &str = "The player is in a race or online, where there are no exercises.";
 
 /// What the player reads of an exercise.
@@ -30,11 +33,20 @@ pub struct Told {
     plan: String,
     pub title: String,
     pub note: Option<String>,
+    /// It shows at once, and again with what is said next.
+    message: Option<String>,
     made_for: MadeFor,
+    /// The plan again, but without its message, for when `made_for` holds no more.
+    wanted: Plan,
 }
 
-/// The names of the track and the car, and the car's number, which changes with its file.
-type MadeFor = (String, String, u64);
+#[derive(Clone, PartialEq)]
+struct MadeFor {
+    /// Its name, and its number, which changes with its file.
+    car: (String, u64),
+    /// What the player has set, which a plan may leave as it is. A piece of a lap has all of that itself.
+    set: Option<(Setup, Aids, bool, bool)>,
+}
 
 impl Told {
     pub fn text(&self) -> String {
@@ -55,9 +67,9 @@ enum Task {
 }
 
 pub(super) struct Agent {
-    folder: Folder,
-    /// It waits until the car and the track are there.
-    plan: Option<(String, Plan)>,
+    pub(super) folder: Folder,
+    /// They wait until the car and the track are there, the oldest first.
+    plans: Vec<(String, Plan)>,
     job: Option<(Told, Task)>,
     /// It waits for the player.
     ready: Option<(Told, Lesson)>,
@@ -65,8 +77,8 @@ pub(super) struct Agent {
 }
 
 impl Agent {
-    pub(super) fn new() -> Agent {
-        Agent { folder: Folder::new(), plan: None, job: None, ready: None, running: None }
+    pub(super) fn new(folder: Folder) -> Agent {
+        Agent { folder, plans: Vec::new(), job: None, ready: None, running: None }
     }
 
     fn say(&mut self, plan: &str, state: State, reason: Option<String>) {
@@ -86,7 +98,7 @@ impl Agent {
     pub(super) fn begin(&mut self, told: Told, first: &Outcome, now: &Beginning) {
         say(&format!("Agent: {} is running", told.plan));
         let part = Part {
-            first_time: first.mark.ticks as f64 * DT,
+            first_time: (first.end == End::Done).then_some(first.mark.ticks as f64 * DT),
             speed: now.start.speed,
             offset: now.start.place.offset,
             gear: now.start.gear,
@@ -109,12 +121,18 @@ impl Agent {
 
     /// What hasn't begun and what the session hasn't got yet comes to nothing.
     fn forget(&mut self, state: State, reason: &str) {
-        let plan = self.plan.take().map(|(name, _)| name);
-        let job = self.job.take().map(|(told, _)| told.plan);
-        let ready = self.ready.take().map(|(told, _)| told.plan);
-        for name in [plan, job, ready].into_iter().flatten() {
+        for (name, _) in std::mem::take(&mut self.plans) {
             self.say(&name, state, Some(String::from(reason)));
         }
+        for told in self.take_made() {
+            self.say(&told.plan, state, Some(String::from(reason)));
+        }
+    }
+
+    /// What is being made, and what waits for the player.
+    fn take_made(&mut self) -> Vec<Told> {
+        let (job, ready) = (self.job.take().map(|(told, _)| told), self.ready.take().map(|(told, _)| told));
+        job.into_iter().chain(ready).collect()
     }
 
     /// The session had it, and won't begin it any more.
@@ -136,28 +154,43 @@ impl Game<'_> {
             is_agent_on: self.settings.present().is_on(Setting::Agent),
             running: self.agent.running.as_ref().map(|(told, _)| (told.plan.clone(), 1)),
         };
-        if let Some(plan) = self.agent.folder.pass(&self.store, seconds, &now) {
-            // One that the session has already still begins if this one can't be done.
-            self.agent.forget(State::Replaced, "A newer one came.");
-            self.agent.plan = Some(plan);
-        }
+        // What waits already still counts until an exercise of this one can begin.
+        let plan = self.agent.folder.pass(&self.store, seconds, &now);
+        self.agent.plans.extend(plan);
         if let Some(message) = self.agent.folder.failed() {
             complain(&message);
         }
         if !now.is_agent_on {
-            self.agent.forget(State::Refused, "The player has switched the agent off.");
+            self.agent.forget(State::Refused, OFF);
+            self.agent.end(OFF);
+            for (number, coming) in &self.coming {
+                if matches!(coming, Coming::Agent { is_next: true, .. }) {
+                    self.session.drop_next(*number);
+                }
+            }
         }
         if !self.is_changing() {
-            let is_old = |told: &Told| told.made_for != (now.track.clone(), now.car.clone(), self.laps.last_car().number);
-            let is_old = self.agent.job.as_ref().map(|(told, _)| told).into_iter().chain(self.agents_exercise()).any(is_old);
-            if is_old {
-                self.agent.forget(State::Refused, "The player has changed the car or the track.");
+            let made = self.agent.job.as_ref().map(|(told, _)| told).into_iter().chain(self.agents_exercise());
+            if made.into_iter().any(|told| told.made_for != self.made_for(&now, told.made_for.set.is_some())) {
+                // Once more, for what the player has now. If that can't be, it is refused with the reason.
+                for told in self.agent.take_made().into_iter().rev() {
+                    self.agent.plans.insert(0, (told.plan, told.wanted));
+                }
             }
-            if let Some((name, plan)) = self.agent.plan.take() {
+            for (name, plan) in std::mem::take(&mut self.agent.plans) {
                 self.take_plan(name, plan, &now);
             }
         }
         self.take_job();
+    }
+
+    /// The present car, and what the player has set for it if `is_set`.
+    fn made_for(&self, now: &Now, is_set: bool) -> MadeFor {
+        let set = is_set.then(|| {
+            let settings = self.settings.present();
+            (self.setups.on().clone(), self.aids(), settings.is_on(Setting::Automatic), new_tyres(settings) == NewTyres::Cold)
+        });
+        MadeFor { car: (now.car.clone(), self.laps.last_car().number), set }
     }
 
     fn has_no_exercises(&self) -> bool {
@@ -165,28 +198,35 @@ impl Game<'_> {
     }
 
     fn take_plan(&mut self, name: String, plan: Plan, now: &Now) {
-        if let Some(message) = &plan.message {
-            self.notice_long(message.clone());
-        }
-        let Some(exercise) = plan.exercises.first() else { return self.agent.say(&name, State::Shown, None) };
-        let refused = if (&plan.track, &plan.car) != (&now.track, &now.car) {
-            Some(format!("The player has {} on {} now. They can change it on the start screen.", now.car, now.track))
-        } else if self.has_no_exercises() {
+        let is_for_now = (&plan.track, &plan.car) == (&now.track, &now.car);
+        let refused = if self.has_no_exercises() {
             Some(String::from(RACES))
+        } else if !plan.exercises.is_empty() && !is_for_now {
+            Some(format!("The player has {} on {} now. They can change it on the start screen.", now.car, now.track))
         } else {
             plan.not_yet().map(String::from)
         };
         if refused.is_some() {
             return self.agent.say(&name, State::Refused, refused);
         }
-        let made_for = (plan.track, plan.car, self.laps.last_car().number);
-        let told = Told { plan: name, title: exercise.title.clone(), note: exercise.note.clone(), made_for };
-        match self.task_of(exercise) {
-            Ok(task) => {
-                self.agent.say(&told.plan, State::Waiting, None);
-                self.agent.job = Some((told, task));
-            }
-            Err(why) => self.agent.say(&told.plan, State::Refused, Some(why)),
+        let Some(exercise) = plan.exercises.first() else {
+            self.notice_long(plan.message.unwrap_or_default());
+            return self.agent.say(&name, State::Shown, None);
+        };
+        let task = match self.task_of(exercise) {
+            Ok(task) => task,
+            Err(why) => return self.agent.say(&name, State::Refused, Some(why)),
+        };
+        let made_for = self.made_for(now, matches!(exercise.start, Start::Driven { .. }));
+        let wanted = Plan { message: None, ..plan.clone() };
+        let told = Told { plan: name, title: exercise.title.clone(), note: exercise.note.clone(), message: plan.message.clone(), made_for, wanted };
+        if let Some(message) = plan.message {
+            self.notice_long(message);
+        }
+        self.agent.say(&told.plan, State::Waiting, None);
+        // Only one is made at a time. What is ready stays until this one is.
+        if let Some((older, _)) = self.agent.job.replace((told, task)) {
+            self.agent.say(&older.plan, State::Replaced, Some(String::from(NEWER)));
         }
     }
 
@@ -211,6 +251,8 @@ impl Game<'_> {
         let ground = Ground { track, track_path, car_path: String::from(self.options.garage.path(self.car)), car: dressed.text };
         let usual = Usual {
             bare_car: dressed.own,
+            setup: self.setups.on().clone(),
+            setups: self.setups.all(),
             aids: self.aids(),
             is_automatic: self.settings.present().is_on(Setting::Automatic),
             has_cold_tyres: new_tyres(self.settings.present()) == NewTyres::Cold,
@@ -271,6 +313,9 @@ impl Game<'_> {
             }
             Task::Driven { making, .. } => making.take().and_then(|made| made),
         };
+        if let (Ok(_), Some((older, _))) = (&made, self.agent.ready.take_if(|_| made.is_ok())) {
+            self.agent.say(&older.plan, State::Replaced, Some(String::from(NEWER)));
+        }
         match made {
             Ok(_) if self.has_no_exercises() => self.agent.say(&told.plan, State::Refused, Some(String::from(RACES))),
             Ok(lesson) if matches!(self.practice, PracticeNow::On(_)) => {
@@ -279,8 +324,9 @@ impl Game<'_> {
                 self.session.practise_next(lesson);
             }
             Ok(lesson) => {
+                say(&format!("Agent: {} can begin", told.plan));
                 let text = format!("Your agent has an exercise for you: {}. Begin it in the pause or on the start screen.", told.title);
-                self.notice_long(text);
+                self.notice_long(told.message.as_ref().map_or(text.clone(), |message| format!("{message} {text}")));
                 self.agent.ready = Some((told, lesson));
             }
             Err(why) => self.agent.say(&told.plan, State::Refused, Some(why)),
@@ -306,14 +352,28 @@ impl Game<'_> {
         true
     }
 
-    /// Before the game ends.
-    pub(super) fn close_agent(&mut self) {
-        self.agent.end("The player closed the game.");
-        for (_, coming) in std::mem::take(&mut self.coming) {
-            self.agent.drop_coming(coming, State::Missed, "The player closed the game before it began.");
+    /// One that waited for the end of an attempt, and that the session has dropped.
+    pub(super) fn hear_dropped(&mut self, number: u32) {
+        let Some(at) = self.coming.iter().position(|(other, _)| *other == number) else { return };
+        let coming = self.coming.remove(at).1;
+        if self.nearing.is_none() {
+            self.next_speed = self.coming_speed();
         }
-        self.agent.forget(State::Missed, "The player closed the game before it began.");
-        self.agent.folder.close(&self.store);
+        if self.settings.present().is_on(Setting::Agent) {
+            self.agent.drop_coming(coming, State::Missed, "The player ended the exercise before it began.");
+        } else {
+            self.agent.drop_coming(coming, State::Refused, OFF);
+        }
+    }
+
+    /// Before this game ends. The program goes on if `is_for_track`, on another track.
+    pub(super) fn leave_agent(&mut self, is_for_track: bool) {
+        let why = if is_for_track { "The player has gone to another track." } else { "The player closed the game." };
+        self.agent.end(why);
+        for (_, coming) in std::mem::take(&mut self.coming) {
+            self.agent.drop_coming(coming, State::Missed, why);
+        }
+        self.agent.forget(State::Missed, why);
     }
 
     /// It stays long enough to be read.

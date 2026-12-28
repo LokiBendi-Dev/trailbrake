@@ -45,6 +45,8 @@ const LEAST_SHRINKING: f64 = 0.8;
 const LEAST_LIST: f64 = 3.0 * HEADING;
 /// The most lines of a text and of an item that is one.
 const LINES: usize = 3;
+/// Of a text among the items, where the page can scroll.
+const MOST_LINES: usize = 7;
 /// The share of the panel's width at which a table's second column and a fact's value begin.
 const COLUMN: f64 = 0.36;
 /// How far from a slider's bar a click still counts for it.
@@ -243,7 +245,7 @@ impl Stack {
                 Kind::Heading(_) => HEADING,
                 Kind::Fact(_) => FACT,
                 Kind::Text => {
-                    let lines = wrapped(canvas, &item.label, scale * SMALL, room, LINES);
+                    let lines = wrapped(canvas, &item.label, scale * SMALL, room, MOST_LINES);
                     let height = LINE * lines.len() as f64 + 8.0;
                     texts.push((i, lines));
                     height

@@ -13,27 +13,30 @@ plan() { # NAME CAR TITLE SPEED
 
 plan 1-early roadster Early 30
 # The button for it is the one below "Drive".
-taps 9000:key:81 9300:key:40 > "$out/agent.hands"
+taps 10000:key:81 10300:key:40 > "$out/agent.hands"
 handed agent --recordings "$out/recordings"
 becomes 1-early missed
 grep -q "^agent = on" "$box/game.txt" || late "the game doesn't say what it is doing"
 plan 2-first roadster "First one" 30
 becomes 2-first waiting
+# Words alone take nothing away from what waits for the player.
+printf '[practice]\nversion = 1\ntrack = near\ncar = roadster\nmessage = Begin it when you like.\n' > "$box/3-say.exercise"
+becomes 3-say shown
 becomes 2-first running
 await agent "^Exercise: attempt 1 "
-plan 3-other gt3 "For another car" 30
-becomes 3-other refused
-plan 4-second roadster "Second one" 25
-becomes 4-second running
-plan 5-late roadster "Too late" 30
-becomes 5-late waiting
+plan 4-other gt3 "For another car" 30
+becomes 4-other refused
+plan 5-second roadster "Second one" 25
+becomes 5-second running
+plan 6-late roadster "Too late" 30
+becomes 6-late waiting
 kill -TERM "$(pgrep -P "$running")"
 finish agent 5000
-for line in "2-first over" "3-other refused" "4-second over" "5-late missed"; do
+for line in "2-first over" "4-other refused" "5-second over" "6-late missed"; do
     [ "$(state_of "${line% *}")" = "${line#* }" ] || late "at the end, ${line% *} is $(state_of "${line% *}")"
 done
 speed() { sed -n 's/^speed = //p' "$box/$1.result"; }
-expect "$(speed 2-first) > 29.5 && $(speed 2-first) < 30.5 && $(speed 4-second) > 24.5 && $(speed 4-second) < 25.5" "the starts"
+expect "$(speed 2-first) > 29.5 && $(speed 2-first) < 30.5 && $(speed 5-second) > 24.5 && $(speed 5-second) < 25.5" "the starts"
 # At least the first attempt, with its verdict.
 grep -q "^1, 0, " "$box/2-first.result" || late "the first attempt isn't in the result"
 [ ! -e "$box/game.txt" ] || fail "a game that is closed still says that it runs"

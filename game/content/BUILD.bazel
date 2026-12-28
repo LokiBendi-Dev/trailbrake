@@ -18,6 +18,7 @@ rattle_library(
         "//sim/approach",
         "//sim/car_file",
         "//sim/driver",
+        "//sim/exercise",
         "//sim/race",
         "//sim/race/tape",
         "//sim/racecraft",

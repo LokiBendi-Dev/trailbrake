@@ -418,8 +418,17 @@ impl<C: Course, T: Tape> Engine for Runner<C, T> {
             self.change_car(next, &orders.raw);
         }
         let lesson = orders.lesson.take();
-        if let Some(next) = orders.next_lesson.take().filter(|_| self.practice.is_on()) {
-            self.next = Some(next);
+        if let Some(next) = orders.next_lesson.take() {
+            if self.practice.is_on() {
+                self.next = Some(next);
+            } else {
+                self.notebook.fresh.push(Note::Practice(PracticeNote::Dropped(next.practice.number())));
+            }
+        }
+        if let Some(number) = orders.unwanted {
+            if self.next.take_if(|next| next.practice.number() == number).is_some() {
+                self.notebook.fresh.push(Note::Practice(PracticeNote::Dropped(number)));
+            }
         }
         // A new drive takes the place of a reset, and that of a recovery.
         if orders.wants_begin {

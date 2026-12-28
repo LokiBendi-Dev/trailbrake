@@ -41,6 +41,8 @@ pub enum PracticeNote {
     Ended,
     /// It ends because the simulation fails in the lead-in, and would do so each time.
     Broke,
+    /// The exercise of this number waited for its turn and won't begin. One that waits as another ends goes without this.
+    Dropped(u32),
 }
 
 /// Which exercise it is. A note can be ahead of `PracticeNow`, so it says this itself.
@@ -240,6 +242,11 @@ impl Practice {
 
     pub(super) fn beginning(&self) -> Beginning {
         Beginning { lesson: self.lesson, start: self.lead.start() }
+    }
+
+    /// The lesson's.
+    pub(super) fn number(&self) -> u32 {
+        self.lesson
     }
 
     pub(super) fn set_lesson(&mut self, number: u32) {

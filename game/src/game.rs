@@ -31,6 +31,7 @@ use crate::watching::{self, Extent, Places, Sight, Watching};
 use crate::wheel::Wheel;
 use crate::worn::Worn;
 use crate::{complain, say};
+use coach::Folder;
 use audio::Volumes;
 use hud::{Banner, Force, Lights, Race, Rival, Sector};
 use input::{Control, Devices};
@@ -148,6 +149,8 @@ pub struct Kept {
     pub settings: Settings,
     pub servers: Servers,
     pub wheel: Wheel,
+    /// What the player's AI agent writes, also while a track is loading.
+    pub folder: Folder,
     /// The next game asks this server.
     pub joins: Option<Joins>,
 }
@@ -165,6 +168,7 @@ impl Kept {
     /// Waits until all files are written.
     pub fn finish(mut self) {
         let most = Duration::from_millis(LAST_SAVE_MS);
+        self.folder.close(&self.store);
         let is_saved = self.keeper.finish(&self.store, &mut self.settings, most);
         if !self.store.finish(most) || !is_saved {
             complain("the last changes of the settings or the car's setup weren't saved");
@@ -343,7 +347,7 @@ impl<'a> Game<'a> {
         kept: Kept,
         complaint: Option<String>,
     ) -> Game<'a> {
-        let Kept { store, keeper, settings, servers, mut wheel, joins } = kept;
+        let Kept { store, keeper, settings, servers, mut wheel, folder, joins } = kept;
         let has_wish = joins.is_some();
         let (wish, there, tried) = match joins {
             Some(Joins { wish, names, place }) => (Some(wish), names, Some(place)),
@@ -420,7 +424,7 @@ impl<'a> Game<'a> {
             standings: Standings::new(),
             practice: PracticeNow::Off,
             diary: Diary::new(),
-            agent: agent::Agent::new(),
+            agent: agent::Agent::new(folder),
             search: None,
             nearing: None,
             next_speed: None,
@@ -518,15 +522,15 @@ impl<'a> Game<'a> {
         self.notice.show(self.painter.hud(), message, LONG);
     }
 
-    /// Ends the session, and saves all that is to be saved.
-    pub fn leave(mut self) -> Left {
+    /// Ends the session, and saves all that is to be saved. The next game is on another track if `is_for_track`.
+    pub fn leave(mut self, is_for_track: bool) -> Left {
         // A page that is still open closes now. The next game gives the car what is chosen there.
         self.setups.close(&self.store);
         self.wheel.save(&self.store, true);
-        self.close_agent();
+        self.leave_agent(is_for_track);
         let joins = self.joins();
         let Game { session, mut notes, writer, mut old_writers, mut laps, timing, painter, car, base, .. } = self;
-        let Game { store, keeper, settings, servers, wheel, .. } = self;
+        let Game { store, keeper, settings, servers, wheel, agent, .. } = self;
         let timing = timing.and(session.stop(&mut notes));
         log_laps(&notes);
         // The last notes may end a lap, so the laps come before the store ends.
@@ -544,7 +548,7 @@ impl<'a> Game<'a> {
         // The session has dropped its tape, so the last recording is complete.
         old_writers.extend(writer);
         let paths = old_writers.into_iter().flat_map(|writer| writer.finish()).collect();
-        Left { kept: Kept { store, keeper, settings, servers, wheel, joins }, painter, car, base, timing, paths }
+        Left { kept: Kept { store, keeper, settings, servers, wheel, folder: agent.folder, joins }, painter, car, base, timing, paths }
     }
 
     /// How things are now, with all cars.
@@ -1495,6 +1499,7 @@ impl<'a> Game<'a> {
     }
 
     fn notice_practice(&mut self) {
+        let mut dropped = Vec::new();
         for note in &self.notes {
             if let Note::Practice(note) = note {
                 self.diary.hear(note);
@@ -1547,9 +1552,13 @@ impl<'a> Game<'a> {
                         }
                     }
                     PracticeNote::Attempt(outcome) => self.agent.hear(outcome),
+                    PracticeNote::Dropped(number) => dropped.push(*number),
                     _ => {}
                 }
             }
+        }
+        for number in dropped {
+            self.hear_dropped(number);
         }
         self.take_start();
     }

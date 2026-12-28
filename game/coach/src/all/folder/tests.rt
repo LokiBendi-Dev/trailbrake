@@ -152,6 +152,32 @@ fn an_agent_that_is_off_is_neither_read_nor_told() {
     game.end();
 }
 
+/// The game before crashed.
+#[test]
+#[unconfined]
+fn what_an_earlier_game_left_open_gets_a_last_word() {
+    let mut game = Game::new("open");
+    let states = [("a", State::Waiting, State::Missed), ("b", State::Running, State::Over), ("c", State::Shown, State::Shown)];
+    for (name, before, _) in states {
+        game.put(name, PLAIN.as_bytes());
+        fs::write(format!("{}/practice/{name}.result", game.root), Report::new(before, None).text()).unwrap();
+    }
+    game.play();
+    for (name, _, after) in states {
+        assert!(game.state(name) == Some(after), "{name}");
+    }
+    // Only of an earlier game, and this one still says what becomes of its own.
+    game.put("d", PLAIN.as_bytes());
+    game.play();
+    game.folder.report("d", Report::new(State::Waiting, None));
+    game.now.is_agent_on = false;
+    game.play();
+    game.now.is_agent_on = true;
+    game.play();
+    assert!(game.plans == ["d"] && game.state("d") == Some(State::Waiting));
+    game.end();
+}
+
 #[test]
 #[unconfined]
 fn old_plans_go_with_their_results() {
@@ -189,4 +215,17 @@ fn what_the_game_does_is_written_anew_as_time_passes() {
     }
     assert!(written(&game).time == 1020);
     game.end();
+}
+
+/// The game reads a file between two frames. This took more than half a minute once.
+#[test]
+#[unconfined]
+fn a_file_full_of_sections_is_refused_at_once() {
+    for lines in [super::super::MOST_LINES, PLAN.most_bytes / 3] {
+        let same = "[]\n".repeat(lines);
+        let others: String = (0..lines).map(|n| format!("[{n}]\n")).collect();
+        let began = std::time::Instant::now();
+        assert!(Plan::read(&same).is_err() && Plan::read(&others).is_err() && Report::read(&same).is_err());
+        assert!(began.elapsed().as_millis() < 2000, "{:?}", began.elapsed());
+    }
 }

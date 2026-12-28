@@ -115,6 +115,7 @@ fn a_wrong_plan_is_refused_with_its_reason() {
         ("[end 1]\nplace = 300", "", "[end 1] lacks `place`"),
         ("[exercise 1]", "[exercise 2]", "exercise 2"),
         ("[end 1]", "[goal 1]\nthen = faster\n[end 1]", "[goal 1] lacks `by`"),
+        ("title = Short", &format!("title = Short\nnote = {}", long.repeat(4)), "`note` has more than 240 characters"),
         ("[end 1]", "[setup 1]\nengine.power = 9000\n[end 1]", "engine.power"),
     ];
     for (old, new, reason) in changes {
@@ -165,13 +166,16 @@ fn report() -> Report {
         last_speed: 33.5,
     };
     let attempts = vec![attempt(1, Verdict::Done), attempt(2, Verdict::OffTrack), attempt(3, Verdict::Fault)];
-    let part = Part { first_time: 9.5, speed: 51.0, offset: -1.25, gear: 4, attempts };
+    let part = Part { first_time: Some(9.5), speed: 51.0, offset: -1.25, gear: 4, attempts };
     Report { state: State::Running, reason: Some(String::from("It runs.")), parts: vec![part] }
 }
 
 #[test]
 fn a_report_is_read_as_it_was_written() {
     assert!(Report::read(&report().text()).unwrap() == report());
+    let mut open = report();
+    open.parts[0].first_time = None;
+    assert!(Report::read(&open.text()).unwrap() == open);
     for state in State::ALL {
         let short = Report::new(state, None);
         assert!(Report::read(&short.text()).unwrap() == short);

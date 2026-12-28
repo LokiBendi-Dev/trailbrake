@@ -4,7 +4,7 @@
 mod tests;
 
 use std::collections::VecDeque;
-use store::{Answer, Entry, Outcome, Problem, Store, Ticket};
+use store::{Answer, Outcome, Problem, Store, Ticket};
 
 use super::{Now, Plan, Report, State, FOLDER, NOW, NOW_NAME, PLAN, REPORT};
 
@@ -17,11 +17,14 @@ const MOST_PLANS: usize = 100;
 /// More aren't deleted at once, or the store would be too busy for anything else.
 const MOST_DELETED: usize = 8;
 
+/// So many of the last results are read as the game begins. The game before it may have ended without a last word on them.
+const MOST_OPEN: usize = 8;
+
 /// The answers that it waits for.
 struct Look {
     plans: Ticket,
     reports: Ticket,
-    found: Option<Vec<Entry>>,
+    found: Option<Outcome>,
 }
 
 /// Which plan is new, and what the game has said of each.
@@ -33,6 +36,9 @@ pub struct Folder {
     look: Option<Look>,
     /// Plans that were there at the first look were written while nobody read them.
     has_looked: bool,
+    /// Plans of earlier games whose results may lack a last word. `None` before the first look of all.
+    old: Option<Vec<String>>,
+    reading_old: Option<(String, Ticket)>,
     reading: Option<(String, Ticket)>,
     /// Plans that need no more reading, by name.
     known: Vec<String>,
@@ -51,6 +57,8 @@ impl Folder {
             tell_in: 0.0,
             look: None,
             has_looked: false,
+            old: None,
+            reading_old: None,
             reading: None,
             known: Vec::new(),
             told: None,
@@ -70,7 +78,11 @@ impl Folder {
         self.write(store);
         if now.is_agent_on != self.is_on {
             self.is_on = now.is_agent_on;
-            (self.look, self.reading, self.has_looked, self.look_in) = (None, None, false, 0.0);
+            (self.look, self.has_looked, self.look_in) = (None, false, 0.0);
+            // Nobody has said anything of this one yet.
+            if let Some((name, _)) = self.reading.take() {
+                self.known.retain(|known| *known != name);
+            }
         }
         if !self.is_on {
             return None;
@@ -81,6 +93,7 @@ impl Folder {
             self.look = Some(Look { plans: store.list(&PLAN, FOLDER), reports: store.list(&REPORT, FOLDER), found: None });
         }
         self.take_look(store);
+        self.end_old(store);
         self.take_plan()
     }
 
@@ -138,13 +151,18 @@ impl Folder {
     fn take_look(&mut self, store: &Store) {
         let Some(look) = &mut self.look else { return };
         if look.found.is_none() {
-            look.found = look.plans.take().map(files);
+            look.found = look.plans.take();
         }
-        let Some(plans) = &look.found else { return };
-        let Some(reports) = look.reports.take().map(files) else { return };
-        // The time stands at the beginning of the names, so the last one is the newest.
-        let mut plans: Vec<String> = plans.iter().map(|entry| entry.name.clone()).collect();
+        if look.found.is_none() {
+            return;
+        }
+        let Some(reports) = look.reports.take() else { return };
+        let plans = look.found.take();
         self.look = None;
+        // Without both lists nobody knows what is new. The next look may have them.
+        let (Some(Ok(Answer::Files(plans))), Ok(Answer::Files(reports))) = (plans, reports) else { return };
+        // The time stands at the beginning of the names, so the last one is the newest.
+        let mut plans: Vec<String> = plans.into_iter().map(|entry| entry.name).collect();
         self.known.retain(|name| plans.contains(name));
         self.tidy(store, &mut plans);
         let mut new: Vec<String> = plans.into_iter().filter(|name| !self.known.contains(name)).collect();
@@ -155,6 +173,10 @@ impl Folder {
             }
             !is_answered
         });
+        if self.old.is_none() {
+            let from = self.known.len().saturating_sub(MOST_OPEN);
+            self.old = Some(self.known[from..].to_vec());
+        }
         let newest = if self.has_looked { new.pop() } else { None };
         let state = if self.has_looked { State::Replaced } else { State::Missed };
         self.has_looked = true;
@@ -166,6 +188,25 @@ impl Folder {
             let ticket = store.read(&PLAN, &path(&name));
             self.known.push(name.clone());
             self.reading = Some((name, ticket));
+        }
+    }
+
+    /// Gives the last word on what an earlier game has left open, such as one that crashed.
+    fn end_old(&mut self, store: &Store) {
+        if let Some((name, ticket)) = &self.reading_old {
+            let Some(outcome) = ticket.take() else { return };
+            let text = if let Ok(Answer::Bytes(bytes)) = outcome { String::from_utf8(bytes).ok() } else { None };
+            if let Some(mut report) = text.and_then(|text| Report::read(&text).ok()).filter(|report| !report.state.is_final()) {
+                report.state = if report.state == State::Running { State::Over } else { State::Missed };
+                report.reason = Some(String::from("The game ended without saving what became of it."));
+                let name = name.clone();
+                self.report(&name, report);
+            }
+            self.reading_old = None;
+        }
+        if let Some(name) = self.old.as_mut().and_then(|old| old.pop()) {
+            let ticket = store.read(&REPORT, &path(&name));
+            self.reading_old = Some((name, ticket));
         }
     }
 
@@ -201,12 +242,4 @@ impl Folder {
 
 fn path(name: &str) -> String {
     format!("{FOLDER}/{name}")
-}
-
-/// A folder that can't be listed counts as empty.
-fn files(outcome: Outcome) -> Vec<Entry> {
-    match outcome {
-        Ok(Answer::Files(files)) => files,
-        _ => Vec::new(),
-    }
 }

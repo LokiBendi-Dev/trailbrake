@@ -3,12 +3,13 @@
 use car_file::{Setup, Value};
 use tb_text::{read, Reader, TextError, Writer};
 
-use super::VERSION;
+use super::{checked, VERSION};
 
 pub const MOST_EXERCISES: usize = 20;
 /// In characters.
 const LONGEST_TITLE: usize = 60;
-const LONGEST_NOTE: usize = 600;
+/// The display has room for so much, also in a narrow window.
+const LONGEST_NOTE: usize = 240;
 const LONGEST_NAME: usize = 64;
 /// In m, and in m/s. No track is longer, and no car faster.
 const FAR: f64 = 100_000.0;
@@ -44,7 +45,7 @@ pub struct Exercise {
     pub has_abs: Option<bool>,
     pub has_traction_control: Option<bool>,
     pub is_automatic: Option<bool>,
-    /// Only its values count. The game brings them to what the car allows.
+    /// Its values count, and those that it lacks are the player's. Without any it is the one of this name.
     pub setup: Option<Setup>,
     pub goal: Option<Goal>,
 }
@@ -126,7 +127,7 @@ pub enum Then {
 impl Plan {
     /// Takes any text.
     pub fn read(text: &str) -> Result<Plan, TextError> {
-        read(text, take)
+        read(checked(text)?, take)
     }
 
     pub fn text(&self) -> String {
@@ -335,15 +336,15 @@ fn goal(from: &mut Reader<'_>, number: usize) -> Option<Goal> {
 /// Words for people, on one line. What can't be shown is refused, and so is what is too long.
 fn text(from: &mut Reader<'_>, section: &str, name: &str, most: usize) -> String {
     let words = from.words(section, name);
-    checked(from, section, name, most, words)
+    proper(from, section, name, most, words)
 }
 
 fn text_if(from: &mut Reader<'_>, section: &str, name: &str, most: usize) -> Option<String> {
     let words = from.words_if(section, name)?;
-    Some(checked(from, section, name, most, words))
+    Some(proper(from, section, name, most, words))
 }
 
-fn checked(from: &mut Reader<'_>, section: &str, name: &str, most: usize, words: String) -> String {
+fn proper(from: &mut Reader<'_>, section: &str, name: &str, most: usize, words: String) -> String {
     let line = from.line_of(section, name);
     if line > 0 && words.is_empty() {
         from.refuse(line, format!("`{name}` is empty"));

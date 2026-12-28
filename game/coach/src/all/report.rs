@@ -3,7 +3,7 @@
 use tb_text::{read, Reader, TextError, Writer};
 
 use super::plan::MOST_EXERCISES;
-use super::VERSION;
+use super::{checked, VERSION};
 
 /// Of each exercise the last ones are told.
 pub const MOST_ATTEMPTS: usize = 200;
@@ -51,8 +51,9 @@ impl State {
 /// One exercise.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Part {
-    /// The first drive through it: the computer's, or the player's own of a kept lap. In s.
-    pub first_time: f64,
+    /// The first drive through it, in s: the computer's, or the player's own of a kept lap. `None` if that didn't get to the
+    /// end as an attempt has to.
+    pub first_time: Option<f64>,
     /// How the car is at the start: in m/s, in m to the left of the middle, and from 1 on.
     pub speed: f64,
     pub offset: f64,
@@ -132,7 +133,9 @@ impl Report {
         }
         for (at, part) in self.parts.iter().enumerate() {
             let section = format!("exercise {}", at + 1);
-            to.number(&section, "first_time", part.first_time);
+            if let Some(time) = part.first_time {
+                to.number(&section, "first_time", time);
+            }
             to.number(&section, "speed", part.speed);
             to.number(&section, "offset", part.offset);
             to.number(&section, "gear", f64::from(part.gear));
@@ -152,7 +155,7 @@ impl Report {
 
     /// Takes any text.
     pub fn read(text: &str) -> Result<Report, TextError> {
-        read(text, take)
+        read(checked(text)?, take)
     }
 }
 
@@ -169,7 +172,7 @@ fn take(from: &mut Reader<'_>) -> Report {
             break;
         }
         parts.push(Part {
-            first_time: from.number(&section, "first_time"),
+            first_time: if from.line_of(&section, "first_time") > 0 { Some(from.number(&section, "first_time")) } else { None },
             speed: from.number(&section, "speed"),
             offset: from.number(&section, "offset"),
             gear: from.number(&section, "gear") as i32,
