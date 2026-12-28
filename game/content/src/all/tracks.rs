@@ -1,25 +1,46 @@
-//! The tracks of this run, each with a number: first those that come with the game and are offered, and then the file that
-//! the command line names. And the change from one to another on the start screen.
+//! The tracks of this run, each with a number: first those that come with the game and are offered, then the file that the
+//! command line names, and then the player's own ones, from the folder `tracks` among their data. And the change from one to
+//! another on the start screen.
 //!
 //! The next track is read and built beside the game, while the old one stays. Once it is there, the game ends and another
 //! one begins in the same window, so nothing of the old track can stay behind. `play.rs` does that.
 
 use crate::files::{stem, Built, Making};
 use settings::{Setting, Settings, Values, TRACKS};
+use store::{Kind, Store};
 
 /// The one that stands in for one that can't be read.
 pub const COMMON: usize = 0;
 
+/// Which of their own tracks the player drove on last, by the file's name. The settings only know those of the game. It is
+/// empty after one of these.
+const LAST: Kind = Kind { ending: ".txt", most_bytes: 1024 };
+const LAST_NAME: &str = "own-track";
+/// Some programs unpack a zip into a folder of its name, in which there is another one.
+const MOST_DEPTH: usize = 2;
+const LONGEST_NAME: usize = 32;
+
+#[derive(Clone, Copy, PartialEq)]
+enum Origin {
+    /// The number in `TRACKS`, and so in the settings.
+    Shipped(usize),
+    CommandLine,
+    Own,
+}
+
 struct Entry {
     path: String,
-    /// In `TRACKS`, and so in the settings.
-    shipped: Option<usize>,
+    /// For whoever chooses one.
+    name: String,
+    origin: Origin,
 }
 
 pub struct Tracks {
     entries: Vec<Entry>,
     /// Of `--track`.
     given: Option<usize>,
+    /// The player's own one of the last time.
+    last: Option<usize>,
 }
 
 impl Tracks {
@@ -28,18 +49,38 @@ impl Tracks {
         let mut entries = Vec::new();
         for (number, track) in TRACKS.iter().enumerate() {
             if track.is_ready || has_all {
-                entries.push(Entry { path: format!("{folder}/{}.track", track.file), shipped: Some(number) });
+                let (path, name) = (format!("{folder}/{}.track", track.file), String::from(track.name));
+                entries.push(Entry { path, name, origin: Origin::Shipped(number) });
             }
         }
-        let mut tracks = Tracks { entries, given: None };
+        let mut tracks = Tracks { entries, given: None, last: None };
         if let Some(path) = given {
             let known = tracks.entries.iter().position(|entry| entry.path == path);
             if known.is_none() {
-                tracks.entries.push(Entry { path, shipped: None });
+                tracks.entries.push(Entry { name: name_in(&path), path, origin: Origin::CommandLine });
             }
             tracks.given = Some(known.unwrap_or(tracks.entries.len() - 1));
         }
         tracks
+    }
+
+    /// The files in the folder `tracks` among the player's `data`. Each has the lines of the computer's drivers beside it, if
+    /// it is to have opponents.
+    pub fn add_own(&mut self, data: &str) {
+        let (folder, mut paths) = (format!("{data}/tracks"), Vec::new());
+        // Whoever gets a track from somebody else finds the place for it then. Without the player's folder, there is none yet.
+        let _ = std::fs::create_dir(&folder);
+        find_in(&folder, MOST_DEPTH, &mut paths);
+        paths.sort_unstable();
+        for path in paths {
+            // The command line may name one of them, on Windows with other separators.
+            match self.entries.iter_mut().find(|entry| entry.path.replace('\\', "/") == path.replace('\\', "/")) {
+                Some(known) => known.origin = Origin::Own,
+                None => self.entries.push(Entry { name: name_in(&path), path, origin: Origin::Own }),
+            }
+        }
+        let last = std::fs::read_to_string(format!("{data}/{LAST_NAME}{}", LAST.ending)).unwrap_or_default();
+        self.last = self.entries.iter().position(|entry| entry.origin == Origin::Own && stem(&entry.path) == last.trim());
     }
 
     pub fn count(&self) -> usize {
@@ -52,13 +93,15 @@ impl Tracks {
 
     /// For whoever chooses one.
     pub fn name(&self, number: usize) -> &str {
-        let shipped = self.entries.get(number).and_then(|entry| entry.shipped);
-        shipped.map_or(stem(self.path(number)), |shipped| TRACKS[shipped].name)
+        self.entries.get(number).map_or("", |entry| &entry.name)
     }
 
     pub fn about(&self, number: usize) -> &str {
-        let shipped = self.entries.get(number).and_then(|entry| entry.shipped);
-        shipped.map_or("From the command line, for this run only.", |shipped| TRACKS[shipped].about)
+        match self.entries.get(number).map(|entry| entry.origin) {
+            Some(Origin::Shipped(shipped)) => TRACKS[shipped].about,
+            Some(Origin::Own) => "One of your own tracks.",
+            Some(Origin::CommandLine) | None => "From the command line, for this run only.",
+        }
     }
 
     /// The one that a server means by this name. Of two, it is the one that comes with the game.
@@ -74,16 +117,51 @@ impl Tracks {
 
     /// The one to begin with. The settings may name one that isn't offered now.
     pub fn first(&self, values: &Values) -> usize {
-        let wanted = Some(values.choice(Setting::Track));
-        self.given.or(self.entries.iter().position(|entry| entry.shipped == wanted)).unwrap_or(COMMON)
+        let wanted = Origin::Shipped(values.choice(Setting::Track));
+        self.given.or(self.last).or(self.entries.iter().position(|entry| entry.origin == wanted)).unwrap_or(COMMON)
     }
 
-    /// The player drives on this one now. The settings can't name one of the command line.
-    pub fn remember(&self, number: usize, settings: &mut Settings) {
-        if let Some(shipped) = self.entries.get(number).and_then(|entry| entry.shipped) {
-            settings.choose(Setting::Track, shipped as f64);
+    /// The player drives on this one now, and the next time. One of the command line is for this run only.
+    pub fn remember(&self, number: usize, settings: &mut Settings, store: &Store) {
+        let Some(entry) = self.entries.get(number) else { return };
+        let last = match entry.origin {
+            Origin::Shipped(shipped) => {
+                settings.choose(Setting::Track, shipped as f64);
+                ""
+            }
+            Origin::Own => stem(&entry.path),
+            Origin::CommandLine => return,
+        };
+        // Who has no track of their own needs no file. If it can't be written, it's only about where the next time begins.
+        if self.entries.iter().any(|entry| entry.origin == Origin::Own) {
+            let _ = store.write(&LAST, LAST_NAME, format!("{last}\n").into_bytes());
         }
     }
+}
+
+fn find_in(folder: &str, depth: usize, found: &mut Vec<String>) {
+    let Ok(entries) = std::fs::read_dir(folder) else { return };
+    for entry in entries {
+        let Ok(entry) = entry else { continue };
+        let Ok(name) = entry.file_name().into_string() else { continue };
+        let path = format!("{folder}/{name}");
+        let Ok(metadata) = entry.metadata() else { continue };
+        if metadata.is_dir() && depth > 0 {
+            find_in(&path, depth - 1, found);
+        } else if metadata.is_file() && name.ends_with(".track") {
+            found.push(path);
+        }
+    }
+}
+
+/// What the file calls its track, or else its own name. Whether the rest of it can be read turns out once it is chosen.
+fn name_in(path: &str) -> String {
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    let mut lines = text.lines().map(str::trim).skip_while(|line| *line != "[track]").skip(1).take_while(|line| !line.starts_with('['));
+    let name = lines.find_map(|line| line.strip_prefix("name")?.trim_start().strip_prefix('=')).map_or("", str::trim);
+    let is_plain = |letter: char| letter == ' ' || letter.is_ascii_graphic() || "ÄÖÜäöüß".contains(letter);
+    let is_good = !name.is_empty() && name.chars().count() <= LONGEST_NAME && name.chars().all(is_plain);
+    String::from(if is_good { name } else { stem(path) })
 }
 
 /// Another track, by its number in `Tracks`, on its way.
@@ -153,12 +231,88 @@ mod tests {
         let own = tracks.first(&values(1));
         assert!(own == TRACKS.len() && tracks.name(own) == "own" && tracks.given() == Some(own));
         assert!(tracks.named("own") == Some(own) && tracks.named("other").is_none());
-        tracks.remember(1, &mut settings);
-        tracks.remember(own, &mut settings);
+        let store = Store::new(None);
+        tracks.remember(1, &mut settings, &store);
+        tracks.remember(own, &mut settings, &store);
         assert!(settings.saved().choice(Setting::Track) == 1);
         // A file that is there already isn't a second one. This one is offered, since it was asked for.
         let same = Tracks::new("content/tracks", Some(String::from("content/tracks/falkenbruch.track")), true);
         assert!(same.count() == TRACKS.len() && same.first(&values(1)) == 0);
+    }
+
+    /// A folder for one test.
+    struct Data(String);
+
+    impl Data {
+        fn new(name: &str) -> Data {
+            let path = format!("{}/trailbrake-tracks-{}-{name}", std::env::temp_dir().display(), std::process::id());
+            let _ = std::fs::remove_dir_all(&path);
+            Data(path.replace('\\', "/"))
+        }
+
+        fn write(&self, file: &str, text: &str) {
+            let path = format!("{}/{file}", self.0);
+            let (folder, _) = path.rsplit_once('/').unwrap();
+            std::fs::create_dir_all(folder).unwrap();
+            std::fs::write(&path, text).unwrap();
+        }
+
+        fn tracks(&self, given: Option<&str>) -> Tracks {
+            let mut tracks = Tracks::new("content/tracks", given.map(String::from), true);
+            tracks.add_own(&self.0);
+            tracks
+        }
+
+        /// What the player drives on now, and with what the game begins the next time.
+        fn next(&self, now: usize, settings: &mut Settings) -> String {
+            let (tracks, store) = (self.tracks(None), Store::new(Some(self.0.clone())));
+            tracks.remember(now, settings, &store);
+            assert!(store.finish(std::time::Duration::from_secs(10)));
+            let tracks = self.tracks(None);
+            String::from(tracks.name(tracks.first(settings.saved())))
+        }
+    }
+
+    impl Drop for Data {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn the_players_own_tracks_come_after_the_games() {
+        let data = Data::new("list");
+        assert!(data.tracks(None).count() == TRACKS.len());
+        data.write("tracks/mein-oel.track", "# A comment, name = No\n[track]\nname = Mein Öl\n[stands]\nname = No\n");
+        data.write("tracks/mein-oel.gt3.line", "");
+        data.write("tracks/friend/friend/loop.track", "[track]\nstart = 5\n[stands]\nname = No\n");
+        data.write("tracks/a/b/c/deep.track", "");
+        data.write("tracks/odd.track", "[track]\nname = \u{1f600}\n");
+        let tracks = data.tracks(None);
+        let names: Vec<&str> = (TRACKS.len()..tracks.count()).map(|number| tracks.name(number)).collect();
+        assert!(names == ["loop", "Mein Öl", "odd"], "{names:?}");
+        assert!(tracks.named("mein-oel") == Some(TRACKS.len() + 1) && tracks.first(&values(1)) == 1);
+        // The command line may name one of them, and then it is no second one.
+        for path in [format!("{}/tracks/mein-oel.track", data.0), format!("{}\\tracks\\mein-oel.track", data.0)] {
+            let tracks = data.tracks(Some(&path));
+            assert!(tracks.count() == TRACKS.len() + 3 && tracks.first(&values(1)) == TRACKS.len());
+            assert!(tracks.about(TRACKS.len()) == "One of your own tracks." && tracks.path(TRACKS.len()) == path);
+        }
+    }
+
+    #[test]
+    fn the_next_time_begins_where_the_last_one_ended() {
+        let data = Data::new("last");
+        let mut settings = Settings::new(Values::standard());
+        assert!(data.next(1, &mut settings) == "Rabenkamm");
+        assert!(std::fs::metadata(format!("{}/own-track.txt", data.0)).is_err());
+        data.write("tracks/loop.track", "");
+        assert!(data.next(TRACKS.len(), &mut settings) == "loop" && data.next(0, &mut settings) == "Falkenbruchring");
+        assert!(data.next(1, &mut settings) == "Rabenkamm" && data.next(TRACKS.len(), &mut settings) == "loop");
+        // It is gone, and the settings still have the one before it.
+        std::fs::remove_file(format!("{}/tracks/loop.track", data.0)).unwrap();
+        let tracks = data.tracks(None);
+        assert!(tracks.name(tracks.first(settings.saved())) == "Rabenkamm");
     }
 
     fn wait(coming: &mut Coming<u32>) -> (usize, Result<u32, String>) {
