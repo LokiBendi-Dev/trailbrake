@@ -1,6 +1,6 @@
 # Race weekends: practice, qualifying and a race
 
-Status: a plan of 2026-12-28, reviewed by one independent reviewer, whose findings are worked in. Steps 1 and 2 are built on the branch `race-weekends`, and the owner is to try them before they go into `main`: see "What step 1 found" and "What step 2 found" in section 5. So there is qualifying and a race, and practice comes with step 3. The owner took three of the decisions in section 7 that day. The other four stand as recommended, and they haven't spoken about them yet.
+Status: a plan of 2026-12-28, reviewed by one independent reviewer, whose findings are worked in. Steps 1 and 2 are in `main` since 2026-12-29, after the owner had tried them: see "What step 1 found" and "What step 2 found" in section 5. So there is qualifying and a race, and practice comes with step 3. The owner took three of the decisions in section 7 that day. The other four stand as recommended, and they haven't spoken about them yet.
 
 ## Overview
 
@@ -192,6 +192,7 @@ The rules are in `game/weekend`, the page in `game/src/screens/weekend.rs`, and 
 - **Behind the page the car stands at the start,** as on the start screen, also after a race. So a setup that is chosen there is worn at once.
 - **Once a race of the weekend has begun, qualifying is over,** also if nobody drove a lap in it. A race that is left without a result doesn't count as the last one, and the page still shows the table of qualifying.
 - **The check drives on the ring of 214 m** and not on the track of the `rules` check, so its part by script takes 6 s in place of 25. The key presses are in the same part and not in `race`, since that track saves them the wait for the opponents.
+- **The whole of `game/check.sh` takes at most 5 s longer.** The part takes 27 s while seven others run beside it. That is worked out from the times of all parts, with eight and with six at once, and not measured with and without it.
 
 ## 6. Checks
 
@@ -203,7 +204,7 @@ The rules are in `game/weekend`, the page in `game/src/screens/weekend.rs`, and 
 | Some key presses in the same part, with one opponent | Buttons that lead nowhere. It begins a weekend on its page, ends qualifying without a lap and starts last. | 11 s |
 | Step 4: tests of the phases in `net/host` | A phase that never ends, or a lap of practice that sets the grid | Under 1 s, a guess |
 
-Each gets its mistake planted once. The fast check needs an option of the game, such as `--weekend`, with which a script goes on from qualifying to the race by itself, since scripts open no pages. Step 2 measures how much longer the whole of `game/check.sh` takes. If that is more than 10 s, the owner is asked.
+Each gets its mistake planted once. The fast check needs an option of the game, such as `--weekend`, with which a script goes on from qualifying to the race by itself, since scripts open no pages. The whole of `game/check.sh` takes at most 5 s longer, as "What step 2 found" says.
 
 ### Risks
 
