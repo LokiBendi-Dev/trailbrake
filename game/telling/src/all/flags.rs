@@ -1,4 +1,4 @@
-//! What the rules of a race tell the driver: flags, what the judge decides, and being off the road.
+//! What the rules of a race tell the driver: flags, and what the judge decides.
 
 use hud::{Banner, BannerKind};
 use race::{penalty_for, Flag, Kind, Outing, Ruling};
@@ -34,14 +34,11 @@ pub fn ruling_text(ruling: &Ruling, has_penalties: bool) -> String {
     }
 }
 
-/// What to say of being off the road. `time` is the race's, in ticks. On the roof, the driver has to read how to get up.
+/// What to say of a time off the road that has no ruling. While it lasts, nothing is said. `time` is the race's, in ticks. On the roof, the driver has to read how to get up.
 pub fn outing_text(outing: Outing, time: u64, has_rolled_over: bool) -> Option<&'static str> {
-    let is_within = |then: u64, ticks: u64| time.saturating_sub(then) < ticks;
     match outing {
         _ if has_rolled_over => None,
-        Outing::Off => Some("Off the track"),
-        Outing::Back { since } if is_within(since, 1_000) => Some("Off the track"),
-        Outing::Cleared { at } if is_within(at, 2_000) => Some("No penalty"),
+        Outing::Cleared { at } if time.saturating_sub(at) < 2_000 => Some("No penalty"),
         _ => None,
     }
 }
@@ -77,13 +74,13 @@ mod tests {
     }
 
     #[test]
-    fn being_off_the_road_is_told_for_a_while() {
-        let (off, clear) = (Some("Off the track"), Some("No penalty"));
-        let back = |time: u64| outing_text(Outing::Back { since: 5_000 }, time, false);
+    fn being_off_the_road_is_told_only_once_it_is_judged() {
+        let clear = Some("No penalty");
         let cleared = |time: u64| outing_text(Outing::Cleared { at: 5_000 }, time, false);
-        assert!(outing_text(Outing::Off, 90_000, false) == off && outing_text(Outing::None, 0, false).is_none());
-        assert!(outing_text(Outing::Off, 90_000, true).is_none());
-        assert!([back(5_000), back(5_999), back(6_000)] == [off, off, None]);
+        for outing in [Outing::None, Outing::Off, Outing::Back { since: 5_000 }] {
+            assert!(outing_text(outing, 5_000, false).is_none());
+        }
         assert!([cleared(5_000), cleared(6_999), cleared(7_000)] == [clear, clear, None]);
+        assert!(outing_text(Outing::Cleared { at: 5_000 }, 5_000, true).is_none());
     }
 }

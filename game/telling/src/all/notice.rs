@@ -39,7 +39,7 @@ pub struct Notice {
     /// What should show now. A lesser one waits until the other has been there for `LEAST`.
     next_flag: Option<Banner>,
     ruling: Option<Ruling>,
-    /// That the car is off the road, or how that ended. Whoever sets it takes it back.
+    /// How a time off the road ended, if without a ruling. Whoever sets it takes it back.
     outing: Option<&'static str>,
     is_driving: bool,
     /// Something new came that the driver has to look at.
@@ -111,7 +111,7 @@ impl Notice {
         self.repeat(hud);
     }
 
-    /// What to say of being off the road from now on. It makes no sound, since the driver knows it.
+    /// What to say of a time off the road from now on. It makes no sound, since it costs the driver nothing.
     pub fn stray(&mut self, hud: &mut Hud, text: Option<&'static str>) {
         self.outing = text;
         self.repeat(hud);
