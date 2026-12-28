@@ -6,32 +6,16 @@ use race::{Dice, Phase};
 use racecraft::{Circuit, Contest, Seat, Start, Tyres};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tb_types::{Lap, LapTime};
+use tb_types::Lap;
 use timing::Timer;
+use weekend::{Driven, LAPS};
 
-/// So many laps count, for the player too.
-pub const LAPS: usize = 2;
 /// In ticks. Whoever takes longer for a lap doesn't get any further.
 const MOST_FOR_A_LAP: u64 = 300_000;
-
-/// What one opponent drove.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Driven {
-    /// In their order, by the clock that the player's laps have. `None` is a lap without a time.
-    pub laps: [Option<LapTime>; LAPS],
-}
-
-impl Driven {
-    /// In ticks: the quickest valid lap.
-    pub fn best(&self) -> Option<u64> {
-        self.laps.iter().flatten().filter(|lap| lap.is_valid).map(|lap| lap.ticks).min()
-    }
-}
 
 /// The laps of some opponents, which come when all have driven. Whoever drops it stops them.
 pub struct Qualifying {
     making: Option<Making<Vec<Driven>>>,
-    driven: Option<Vec<Driven>>,
     is_unwanted: Arc<AtomicBool>,
 }
 
@@ -41,15 +25,16 @@ impl Qualifying {
         let is_unwanted = Arc::new(AtomicBool::new(false));
         let (circuit, shares, stop) = (circuit.clone(), shares.to_vec(), is_unwanted.clone());
         let making = making(move || drive_all(&circuit, &shares, tyres, seed, &stop));
-        Qualifying { making: Some(making), driven: None, is_unwanted }
+        Qualifying { making: Some(making), is_unwanted }
     }
 
-    /// `None` while they are still driving. An error is a fault of the program, and stays with the first who asks.
-    pub fn driven(&mut self) -> Result<Option<&[Driven]>, String> {
-        if let Some(making) = self.making.take_if(|making| making.is_done()) {
-            self.driven = Some(making.take()?);
-        }
-        Ok(self.driven.as_deref())
+    pub fn is_done(&self) -> bool {
+        self.making.as_ref().is_none_or(|making| making.is_done())
+    }
+
+    /// Waits until all have driven. An error is a fault of the program.
+    pub fn driven(mut self) -> Result<Vec<Driven>, String> {
+        self.making.take().ok_or(String::from("the opponents' laps are gone"))?.take()
     }
 }
 
@@ -138,13 +123,6 @@ mod tests {
         let driven = drive(&oval(), 0.9, Tyres::Cold, 5, &AtomicBool::new(false));
         let [Some(one), Some(two)] = driven.laps else { panic!("{driven:?}") };
         assert!(one.ticks > two.ticks + 1_000, "{driven:?}");
-    }
-
-    #[test]
-    fn only_valid_laps_count() {
-        let lap = |ticks: u64, is_valid: bool| Some(LapTime { ticks, is_valid });
-        assert!(Driven { laps: [lap(90_000, false), lap(91_000, true)] }.best() == Some(91_000));
-        assert!(Driven { laps: [lap(90_000, false), None] }.best().is_none());
     }
 
     #[test]

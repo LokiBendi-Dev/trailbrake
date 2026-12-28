@@ -473,7 +473,7 @@ impl Setting {
                 tab: Tab::Race,
                 name: "grid",
                 label: "Your place at the start",
-                help: "",
+                help: "Only for a single race. In a race weekend, qualifying decides it.",
                 range: Range::Choice { names: &["back", "middle", "front"], labels: &["At the back", "In the middle", "At the front"] },
                 default: 0.0,
             },

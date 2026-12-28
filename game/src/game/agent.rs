@@ -203,7 +203,7 @@ impl Game<'_> {
     }
 
     fn has_no_exercises(&self) -> bool {
-        self.is_race || self.is_show || self.is_online
+        self.is_race || self.is_show || self.is_online || self.weekend.is_some()
     }
 
     fn take_plan(&mut self, name: String, plan: Plan, now: &Now) {
