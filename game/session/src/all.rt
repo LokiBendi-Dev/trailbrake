@@ -29,11 +29,11 @@ mod tests;
 
 pub use cockpit::{TestNow, WheelNow};
 pub use course::{Course, Stand};
-pub use lesson::{Lesson, NoLesson, Spot};
+pub use lesson::{Lesson, NoLesson, Shown, Spot};
 pub use notes::{Hit, Lapped, Note};
 pub use online::{Connection, End, Invitation, OnlineNow};
 pub use others::OtherCar;
-pub use practice::{ExerciseNow, PracticeNote, PracticeNow};
+pub use practice::{ExerciseNow, PracticeNote, PracticeNow, Start};
 pub use racer::{RaceNow, RaceTape, RulesNow, Standing, NOBODY};
 pub use runner::NewTyres;
 pub use tape::{Jump, Tape};
@@ -151,6 +151,9 @@ impl Shared {
     /// What `engine` gave for its last turn.
     fn publish(&mut self, news: &News, engine: &mut impl Engine) {
         self.mailbox.put(engine.fresh_notes());
+        if let Some(first) = engine.fresh_first() {
+            self.first = first;
+        }
         self.others.publish(|cars| engine.see_others(cars));
         self.previous = self.news.snapshot;
         self.news = *news;
@@ -395,12 +398,16 @@ impl Session {
 
     /// Begins an exercise that was found in a recording, with the car of that drive. The player's own is back as it ends.
     /// Only for a drive alone.
-    pub fn practise_lesson(&self, mut lesson: Lesson) {
-        let first = std::mem::take(&mut lesson.first);
+    pub fn practise_lesson(&self, lesson: Lesson) {
         let lesson = Box::new(lesson);
-        let mut held = self.shared.lock().unwrap();
-        held.first = first;
-        held.orders.lesson = Some(lesson);
+        self.shared.lock().unwrap().orders.lesson = Some(lesson);
+    }
+
+    /// Goes on with this exercise in place of the present one, for the same car, once an attempt ends or is given up. If there
+    /// is none any more, nothing happens. Of two that wait, the later one counts.
+    pub fn practise_next(&self, lesson: Lesson) {
+        let lesson = Box::new(lesson);
+        self.shared.lock().unwrap().orders.next_lesson = Some(lesson);
     }
 
     /// Goes on with another car, which stands where the last one was, on new tyres and with laps from none. False if it

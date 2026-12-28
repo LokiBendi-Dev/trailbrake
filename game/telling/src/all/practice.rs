@@ -1,8 +1,11 @@
 //! An exercise in words: what the driver is told of it, and the attempts so far.
 
+use approach::NoWay;
+use content::starts::Unmade;
 use exercise::{Braking, End, Forgotten, Mark, Outcome, Reason, Refusal, Stage};
 use hud::{Attempt, Braked, Passage, Practice, PracticeStage, MOST_ATTEMPTS};
 use session::{ExerciseNow, NoLesson, PracticeNote};
+use tb_types::KMH_PER_M_S;
 
 /// So many attempts are kept.
 const MOST: usize = 200;
@@ -179,6 +182,22 @@ pub fn why_not(reason: NoLesson) -> &'static str {
     }
 }
 
+/// `speed` is in m/s.
+pub fn speed_text(speed: f64, is_mph: bool) -> String {
+    let kmh = speed * KMH_PER_M_S;
+    if is_mph { format!("{:.0} mph", kmh / 1.609344) } else { format!("{kmh:.0} km/h") }
+}
+
+/// Why the exercise can't begin faster or slower. `speed` writes one.
+pub fn why_no_start(reason: &Unmade, speed: impl Fn(f64) -> String) -> String {
+    match reason {
+        Unmade::Way(NoWay::Missed(reached)) => format!("The computer's driver gets there at {} and not as you want it, so the start stays as it is", speed(reached.speed)),
+        Unmade::Way(NoWay::NoRoom | NoWay::Lost) => String::from("The computer's driver doesn't get through there, so the start stays as it is"),
+        Unmade::Way(NoWay::GivenUp) => String::from("The start stays as it is"),
+        Unmade::Lesson(_) | Unmade::File(_) => String::from("That start can't be made, so it stays as it is"),
+    }
+}
+
 /// For the log.
 pub fn line_of(note: &PracticeNote) -> String {
     let of = |outcome: &Outcome| format!("{} of {:.3} s, {:?}", outcome.number, outcome.mark.ticks as f64 * tb_types::DT, outcome.end);
@@ -193,6 +212,7 @@ pub fn line_of(note: &PracticeNote) -> String {
 mod tests {
     use super::*;
     use exercise::{Keys, DONE};
+    use session::Start;
     use tb_types::Aids;
 
     fn outcome(number: u32, end: End, ticks: u64) -> Outcome {
@@ -241,6 +261,7 @@ mod tests {
             held: 0,
             aids: Aids::NONE,
             is_automatic: false,
+            start: Start::NONE,
         };
         let view = diary.view(&now, None, true);
         assert!(view.attempts.len() == MOST_ATTEMPTS && view.attempts[0] == view.last && view.stage == PracticeStage::Over);

@@ -1,6 +1,6 @@
 //! Exercises out of recordings, on the made-up ring.
 
-use super::super::lesson::{Lesson, NoLesson, Spot};
+use super::super::lesson::{Lesson, NoLesson, Shown, Spot};
 use super::super::practice::{PracticeNote, PracticeNow};
 use super::practice::{by_stick, THROUGH};
 use super::*;
@@ -284,4 +284,98 @@ fn the_notes_have_the_first_drive_in_order() {
         }
     }
     panic!();
+}
+
+/// What the computer's driver would do, as a state and inputs: here it is a recorded drive.
+fn shown(reel: &Reel) -> (State, Vec<ControlInput>) {
+    let mut player = Player::new(reel.recording(), FileHash::NO_FILE, Ring::new()).unwrap();
+    let state = *player.state();
+    let mut inputs = Vec::new();
+    while player.advance().is_some() {
+        inputs.push(player.latest().control);
+    }
+    (state, inputs)
+}
+
+fn made(lesson: Result<Lesson, NoLesson>) -> Lesson {
+    match lesson {
+        Ok(lesson) => lesson,
+        Err(why) => panic!("{why:?}"),
+    }
+}
+
+/// It begins after the present attempt and not before, in the same car, and the drive that was shown stays the best one until
+/// an attempt is quicker. The player's own car is back afterwards all the same.
+#[test]
+fn the_next_one_waits_for_the_attempt() {
+    let mut old = stage(ROADSTER);
+    drive(&mut old, BEFORE);
+    let from = spot(&old);
+    drive(&mut old, 3000);
+    let to = spot(&old);
+    drive(&mut old, 1000);
+    pause(&mut old);
+    let reel = &old.runner.tape;
+    let (state, inputs) = shown(reel);
+    let length = to.snapshot.place.unwrap().distance - from.snapshot.place.unwrap().distance;
+    let next = |start: usize| {
+        let shown = Shown { state, inputs: &inputs, start, length: 0.8 * length, is_automatic: true };
+        Lesson::of_a_show(car_file::parse_car(ROADSTER).unwrap(), CarFile::new(ROADSTER), &Ring::new(), &shown)
+    };
+    assert!(matches!(next(1000), Err(NoLesson::Refused(Refusal::JustPut))));
+    assert!(matches!(next(6900), Err(NoLesson::NotThere)));
+
+    let heavy = of_mass(1100);
+    let mut new = stage(&heavy);
+    new.shared.orders.lesson = find(reel, &from, &to).ok().map(Box::new);
+    drive(&mut new, 3000);
+    let before = exercise(&new);
+    assert!(before.number == 1 && matches!(before.stage, Step::Driving { .. }));
+    assert!(before.start.speed == from.snapshot.body.velocity.length() && before.start.place == from.snapshot.place.unwrap());
+    notes(&mut new);
+    new.shared.orders.next_lesson = Some(Box::new(made(next(3500))));
+    drive(&mut new, 100);
+    assert!(exercise(&new).start == before.start && exercise(&new).number == 1);
+    // To the end of the attempt, and of what is told of it.
+    for _ in 0..1000 {
+        if exercise(&new).start != before.start {
+            break;
+        }
+        drive(&mut new, 10);
+    }
+    assert!(exercise(&new).number == 0 && matches!(exercise(&new).stage, Step::LeadIn { .. }));
+    assert!(new.runner.car == car_file::parse_car(ROADSTER).unwrap());
+    let said = notes(&mut new);
+    let of = |note: &Note| match note {
+        Note::Practice(PracticeNote::Attempt(outcome)) => Some(outcome.end == End::Done),
+        Note::Practice(PracticeNote::Made(_)) => Some(true),
+        Note::Practice(_) => Some(false),
+        _ => None,
+    };
+    assert!(said.iter().filter_map(of).collect::<Vec<bool>>() == [true, true]);
+    // Slower than what was shown, and still in time.
+    let shown = exercise(&new).best.unwrap();
+    for _ in 0..20_000 {
+        if exercise(&new).number == 1 && matches!(exercise(&new).stage, Step::Over { .. }) {
+            break;
+        }
+        let raw = RawInput { throttle: 0.0, ..by_stick(&new.latest(), 0) };
+        step(&mut new, raw);
+    }
+    let now = exercise(&new);
+    assert!(now.last.end == End::Done && now.last.mark.ticks > shown.ticks && !now.last.is_best && now.best == Some(shown));
+
+    // One that waits goes with the exercise, also if another one comes later.
+    new.shared.orders.next_lesson = Some(Box::new(made(next(3500))));
+    drive(&mut new, 10);
+    new.shared.orders.wants_practice_end = true;
+    drive(&mut new, 100);
+    assert!(new.runner.car == car_file::parse_car(&heavy).unwrap());
+    new.shared.orders.next_lesson = Some(Box::new(made(next(3500))));
+    drive(&mut new, 100);
+    new.shared.orders.lesson = find(reel, &from, &to).ok().map(Box::new);
+    drive(&mut new, 100);
+    new.shared.orders.wants_reset = true;
+    drive(&mut new, 100);
+    assert!(exercise(&new).start == before.start);
 }

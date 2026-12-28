@@ -1,6 +1,6 @@
 # Exercises from an AI agent
 
-Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. It is the closer plan for the second part of [PRACTICE.md](PRACTICE.md), whose decisions in section 7 hold here too. The owner agreed to it on 2026-12-28, with the decisions in section 7. Nothing marked "to measure" has been measured.
+Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. It is the closer plan for the second part of [PRACTICE.md](PRACTICE.md), whose decisions in section 7 hold here too. The owner agreed to it on 2026-12-28, with the decisions in section 7. Step 5 is built, and section 8 says how, and what was measured.
 
 ## Overview
 
@@ -63,11 +63,11 @@ by = 1.4            # m/s
 - **"After the present attempt".** Today a lesson begins at once and cuts the attempt off, and the search for it is dropped as soon as the player leaves the film. So the session gets a place for a lesson that waits until the next attempt would begin, without "The exercise is over".
 - **The first ghost stays.** The computer's drive through the piece is the first ghost, and its time the first to beat, until an attempt is quicker. Today the first attempt that is done always takes that place, which is right only for a drive of the player's own.
 
-**What counts as "got there":** 0.5 m, 0.5 m/s, 3 degrees between the car and its line, hardly any sliding, the right gear, and a clean drive through the piece. These are a first guess, **to measure**. All else is refused with the best that it can do: "The car gets there at 187 km/h at most."
+**What counts as "got there":** 0.5 m, 0.5 m/s, 3 degrees between the car and its line, hardly any sliding, the right gear, and a clean drive through the piece. These were a first guess, and section 8 has what became of them. All else is refused with the best that it can do: "The car gets there at 187 km/h at most."
 
 **"Faster" and "slower"** are the same place with 5 km/h more or less. This also works in an exercise that the player made with the button. `Practice` keeps the snapshot of its start for that, which has the place, offset, speed and gear.
 
-**The time:** a lap takes about 100,000 ticks of 5 to 10 microseconds, so up to a second, and the line some more. **To measure.** It runs on a thread of its own during the attempts before. If that is too slow, one lap is driven beforehand, the car and driver are kept every few seconds of it, and each wish goes on from the nearest one.
+**The time:** a lap takes about 100,000 ticks of 5 to 10 microseconds, so up to a second, and the line some more. Section 8 has the measured times. It runs on a thread of its own during the attempts before. If that is too slow, one lap is driven beforehand, the car and driver are kept every few seconds of it, and each wish goes on from the nearest one.
 
 **The risk is here.** Nobody has tried whether the driver gets to a place, offset and speed well enough, above all in the middle of a corner. So step 5 begins with a measurement, and goes on only if it is good:
 
@@ -169,3 +169,32 @@ The limits that stay are those that protect the player: no sockets, no other fil
 Opponents after the new drivers, with a plan of their own, follow from the work that is going on there.
 
 **Not tested by anybody so far:** a real steering wheel, as in the first part.
+
+## 8. Step 5 as built
+
+`sim/approach` drives to a wish, `game/content/src/all/starts.rs` makes a `Lesson` out of it, and the session has a place for a lesson that waits for the next attempt.
+
+### Measured
+
+By `simlab/wishes` on 2026-12-28, on the three tracks with the three cars, with the driver's own speed and 5 and 10 km/h above and below, on its line and 1.5 m to each side:
+
+| Wishes | Got there |
+|---|---|
+| At the driver's own speed or slower | 735 of 750, 98% |
+| Faster, while the driver brakes | 87 of 104, 84% |
+| Together | 822 of 854, 96% |
+
+- **It is above the nine of ten of section 2,** but two things differ from what was fixed there. The places are 400 m apart and not 200. And after the first run, "faster" counts only where the driver brakes. The plan's rule, where the car could be quicker at full throttle, also took in places after the slowest point of a corner, where no way leads to more speed.
+- **"Faster" elsewhere mostly can't be done,** since the driver is as fast there as the car goes. The player is then told which speed the car gets to.
+- **Most misses** are deep in the braking zone of Köhlerkehre.
+- **Time:** 0.35 s for the median wish, and 0.84 s at most. So it needs no states kept beforehand.
+
+### How it differs from the plan
+
+- **The usual drive comes first.** The driver goes round to the place once, and a state is kept 8 s before it. Up to nine changed plans start from there. What one misses by goes into the next, between the nearest that were too much and too little.
+- **"Got there" is 0.5 m, 0.5 m/s and the gear if one is wished.** The angle and the sliding aren't looked at, and neither is whether the drive through the piece stayed on the road. If it didn't, there is just no first ghost.
+- **"Faster" and "Slower"** try it with the gear of the present start first, and then with the driver's own.
+- **They change the speed by 3 mph** for a player who reads miles.
+- **They are only in the pause so far,** and not on the gamepad's exercise menu.
+- **The player's own first ghost is gone** after "Faster": the computer's drive takes its place, since the old one began at another speed.
+- **The measurement is to be repeated** once the racecraft thread's new drivers are in `main`.

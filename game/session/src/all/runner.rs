@@ -37,8 +37,8 @@ pub enum NewTyres {
 
 /// A valid car with what takes a while to make of it, so that the main thread can do that and the car's needn't.
 pub(super) struct Prepared {
-    car: Car,
-    file: Option<CarFile>,
+    pub(super) car: Car,
+    pub(super) file: Option<CarFile>,
     hands: Hands,
 }
 
@@ -71,6 +71,10 @@ pub(super) struct Runner<C, T> {
     pub(super) practice: Practice,
     /// The player's own car, while an exercise has another one.
     pub(super) own: Option<Prepared>,
+    /// An exercise that waits for the end of the present attempt. Its car is the present one.
+    next: Option<Box<Lesson>>,
+    /// What `fresh_first` gives.
+    first: Option<Vec<Note>>,
     /// The tape doesn't know the present car yet.
     is_new_to_tape: bool,
     /// The last good one.
@@ -113,6 +117,8 @@ impl<C: Course, T: Tape> Runner<C, T> {
             notebook: Notebook::new(),
             practice,
             own: None,
+            next: None,
+            first: None,
             is_new_to_tape: false,
             latest,
             on_road: None,
@@ -227,9 +233,15 @@ impl<C: Course, T: Tape> Runner<C, T> {
         }
     }
 
-    /// Puts the car to the beginning of the lead-in.
+    /// Puts the car to the beginning of the lead-in, also of an exercise that waits.
     fn begin_attempt(&mut self, raw: &RawInput) {
-        let Some((state, first)) = self.practice.begin_attempt(&mut self.notebook.fresh) else { return };
+        let Some(mut begun) = self.practice.begin_attempt(&mut self.notebook.fresh) else { return };
+        if let Some(next) = self.next.take() {
+            self.take_over(next.practice, next.first);
+            let Some(other) = self.practice.begin_attempt(&mut self.notebook.fresh) else { return };
+            begun = other;
+        }
+        let (state, first) = begun;
         self.state = state;
         self.last_jump = Jump::Attempt;
         self.hands.ignore_shifts(raw);
@@ -240,15 +252,24 @@ impl<C: Course, T: Tape> Runner<C, T> {
     /// An exercise out of a recording begins with its first lead-in, in the car of that drive.
     fn begin_lesson(&mut self, lesson: Lesson, raw: &RawInput) {
         self.end_exercise(PracticeNote::Ended);
-        let Lesson { car, practice, .. } = lesson;
-        let Some(first) = self.practice.take_over(practice) else { return };
+        let Lesson { car, practice, first } = lesson;
+        if !self.take_over(practice, first) {
+            return;
+        }
         self.own = Some(self.swap_car(car));
         self.is_faulted = false;
         self.recent_faults = [None; 2];
         self.laps = None;
         self.details = Details::NONE;
-        self.notebook.fresh.push(Note::Practice(PracticeNote::Made(first)));
         self.begin_attempt(raw);
+    }
+
+    /// `first` has the samples of its first drive. False if it isn't an exercise.
+    fn take_over(&mut self, practice: Practice, first: Vec<Note>) -> bool {
+        let Some(outcome) = self.practice.take_over(practice) else { return false };
+        self.first = Some(first);
+        self.notebook.fresh.push(Note::Practice(PracticeNote::Made(outcome)));
+        true
     }
 
     /// Gives the car that was here. Whoever calls it puts the new one somewhere next.
@@ -273,6 +294,7 @@ impl<C: Course, T: Tape> Runner<C, T> {
 
     /// Whoever calls it puts the car somewhere else next.
     fn end_exercise(&mut self, why: PracticeNote) {
+        self.next = None;
         if self.practice.is_on() {
             self.practice.end();
             if let Some(own) = self.own.take() {
@@ -390,6 +412,9 @@ impl<C: Course, T: Tape> Engine for Runner<C, T> {
             self.change_car(next, &orders.raw);
         }
         let lesson = orders.lesson.take();
+        if let Some(next) = orders.next_lesson.take().filter(|_| self.practice.is_on()) {
+            self.next = Some(next);
+        }
         // A new drive takes the place of a reset, and that of a recovery.
         if orders.wants_begin {
             self.timer = self.course.laps().map(Timer::new);
@@ -433,6 +458,10 @@ impl<C: Course, T: Tape> Engine for Runner<C, T> {
 
     fn fresh_notes(&mut self) -> &mut Vec<Note> {
         &mut self.notebook.fresh
+    }
+
+    fn fresh_first(&mut self) -> Option<Vec<Note>> {
+        self.first.take()
     }
 
     fn see_others(&self, others: &mut Vec<Seen>) {

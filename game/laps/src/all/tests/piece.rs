@@ -1,7 +1,7 @@
 //! An exercise over the line of the ring: from 550 m on, for 100 m.
 
 use exercise::{Braking, End, Keys, Mark, Outcome, Reason, Stage};
-use session::{ExerciseNow, PracticeNote};
+use session::{ExerciseNow, Start, PracticeNote};
 
 use super::*;
 
@@ -82,6 +82,7 @@ impl Exercise {
             held: self.held,
             aids: Aids::NONE,
             is_automatic: false,
+            start: Start::NONE,
         };
         let reading = Reading { laps: None, practice: PracticeNow::On(now), ..self.drive.reading(self.share) };
         let time = self.drive.now();
