@@ -435,6 +435,7 @@ fn a_wheel_takes_over_as_calmly_if_the_attempt_fails_at_once() {
             assert!(now.last.end == End::Failed(Reason::OffTrack) && now.last.mark.ticks < 200);
             let held = now.last.mark.ticks + (2000 - left) as u64;
             assert!(held > 300 || level == 0.0, "{held}: {level}");
+            assert!(now.has_other_hands == (held < 300), "{held}");
             assert!((control.steering - before.steering).abs() < 0.005, "{held}");
             assert!((control.throttle - before.throttle).abs() < 0.005, "{held}");
             failed += 1;

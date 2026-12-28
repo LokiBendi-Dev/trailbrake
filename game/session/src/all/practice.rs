@@ -65,6 +65,8 @@ pub struct ExerciseNow {
     pub last: Outcome,
     /// In the lead-in, what the car would get if the driver had it already. Shifts mean nothing in it.
     pub own: Option<ControlInput>,
+    /// The driver hasn't got the car alone: in the lead-in, and with a wheel for a moment after it.
+    pub has_other_hands: bool,
     /// They stay as they were at the start of the piece.
     pub aids: Aids,
     pub is_automatic: bool,
@@ -301,6 +303,7 @@ impl Practice {
             best: drill.best(),
             last: *drill.last(),
             own: self.own,
+            has_other_hands: matches!(drill.stage(), Stage::LeadIn { .. }) || drill.held() < GOES_OVER,
             aids: self.lead.aids,
             is_automatic: self.lead.is_automatic,
         })

@@ -4,9 +4,12 @@ use input::Control;
 use menu::{Device, Item};
 use settings::Names;
 
-/// The gamepad's button, or the keys, as in `in_brief`.
+/// The gamepad's button if it has one for this, or the keys.
 pub(super) fn presses(device: Device, names: &Names, control: Control) -> String {
-    if let Device::Gamepad(_) = device { String::from(names.button(control)) } else { names.keys(control) }
+    match (device, names.button(control)) {
+        (Device::Gamepad(_), button) if button != "-" => String::from(button),
+        _ => names.keys(control),
+    }
 }
 
 /// The most important ones on this device.

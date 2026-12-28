@@ -27,7 +27,6 @@ use crate::wheel::Wheel;
 use crate::worn::Worn;
 use crate::{complain, say};
 use audio::Volumes;
-use exercise::{Stage, NO_FORCE_YET};
 use hud::{Banner, Force, Lights, Race, Rival, Sector};
 use input::{Control, Devices};
 use laps::{Film, Laps, Opening};
@@ -1675,11 +1674,7 @@ impl<'a> Game<'a> {
         let length = self.painter.track().as_ref().map_or(0.0, |track| track.info().length);
         let paints = self.paints(reading);
         // The driver's rim isn't what turns the wheels then.
-        let has_other_hands = matches!(&reading.practice, PracticeNow::On(now) if match now.stage {
-            Stage::LeadIn { .. } => true,
-            Stage::Driving { ticks } => ticks < NO_FORCE_YET,
-            Stage::Over { .. } => false,
-        });
+        let has_other_hands = matches!(&reading.practice, PracticeNow::On(now) if now.has_other_hands);
         let standings = &mut self.standings;
         // Who watches sees the race of the car in the picture.
         let followed = self.sight.as_ref().map(|sight| sight.number);

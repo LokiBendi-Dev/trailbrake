@@ -219,6 +219,7 @@ mod tests {
             best: None,
             last: all[202],
             own: None,
+            has_other_hands: false,
             aids: Aids::NONE,
             is_automatic: false,
         };
