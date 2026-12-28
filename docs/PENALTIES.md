@@ -1,6 +1,6 @@
 # Incident points, the black flag, and other judges
 
-Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. The owner agreed to it that day, with the decisions in section 8. Step 1 is being built. It builds on [RACE-RULES.md](RACE-RULES.md), whose judge, flags, see-through cars and seconds stay as they are.
+Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. The owner agreed to it that day, with the decisions in section 8. Step 1 is built: `races points` counts from outside, and no race uses it yet. It builds on [RACE-RULES.md](RACE-RULES.md), whose judge, flags, see-through cars and seconds stay as they are.
 
 ## Overview
 
@@ -28,7 +28,7 @@ A throwaway counter, in a copy outside the repository, watched 16 of the owner's
 
 | | Races | Driven | Points |
 |---|---|---|---|
-| The owner, 26 to 28 December, all on the Falkenbruchring | 16, most of them left in the second lap | 38 minutes, 21 laps | **81 in all, 17 at most in a race, 0 in four races** |
+| The owner, 26 to 28 December, all on the Falkenbruchring | 16, most of them left in the second lap | 38 minutes, 21.5 laps | **81 in all, 17 at most in a race, 0 in four races** |
 | Their opponents then | The same | 176 cars | 60 in all, 8 at most, 0 for 161 cars |
 | Opponents of today, GT3 car, Falkenbruchring | 8 of 3 laps | 88 cars | 12 in all, 6 at most, 0 for 84 cars |
 | Touring car, Möwenkai | 6 of 3 laps | 66 cars | 38 in all, 8 at most, 0 for 58 cars |
@@ -59,6 +59,7 @@ It counts without blame. Its [Sporting Code](https://ir-core-sites.iracing.com/m
 - **Each car's points hang on what gave them,** such as the contact with car 7. A verdict from outside is about one contact, and changes only the points that hang on it.
 - **Both cars of a contact get the points** [Decision 1].
 - **Contacts with one and the same other car bring at most half of the limit.** So nobody can ram somebody else out of the race alone. The owner had 8 at most from one car.
+- **A car leaves the road or loses itself anew** only after 1 s in which it didn't. Driving backwards faster than 5 m/s counts as losing it.
 - **Nothing counts** before the lights go out, after one's finish, while nobody steers the car since its connection stalls, and for being put back.
 - **The computer's drivers get points like people.**
 - **The seconds for time gained off the road stay.** A cut can cost both, since they are for different things.
@@ -71,7 +72,25 @@ It counts without blame. Its [Sporting Code](https://ir-core-sites.iracing.com/m
 | 5, as usual on a server | 25 | 19 | |
 | 10 | 40 | 38 | Close. With 2 for each lap it would be 30, which they would reach in the eighth lap. |
 
-**No exception yet for who was hit from behind.** It would be fairer, but it needs to know whether they had braked for nothing, and that is where today's judge is weak: it names only the first reason that it finds, knows none below 3 m/s, and none in the first lap or in a race of two. So the exception would often go to the wrong car. Step 1 measures how often, also with what the drivers did with their pedals, and then the owner decides.
+### An exception for who was hit from behind
+
+**Open: the owner decides it after step 1.** Until then both cars get the points. The exception would be fairer, but must not spare somebody who had braked for nothing. Today's judge is no help: it names only the first reason that it finds, knows none below 3 m/s, and none in the first lap or in a race of two.
+
+**What the drivers did with their pedals tells it much better.** The rule: who is hit from behind gets no points, unless in the 2.5 s before they had braked, or lifted to below half throttle, for more than 0.1 s in all without a need. There was a need if the bends of the next 300 m asked for at least half of what the car can brake, by the times of the `Reference`. That half was chosen on other seeds than these, on 2026-12-28 (`races points back`):
+
+| Who is hit from behind | Hits | Spared by the rule |
+|---|---|---|
+| Had braked hard for 1.5 s for nothing | 165 | 2% |
+| Had braked for 0.3 to 0.6 s for nothing | 104 | 3% |
+| Had lifted for nothing | 78 | 1% |
+| Had braked 40 m too early for a bend | 79 | 5% |
+| Had waited for others at a fifth of the throttle, where nobody is clearly to blame | 301 | 0% |
+| Raced, and the one behind looked at nobody | 371 | **68%** |
+| Was a much slower driver, and the one behind looked at nobody | 108 | 12% |
+
+- **Who isn't spared has what both have now,** so a miss is no worse than without the exception.
+- **Slow drivers mostly miss it,** since they brake where the quickest car has no need to. So do those who brake for a car ahead of them or for a yellow flag.
+- **What this doesn't show:** the tricks were planted, and are just what the rule looks for, so with people it will be wrong more often. How often such hits happen in real races isn't known, so the lines can't be added up. Cars that move over or squeeze aren't in it.
 
 ## 3. The black flag
 
@@ -194,17 +213,17 @@ By the prices of Anthropic's models on 2026-12-10. The 10,000 tokens for case an
 | Answers within 60 s | | 99 of 100 |
 
 - **The trials have only hits from behind.** Contact from the side and dives need some planted trials more. Some can't be planted, so the owner's own contacts are the second part, drawn from above. The owner judges them first, without seeing what the AI said.
-- **A simple rule gets the same exam first.** Nobody has tried yet what the drivers did with their pedals. If a rule with the pedals is as good as an AI, it is quicker, free, and works alone in the game too.
+- **A simple rule gets the same exam first.** Section 2 has a first one that goes by the pedals. If such a rule is as good as an AI, it is quicker, free, and works alone in the game too.
 - **If no AI reaches the goals,** nothing is lost. The points work without it, and a person can use the same way in.
 
 ## 7. Steps
 
 | Step | Work | Done when |
 |---|---|---|
-| 1. Count, from outside | Incidents and the table in `sim/stewards`, and `races points`, which watches races as `races judge` does. No race uses it, so `RULES` and `JUDGE` stay. | Each row of section 2 has a test just below and just above its limit. In a fixed set of races, no driver of the computer reaches the limit. The trials say how often the exception for a hit from behind would go to the wrong car. |
+| 1. Count, from outside | Incidents and the table in `sim/stewards`, and `races points`, which watches races as `races judge` does. No race uses it, so `RULES` and `JUDGE` stay. | Each row of section 2 has a test just below and just above its limit. In a fixed set of races, no driver of the computer reaches the limit. The trials say how often the exception for a hit from behind would go to the wrong car. **Done on 2026-12-28:** the 20 races and the owner's last one give the same points as the throwaway counter, 8 at most for an opponent. |
 | 2. Alone in the game. **Test version** | The race takes the points in: panel, notices, black flag, results, "Warnings" and "Penalties" | The owner has driven three races, one of them badly on purpose, and says whether the points were right |
 | 3. On servers. **Test version** | `rules = penalties` with points, seconds and the black flag; the board; a line in the log for each contact | On the made-up net with 150 ms and lost packets, all players get the same, and two cars that lean on each other in a bend get no points. An evening with friends. |
-| 4. Cases | The way in for verdicts, the folder, a case from each trial of `races judge`, some trials with contact from the side, the simple rule with pedals, and a page with the owner's contacts | A verdict written by hand reaches the race. A late one, a damaged one and one for a closed contact change nothing. The rule's result in the table of section 6. |
+| 4. Cases | One number for a contact and both its cars, and what else happened within the 3 s, since a verdict of 0 for the contact has to leave the points of the spin after it. The way in for verdicts, the folder, a case from each trial of `races judge`, some trials with contact from the side, the simple rule with pedals, and a page with the owner's contacts | A verdict written by hand reaches the race. A late one, a damaged one and one for a closed contact change nothing. The rule's result in the table of section 6. |
 | 5. The exam | The script, `judge.md`, and the exam with Opus, Sonnet and Haiku. **It costs about $60 once, so it needs the owner's yes.** | The table of section 6 is filled in. The owner decides whether it goes on. |
 | 6. An AI on a server | First `watch`: its verdicts go into the log and change nothing. Then `points`, then `black_flag`. | Over a few evenings the owner agrees with it in 9 of 10 cases |
 | 7. Later | The player's own agent as the judge alone in the game, which PRACTICE-AGENT.md rules out for races today; recordings that hold verdicts from outside; a person as race director | |
@@ -243,7 +262,7 @@ All six as recommended. The exam of step 5 still needs a yes of its own, since i
 
 | | Decided | Instead |
 |---|---|---|
-| 1 | **Who gets the points of a contact:** both cars, as in iRacing, with the cap of half the limit from one other car. After step 1 you see how well an exception for a hit from behind would work. | None for who was hit from behind, from the start. Fairer when it is right, but by today's judge it would often go to somebody who braked for nothing. |
+| 1 | **Who gets the points of a contact:** both cars, as in iRacing, with the cap of half the limit from one other car. How well an exception for a hit from behind would work is in section 2, and still to be decided. | None for who was hit from behind, from the start. Fairer when it is right, but by today's judge it would often go to somebody who braked for nothing. |
 | 2 | **What else gives points:** leaving the road 1, a spin 2, a wall 2, only as a number in the panel | Contact alone. You had taken out the lines about leaving the road, and decided against a penalty for doing it often. |
 | 3 | **The black flag ends one's race:** untouchable at once, off the road after 10 s, then one watches | One may drive on to the end, untouchable and without a result. Kinder alone, but odd on a server. |
 | 4 | **The limit is 10, and 3 more for each lap** | A fixed one, such as 17. Hard in long races, and hardly ever reached in short ones. |
