@@ -1,6 +1,6 @@
 # Trailbrake on Steam
 
-Status, 2026-12-28: a plan. Nobody has signed up at Steam yet, and nothing there exists. The owner decided that day that the game comes to Steam, is **completely free**, and keeps its name. Early Access is the proposal below, and not decided yet.
+Status, 2026-12-28: a plan. Nobody has signed up at Steam yet, and nothing there exists. The owner decided that day that the game comes to Steam, is **completely free**, keeps its name, and begins in **Early Access**.
 
 Valve's rules were read on that day. They change, so whoever does a step reads its page again first. "To check" marks what we couldn't confirm.
 
@@ -89,13 +89,13 @@ What [WEBSITE.md](WEBSITE.md) says a page may claim holds here too: no "most rea
 > - **Set up your car,** and choose its paint.
 > - **Drive with others,** as an experiment, on a server that anybody can run.
 >
-> **Free, for good.** No ads and nothing to buy. The source is open, under the MIT License.
+> **Free.** No ads and nothing to buy. The source is open, under the MIT License.
 >
 > An Xbox controller is best. Keyboard and mouse work too. Steering wheels are an experiment that nobody has tried with a real wheel yet.
 >
 > **A strong wheel can hurt your hands.** Set its strength low in its own software, keep its switch within reach, and take your hands off for the test of the motor. If the game freezes, the wheel may go on pushing until you switch it off.
 
-"For good" is a promise, so the owner has to want it. Valve also [wants no prices and no links to other places](https://partner.steamgames.com/doc/store/review_process) in a description. If the review objects to "Free, for good", the rest of that paragraph stays. The page's field for a website leads to the server and to [WHEEL-TEST.md](WHEEL-TEST.md), by way of `trailbrake.gg` or GitHub.
+The page says "free" and doesn't promise it for good: the owner decided that. Valve [wants no prices and no links to other places](https://partner.steamgames.com/doc/store/review_process) in a description. If the review objects to "Free", the rest of that paragraph stays. The page's field for a website leads to the server and to [WHEEL-TEST.md](WHEEL-TEST.md), by way of `trailbrake.gg` or GitHub.
 
 | Field | Value |
 |---|---|
@@ -189,9 +189,12 @@ So a release has a step by hand that `tools/publish` doesn't have today, and it 
 | More players than the servers hold | Anybody can run one. The page promises none of ours. |
 | More reports than we can answer | One place for each kind, named on the page |
 
-## 8. For the owner to decide
+## 8. Decisions
 
-1. **Early Access,** or wait for a full release? Proposed: Early Access.
-2. **"Free, for good" on the page?** Otherwise only "free".
-3. **Under which name do you sign up?** Steam wants the legal name of a person or a company for the contracts. The page shows a developer's and a publisher's name, which can be another, such as StrikeSide on itch.io. To check when signing up.
-4. **When is the game ready for strangers?** Proposed: after the first table of section 5, and with the next drivers of the computer, since today's are the weakness that everybody meets.
+By the owner on 2026-12-28:
+
+- **Early Access first.**
+- **The page says "free",** without "for good".
+- **They sign up as a person,** not as a company. The contracts need the legal name. The page also shows a developer and a publisher. Whether that can be another name, such as StrikeSide on itch.io, is to check while signing up, since the [social media accounts](SOCIAL.md) don't name the owner.
+
+**Open: when the game is ready for strangers.** The owner decides that later. Proposed: after the first table of section 5, and with the next drivers of the computer, since today's are the weakness that everybody meets.
