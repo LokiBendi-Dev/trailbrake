@@ -185,8 +185,10 @@ fn rank(flag: &Option<Banner>) -> u32 {
     match flag.as_ref().map(|flag| flag.kind) {
         None => 0,
         Some(BannerKind::Blue) => 1,
-        Some(BannerKind::Yellow) => 2,
-        Some(BannerKind::WrongWay) => 3,
+        Some(BannerKind::Points) => 2,
+        Some(BannerKind::Yellow) => 3,
+        Some(BannerKind::WrongWay) => 4,
+        Some(BannerKind::Black) => 5,
     }
 }
 

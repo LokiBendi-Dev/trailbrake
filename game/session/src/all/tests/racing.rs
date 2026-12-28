@@ -343,7 +343,9 @@ fn the_player_hears_of_the_rules() {
         grid.shared.orders.raw = RawInput { is_automatic: false, ..full_throttle() };
         grid.shared.orders.raw.throttle = 0.0;
         grid.until(race::Phase::Racing);
-        let none = RulesNow { has_penalties: has_rules, ..RulesNow::NONE };
+        // For a race over one lap.
+        let limit = if has_rules { 13 } else { 0 };
+        let none = RulesNow { has_penalties: has_rules, limit, ..RulesNow::NONE };
         assert!(grid.race().rules == none);
         grid.run(12_000);
         assert!(grid.race().rules == RulesNow { is_see_through: has_rules, ..none });

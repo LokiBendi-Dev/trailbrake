@@ -1,14 +1,58 @@
 //! What the rules of a race tell the driver: flags, and what the judge decides.
 
 use hud::{Banner, BannerKind};
-use race::{penalty_for, Flag, Kind, Ruling};
-use session::RulesNow;
+use content::racing::name_of;
+use race::{penalty_for, Flag, Kind, Ruling, What};
+use session::{RaceNow, RulesNow};
 
 /// The distance to a yellow flag's car is told in steps of so many m.
 const STEP: f64 = 50.0;
 
-/// What the driver is shown first, if there is anything. On the roof, they have to read how to get up.
-pub fn banner_of(rules: &RulesNow, has_rolled_over: bool) -> Option<Banner> {
+/// How long the driver is shown that they have half of the points that are too many, in ticks.
+const WARNS: u64 = 5_000;
+
+/// What the driver is told of their incident points. It follows one race after another.
+#[derive(Default)]
+pub struct PointsTold {
+    /// The number of the last contact that was told, and its points.
+    contact: (u32, u32),
+    /// When they had half of the points that are too many, in the race's time.
+    half_since: Option<u64>,
+}
+
+impl PointsTold {
+    /// Once a frame. Gives what to say of a contact, once, or once more if it got worse.
+    pub fn look(&mut self, race: &RaceNow) -> Option<String> {
+        let RulesNow { charge, limit, .. } = race.rules;
+        if limit > 0 && 2 * race.points() >= limit {
+            self.half_since.get_or_insert(race.time);
+        }
+        let charge = charge.filter(|charge| (charge.number, charge.points) > self.contact)?;
+        let What::Contact { other, .. } = charge.what else { return None };
+        self.contact = (charge.number, charge.points);
+        let points = if charge.points == 1 { "point" } else { "points" };
+        let name = name_of(other, race.player);
+        Some(format!("Contact with {name}: {} {points}", charge.points))
+    }
+
+    /// Which flag there is to show, points and all others.
+    pub fn banner(&self, race: &RaceNow, has_rolled_over: bool) -> Option<Banner> {
+        let rules = &race.rules;
+        if rules.has_black_flag {
+            return Some(Banner { kind: BannerKind::Black, text: String::from("Black flag: your race is over") });
+        }
+        let other = banner_of(rules, has_rolled_over);
+        let is_new = self.half_since.is_some_and(|since| race.time < since + WARNS);
+        if is_new && !has_rolled_over && other.as_ref().is_none_or(|banner| banner.kind == BannerKind::Blue) {
+            let text = format!("{} of {} incident points", race.points(), rules.limit);
+            return Some(Banner { kind: BannerKind::Points, text });
+        }
+        other
+    }
+}
+
+/// What the judge shows the driver first, if there is anything. On the roof, they have to read how to get up.
+fn banner_of(rules: &RulesNow, has_rolled_over: bool) -> Option<Banner> {
     if has_rolled_over {
         return None;
     }
@@ -37,6 +81,52 @@ pub fn ruling_text(ruling: &Ruling, has_penalties: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use race::{Charge, Fate, Phase};
+    use session::Standing;
+
+    fn race(time: u64, points: u32, charge: Option<Charge>) -> RaceNow {
+        let own = Standing { number: 0, fate: Fate::Racing, metres: 0.0, penalty: 0, points };
+        let mut race = RaceNow::new(Phase::Racing, time, 3, 0, &[own]);
+        (race.rules.limit, race.rules.charge) = (19, charge);
+        race
+    }
+
+    #[test]
+    fn a_contact_is_told_once_and_again_if_it_gets_worse() {
+        let mut told = PointsTold::default();
+        let hit = |number: u32, points: u32| Some(Charge { number, time: 0, what: What::Contact { other: 4, speed: 2.0 }, points });
+        let off = Some(Charge { number: 2, time: 0, what: What::Off, points: 1 });
+        let mut look = |charge: Option<Charge>| told.look(&race(1, 4, charge));
+        assert!(look(None).is_none());
+        assert!(look(hit(1, 2)) == Some(format!("Contact with {}: 2 points", name_of(4, 0))) && look(hit(1, 2)).is_none());
+        assert!(look(hit(1, 4)).is_some_and(|text| text.ends_with(": 4 points")));
+        // Leaving the road has no words. A contact in its place has.
+        assert!(look(off).is_none() && look(hit(2, 2)).is_some() && look(hit(3, 1)).is_some_and(|text| text.ends_with(": 1 point")));
+    }
+
+    #[test]
+    fn half_of_the_points_show_for_a_while_and_the_black_flag_before_all() {
+        let mut told = PointsTold::default();
+        let mut shown = |race: &RaceNow, has_rolled_over: bool| {
+            told.look(race);
+            told.banner(race, has_rolled_over).map(|banner| (banner.kind, banner.text))
+        };
+        assert!(shown(&race(1_000, 9, None), false).is_none());
+        let half = Some((BannerKind::Points, String::from("10 of 19 incident points")));
+        assert!(shown(&race(2_000, 10, None), false) == half && shown(&race(6_999, 10, None), false) == half);
+        assert!(shown(&race(7_000, 10, None), false).is_none() && shown(&race(8_000, 14, None), false).is_none());
+        let mut told = PointsTold::default();
+        let mut now = race(2_000, 10, None);
+        told.look(&now);
+        let mut kind = |change: &dyn Fn(&mut RulesNow), has_rolled_over: bool| {
+            change(&mut now.rules);
+            told.banner(&now, has_rolled_over).map(|banner| banner.kind)
+        };
+        assert!(kind(&|rules| rules.flag = Flag::Blue, false) == Some(BannerKind::Points));
+        assert!(kind(&|rules| rules.flag = Flag::Yellow { ahead: 90.0 }, false) == Some(BannerKind::Yellow));
+        assert!(kind(&|_| {}, true).is_none());
+        assert!(kind(&|rules| (rules.is_wrong_way, rules.has_black_flag) = (true, true), true) == Some(BannerKind::Black));
+    }
 
     #[test]
     fn the_first_flag_is_told_with_its_distance() {

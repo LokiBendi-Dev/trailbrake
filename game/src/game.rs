@@ -6,7 +6,7 @@ use crate::cameras::{self, Fixed};
 use crate::captions::{Facts, Sectors};
 use crate::graphics_test::GraphicsTest;
 use crate::files::{self, making, stem, Built, LooksFrom, Making, NewCar};
-use crate::flags::{banner_of, ruling_text};
+use crate::flags::{ruling_text, PointsTold};
 use crate::monitors;
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
@@ -302,6 +302,7 @@ pub struct Game<'a> {
     /// The one that the driver is shown, and the number of the last ruling that they were told.
     flag: Option<Banner>,
     ruling: u32,
+    points_told: PointsTold,
     /// The wheel had run away in the last frame, and has no force.
     was_locked: bool,
     /// Of the graphics card, and the driver has been told.
@@ -363,6 +364,7 @@ impl<'a> Game<'a> {
             race: None,
             flag: None,
             ruling: 0,
+            points_told: PointsTold::default(),
             is_show: false,
             watching: Watching::new(),
             sight: None,
@@ -932,6 +934,7 @@ impl<'a> Game<'a> {
         self.reloads = 0;
         self.race = None;
         (self.flag, self.ruling) = (None, 0);
+        self.points_told = PointsTold::default();
         self.notice.forget_rules(self.painter.hud());
     }
 
@@ -1708,7 +1711,8 @@ impl<'a> Game<'a> {
     /// The flags and what the judge has decided about the player.
     fn notice_rules(&mut self, reading: &Reading) {
         let rules = reading.race.map_or(RulesNow::NONE, |race| race.rules);
-        let flag = banner_of(&rules, reading.has_rolled_over);
+        let contact = reading.race.as_ref().and_then(|race| self.points_told.look(race));
+        let flag = reading.race.as_ref().and_then(|race| self.points_told.banner(race, reading.has_rolled_over));
         if flag != self.flag {
             let kind = |flag: &Option<Banner>| flag.as_ref().map(|flag| flag.kind);
             if kind(&flag) != kind(&self.flag) {
@@ -1717,6 +1721,10 @@ impl<'a> Game<'a> {
             }
             self.notice.fly(self.painter.hud(), flag.clone());
             self.flag = flag;
+        }
+        if let Some(text) = contact {
+            say(&format!("Contact at tick {}: {text}", reading.latest.tick));
+            self.notice.rule(self.painter.hud(), text);
         }
         if let Some(ruling) = rules.ruling.filter(|ruling| ruling.number > self.ruling) {
             self.ruling = ruling.number;
@@ -1751,6 +1759,7 @@ impl<'a> Game<'a> {
                 Fate::Held => String::from("Get ready. The race starts within a few seconds"),
                 Fate::Waiting { .. } => String::from("You are back on the track as soon as there is room"),
                 Fate::Out => String::from("Your car is out of the race"),
+                Fate::Disqualified { .. } => String::from("You were disqualified for too many incident points"),
                 Fate::Finished(_) => title_of(race),
                 _ => String::new(),
             };
