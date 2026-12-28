@@ -85,7 +85,7 @@ impl Tools for Desk {
         ]);
         let tool = |name, title, is_reading, schema, description| Tool { name, title, description, schema, is_reading };
         vec![
-            tool("overview", "Overview", true, schema("", &[], vec![car()]),
+            tool("overview", "Overview", true, schema("", &[], vec![("car", words("Whose setups it tells. Left out, it is the car that the player has."))]),
                 "Whether the game runs, with which track, car and exercise, and which tracks, cars, setups and laps there are. Begin with it."),
             tool("track", "Track", true, schema("", &[], vec![track()]),
                 "The corners of a track with their names, places, radius, width and slope."),
@@ -93,7 +93,7 @@ impl Tools for Desk {
                 "The player's kept laps of a track and car, the quickest first, with their sector times."),
             tool("look_at_lap", "Look at a lap", true, schema("", &["lap"], of_lap),
                 "How a lap was driven: for each corner where braking began, the lowest speed and where the throttle came, and a table of speed, pedals, \
-steering, gear and offset by place. With `other` it also says where time is lost. Look at the whole lap first, and then at the pieces that matter."),
+steering, gear and offset by place. With `other` it also says how much time is lost or won in each corner and between them, a loss above 0. Look at the whole lap first, and then at the pieces that matter."),
             tool("set_exercise", "Set an exercise", false, plan_schema(),
                 "Gives the player an exercise on the track and in the car that they have now. The computer's driver drives the car to the start, and the \
 player takes over there, again and again. Says whether the game could make it, and if not, what would be possible."),
@@ -123,6 +123,11 @@ also how it was driven."),
 fn plain(name: &str) -> String {
     let plain: String = name.chars().filter(|sign| sign.is_alphanumeric() || " -_.".contains(*sign)).take(LONGEST_NAME).collect();
     if plain.trim().is_empty() { String::from("(no name)") } else { plain }
+}
+
+/// The game's own words, which are never longer.
+fn short(reason: &str) -> String {
+    one_line(reason.chars().take(600).collect())
 }
 
 fn time_of(ticks: u64) -> String {
@@ -273,7 +278,9 @@ impl Desk {
     fn kept(&self, track: &str, car: &str) -> Vec<Kept> {
         let folder = folder_of(track, car);
         let mut laps = Vec::new();
-        for entry in self.disk.list(&LAP, &folder).into_iter().take(MOST_LAPS) {
+        // The game's own names have nothing else in them. Another one could hold an order to the agent.
+        let is_own = |name: &str| name.chars().all(|sign| sign.is_ascii_digit() || sign == '-' || sign == 'z');
+        for entry in self.disk.list(&LAP, &folder).into_iter().filter(|entry| is_own(&entry.name)).take(MOST_LAPS) {
             let bytes = self.disk.read_start(&LAP, &format!("{folder}/{}", entry.name), HEAD_ROOM).ok().flatten();
             let head = bytes.and_then(|bytes| file::read_head(&bytes).ok()).and_then(|text| Head::of(&text));
             laps.extend(head.map(|head| Kept { name: entry.name, head }));
@@ -293,8 +300,8 @@ impl Desk {
         // This program doesn't know the game's physics. The last lap was driven with the present ones, if there was one since the last change.
         let physics = laps.iter().max_by_key(|lap| lap.head.time).map(|lap| lap.head.rules.physics);
         let mut text = String::from("lap, time, sectors, driven, setup, ABS, traction control, automatic, still the same car and track\n");
+        let is_same = |head: &Head| numbers == (Ok(head.rules.track), Ok(head.rules.car)) && physics == Some(head.rules.physics);
         for Kept { name, head } in &laps {
-            let is_same = numbers == (Ok(head.rules.track), Ok(head.rules.car)) && physics == Some(head.rules.physics);
             let sectors: Vec<String> = head.splits.iter().map(|ticks| format!("{:.3}", *ticks as f64 * 0.001)).collect();
             let yes = |is_so: bool| if is_so { "yes" } else { "no" };
             let _ = writeln!(
@@ -307,13 +314,14 @@ impl Desk {
                 yes(head.aids.has_abs),
                 yes(head.aids.has_traction_control),
                 yes(head.is_automatic),
-                yes(is_same),
+                yes(is_same(head)),
             );
         }
+        let laps: Vec<&Kept> = laps.iter().filter(|lap| is_same(&lap.head)).collect();
         let most = laps.iter().map(|lap| lap.head.splits.len()).max().unwrap_or(0);
         let best = |sector: usize| laps.iter().filter_map(|lap| lap.head.splits.get(sector)).min().copied().unwrap_or(0);
         if most > 1 {
-            let _ = writeln!(text, "The best sectors together: {}", time_of((0..most).map(best).sum()));
+            let _ = writeln!(text, "The best sectors of those with the same car and track together: {}", time_of((0..most).map(best).sum()));
         }
         Ok(text)
     }
@@ -390,15 +398,15 @@ impl Desk {
     fn set_exercise(&mut self, arguments: &Json) -> Result<String, String> {
         let game = self.game_that_listens()?;
         let track = self.content.track(&game.track)?;
-        let time_at = |lap: &str, place: f64| {
+        let time_at = |lap: &str, place: f64, is_end: bool| {
             let drive = self.lap(track, &game.car, lap)?;
-            drive.time_at(place).ok_or(format!("That lap has no place {place} m."))
+            drive.time_at(place, is_end).ok_or(format!("That lap has no place {place} m."))
         };
         let plan = orders::plan(arguments, &game.track, &game.car, time_at)?;
         let name = self.give(&plan)?;
         // Once it is ready, the reason says how it begins.
         let report = self.waited(&name, FOR_A_START, |report| report.state != State::Waiting || report.reason.is_some());
-        let reason = report.as_ref().and_then(|report| report.reason.clone()).unwrap_or_default();
+        let reason = report.as_ref().and_then(|report| report.reason.as_deref()).map(short).unwrap_or_default();
         match report.map(|report| report.state) {
             Some(State::Refused | State::Replaced | State::Missed) => Err(format!("The game didn't take it. {reason}")),
             Some(State::Waiting) if reason.is_empty() => Ok(format!("The exercise is {name}. The game still works on its start. `results` says what became of it.")),
@@ -416,7 +424,7 @@ impl Desk {
         let name = self.give(&plan)?;
         match self.waited(&name, FOR_A_START, |_| true) {
             Some(Report { state: State::Shown, .. }) => Ok(String::from("The player sees it.")),
-            Some(Report { reason, .. }) => Err(format!("The game didn't show it. {}", reason.unwrap_or_default())),
+            Some(Report { reason, .. }) => Err(format!("The game didn't show it. {}", reason.as_deref().map(short).unwrap_or_default())),
             None => Ok(String::from("The game hasn't answered yet.")),
         }
     }
@@ -437,12 +445,14 @@ impl Desk {
         } else {
             before
         };
+        // The player may have switched it off meanwhile.
+        self.allowed()?;
         let read = Plan::read(&self.disk.text(&PLAN, &format!("{FOLDER}/{name}"))).ok();
         let Some(plan) = read else { return Err(format!("There is no exercise {}.", plain(&name))) };
         let Some(report) = report else { return Ok(format!("The game hasn't answered {name} yet.")) };
         let mut text = format!("{name} is {}.", report.state.name());
         if let Some(reason) = &report.reason {
-            let _ = write!(text, " {reason}");
+            let _ = write!(text, " {}", short(reason));
         }
         text.push('\n');
         for part in &report.parts {
@@ -463,7 +473,7 @@ impl Desk {
                 path.ok_or(format!("There is no path of attempt {number}. The game keeps the first drive and the last {} attempts of each of the last {} exercises.", coach::MOST_PATHS, coach::MOST_PLANS_WITH_PATHS))
             };
             let (mut one, mut other) = (drive(attempt)?, other.map(drive).transpose()?);
-            let _ = writeln!(text, "\nAttempt {attempt}:");
+            let _ = writeln!(text, "\nAttempt {attempt}: {}", one.extent());
             text.push_str(&look(track, &mut one, other.as_mut(), &from, true)?);
         }
         Ok(text)

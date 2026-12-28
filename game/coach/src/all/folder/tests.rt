@@ -216,10 +216,16 @@ fn only_the_last_attempts_of_the_last_plans_keep_their_paths() {
     for _ in 0..8 {
         game.play();
     }
-    let kept = |plan: usize| (0..MOST_PATHS + 3).filter(|attempt| game.has(&format!("2026-12-28-{plan:06}z-4711-{attempt}.attempt"))).collect::<Vec<u32>>();
-    assert!(kept(0).is_empty() && kept(1).is_empty());
+    let kept = |game: &Game, plan: usize| (0..MOST_PATHS + 3).filter(|attempt| game.has(&format!("2026-12-28-{plan:06}z-4711-{attempt}.attempt"))).collect::<Vec<u32>>();
+    assert!(kept(&game, 0).is_empty() && kept(&game, 1).is_empty());
     let last: Vec<u32> = std::iter::once(0).chain(3..MOST_PATHS + 3).collect();
-    assert!((2..plans).all(|plan| kept(plan) == last), "{:?}", kept(2));
+    assert!((2..plans).all(|plan| kept(&game, plan) == last), "{:?}", kept(&game, 2));
+    // What the agent only says pushes nothing out.
+    for word in 0..plans {
+        game.put(&format!("2026-12-29-{word:06}z-4711"), PLAIN.as_bytes());
+        game.play();
+    }
+    assert!((2..plans).all(|plan| kept(&game, plan) == last), "{:?}", kept(&game, 2));
     game.end();
 }
 

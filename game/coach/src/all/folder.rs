@@ -183,10 +183,12 @@ impl Folder {
         self.known.retain(|name| plans.contains(name));
         self.tidy(store, &mut plans);
         if let Some(Ok(Answer::Files(paths))) = paths {
-            let with_paths = &plans[plans.len().saturating_sub(MOST_PLANS_WITH_PATHS)..];
-            let is_old = |name: &&String| name.rsplit_once('-').is_none_or(|(plan, _)| !with_paths.iter().any(|with| with == plan));
             let names: Vec<String> = paths.into_iter().map(|entry| entry.name).collect();
-            let old: Vec<&String> = names.iter().filter(is_old).collect();
+            let plan_of = |name: &str| name.rsplit_once('-').map(|(plan, _)| String::from(plan));
+            // Words and refused ones have none, and don't count.
+            let mut with_paths: Vec<&String> = plans.iter().filter(|plan| names.iter().any(|name| plan_of(name).as_ref() == Some(plan))).collect();
+            with_paths.drain(..with_paths.len().saturating_sub(MOST_PLANS_WITH_PATHS));
+            let old: Vec<&String> = names.iter().filter(|name| !plan_of(name).is_some_and(|plan| with_paths.contains(&&plan))).collect();
             self.may_have_old_paths = old.len() > MOST_DELETED;
             for name in old.into_iter().take(MOST_DELETED) {
                 let _ = store.delete(&PATH, &path(name));

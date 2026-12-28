@@ -19,7 +19,7 @@ YOUR OWN AI AGENT
   app as an MCP server, with the whole path to where you unpacked the game:
     PATH/Trailbrake/program/TrailbrakeAgent
   In Claude Code, that is
-    claude mcp add trailbrake -- PATH/Trailbrake/program/TrailbrakeAgent
+    claude mcp add --scope user trailbrake -- PATH/Trailbrake/program/TrailbrakeAgent
   Then tell the agent what you want to get better at. It sees your laps, and
   sends what it reads to the company that runs it. The game itself doesn't.
 

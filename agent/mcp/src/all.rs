@@ -10,12 +10,16 @@ mod tests;
 use json::Json;
 
 pub const REVISION: &str = "2026-07-28";
-/// Those with a greeting, the newest first. For a server with tools alone they are all the same.
-const OLDER: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
+/// Those with a greeting, the newest first. For a server with tools alone they are all the same. 2025-03-26 isn't among them,
+/// since it alone has several messages in one.
+const OLDER: [&str; 3] = ["2025-11-25", "2025-06-18", "2024-11-05"];
 const VERSION_FIELD: &str = "io.modelcontextprotocol/protocolVersion";
 const SERVER_FIELD: &str = "io.modelcontextprotocol/serverInfo";
 /// The tools stay as they are for as long as the program runs, in ms.
 const FRESH: f64 = 3_600_000.0;
+
+/// 2^53
+const LARGEST_ID: f64 = 9_007_199_254_740_992.0;
 
 const NO_JSON: i32 = -32700;
 const NO_REQUEST: i32 = -32600;
@@ -71,7 +75,9 @@ impl Server {
             }
         };
         let id = match message.get("id") {
-            Some(id @ (Json::Text(_) | Json::Number(_))) => Some(id.clone()),
+            Some(id @ Json::Text(_)) => Some(id.clone()),
+            // A larger one wouldn't come back as it was, and nobody would know the answer as theirs.
+            Some(id @ Json::Number(number)) if number.abs() < LARGEST_ID => Some(id.clone()),
             _ => None,
         };
         let Some(method) = message.get("method").and_then(|method| method.words()) else {
@@ -85,7 +91,7 @@ impl Server {
         if message.get("id").is_none() {
             return None;
         }
-        let Some(id) = id else { return Some(reply(Json::Null, Err(failure(NO_REQUEST, "The id has to be a text or a number.")))) };
+        let Some(id) = id else { return Some(reply(Json::Null, Err(failure(NO_REQUEST, "The id has to be a text, or a number below 2^53.")))) };
         let nothing = Json::Object(Vec::new());
         Some(reply(id, self.result(method, message.get("params").unwrap_or(&nothing), tools)))
     }

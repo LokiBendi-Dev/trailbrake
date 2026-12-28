@@ -134,6 +134,8 @@ MAY_ASSUME = {"game", "spikes/s1"}
 # The player's AI agent starts this one, and gets what it reads. It is to have nothing but the player's files.
 AGENTS = ("agent", "text/json", "game/laps/head", "game/coach")
 OUTSIDE = re.compile(r"\bstd\s*::\s*net\b|\bnet\s*::|\bprocess\s*::\s*(?:\{[^}]*)?Command\b|\bCommand\s*::|\bos\s*::|\bextern\b|\bremove_(?:file|dir)")
+# Of these, only the program itself mustn't do any. It writes exercises, by `store.write` alone.
+CHANGES = re.compile(r"\.(?:delete|rename)\s*\(|\bfs\s*::\s*(?:write|rename|copy|create\w*|hard_link|set_\w+|File|OpenOptions)|\bFile\s*::|\bOpenOptions\b")
 
 # In a crate with this root, any function may read a clock, a file or the net. With `lib.rt` each has to say so.
 MAY_HAVE_RS_ROOT = {"game/content", "game/pages", "game/spectator", "game/telling", "spikes/s3/spring_user"}
@@ -182,8 +184,8 @@ def problems(package, text, folder):
     if package in AGENTS or is_in(package, "agent"):
         for file in sources:
             code = re.sub(r"//.*", "", file.read_text())
-            if "tests" not in str(file.relative_to(folder)) and (found := OUTSIDE.search(code)):
-                yield f"{file.relative_to(folder)} has `{found.group()}`, and the agent's program may neither connect, start nor delete anything"
+            if "tests" not in str(file.relative_to(folder)) and (found := OUTSIDE.search(code) or (is_in(package, "agent") and CHANGES.search(code))):
+                yield f"{file.relative_to(folder)} has `{found.group()}`, and the agent's program may neither connect, start, change nor delete anything"
 
 
 def problems_of_program(rules, folder):

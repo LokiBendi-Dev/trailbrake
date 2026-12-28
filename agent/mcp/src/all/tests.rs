@@ -69,6 +69,7 @@ fn what_makes_no_sense_gets_its_error() {
         ("{}", -32600.0),
         (r#"{"id":null,"method":"ping"}"#, -32600.0),
         (r#"{"id":{},"method":"ping"}"#, -32600.0),
+        (r#"{"id":9007199254740993,"method":"ping"}"#, -32600.0),
         (r#"{"id":1,"method":"prompts/list"}"#, -32601.0),
         (r#"{"id":1,"method":"tools/call"}"#, -32602.0),
         (r#"{"id":1,"method":"tools/call","params":{"name":"rm"}}"#, -32602.0),

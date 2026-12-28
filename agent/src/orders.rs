@@ -23,7 +23,7 @@ pub fn plan(
     arguments: &Json,
     track: &str,
     car: &str,
-    mut time_at: impl FnMut(&str, f64) -> Result<f64, String>,
+    mut time_at: impl FnMut(&str, f64, bool) -> Result<f64, String>,
 ) -> Result<Plan, String> {
     let from = Arguments::new(arguments, "", &FIELDS)?;
     let start_json = from.needed("start", from.get("start"))?;
@@ -36,12 +36,12 @@ pub fn plan(
             return Err(String::from("A start from a lap ends at `start.to_place` or `start.to_time`, so leave `end_place` out."));
         }
         let lap = start.needed("lap", start.words("lap")?)?;
-        let mut time = |by_time: &str, by_place: &str| match (start.number(by_time, 0.0, LONG)?, start.number(by_place, 0.0, FAR)?) {
+        let mut time = |by_time: &str, by_place: &str, is_end: bool| match (start.number(by_time, 0.0, LONG)?, start.number(by_place, 0.0, FAR)?) {
             (Some(time), None) => Ok(time),
-            (None, Some(place)) => time_at(&lap, place),
+            (None, Some(place)) => time_at(&lap, place, is_end),
             _ => Err(format!("A start from a lap needs either `start.{by_place}` or `start.{by_time}`.")),
         };
-        let (begin, end) = (time("from_time", "from_place")?, time("to_time", "to_place")?);
+        let (begin, end) = (time("from_time", "from_place", false)?, time("to_time", "to_place", true)?);
         Start::Piece { lap, from: rounded(begin), to: rounded(end) }
     } else {
         for name in ["from_place", "to_place", "from_time", "to_time"] {

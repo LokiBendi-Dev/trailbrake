@@ -74,11 +74,17 @@ pub(super) struct Agent {
     /// It waits for the player.
     ready: Option<(Told, Lesson)>,
     running: Option<(Told, Report)>,
+    /// The last ones that began, by the number of the lesson and the name of the plan. The path of an attempt comes a frame
+    /// after its result, and then another exercise may run.
+    begun: Vec<(u32, String)>,
 }
+
+/// So many of them are kept.
+const MOST_BEGUN: usize = 4;
 
 impl Agent {
     pub(super) fn new(folder: Folder) -> Agent {
-        Agent { folder, plans: Vec::new(), job: None, ready: None, running: None }
+        Agent { folder, plans: Vec::new(), job: None, ready: None, running: None, begun: Vec::new() }
     }
 
     fn say(&mut self, plan: &str, state: State, reason: Option<String>) {
@@ -106,6 +112,8 @@ impl Agent {
         };
         let report = Report { state: State::Running, reason: None, parts: vec![part] };
         self.folder.report(&told.plan, report.clone());
+        self.begun.push((now.lesson, told.plan.clone()));
+        self.begun.drain(..self.begun.len().saturating_sub(MOST_BEGUN));
         self.running = Some((told, report));
     }
 
@@ -160,10 +168,9 @@ impl Game<'_> {
         if let Some(message) = self.agent.folder.failed() {
             complain(&message);
         }
-        // Before the exercise may end below, and after the notes have begun a new one.
-        for (number, bytes) in self.laps.take_attempts() {
-            if let Some((told, _)) = &self.agent.running {
-                self.agent.folder.keep_path(&self.store, &told.plan, number, bytes);
+        for (lesson, number, bytes) in self.laps.take_attempts() {
+            if let Some((_, plan)) = self.agent.begun.iter().find(|(begun, _)| *begun == lesson) {
+                self.agent.folder.keep_path(&self.store, plan, number, bytes);
             }
         }
         if !now.is_agent_on {

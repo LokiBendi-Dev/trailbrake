@@ -56,7 +56,7 @@ fn a_corner_over_the_start_line_is_told_and_compared() {
         assert!(told.contains(words), "{words} isn't in: {told}");
     }
     // 100 m at 40 m/s and at 50 m/s.
-    let lost = told.split("This one takes ").nth(1).and_then(|rest| rest.split(' ').next()).unwrap().parse::<f64>().unwrap();
+    let lost = told.split("in Kehre: +").nth(1).and_then(|rest| rest.split(' ').next()).unwrap().parse::<f64>().unwrap();
     assert!((lost - 0.5).abs() < 0.03, "{told}");
     // Outside of the corner there is none to tell of.
     assert!(slow.corners(&corners, Some(820.0), Some(900.0), None).is_empty());
@@ -64,9 +64,73 @@ fn a_corner_over_the_start_line_is_told_and_compared() {
     let places: Vec<f64> = table.lines().skip(1).map(|line| line.split(", ").next().unwrap().parse().unwrap()).collect();
     assert_eq!(places, [940.0, 950.0, 960.0, 970.0, 980.0, 990.0, 0.0, 10.0, 20.0], "{table}");
     assert!(table.lines().all(|line| line.split(", ").count() == 15), "{table}");
-    assert!((slow.time_at(0.0).unwrap() - 4.25).abs() < 0.03 && slow.time_at(700.0).is_none_or(|time| time == 0.0));
+    assert!((slow.time_at(0.0, false).unwrap() - 4.25).abs() < 0.03 && slow.time_at(700.0, false).is_none_or(|time| time == 0.0));
     let long = slow.table(None, None, 0.2, &[], None);
     assert!(long.lines().count() < 800 && long.contains("Go on with from = "), "{}", long.lines().count());
+}
+
+/// Drives past places with these speeds, with the brake on where the last one is true.
+fn drive_of(from: f64, way: f64, speed_at: impl Fn(f64) -> (f64, bool)) -> Drive {
+    let mut recorder = Recorder::new();
+    let (mut along, mut time) = (from, 0);
+    while along <= from + way {
+        let place = along.rem_euclid(ROUND);
+        let (speed, is_braking) = speed_at(place);
+        let mut sample = Sample { time, ..Sample::NOTHING };
+        let car = &mut sample.snapshot;
+        (car.tick, car.gear) = (time, 3);
+        car.body.velocity = vec3(speed, 0.0, 0.0);
+        car.place = Some(TrackPoint { distance: place, offset: 0.0 });
+        car.control.brake = if is_braking { 0.8 } else { 0.0 };
+        recorder.push(&sample, time == 0);
+        along += speed * 0.02;
+        time += 20;
+    }
+    Drive::new(recorder.path().unwrap(), ROUND).unwrap()
+}
+
+const TWO: &str = "[corner 1]\nname = Erste\nnumbers = 1\nfrom = 100\nto = 200\nside = left\nangle = 90\nradius = 60, 60\n
+[corner 2]\nname = Zweite\nnumbers = 2\nfrom = 500\nto = 600\nside = right\nangle = 90\nradius = 60, 60\n";
+
+/// From 60 m/s down to 30 between 400 and 480 m, and a dab for the balance in the corner.
+fn into_the_second(place: f64) -> (f64, bool) {
+    match place {
+        400.0..480.0 => (60.0 - (place - 400.0) * 0.375, true),
+        480.0..540.0 => (30.0, false),
+        540.0..545.0 => (29.0, true),
+        545.0..650.0 => (28.9, false),
+        _ => (60.0, false),
+    }
+}
+
+#[test]
+fn braking_begins_where_it_begins() {
+    let corners = corners_of(TWO);
+    // The attempt begins after the first corner, so that isn't in it.
+    for from in [0.0, 250.0] {
+        let told = drive_of(from, 700.0, into_the_second).corners(&corners, None, None, None);
+        let line = told.lines().find(|line| line.starts_with("Zweite")).unwrap();
+        assert!(line.contains("braking from 40") && line.contains("at 21") && !line.contains("again"), "{told}");
+        assert_eq!(told.contains("Erste"), from == 0.0, "{told}");
+    }
+}
+
+/// A lap begins a few cm after the line, and its place 0 is there. Its end is there, too.
+#[test]
+fn a_whole_lap_has_a_beginning_and_an_end() {
+    let corners = corners_of(TWO);
+    let mut slow = drive_of(0.04, 999.9, into_the_second);
+    let quick = drive_of(0.4, 999.5, |_| (60.0, false));
+    assert_eq!(slow.time_at(0.0, false), Some(0.0));
+    assert_eq!(slow.time_at(0.0, true), Some(slow.seconds()));
+    assert!(slow.table(Some(0.0), Some(50.0), 10.0, &[], None).lines().count() > 5);
+    let told = slow.corners(&corners, None, None, Some(&quick));
+    // What is lost in each part is together what the lap loses.
+    let parts = told.lines().filter(|line| line.starts_with("- "));
+    let lost: f64 = parts.map(|line| line.split(": ").nth(1).unwrap().trim_end_matches(" s").parse::<f64>().unwrap()).sum();
+    assert!((lost - (slow.seconds() - quick.seconds())).abs() < 0.005, "{lost}: {told}");
+    let nowhere = drive_of(300.0, 100.0, |_| (60.0, false)).table(Some(700.0), None, 10.0, &[], None);
+    assert!(nowhere.contains("It goes from 300 m to "), "{nowhere}");
 }
 
 fn json(text: &str) -> Json {
@@ -74,7 +138,7 @@ fn json(text: &str) -> Json {
 }
 
 fn ordered(text: &str) -> Result<Plan, String> {
-    orders::plan(&json(text), "ring", "roadster", |lap, place| if lap == "one" { Ok(place / 50.0) } else { Err(String::from("no lap")) })
+    orders::plan(&json(text), "ring", "roadster", |lap, place, _| if lap == "one" { Ok(place / 50.0) } else { Err(String::from("no lap")) })
 }
 
 #[test]

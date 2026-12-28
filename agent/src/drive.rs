@@ -14,6 +14,8 @@ const PRESSED: f64 = 0.05;
 const FULL: f64 = 0.95;
 /// Braking that stops for no longer goes on, in looks.
 const PAUSE: usize = 25;
+/// What slows the car by less than this, in km/h, is a dab at the pedal.
+const DAB: f64 = 4.0;
 /// So far before a corner its braking is looked for, in m.
 const BEFORE: f64 = 400.0;
 /// No table has more numbers, or the agent's app would cut it off.
@@ -73,8 +75,8 @@ fn widest(one: f64, other: f64) -> f64 {
 
 /// What a corner was like. Places are along the track.
 struct Passage {
-    /// Where braking for it began, and how fast the car was there.
-    braking: Option<(f64, f64)>,
+    /// Where braking for it began, how fast the car was there, and by how much it slowed the car. A pause ends one.
+    braking: Vec<(f64, f64, f64)>,
     into: f64,
     lowest: f64,
     lowest_at: f64,
@@ -134,11 +136,11 @@ impl Drive {
         self.looks.iter().fold(self.first(), |last, look| last.max(look.place))
     }
 
-    /// A place of the track as this drive counts them.
+    /// A place of the track as this drive counts them. One that it hasn't got is after its end.
     fn along(&self, place: f64) -> f64 {
         let along = self.first() + (place - self.first()).rem_euclid(self.round);
-        // A little before its beginning, and not nearly once round later.
-        if along > self.last() && along - self.round > self.first() - 5.0 { self.first() } else { along }
+        // A lap may begin a few cm after the line, and its place 0 is there, and not at the end.
+        if along - self.round > self.first() - 5.0 { self.first() } else { along }
     }
 
     /// The first look that is as far along, and how far between the one before and it that place is.
@@ -159,9 +161,28 @@ impl Drive {
         Some(a + share * (b - a))
     }
 
-    /// In s since the start, at a place of the track.
-    pub fn time_at(&self, place: f64) -> Option<f64> {
-        self.ticks_at(self.along(place)).map(|ticks| ticks * S)
+    /// In s since the start, at a place of the track. On the line where a lap begins and ends, `is_end` says which one it is.
+    pub fn time_at(&self, place: f64, is_end: bool) -> Option<f64> {
+        let along = self.along(place);
+        if is_end && along == self.first() && self.last() - self.first() > self.round - 5.0 {
+            return Some(self.seconds());
+        }
+        self.ticks_at(along).map(|ticks| ticks * S)
+    }
+
+    /// From where to where it goes, for the agent.
+    pub fn extent(&self) -> String {
+        format!("It goes from {:.0} m to {:.0} m.", self.on_track(self.first()), self.on_track(self.last()))
+    }
+
+    /// How many seconds later than the other this one is at a place, each since its own start.
+    fn gap(&self, other: &Drive, along: f64) -> Option<f64> {
+        let theirs = if along >= self.last() - 1e-9 && self.last() - self.first() > self.round - 5.0 {
+            other.looks[other.looks.len() - 1].ticks
+        } else {
+            other.ticks_at(other.along(self.on_track(along)))?
+        };
+        Some((self.ticks_at(along)? - theirs) * S)
     }
 
     pub fn seconds(&self) -> f64 {
@@ -181,6 +202,9 @@ impl Drive {
     /// A line every few metres. `other` is one to compare it with.
     pub fn table(&mut self, from: Option<f64>, to: Option<f64>, every: f64, channels: &[usize], mut other: Option<&mut Drive>) -> String {
         let (begin, end) = self.stretch(from, to);
+        if self.at(begin).is_none() {
+            return format!("There is nothing of it from that place on. {}\n", self.extent());
+        }
         let mut text = String::from("place, time, speed, throttle, brake, steering, gear, offset");
         for channel in channels {
             let _ = write!(text, ", {}", CHANNELS[*channel].0);
@@ -240,31 +264,44 @@ impl Drive {
         along.rem_euclid(self.round)
     }
 
-    /// `None` if the drive has only a part of it. `before` is where the corner before it ends.
-    fn passage(&self, corner: &Corner, before: Option<f64>) -> Option<Passage> {
+    /// The looks from its beginning to its end. `None` if the drive has only a part of it.
+    fn within(&self, corner: &Corner) -> Option<(usize, usize)> {
         let from = self.along(corner.from);
         let to = from + (corner.to - corner.from).rem_euclid(self.round);
         let (into, out) = (self.at(from)?.0, self.at(to)?.0);
-        if from < self.first() - 1.0 || out <= into {
-            return None;
-        }
-        let slowest = (into..=out).min_by(|a, b| self.looks[*a].speed.total_cmp(&self.looks[*b].speed))?;
-        let least = before.map_or(from - BEFORE, |before| self.along(before).min(from).max(from - BEFORE));
-        let is_near = |look: &Look| look.place >= least;
-        let last = (0..=slowest).rev().take_while(|at| is_near(&self.looks[*at])).find(|at| self.looks[*at].brake > PRESSED);
-        let braking = last.map(|last| {
-            let mut first = last;
-            let mut at = last;
-            while at > 0 && is_near(&self.looks[at]) && first - at < PAUSE {
-                if self.looks[at].brake > PRESSED {
-                    first = at;
-                }
-                at -= 1;
-            }
-            (self.on_track(self.looks[first].place), self.looks[first].speed)
-        });
-        let full = (slowest..self.looks.len()).take_while(|at| self.looks[*at].place < to + BEFORE).find(|at| self.looks[*at].throttle >= FULL);
+        (out > into).then_some((into, out))
+    }
+
+    fn slowest(&self, (into, out): (usize, usize)) -> usize {
+        (into..=out).min_by(|a, b| self.looks[*a].speed.total_cmp(&self.looks[*b].speed)).unwrap_or(into)
+    }
+
+    /// `before` is the corner before it. What is braked up to its slowest point is for that one.
+    fn passage(&self, corner: &Corner, before: &Corner) -> Option<Passage> {
+        let (into, out) = self.within(corner)?;
+        let slowest = self.slowest((into, out));
         let of = |at: usize| &self.looks[at];
+        let least = of(into).place - BEFORE;
+        let begin = self.looks.iter().position(|look| look.place >= least)?;
+        let begin = self.within(before).map(|its| self.slowest(its)).filter(|its| *its < into).map_or(begin, |its| its.max(begin));
+        let mut braking = Vec::new();
+        let mut present: Option<(usize, usize)> = None;
+        for at in begin..=slowest {
+            if of(at).brake > PRESSED {
+                present = Some((present.map_or(at, |(first, _)| first), at));
+            }
+            if let Some((first, last)) = present.filter(|(_, last)| at - last >= PAUSE || at == slowest) {
+                // The car goes on slowing a moment after the pedal.
+                let after = (last + 5).min(slowest);
+                let lost = of(first).speed - of(after).speed;
+                if lost >= DAB {
+                    braking.push((self.on_track(of(first).place), of(first).speed, lost));
+                }
+                present = None;
+            }
+        }
+        let end = of(out).place + BEFORE;
+        let full = (slowest..self.looks.len()).take_while(|at| of(*at).place < end).find(|at| of(*at).throttle >= FULL);
         Some(Passage {
             braking,
             into: of(into).speed,
@@ -274,26 +311,42 @@ impl Drive {
             full_throttle: full.map(|at| self.on_track(of(at).place)),
             out: of(out).speed,
             offsets: [of(into).offset, of(slowest).offset, of(out).offset],
-            seconds: (self.ticks_at(to)? - self.ticks_at(from)?) * S,
+            seconds: (of(out).ticks - of(into).ticks) * S,
         })
     }
 
-    /// A line for each corner of a stretch, and a second one for the `other` drive, with the time that this one loses there.
+    /// A line for each corner of a stretch, and more for the `other` drive, with the time that this one loses in the corner and
+    /// between two of them. All these together are what it loses on the stretch.
     pub fn corners(&self, corners: &[Corner], from: Option<f64>, to: Option<f64>, other: Option<&Drive>) -> String {
         let (begin, end) = self.stretch(from, to);
         let mut text = String::new();
-        let mut before = None;
-        for corner in corners {
-            let at = self.along(corner.from);
-            let passage = if at >= begin - 1.0 && at < end { self.passage(corner, before) } else { None };
-            if let Some(passage) = passage {
-                let _ = writeln!(text, "{}: {}", corner.name, told(&passage));
-                if let Some(theirs) = other.and_then(|other| other.passage(corner, before)) {
-                    let lost = passage.seconds - theirs.seconds;
-                    let _ = writeln!(text, "  the other: {} This one takes {lost:+.3} s compared with it.", told(&theirs));
-                }
+        // In the order in which this drive comes to them.
+        let mut order: Vec<usize> = (0..corners.len()).collect();
+        order.sort_by(|a, b| self.along(corners[*a].from).total_cmp(&self.along(corners[*b].from)));
+        let mut since = begin;
+        let lost = |a: f64, b: f64| other.and_then(|other| Some(self.gap(other, b)? - self.gap(other, a)?));
+        for at in order {
+            let (corner, before) = (&corners[at], &corners[(at + corners.len() - 1) % corners.len()]);
+            let into = self.along(corner.from);
+            if into < begin - 1.0 || into >= end {
+                continue;
             }
-            before = Some(corner.to);
+            let Some(passage) = self.passage(corner, before) else { continue };
+            let out = into + (corner.to - corner.from).rem_euclid(self.round);
+            if let Some(lost) = lost(since, into) {
+                let _ = writeln!(text, "- on the way to {}: {lost:+.3} s", corner.name);
+            }
+            let _ = writeln!(text, "{}: {}", corner.name, told(&passage));
+            if let Some(theirs) = other.and_then(|other| other.passage(corner, before)) {
+                let _ = writeln!(text, "  the other: {}", told(&theirs));
+            }
+            if let Some(lost) = lost(into, out) {
+                let _ = writeln!(text, "- in {}: {lost:+.3} s", corner.name);
+            }
+            since = out;
+        }
+        if let Some(lost) = lost(since, end).filter(|_| end > since) {
+            let _ = writeln!(text, "- from there to {:.0} m: {lost:+.3} s", self.on_track(end));
         }
         text
     }
@@ -301,7 +354,8 @@ impl Drive {
 
 fn told(passage: &Passage) -> String {
     let Passage { braking, into, lowest, lowest_at, gear, full_throttle, out, offsets, seconds } = passage;
-    let braking = braking.map_or(String::from("no braking"), |(at, speed)| format!("braking from {at:.0} m at {speed:.0} km/h"));
+    let phases: Vec<String> = braking.iter().map(|(at, speed, lost)| format!("from {at:.0} m at {speed:.0} km/h by {lost:.0} km/h")).collect();
+    let braking = if phases.is_empty() { String::from("no braking") } else { format!("braking {}", phases.join(", and again ")) };
     let full = full_throttle.map_or(String::from("no full throttle after it"), |at| format!("full throttle from {at:.0} m"));
     let [first, middle, last] = offsets;
     format!(
