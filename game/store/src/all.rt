@@ -4,6 +4,8 @@
 //! sees the write before it. A file is written under another name, brought to the disk, and then renamed: a crash or a
 //! power cut leaves the old one or the new one, and never half of one.
 //!
+//! A browser has no threads, and its files are in memory. There, each thing is done when it is asked for.
+//!
 //! The package that owns a kind of file says what it is called and how large it gets, and checks what is in it. Nothing
 //! is made in the folder before the first write.
 
@@ -11,6 +13,7 @@
 
 mod disk;
 mod names;
+mod system;
 #[cfg(test)]
 mod tests;
 
@@ -90,6 +93,18 @@ enum Work {
     Delete { path: String },
 }
 
+impl Work {
+    fn run(self) -> Outcome {
+        match self {
+            Work::Write { path, bytes } => disk::write(&path, &bytes),
+            Work::Read { path, most, is_whole } => disk::read(&path, most, is_whole),
+            Work::List { folder, ending } => disk::list(&folder, ending),
+            Work::Rename { from, to } => disk::rename(&from, &to),
+            Work::Delete { path } => disk::delete(&path),
+        }
+    }
+}
+
 struct Request {
     work: Work,
     place: Arc<Mutex<Option<Outcome>>>,
@@ -106,7 +121,7 @@ pub struct Store {
     /// `None` refuses everything.
     folder: Option<String>,
     shared: Shared,
-    /// `None` without a folder and once it was waited for.
+    /// `None` without a folder, in a browser, and once it was waited for.
     thread: Option<JoinHandle<()>>,
 }
 
@@ -117,11 +132,11 @@ impl Store {
         let queue = Queue { waiting: VecDeque::new(), is_finished: false };
         let shared: Shared = Arc::new((Mutex::new(queue), Condvar::new()));
         let thread = match folder.clone() {
-            Some(folder) => {
+            Some(folder) if system::HAS_THREADS => {
                 let theirs = shared.clone();
                 Some(thread::spawn(move || run(&folder, &theirs)))
             }
-            None => None,
+            _ => None,
         };
         Store { folder, shared, thread }
     }
@@ -209,6 +224,9 @@ impl Store {
             Ok(work) => work,
             Err(problem) => return answered(Err(problem)),
         };
+        if !system::HAS_THREADS {
+            return answered(work.run());
+        }
         let (queue, bell) = &*self.shared;
         let mut held = queue.lock().unwrap();
         if held.waiting.len() >= MOST_WAITING {
@@ -253,14 +271,7 @@ fn run(folder: &str, shared: &Shared) {
             }
             return;
         };
-        let outcome = match work {
-            Work::Write { path, bytes } => disk::write(&path, &bytes),
-            Work::Read { path, most, is_whole } => disk::read(&path, most, is_whole),
-            Work::List { folder, ending } => disk::list(&folder, ending),
-            Work::Rename { from, to } => disk::rename(&from, &to),
-            Work::Delete { path } => disk::delete(&path),
-        };
-        *place.lock().unwrap() = Some(outcome);
+        *place.lock().unwrap() = Some(work.run());
         // Only now, since somebody waits for the first answer.
         if !is_tidy {
             is_tidy = true;
