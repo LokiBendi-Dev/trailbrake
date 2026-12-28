@@ -48,6 +48,8 @@ usage: game [OPTION]...
   --name NAME      the window's title
   --measure        drive a lap without a window, and say how long the graphics card takes for an image
   --size WxH       the images' size for --measure, in pixels: 1920x1080 if left out
+  --three          --measure draws for three monitors, with the measures that the settings have at first. --size is that of all
+                   three together
 For tests:
   --go             start driving at once, and not on the start screen. With --race or --watch, that is the race
   --sample-page    add a page to the start screen that shows another drive
@@ -99,6 +101,8 @@ pub struct Options {
     pub player: Option<String>,
     /// Of images without a window, in pixels.
     pub size: Option<(u32, u32)>,
+    /// For `--measure`: three monitors.
+    pub has_three: bool,
     /// The content's folder for the images of the world.
     pub images: String,
     /// The content's folder for cars.
@@ -165,6 +169,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         code: None,
         player: None,
         size: None,
+        has_three: false,
         images: String::new(),
         cars: String::new(),
         garage: Cars::new("", None, Vec::new()),
@@ -226,6 +231,10 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             }
             "--measure" => {
                 options.task = Task::Measure;
+                continue;
+            }
+            "--three" => {
+                options.has_three = true;
                 continue;
             }
             "--film" => {

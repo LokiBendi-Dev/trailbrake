@@ -187,6 +187,8 @@ impl Studio {
             quads: &[],
             mirror: &picture.mirror,
             mirror_draws: &picture.mirror_draws,
+            sides: &picture.sides,
+            side_draws: &picture.side_draws,
         };
         let mut rgba = vec![0u8; (self.width * self.height * 4) as usize];
         self.backend.draw_offscreen(self.width, self.height, &scene, &mut rgba)?;

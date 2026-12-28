@@ -2,7 +2,7 @@
 
 use super::{plain, Screen, Step};
 use crate::game::Game;
-use ::settings::{Sheet, WHEEL};
+use ::settings::{Sheet, MONITORS, WHEEL};
 use menu::{Answer, Page};
 
 pub(super) fn page(sheet: &Sheet, game: &Game) -> Page {
@@ -12,6 +12,9 @@ pub(super) fn page(sheet: &Sheet, game: &Game) -> Page {
 pub(super) fn answer(sheet: &mut Sheet, answer: &Answer, game: &mut Game) -> Step {
     if *answer == Answer::Chosen(WHEEL) {
         return Step::Open(Screen::Wheel);
+    }
+    if *answer == Answer::Chosen(MONITORS) {
+        return Step::Open(Screen::Monitors);
     }
     let has_pad = game.has_pad();
     if sheet.answer(answer, &mut game.settings, has_pad) { Step::Stay } else { plain(answer) }

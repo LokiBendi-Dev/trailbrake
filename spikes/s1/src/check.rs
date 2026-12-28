@@ -49,7 +49,7 @@ fn draw_fixed(backend: &mut Backend, cube: Mesh, rgba: &mut [u8]) -> Result<(), 
     ];
     let quads = [Quad::plain(10.0, 10.0, 50.0, 20.0, [1.0, 0.0, 0.0, 1.0])];
     let camera = scene::camera(WIDTH, HEIGHT);
-    backend.draw_offscreen(WIDTH, HEIGHT, &Scene { camera: &camera, draws: &draws, lines: &lines, quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[] }, rgba)
+    backend.draw_offscreen(WIDTH, HEIGHT, &Scene { camera: &camera, draws: &draws, lines: &lines, quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[], sides: &[], side_draws: &[] }, rgba)
 }
 
 fn pixel(rgba: &[u8], x: u32, y: u32) -> [u8; 3] {
@@ -211,7 +211,7 @@ fn checked(shaders: &str, seconds: u64, report: &mut Report) -> Result<(), Error
         scene::bar(&mut quads, [20.0, 20.0, 200.0, 16.0], now as f32 / end_ms as f32, false, [0.3, 0.9, 0.4, 1.0]);
         let camera = scene::camera(stats.width, stats.height);
         let call = Instant::now();
-        let frame = backend.draw(&Scene { camera: &camera, draws: &draws, lines: &grid, quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[] })?;
+        let frame = backend.draw(&Scene { camera: &camera, draws: &draws, lines: &grid, quads: &quads, mirror: &Mirror::NONE, mirror_draws: &[], sides: &[], side_draws: &[] })?;
         seen.slowest_call_ms = seen.slowest_call_ms.max(millis(&call));
 
         if frame == Frame::Shown {
