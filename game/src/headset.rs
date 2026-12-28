@@ -7,12 +7,24 @@ use session::{Lag, Reading};
 use settings::{Setting, Values};
 use tb_backend::{Backend, HeadsetState, Wear, WhyNot};
 use tb_types::Event;
-use view::{Head, PANE};
+use view::{Fit, Head, PANE};
 
 /// Whether to look for one. A picture or a film for others is always as from the window, and so is a script's drive.
 pub fn is_wanted(values: &Values, options: &Options) -> bool {
     let is_plain = options.script.is_none() && options.picture.is_none() && !options.film;
     options.headset.unwrap_or(is_plain && values.is_on(Setting::Headset)) && !options.is_fast
+}
+
+/// The seat and the display, as the player has set them up.
+pub fn fit_of(values: &Values) -> Fit {
+    Fit {
+        forward: 0.01 * values.number(Setting::SeatForward),
+        up: 0.01 * values.number(Setting::SeatHeight),
+        size: values.share(Setting::PaneSize),
+        distance: 0.01 * values.number(Setting::PaneDistance),
+        height: 0.01 * values.number(Setting::PaneHeight),
+        is_calm: values.choice(Setting::CalmView) == 0,
+    }
 }
 
 pub struct Headset {

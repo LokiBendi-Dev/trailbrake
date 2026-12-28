@@ -163,6 +163,7 @@ fn the_names_and_defaults_are_these() {
     let standard = "[driving]\ncar = roadster\nlivery = orange\ntrack = falkenbruch\nabs = on\ntraction_control = on\nautomatic_shifting = on\nnew_tyres = warm\n\n\
         [display]\nfullscreen = on\nquality = automatic\nscale = automatic\nspeed_unit = km/h\ncamera = cockpit\nmonitors = one\nheadset = off\nghost = on\nattempts = on\nframe_rate = on\nwheel_force = on\nradar = on\nmirror = on\ncockpit_gauges = screen\n\n\
         [monitors]\nwidth = 60\nframe = 10\ndistance = 65\nangle = 45\nview = 100\n\n\
+        [vr]\nseat_height = 0\nseat_forward = 0\ndisplay_size = 100\ndisplay_distance = 100\ndisplay_height = 0\nbumps = calm\n\n\
         [sound]\nvolume = 100\nengine = 100\ntyres = 100\n\n\
         [controls]\nrumble = 100\nmouse_speed = 100\n\n\
         [race]\nopponents = 7\nlaps = 3\nstrength = 70\ngrid = back\nrules = penalties\n\n\
@@ -188,6 +189,9 @@ fn the_names_and_defaults_are_these() {
     let measures =
         [Setting::MonitorWidth, Setting::MonitorFrame, Setting::MonitorDistance, Setting::MonitorAngle, Setting::MonitorView];
     assert!(found.complaint.is_none() && measures.map(|setting| found.values.number(setting)) == [70.5, 0.0, 200.0, 90.0, 50.0]);
+    let found = read_text("[vr]\nseat_height = -15\nseat_forward = 20\ndisplay_size = 50\ndisplay_distance = 200\ndisplay_height = -30\nbumps = car\n");
+    let seat = [Setting::SeatHeight, Setting::SeatForward, Setting::PaneSize, Setting::PaneDistance, Setting::PaneHeight, Setting::CalmView];
+    assert!(found.complaint.is_none() && seat.map(|setting| found.values.number(setting)) == [-15.0, 20.0, 50.0, 200.0, -30.0, 1.0]);
     let found = read_text("[race]\nrules = warnings\n");
     assert!(found.complaint.is_none() && found.values.choice(Setting::Rules) == 1);
     let found = read_text("[driving]\ncar = gt3\n");

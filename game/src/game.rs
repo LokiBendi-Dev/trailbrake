@@ -7,6 +7,7 @@ use crate::captions::{Facts, Sectors};
 use crate::graphics_test::GraphicsTest;
 use crate::files::{self, making, stem, Built, LooksFrom, Making, NewCar};
 use crate::flags::{banner_of, ruling_text};
+use crate::headset;
 use crate::monitors;
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
@@ -1180,6 +1181,7 @@ impl<'a> Game<'a> {
         self.painter.has_radar = now.is_on(Setting::Radar);
         self.painter.has_mirror = now.is_on(Setting::Mirror);
         self.painter.monitors = monitors::of(&now, self.options);
+        self.painter.fit = headset::fit_of(&now);
         self.painter.has_gauges = now.choice(Setting::Gauges) == 0;
         self.rumble.set_strength(now.share(Setting::Rumble));
         devices.set_mouse_speed(now.share(Setting::MouseSpeed));

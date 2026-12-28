@@ -283,3 +283,51 @@ fn the_seat_follows_an_even_motion() {
         calm = Some(next);
     }
 }
+
+/// The four sides of the pane as one sees them from the seat, as tangents: left, right, up and down. Then how far it is.
+fn sides_of(shown: &Headset) -> [f64; 5] {
+    let m = shown.pane.map(|part| part as f64);
+    let far = m[12];
+    [m[13] / far, -(m[13] + m[1]) / far, m[14] / far, -(m[14] + m[6]) / far, far]
+}
+
+#[test]
+fn the_player_moves_the_seat_and_the_pane() {
+    let mut own = at_rest();
+    own.body.orientation = Quat::about(UP, 2.0);
+    let shown = |fit: Fit, angle: Angle| {
+        let mut viewer = viewer_of(&car());
+        viewer.set_fit(fit);
+        seated(&mut viewer, angle, STRAIGHT);
+        let picture = look(&mut viewer, &own, FRAME);
+        (viewer.eye().unwrap(), sides_of(&picture.headset))
+    };
+    let (eye, usual) = shown(Fit::STANDARD, Angle::Cockpit);
+    let (moved, same) = shown(Fit { forward: -0.2, up: 0.1, ..Fit::STANDARD }, Angle::Cockpit);
+    assert!(are_near(moved - eye, own.body.orientation.rotate(vec3(-0.2, 0.0, 0.1)), 1e-6));
+    // The pane stays before the player, and there is no seat on the bonnet.
+    assert!(usual == same);
+    assert!(shown(Fit { forward: -0.2, ..Fit::STANDARD }, Angle::Bonnet).0 == shown(Fit::STANDARD, Angle::Bonnet).0);
+
+    let are = |found: [f64; 5], wanted: [f64; 5]| found.iter().zip(&wanted).all(|(a, b)| near(*a, *b, 1e-6));
+    let [left, right, up, down, far] = usual;
+    let large = shown(Fit { size: 1.5, ..Fit::STANDARD }, Angle::Cockpit).1;
+    assert!(are(large, [1.5 * left, 1.5 * right, 1.5 * (up + down) - down, down, far]));
+    assert!(are(shown(Fit { distance: 2.0, ..Fit::STANDARD }, Angle::Cockpit).1, [left, right, up, down, 2.0 * far]));
+    assert!(are(shown(Fit { height: 0.1, ..Fit::STANDARD }, Angle::Cockpit).1, [left, right, up + 0.1, down - 0.1, far]));
+}
+
+#[test]
+fn a_seat_that_isnt_calm_goes_with_the_car() {
+    for is_calm in [true, false] {
+        let mut viewer = viewer_of(&car());
+        viewer.set_fit(Fit { is_calm, ..Fit::STANDARD });
+        seated(&mut viewer, Angle::Cockpit, STRAIGHT);
+        let mut own = at_rest();
+        look(&mut viewer, &own, FRAME);
+        own.body.orientation = Quat::about(LEFT, 0.02);
+        look(&mut viewer, &own, FRAME);
+        let place = own.body.position + own.body.orientation.rotate(generated(&car()).places.eye);
+        assert!(are_near(viewer.eye().unwrap(), place, 1e-6) != is_calm);
+    }
+}

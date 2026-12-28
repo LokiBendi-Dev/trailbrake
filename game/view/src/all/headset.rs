@@ -26,6 +26,33 @@ struct Pane {
 const IN_CAR: Pane = Pane { ahead: 1.0, width: 1.2, top: 0.375 };
 const SCREEN: Pane = Pane { ahead: 2.0, width: 2.4, top: 0.675 };
 
+/// How the player has set up the car's inside for the headset.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Fit {
+    /// How far the seat is from the driver's, forward and up, in m.
+    pub forward: f64,
+    pub up: f64,
+    /// Of the pane, with 1 as it comes. It looks as large at any distance, which is in m.
+    pub size: f64,
+    pub distance: f64,
+    /// How much higher it is, in m at a distance of 1 m.
+    pub height: f64,
+    /// Whether the seat leaves out the short jolts.
+    pub is_calm: bool,
+}
+
+impl Fit {
+    pub const STANDARD: Fit = Fit { forward: 0.0, up: 0.0, size: 1.0, distance: 1.0, height: 0.0, is_calm: true };
+
+    /// The lower edge stays above the dashboard, whatever the size is.
+    fn pane(&self) -> Pane {
+        let tall = IN_CAR.width * PANE.1 as f64 / PANE.0 as f64;
+        let top = IN_CAR.top + tall * (self.size - 1.0) + self.height;
+        let far = self.distance;
+        Pane { ahead: IN_CAR.ahead * far, width: IN_CAR.width * self.size * far, top: top * far }
+    }
+}
+
 impl Pane {
     /// From (0, 0) at its top left corner to (1, 1), to the seat.
     fn matrix(&self) -> [f32; 16] {
@@ -125,14 +152,14 @@ impl Eyes {
     }
 
     /// For the picture whose camera is in the middle.
-    pub fn headset(&self) -> Headset {
+    pub fn headset(&self, fit: &Fit) -> Headset {
         let eyes = self.each.map(|(eye, lens)| {
             let place = eye.position - self.middle.position;
             EyeView { view_projection: camera::matrix_at(&eye, &lens, place), place: [place.x as f32, place.y as f32, place.z as f32] }
         });
         let (place, turn) = self.seat;
         let seat = Mat4::of(&Mat3::of(turn, vec3(1.0, 1.0, 1.0)), place - self.middle.position).to_f32();
-        Headset { eyes, seat, pane: IN_CAR.matrix(), pane_width: PANE.0, pane_height: PANE.1, flags: 0 }
+        Headset { eyes, seat, pane: fit.pane().matrix(), pane_width: PANE.0, pane_height: PANE.1, flags: 0 }
     }
 }
 

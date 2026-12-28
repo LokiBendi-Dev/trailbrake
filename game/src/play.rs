@@ -576,8 +576,8 @@ impl Run<'_, '_> {
     /// The car with its display, then the page, and on top what the game has to say.
     fn paint(&mut self, reading: &Reading, shown: &Option<Shown>, frame_time: f64, size: (u32, u32)) -> Painted {
         let times = (frame_time, self.statistics.frames_per_second());
-        // Behind a page, the gauges of a car that waits only disturb.
-        let has_display = !self.pages.is_open();
+        // Behind a page, the gauges of a car that waits only disturb, unless the page is about where they are.
+        let has_display = !self.pages.is_open() || self.pages.shows_display();
         self.game.face_car(self.pages.shows_car());
         self.game.sit_in_car(self.pages.shows_seat());
         let mut painted = self.game.paint(reading, shown, has_display, times, size);

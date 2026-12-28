@@ -48,7 +48,7 @@ use screens::{Views, NOWHERE};
 use site::{Footing, Site};
 pub use car::{generated, lit, plain, usual, CarShapes, Livery, Part, Places, FRONT, REAR, ZONES};
 pub use dash::{Display, Sign};
-pub use headset::{screen_of, Head, PANE};
+pub use headset::{screen_of, Fit, Head, PANE};
 pub use others::Other;
 pub use screens::Monitors;
 pub use shot::{in_window, Shot};
@@ -187,6 +187,7 @@ pub struct Viewer {
     follow: Option<Follow>,
     feel: Option<Feel>,
     calm: Option<Calm>,
+    fit: Fit,
     footing: Option<Footing>,
     /// The epoch that it is of, and where the car was on the road.
     near: Option<(u64, Segment)>,
@@ -223,6 +224,7 @@ impl Viewer {
             follow: None,
             feel: None,
             calm: None,
+            fit: Fit::STANDARD,
             footing: None,
             near: None,
         }
@@ -277,6 +279,11 @@ impl Viewer {
     /// cockpit and the bonnet the world is around them, and any other camera is on a big screen.
     pub fn set_head(&mut self, head: Option<Head>) {
         self.head = head;
+    }
+
+    /// The seat and the pane of whoever wears a headset, from now on.
+    pub fn set_fit(&mut self, fit: Fit) {
+        self.fit = fit;
     }
 
     /// Where in the picture the rear-view mirror is from now on: x, y, width and height, in pixels from the top left. It
@@ -413,8 +420,11 @@ impl Viewer {
         let worn = self.head.filter(|_| self.is_real());
         self.calm = worn.map(|_| {
             let places = &self.shapes.places;
-            let place = if self.angle == Angle::Bonnet { places.bonnet_camera } else { places.eye };
-            headset::advance(&self.calm, latest.epoch, place, &pose.body, seconds)
+            let seat = places.eye + vec3(self.fit.forward, 0.0, self.fit.up);
+            let place = if self.angle == Angle::Bonnet { places.bonnet_camera } else { seat };
+            // Without one before, the seat is where the car has it.
+            let before = if self.fit.is_calm { &self.calm } else { &None };
+            headset::advance(before, latest.epoch, place, &pose.body, seconds)
         });
         let eyes = match (worn, &self.calm) {
             (Some(head), Some(calm)) => Some(Eyes::new(&head, calm.seat(&pose.body))),
@@ -471,7 +481,7 @@ impl Viewer {
             sides,
             side_draws,
             headset: match (&eyes, &self.head) {
-                (Some(eyes), _) => eyes.headset(),
+                (Some(eyes), _) => eyes.headset(&self.fit),
                 (None, Some(_)) => screen_of(PANE),
                 (None, None) => Headset::NONE,
             },
