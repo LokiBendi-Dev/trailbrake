@@ -90,7 +90,10 @@ def save_shared_times(updated):
         os.replace(tmp, shared)
     except OSError:
         if tmp is not None:
-            tmp.unlink(missing_ok=True)
+            try:
+                tmp.unlink(missing_ok=True)
+            except OSError:
+                pass
 
 
 def all_parts():

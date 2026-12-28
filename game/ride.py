@@ -18,7 +18,7 @@ import time
 DOWN, UP, ENTER, ESCAPE, LEFT, PAGE_UP, KEY_W = 81, 82, 40, 41, 80, 75, 26
 PRESSED, REST = -32768, 32767
 BASE = 8.0  # N m, and what the setup is told
-BESIDE = 14  # games at the same time
+BESIDE = 6 if sys.platform == "darwin" else min(14, max(6, (os.cpu_count() or 8) * 2 // 3))  # games at the same time
 
 failures = []
 
