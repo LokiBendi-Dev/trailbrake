@@ -5,7 +5,7 @@ Each release has a section here, the newest first, written for the people who te
 ## Flags and warnings on servers
 
 - **The messages come on servers now, too.** Races there have the same rules as when you race the computer: flags, the wrong way, "Off the track", and how much time you gained off the road. The server decides, so everybody gets the same. There are no penalties on servers.
-- **Against the computer you can have penalties now,** with Settings, Race, Rules: "Penalties". Time gained off the road then costs about twice as much, but at most some 5 s more than you gained: 1.2 s gained is a 3 s penalty. It counts at the finish, so you can lose a place after the line. The computer's drivers get penalties too. "Warnings" stays the usual choice, and costs nothing.
+- **Against the computer there are penalties now.** Time gained off the road costs about twice as much, but at most some 5 s more than you gained: 1.2 s gained is a 3 s penalty. It counts at the finish, so you can lose a place after the line. The computer's drivers get penalties too. If you don't want them, choose "Warnings" in Settings, Race, Rules. If you have changed any setting since there are rules, your game still has "Warnings": choose "Penalties" there.
 - **Nobody can hit you while you drive the wrong way, stand in the way, or your connection stalls.** Others see your car half transparent then.
 - **For whoever runs a server:** the rules are on, also without a word about them in `server.txt`. `rules = off` leaves them out.
 - **In the touring car, the computer's drivers race you in touring cars now,** no longer in roadsters.
