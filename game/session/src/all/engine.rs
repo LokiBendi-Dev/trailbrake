@@ -148,6 +148,8 @@ pub(super) struct News {
     pub(super) last_jump: Jump,
     pub(super) reloads: u64,
     pub(super) has_rolled_over: bool,
+    /// As in `Reading`.
+    pub(super) has_car: bool,
     pub(super) race: Option<RaceNow>,
     pub(super) practice: PracticeNow,
     /// It goes on whatever the player does.
