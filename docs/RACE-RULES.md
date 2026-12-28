@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, as messages. Step 5 brings them to servers, and isn't in `main` yet. Step 6a is built too, on a branch: alone in the game, time gained can cost seconds, if one chooses "Penalties". See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
 
 ## Overview
 
@@ -222,7 +222,7 @@ This is how it is built, since step 4c with the reference lap of section 9, and 
 | `warnings` | Yes | Yes | Yes | |
 | `penalties`, alone in the game only | Yes | Yes | Yes | Yes |
 
-- **Alone** it is the row "Rules" on the race page, where "Warnings" is the usual one. **On a server** it is `rules = warnings` in `server.txt`, for all, and the table shows it.
+- **Alone** it is the row "Rules" on the race page, where "Penalties" is the usual one since the owner tried them on 2026-12-28. **On a server** it is `rules = warnings` in `server.txt`, for all, and the table shows it.
 - **The numbers can't be set.** They are tested as they are.
 
 ### Strangers on a server
@@ -511,7 +511,7 @@ On 2026-12-27 the owner was asleep and had asked for the recommended choice to b
 | | Decided | Instead |
 |---|---|---|
 | 1 | **Messages first.** Seconds are step 6, and need your word after both test versions. | Seconds from the first test version on |
-| 2 | **"Warnings" is the usual level,** alone and on servers | Off, until somebody switches it on |
+| 2 | **"Warnings" is the usual level,** alone and on servers. Since 2026-12-28 "Penalties" is, alone | Off, until somebody switches it on |
 | 3 | **After the second judged hit a car is see-through for 30 s,** then for 60 s each time | For the rest of the race, or never for hits |
 | 4 | **Blue and yellow flags only inform** | Seconds for whoever holds up a leader |
 | 5 | **Qualifying alone waits** for race weekends | A step of its own after step 4 |
@@ -751,7 +751,7 @@ If the same time off gained time as well, only the higher one of the two counts.
 - **What a player sees:** "You gained 1.2 s off the road: 3 s penalty". From then on "+3 s" stands beside their place in the panel. **Alone in the game there is no list of all cars during a race.** The results say "1:42.310, with 3 s penalty".
 - **The results open 3 s after one's finish, as today,** and go by the time with the seconds. As long as somebody on the road can still get by, they say "Your place can still change". So nobody waits, and nothing about the race's end changes.
 - **At the line** an open time off the road is judged, as today. So no seconds come after one's finish.
-- **"Rules" gets a third choice, "Penalties".** "Warnings" says the same without seconds, and stays the usual one until the owner has tried both. The recording has to keep which it was, as a third value where today there are two.
+- **"Rules" gets a third choice, "Penalties".** "Warnings" says the same without seconds, and stayed the usual one until the owner had tried both. The recording has to keep which it was, as a third value where today there are two.
 
 ### A count [Decision 38]
 
@@ -898,7 +898,7 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 
 ### What step 6a found
 
-**"Penalties" is the third choice of "Rules", alone in the game.** Servers have flags and warnings only, and "Warnings" stays the usual choice until the owner has tried both.
+**"Penalties" is the third choice of "Rules", alone in the game.** Servers have flags and warnings only. **The owner tried it on 2026-12-28, found that it feels right, and made it the usual choice.** Whoever has a file of settings with `rules = warnings` keeps that: the file has all settings, so nobody can tell whether it was chosen.
 
 - **The seconds go by the tenths that the driver is shown.** A gain of 1.54 s is shown as 1.5 and costs 3 s, not 4. So everybody can work the sum out from the message.
 - **All times in the results have the penalty in them:** "1:42.310, with 3 s penalty" for the winner, and "+0.310, with 3 s penalty" for others. The captions for whoever watches a race use the same sums, but don't name the penalty. The panel shows "+3 s" beside "PLACE".
