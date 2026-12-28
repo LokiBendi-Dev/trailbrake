@@ -165,3 +165,29 @@ body{margin:0}
 .tb #scratch h2{font-size:clamp(36px,7.4cqi,84px);max-width:none}
 @container (min-width:620px){.tb .own{grid-template-columns:1fr 1fr}}
 @container (min-width:940px){.tb .own{grid-template-columns:repeat(4,1fr)}}
+
+/* The page on which one drives */
+.tb .drive{padding:20px 0 72px}
+.tb .drive h1{font-size:clamp(28px,3.4cqi,38px)}
+.tb .drive .lead{margin:6px 0 0;max-width:none}
+.tb .stand{position:relative;aspect-ratio:16/9;background:var(--ink);color:#fff;margin:0 auto;max-width:max(480px,calc((100vh - 230px)*16/9))}
+.tb .stand canvas{display:block;width:100%!important;height:100%!important;outline:0}
+.tb .stand canvas:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+.tb .stand:fullscreen{max-width:none;aspect-ratio:auto}
+.tb .stand:fullscreen canvas{outline:0}
+.tb .drive [hidden]{display:none!important}
+.tb .cover{position:absolute;inset:0}
+.tb .cover img{height:100%;object-fit:cover;object-position:50% 70%}
+.tb .cover:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(22,22,34,.94) 0,rgba(22,22,34,.6) 30%,rgba(22,22,34,0) 60%)}
+.tb .ask{position:absolute;z-index:1;inset:auto 0 0;padding:28px;display:grid;gap:12px;justify-items:start}
+.tb .ask .btn{border:0;font:700 20px/1.3 "Trailbrake Sans",system-ui,sans-serif;padding:16px 28px;cursor:pointer}
+.tb .ask progress{width:100%;height:10px;accent-color:var(--signal)}
+.tb .head{display:flex;align-items:center;justify-content:space-between;gap:24px;margin-bottom:16px}
+.tb .head .btn{font:700 16px/1.3 "Trailbrake Sans",system-ui,sans-serif;border:0;cursor:pointer;flex:none}
+.tb #news{min-height:26px;margin-top:14px;font-weight:700;max-width:none}
+.tb .drive button:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+.tb .drive .split{margin-top:44px}
+.tb .drive .small{margin-top:44px;font-size:15px;color:var(--soft)}
+.tb .quiet{margin-top:14px}
+.tb .cars .now{display:inline-block;margin-top:10px;font-weight:700}
+@media (hover:none) and (pointer:coarse){.tb .quiet,.tb .now{display:none!important}}
