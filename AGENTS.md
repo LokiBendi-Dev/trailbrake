@@ -84,6 +84,10 @@ An agent does the release, but only after the owner's go-ahead for that very rel
 
 The owner's game server is a rented Linux server. Installing the Trailbrake server there, each `tools/server/deploy`, and opening a port need the owner's go-ahead for that very step. This repository is public, so nothing about that server goes into it, not even its name or address, and neither has a place in the game or the server program: no default address, no entry in a list.
 
+## The website
+
+trailbrake.gg isn't online yet. [docs/WEBSITE.md](docs/WEBSITE.md) has what it says, how it is built, and what it still waits for. Setting up its server, opening a port, changing a DNS record and each `tools/website/deploy` need the owner's go-ahead for that very step. What the section above says about secrets holds for it too.
+
 ## Before you write Rattle
 
 Rattle is not Rust, and its proof language AnTT is not Lean or Agda. Read the matching skill first.

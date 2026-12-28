@@ -1,0 +1,13 @@
+# Privacy
+
+**This website stores nothing about you.** It has no cookies, no forms, no counter and no advertising. It loads nothing from other companies, and its server keeps no list of visits.
+
+**The game sends nothing by itself.** Your laps, settings and recordings stay on your computer. A recording leaves it only if you send it to somebody.
+
+**On a multiplayer server,** the server gets your name, your internet address and how you drive. The other players see your name and your car. Nothing of that is encrypted on the way. Whoever runs the server is responsible for it, and anybody can run one.
+
+**Behind the links are others.** The download is on itch.io, the code on GitHub, and we are on Discord, YouTube, X, TikTok, Instagram and Bluesky. Their own rules hold there.
+
+**If you write to us,** we use your address to answer you, and for nothing else.
+
+Questions: [hello@trailbrake.gg](mailto:hello@trailbrake.gg)
