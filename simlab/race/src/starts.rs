@@ -137,16 +137,20 @@ fn mean(numbers: &[f64]) -> (f64, f64) {
 pub fn starts(car: &Choice, words: &[String]) -> Result<(), String> {
     let count = words.first().map_or(Ok(0), |word| word.parse::<u64>()).map_err(|_| "see src/main.rs")?;
     let ring = Ring::real(car)?;
-    get_away(&ring)?;
+    // Each part tells something else, so all of them come, also if one before has failed.
+    let parts = [get_away(&ring), stand(&ring), if count > 0 { defend(&ring, count) } else { Ok(()) }];
+    let failed: Vec<String> = parts.into_iter().filter_map(|part| part.err()).collect();
+    if failed.is_empty() { Ok(()) } else { Err(failed.join("; ")) }
+}
+
+/// Starts in which somebody stays on the grid.
+fn stand(ring: &Ring) -> Result<(), String> {
     let mut wrong = Vec::new();
-    for result in side_by_side(2 * STAYS.len() as u64, |seed| stay(&ring, seed)) {
+    for result in side_by_side(2 * STAYS.len() as u64, |seed| stay(ring, seed)) {
         wrong.extend(result?);
     }
     wrong.iter().for_each(|wrong| println!("  {wrong}"));
-    if !wrong.is_empty() {
-        return Err(String::from("somebody doesn't get past a person who stays on the grid, or hits them"));
-    }
-    if count > 0 { defend(&ring, count) } else { Ok(()) }
+    if wrong.is_empty() { Ok(()) } else { Err(String::from("somebody doesn't get past a person who stays on the grid, or hits them")) }
 }
 
 fn defend(ring: &Ring, count: u64) -> Result<(), String> {

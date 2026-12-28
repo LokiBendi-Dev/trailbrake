@@ -8,9 +8,10 @@ use tb_types::{Aids, DT};
 use crate::limits::{follow, side_by_side, Contact};
 use crate::whole::{Choice, course_of, Ring};
 
-/// `races chase RACES`: a car whose own lap is 3% quicker starts right behind another one, and has three laps to get past.
+/// `races chase RACES [trace]`: a car whose own lap is 3% quicker starts right behind another one, and has three laps to get past.
 pub fn chase(car: &Choice, words: &[String]) -> Result<(), String> {
     let count = words.first().and_then(|word| word.parse::<u64>().ok()).ok_or("see src/main.rs")?;
+    let traces = words.get(1).is_some_and(|word| word == "trace");
     let ring = Ring::real(car)?;
     let length = ring.car_length();
     let results = side_by_side(count, |i| -> Result<_, String> {
@@ -42,12 +43,15 @@ pub fn chase(car: &Choice, words: &[String]) -> Result<(), String> {
             },
         )?;
         let hardest = found.contacts.iter().fold(0.0_f64, |most, contact| most.max(contact.speed));
-        Ok((slow, past.filter(|_| is_ahead), hardest))
+        Ok((slow, past.filter(|_| is_ahead), hardest, found.contacts))
     });
     let (mut done, mut hardest) = (0, 0.0_f64);
     let mut places = Vec::new();
-    for result in results {
-        let (slow, past, speed) = result?;
+    for (i, result) in results.into_iter().enumerate() {
+        let (slow, past, speed, contacts) = result?;
+        for contact in contacts.iter().filter(|contact| traces && contact.speed > 1.0) {
+            println!("  race {i}: {contact:.1?}");
+        }
         hardest = hardest.max(speed);
         done += past.is_some() as u32;
         match past {

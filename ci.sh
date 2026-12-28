@@ -27,7 +27,7 @@ wheels        2  500
 setups        9 1000 build
 gt3           6 1000 build
 touring       6 1000 build
-laps          7 1500 build
+laps          8 1500 build
 conditions    5  300 build
 opponents     4  500 build
 judge         2  500 build
@@ -127,12 +127,16 @@ step() {
             for car in roadster gt3 touring; do
                 last lap-rabenkamm-$car $lap $tracks/rabenkamm.track car content/cars/$car.car check line target/rabenkamm.$car.line & jobs+=($!)
             done
+            # Only the lines of the Möwenkai, until the owner has decided on the limits for its laps.
+            for car in roadster gt3 touring; do
+                last lap-moewenkai-$car $lap $tracks/moewenkai.track car content/cars/$car.car line target/moewenkai.$car.line & jobs+=($!)
+            done
             for job in "${jobs[@]}"; do
                 wait "$job" || failed=1
             done
             [ -z "$failed" ] || return 1
             # The opponents drive these lines, so they have to be those of today's tracks, cars and driver.
-            for line in falkenbruch.roadster rabenkamm.roadster rabenkamm.gt3 rabenkamm.touring; do
+            for line in falkenbruch.roadster {rabenkamm,moewenkai}.{roadster,gt3,touring}; do
                 cmp target/$line.line $tracks/$line.line || {
                     echo "the practised line has changed: copy target/$line.line to $tracks/ and commit it"
                     failed=1
