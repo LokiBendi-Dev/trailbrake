@@ -192,12 +192,15 @@ impl View<'_> {
     /// Whether that car still races and is about a lap further, as for the blue flag, and whether it is about a lap behind.
     fn laps(&self, seat: usize) -> (bool, bool) {
         let Some(runners) = self.lapping else { return (false, false) };
-        let further = runners[seat].progress().metres() - self.runner.progress().metres();
-        let is_racing = |runner: &Runner| runner.fate() == Fate::Racing;
-        let race = is_racing(&runners[seat]) && is_racing(self.runner);
-        let lap = LAPS * self.circuit.track().info().length;
-        (race && further >= lap, race && further <= -lap)
+        let of = |runner: &Runner| (runner.fate() == Fate::Racing).then(|| runner.progress().metres());
+        laps(of(self.runner), of(&runners[seat]), self.circuit.track().info().length)
     }
+}
+
+/// Of two cars and how far they have come in m, if they still race: whether the other one laps this one, and is lapped by it.
+pub(super) fn laps(own: Option<f64>, its: Option<f64>, length: f64) -> (bool, bool) {
+    let (Some(own), Some(its)) = (own, its) else { return (false, false) };
+    (its - own >= LAPS * length, own - its >= LAPS * length)
 }
 
 impl Pilot {
@@ -496,8 +499,8 @@ impl Look {
 
 /// Whether a car `gap` m ahead is so near that it counts where both are across the track. With one that comes the wrong way
 /// that is over once they have passed each other: as long as it wasn't, its line to the inside of the next bend counted as
-/// their place, so it braked on every way instead of going round them. The two get past each other quickly, so nothing between
-/// two steps may be missed.
+/// their place, so it braked on every way instead of going round them. The two get past each other quickly, so `look`
+/// misses nothing between its steps. The plan looks only every 0.6 s, and may miss them in one of its own steps.
 pub(super) fn is_near(length: f64, gap: f64, speed: f64, its_speed: f64) -> bool {
     let is_past = its_speed < 0.0 && gap < -(length + 1.0) - TURNS_IN.1 * (speed - its_speed);
     gap < length + 1.0 && !is_past

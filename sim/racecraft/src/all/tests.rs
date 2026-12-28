@@ -9,7 +9,7 @@ use tb_types::{Aids, ControlInput, DT};
 
 use super::circuit::TARGETS;
 use super::future::{Future, Rival, STEP, STEPS};
-use super::pilot::{is_lapped, is_near, lets_by, look, View};
+use super::pilot::{is_lapped, is_near, laps, lets_by, look, View};
 use super::sights::Sight;
 use super::ways::{guard, sides, Book, Desk, Situation, Way};
 use super::*;
@@ -522,6 +522,7 @@ fn each_keeps_to_its_side() {
     // Not if there is room enough, or they are on one lane, or somebody has to be got round.
     assert!(of(&[(45.0, 7.0, 20.0, false)]) == free && of(&[(20.0, 7.0, 30.0, false)]) == free && of(&[braking(1.0)]) == free);
     assert!([-20.0, 0.0, 4.0].iter().all(|&its| of(&[braking(7.0), (50.0, 0.0, its, false)]) == free));
+    assert!(of(&[braking(7.0), (-50.0, 0.0, 4.0, false)]) != free);
     // A car that it laps makes way, so it doesn't hold it up.
     let makes_way = [Rival { makes_way: true, ..Rival::of(&Sight { speed: 20.0, ..standing(0.0, 7.0) }, 20.0, &told, 0) }];
     assert!(sides(&circuit, &own(&makes_way), &Way::along(&circuit, 0)) == free);
@@ -1227,6 +1228,17 @@ fn the_last_room() {
     }
     // One that is slower than the other one will ever be needs no room to brake.
     assert!(form.last_room(20.0, 40.0, 38.0) < form.length + 1.0);
+}
+
+/// Only cars that still race lap each other, and only from half a lap on.
+#[test]
+fn who_laps_whom() {
+    let (length, own) = (1_000.0, Some(5_000.0));
+    let of = |its: f64| laps(own, Some(its), length);
+    assert!(of(6_000.0) == (true, false) && of(4_000.0) == (false, true));
+    assert!(of(5_600.0) == (true, false) && of(4_400.0) == (false, true));
+    assert!([4_600.0, 4_990.0, 5_000.0, 5_010.0, 5_400.0].iter().all(|&its| of(its) == (false, false)));
+    assert!(laps(None, Some(4_000.0), length) == (false, false) && laps(own, None, length) == (false, false));
 }
 
 /// Whoever comes the wrong way counts until they have passed each other, and others also when they are behind.

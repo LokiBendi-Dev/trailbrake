@@ -83,8 +83,8 @@ const CLASH: f64 = 40.0;
 /// Where a stranger will be is only guessed. That counts in full up to the first of these times, in s, and no more from the
 /// second one on.
 const CLASH_GUESSED: (f64, f64) = (1.5, 4.0);
-/// So many s ahead, `pilot::look` lets a stranger turn in who is ahead. It looks every 0.2 s. With that here too,
-/// somebody who came the wrong way was hit more often, and no duel went better.
+/// So many s ahead, `pilot::look` lets a stranger turn in who is ahead. It looks every 0.2 s. That was tried here
+/// too, and brought nothing that is clear in the duels.
 const TURNS_IN: [f64; 4] = [0.6, 1.2, 1.8, 2.4];
 /// What a car that comes across leaves behind it, in m, and for each m/s that the other one is quicker.
 const CUT_GAP: f64 = 2.0;

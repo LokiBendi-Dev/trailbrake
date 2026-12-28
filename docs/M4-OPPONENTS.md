@@ -386,7 +386,7 @@ A car that is 3% quicker gets past in 48 of 50 runs without a contact, where 45 
 - **Not told to the others:** that it stops earlier behind somebody who stands and goes round them slowly, since three cars were stuck behind one on the grid when it told that. Nor that it goes back, which nobody has tried. All of that is below 8 m/s.
 - **Open: getting round somebody who stands is slow.** If it has stopped right behind them, it takes about 9 s until a way round opens, because `Driver` ends each reversing after 2.5 s (`REVERSING_TIME` in `sim/driver/src/all/control.rs`) and only begins again after standing for 1.5 s. The pilot could tell it to begin at once and go on until the way is free, but that changes `sim/driver`, so all races have to be driven again: a step of its own, after the joint state.
 - **What it costs:** 0 to 0.2 s a lap behind a person who is slower, by `races duel`, with either car. Opponents get past as often as before.
-- **The 500 races pass on the joint state** with the work of [RACECRAFT.md](RACECRAFT.md), since 2026-12-28. With these changes alone they didn't. Before these changes the hardest contact in the 500 was 5.74 m/s, with the GT3, where 5 are allowed. With all of them (`7e6599b`), only two groups were driven, both with the roadster:
+- **The 500 races pass on the joint state,** with the rules off, with the work of [RACECRAFT.md](RACECRAFT.md), since 2026-12-28. With these changes alone they didn't. Before these changes the hardest contact in the 500 was 5.74 m/s, with the GT3, where 5 are allowed. With all of them (`7e6599b`), only two groups were driven, both with the roadster:
 
 | Seeds | Hardest contact in m/s, 5 allowed | The other eight limits |
 |---|---|---|
