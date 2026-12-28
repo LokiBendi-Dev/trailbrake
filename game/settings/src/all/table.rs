@@ -15,6 +15,7 @@ pub enum Setting {
     TractionControl,
     Automatic,
     NewTyres,
+    Agent,
     Fullscreen,
     Quality,
     Scale,
@@ -51,7 +52,7 @@ pub enum Setting {
     Rules,
 }
 
-pub(super) const COUNT: usize = 35;
+pub(super) const COUNT: usize = 36;
 
 impl Setting {
     /// In the order of the pages and the file.
@@ -63,6 +64,7 @@ impl Setting {
         Setting::TractionControl,
         Setting::Automatic,
         Setting::NewTyres,
+        Setting::Agent,
         Setting::Fullscreen,
         Setting::Quality,
         Setting::Scale,
@@ -231,6 +233,14 @@ impl Setting {
                 help: "The car of your best lap, or of one you picked. The gap to it is shown either way.",
                 range: Range::Switch,
                 default: 1.0,
+            },
+            Setting::Agent => Row {
+                tab: Tab::Driving,
+                name: "ai_agent",
+                label: "AI agent",
+                help: "An AI agent of your own may see your laps and set you exercises. It sends what it reads to its maker.",
+                range: Range::Switch,
+                default: 0.0,
             },
             Setting::Attempts => Row {
                 tab: Tab::Display,

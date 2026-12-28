@@ -1,5 +1,6 @@
 //! The pause.
 
+use super::start::agents;
 use super::{attempts, controls, end_race, graphics, laps, online, plain, race_again, setups, side, to_start_screen, Screen, Step};
 use pages::player::Player;
 use crate::game::Game;
@@ -24,6 +25,7 @@ const END_PRACTICE: Id = 12;
 const ATTEMPTS: Id = 13;
 const FASTER: Id = 14;
 const SLOWER: Id = 15;
+const AGENT: Id = 16;
 /// What the two change at the start of an exercise, in m/s: 5 km/h, or 3 mph.
 const STEPS: [f64; 2] = [5.0 / KMH_PER_M_S, 3.0 * 1.609344 / KMH_PER_M_S];
 
@@ -51,6 +53,7 @@ impl Pause {
             Item::button(AGAIN, "Start again").with_help("Back to the start, in the same drive."),
             Item::button(RECOVER, "Back on the track").with_help("Where the car was last on the road. This lap won't count."),
         ];
+        items.extend(agents(AGENT, game));
         if game.laps.has_track() {
             items.push(laps::entry(LAPS));
         }
@@ -98,6 +101,10 @@ impl Pause {
             Item::button(QUIT, "Quit"),
         ];
         add_force(&mut items, game);
+        if let Some(told) = game.agents_present() {
+            items.push(Item::heading(&told.title));
+            items.extend(told.note.as_ref().map(|note| Item::text(note)));
+        }
         items.extend(controls::in_brief(game.device, &game.names));
         Page {
             subtitle: game.title(),
@@ -189,6 +196,7 @@ pub(super) fn answer(answer: &Answer, game: &mut Game) -> Step {
             game.start_faster(if *way == FASTER { step } else { -step });
             Step::Stay
         }
+        Answer::Chosen(AGENT) => if game.begin_agents_exercise() { Step::Drive(None) } else { Step::Stay },
         Answer::Chosen(ATTEMPTS) => Step::Open(Screen::Attempts),
         Answer::Chosen(GRAPHICS) => Step::Open(Screen::Graphics),
         Answer::Chosen(LAPS) => Step::Open(Screen::Laps),

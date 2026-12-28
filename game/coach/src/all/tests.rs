@@ -110,6 +110,8 @@ fn a_wrong_plan_is_refused_with_its_reason() {
         ("place = 100", "place = 100\ngear = 2.5", "`gear` has to be a whole number"),
         ("place = 100", "place = 100\nstate = 1", "state"),
         ("place = 100", "lap = a\nfrom = 5\nto = 4", "`to` has to be later than `from`"),
+        ("place = 100", "lap = a\nfrom = 4\nto = 9\n[setup 1]\nname = b", "leave [setup 1] out"),
+        ("title = Short\n[start 1]\nplace = 100", "title = a\nabs = on\n[start 1]\nlap = a\nfrom = 4\nto = 9", "leave `abs` out"),
         ("[end 1]\nplace = 300", "", "[end 1] lacks `place`"),
         ("[exercise 1]", "[exercise 2]", "exercise 2"),
         ("[end 1]", "[goal 1]\nthen = faster\n[end 1]", "[goal 1] lacks `by`"),

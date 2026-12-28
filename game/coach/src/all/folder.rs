@@ -1,0 +1,212 @@
+//! The game's side of the folder: finds new plans, and writes what became of them and what the game is doing.
+
+#[cfg(test)]
+mod tests;
+
+use std::collections::VecDeque;
+use store::{Answer, Entry, Outcome, Problem, Store, Ticket};
+
+use super::{Now, Plan, Report, State, FOLDER, NOW, NOW_NAME, PLAN, REPORT};
+
+/// It looks for new plans so often, in s.
+const LOOKS_EVERY: f64 = 1.0;
+/// And writes what the game is doing so often, if nothing changes.
+const TELLS_EVERY: f64 = 10.0;
+/// More plans than this aren't kept.
+const MOST_PLANS: usize = 100;
+/// More aren't deleted at once, or the store would be too busy for anything else.
+const MOST_DELETED: usize = 8;
+
+/// The answers that it waits for.
+struct Look {
+    plans: Ticket,
+    reports: Ticket,
+    found: Option<Vec<Entry>>,
+}
+
+/// Which plan is new, and what the game has said of each.
+pub struct Folder {
+    is_on: bool,
+    /// Until the next look and the next note, in s.
+    look_in: f64,
+    tell_in: f64,
+    look: Option<Look>,
+    /// Plans that were there at the first look were written while nobody read them.
+    has_looked: bool,
+    reading: Option<(String, Ticket)>,
+    /// Plans that need no more reading, by name.
+    known: Vec<String>,
+    told: Option<Now>,
+    /// Reports that aren't written yet, one for each plan.
+    waiting: VecDeque<(String, Report)>,
+    writing: Option<(String, Ticket)>,
+    failed: Option<String>,
+}
+
+impl Folder {
+    pub fn new() -> Folder {
+        Folder {
+            is_on: false,
+            look_in: 0.0,
+            tell_in: 0.0,
+            look: None,
+            has_looked: false,
+            reading: None,
+            known: Vec::new(),
+            told: None,
+            waiting: VecDeque::new(),
+            writing: None,
+            failed: None,
+        }
+    }
+
+    /// Once per frame, `seconds` after the last. Gives a plan that is new and good, by the name under which to report on it.
+    /// While `now` says that the agent is off, nothing is read, and what comes meanwhile is missed.
+    pub fn pass(&mut self, store: &Store, seconds: f64, now: &Now) -> Option<(String, Plan)> {
+        if !store.has_folder() {
+            return None;
+        }
+        self.tell(store, seconds, now);
+        self.write(store);
+        if now.is_agent_on != self.is_on {
+            self.is_on = now.is_agent_on;
+            (self.look, self.reading, self.has_looked, self.look_in) = (None, None, false, 0.0);
+        }
+        if !self.is_on {
+            return None;
+        }
+        self.look_in -= seconds;
+        if self.look.is_none() && self.reading.is_none() && self.look_in <= 0.0 {
+            self.look_in = LOOKS_EVERY;
+            self.look = Some(Look { plans: store.list(&PLAN, FOLDER), reports: store.list(&REPORT, FOLDER), found: None });
+        }
+        self.take_look(store);
+        self.take_plan()
+    }
+
+    /// What became of a plan. The last word of each counts.
+    pub fn report(&mut self, name: &str, report: Report) {
+        match self.waiting.iter_mut().find(|(other, _)| other == name) {
+            Some((_, waiting)) => *waiting = report,
+            None => self.waiting.push_back((String::from(name), report)),
+        }
+    }
+
+    /// Why a result can't be written, once.
+    pub fn failed(&mut self) -> Option<String> {
+        self.failed.take()
+    }
+
+    /// Before the store ends: all that is still to be said, and that the game is closed.
+    pub fn close(&mut self, store: &Store) {
+        for (name, report) in std::mem::take(&mut self.waiting) {
+            let _ = store.write(&REPORT, &path(&name), report.text().into_bytes());
+        }
+        if self.told.is_some() {
+            let _ = store.delete(&NOW, NOW_NAME);
+        }
+    }
+
+    /// Without the agent, no file is made. Once it is switched off, the last note says so.
+    fn tell(&mut self, store: &Store, seconds: f64, now: &Now) {
+        self.tell_in -= seconds;
+        let is_news = match &self.told {
+            None => now.is_agent_on,
+            Some(told) => Now { time: told.time, ..now.clone() } != *told || (now.is_agent_on && self.tell_in <= 0.0),
+        };
+        if is_news {
+            self.tell_in = TELLS_EVERY;
+            self.told = Some(now.clone());
+            let _ = store.write(&NOW, NOW_NAME, now.text().into_bytes());
+        }
+    }
+
+    fn write(&mut self, store: &Store) {
+        if let Some((name, ticket)) = &self.writing {
+            let Some(outcome) = ticket.take() else { return };
+            if let Err(problem) = outcome {
+                self.failed = Some(format!("The result of the agent's exercise {name} isn't saved: {problem:?}"));
+            }
+            self.writing = None;
+        }
+        if let Some((name, report)) = self.waiting.pop_front() {
+            let ticket = store.write(&REPORT, &path(&name), report.text().into_bytes());
+            self.writing = Some((name, ticket));
+        }
+    }
+
+    fn take_look(&mut self, store: &Store) {
+        let Some(look) = &mut self.look else { return };
+        if look.found.is_none() {
+            look.found = look.plans.take().map(files);
+        }
+        let Some(plans) = &look.found else { return };
+        let Some(reports) = look.reports.take().map(files) else { return };
+        // The time stands at the beginning of the names, so the last one is the newest.
+        let mut plans: Vec<String> = plans.iter().map(|entry| entry.name.clone()).collect();
+        self.look = None;
+        self.known.retain(|name| plans.contains(name));
+        self.tidy(store, &mut plans);
+        let mut new: Vec<String> = plans.into_iter().filter(|name| !self.known.contains(name)).collect();
+        new.retain(|name| {
+            let is_answered = reports.iter().any(|report| report.name == *name);
+            if is_answered {
+                self.known.push(name.clone());
+            }
+            !is_answered
+        });
+        let newest = if self.has_looked { new.pop() } else { None };
+        let state = if self.has_looked { State::Replaced } else { State::Missed };
+        self.has_looked = true;
+        for name in new {
+            self.report(&name, Report::new(state, None));
+            self.known.push(name);
+        }
+        if let Some(name) = newest {
+            let ticket = store.read(&PLAN, &path(&name));
+            self.known.push(name.clone());
+            self.reading = Some((name, ticket));
+        }
+    }
+
+    /// The oldest go first, each with its result.
+    fn tidy(&mut self, store: &Store, plans: &mut Vec<String>) {
+        let too_many = plans.len().saturating_sub(MOST_PLANS).min(MOST_DELETED);
+        for name in plans.drain(..too_many) {
+            let _ = store.delete(&PLAN, &path(&name));
+            let _ = store.delete(&REPORT, &path(&name));
+        }
+    }
+
+    fn take_plan(&mut self) -> Option<(String, Plan)> {
+        let outcome = self.reading.as_ref()?.1.take()?;
+        let (name, _) = self.reading.take()?;
+        let read = match outcome {
+            Ok(Answer::Bytes(bytes)) => match String::from_utf8(bytes) {
+                Ok(text) => Plan::read(&text).map_err(|error| error.to_string()),
+                Err(_) => Err(String::from("this isn't a text in UTF-8")),
+            },
+            Err(Problem::TooLarge) => Err(format!("it is larger than {} KB", PLAN.most_bytes / 1024)),
+            Ok(_) | Err(_) => Err(String::from("the file can't be read")),
+        };
+        match read {
+            Ok(plan) => Some((name, plan)),
+            Err(reason) => {
+                self.report(&name, Report::new(State::Refused, Some(reason)));
+                None
+            }
+        }
+    }
+}
+
+fn path(name: &str) -> String {
+    format!("{FOLDER}/{name}")
+}
+
+/// A folder that can't be listed counts as empty.
+fn files(outcome: Outcome) -> Vec<Entry> {
+    match outcome {
+        Ok(Answer::Files(files)) => files,
+        _ => Vec::new(),
+    }
+}

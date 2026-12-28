@@ -6,6 +6,7 @@ rattle_library(
     const_eval = True,
     test_deps = ["//game/menu"],
     deps = [
+        "//game/coach",
         "//game/laps",
         "//game/model",
         "//game/scenery",

@@ -89,13 +89,24 @@ track="$out/ring.track"
 practised() { sed -n 's/^Exercise: //p' "$out/$1" | paste -sd ';'; }
 { taps 3300:key:81 3350:key:81 3400:key:81 3450:key:40 3800:key:40 4100:key:40 4500:key:40 4600:key:81 4700:key:79 4900:key:81 \
     5000:key:81 5100:key:40 5200:key:82 5300:key:82 5400:key:79 5500:key:79 5600:key:81 5700:key:81 5800:key:79 5900:key:40
-    echo "7200 quit 0 0"; } > "$out/piece.hands"
+    } > "$out/piece.hands"
 mkdir -p "$out/players/piece"
 cp -r "$out/players/practice/laps" "$out/players/piece"
+box=$out/players/piece/practice
+mkdir -p "$box"
+printf '[driving]\nai_agent = on\n' > "$out/players/piece/settings.txt"
 handed piece --recordings "$out/recordings"
+# The player's AI agent then wants another piece of that lap, from 3 to 5.5 s, which begins after the present attempt.
+await piece "^Exercise: drive 0 "
+printf '[practice]\nversion = 1\ntrack = ring\ncar = roadster\n[exercise 1]\ntitle = Piece\n[start 1]\nlap = %s\nfrom = 3\nto = 5.5\n' \
+    "$(cd "$out/players/piece/laps/ring/roadster" && basename "$(ls ./*.lap)" .lap)" > "$box/piece.new"
+mv "$box/piece.new" "$box/piece.exercise"
+becomes piece running
+kill -TERM "$(pgrep -P "$running")"
 finish piece 200
-replays piece 1
-[ "$(practised piece)" = "drive 0 of 4.000 s, Done" ] || late "a piece of a lap became \"$(practised piece)\""
+replays piece "$(grep -c "^Attempt at tick" "$out/piece")"
+grep -q "^first_time = 2.5$" "$box/piece.result" || late "the agent's piece of a lap isn't 2.5 s long"
+[ "$(practised piece | cut -d';' -f1)" = "drive 0 of 4.000 s, Done" ] || late "a piece of a lap became \"$(practised piece)\""
 # The last 2 s of a drive that waits: throttle for 5 s, "Watch this drive", to its end and back by 2 s, and to the end again.
 { taps 3300:key:40 8600:key:41 8900:key:81 8950:key:81 9000:key:81 9050:key:81 9200:key:40 9500:key:40 9600:key:81 9650:key:79 \
     9700:key:79 9750:key:79 9800:key:80 9850:key:81 9900:key:81 9950:key:40 10000:key:82 10050:key:82 10100:key:79 10150:key:79 \

@@ -27,7 +27,7 @@ pub enum State {
     Refused,
     /// A newer plan came before it could begin.
     Replaced,
-    /// It was written while the game didn't run.
+    /// It was written while nobody read it, or the player left before it could begin.
     Missed,
     /// Its message was shown, and it had no exercise.
     Shown,

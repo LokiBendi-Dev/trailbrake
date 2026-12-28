@@ -355,7 +355,7 @@ fn the_next_one_waits_for_the_attempt() {
     };
     assert!(said.iter().filter_map(of).collect::<Vec<bool>>() == [true, true]);
     let speed = exercise(&new).start.speed;
-    assert!(said.iter().any(|note| matches!(note, Note::Practice(PracticeNote::Made(_, now)) if now.lesson == 7 && now.speed == speed)));
+    assert!(said.iter().any(|note| matches!(note, Note::Practice(PracticeNote::Made(_, now)) if now.lesson == 7 && now.start.speed == speed)));
     // Slower than what was shown, and still in time.
     let shown = exercise(&new).best.unwrap();
     for _ in 0..20_000 {
@@ -368,14 +368,15 @@ fn the_next_one_waits_for_the_attempt() {
     let now = exercise(&new);
     assert!(now.last.end == End::Done && now.last.mark.ticks > shown.ticks && !now.last.is_best && now.best == Some(shown));
 
-    // One for another car never begins.
-    let of_heavy = Shown { state, inputs: &inputs, start: 3500, length: 0.8 * length, is_automatic: true };
-    let of_heavy = made(Lesson::of_a_show(car_file::parse_car(&heavy).unwrap(), CarFile::new(&heavy), &Ring::new(), &of_heavy));
-    new.shared.orders.next_lesson = Some(Box::new(of_heavy.numbered(8)));
+    // One with another setup brings its car along. The driver's own is the one from before all of them.
+    let heavier = of_mass(1200);
+    let of_heavier = Shown { state, inputs: &inputs, start: 3500, length: 0.8 * length, is_automatic: true };
+    let of_heavier = made(Lesson::of_a_show(car_file::parse_car(&heavier).unwrap(), CarFile::new(&heavier), &Ring::new(), &of_heavier));
+    new.shared.orders.next_lesson = Some(Box::new(of_heavier.numbered(8)));
     drive(&mut new, 10);
     new.shared.orders.wants_reset = true;
     drive(&mut new, 100);
-    assert!(exercise(&new).lesson == 7 && new.runner.car == car_file::parse_car(ROADSTER).unwrap());
+    assert!(exercise(&new).lesson == 8 && new.runner.car == car_file::parse_car(&heavier).unwrap());
 
     // One that waits goes with the exercise, also if another one comes later.
     new.shared.orders.next_lesson = Some(Box::new(made(next(3500))));

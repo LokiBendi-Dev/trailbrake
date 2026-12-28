@@ -259,6 +259,17 @@ fn take(from: &mut Reader<'_>) -> Plan {
 
 fn exercise(from: &mut Reader<'_>, number: usize) -> Exercise {
     let section = format!("exercise {number}");
+    if from.line_of(&format!("start {number}"), "lap") > 0 {
+        for name in ["tyres", "abs", "traction_control", "automatic_shifting"] {
+            let line = from.line_of(&section, name);
+            if line > 0 {
+                from.refuse(line, format!("a piece of a lap has the tyres and aids of that lap, so leave `{name}` out"));
+            }
+        }
+        if from.has_section(&format!("setup {number}")) {
+            from.refuse(from.line_of(&format!("start {number}"), "lap"), format!("a piece of a lap has the setup of that lap, so leave [setup {number}] out"));
+        }
+    }
     Exercise {
         title: text(from, &section, "title", LONGEST_TITLE),
         note: text_if(from, &section, "note", LONGEST_NOTE),

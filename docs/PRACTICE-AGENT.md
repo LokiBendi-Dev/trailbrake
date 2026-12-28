@@ -1,6 +1,6 @@
 # Exercises from an AI agent
 
-Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. It is the closer plan for the second part of [PRACTICE.md](PRACTICE.md), whose decisions in section 7 hold here too. The owner agreed to it on 2026-12-28, with the decisions in section 7. Step 5 is built, and section 8 says how, and what was measured.
+Status: a plan of 2026-12-28, checked against the code by a fresh reviewer, whose findings are worked in. It is the closer plan for the second part of [PRACTICE.md](PRACTICE.md), whose decisions in section 7 hold here too. The owner agreed to it on 2026-12-28, with the decisions in section 7. Steps 5 and 6 are built, and sections 8 and 9 say how, and what was measured.
 
 ## Overview
 
@@ -203,3 +203,18 @@ By `simlab/wishes` on 2026-12-28, on the three tracks with the three cars, with 
 - **They are only in the pause so far,** and not on the gamepad's exercise menu.
 - **The player's own first ghost is gone** after "Faster": the computer's drive takes its place, since the old one began at another speed.
 - **The measurement is to be repeated** once the racecraft thread's new drivers are in `main`.
+
+## 9. Step 6 as built
+
+`game/coach` has the form of all three files, for the game and later for the agent's program, and `Folder`, which is the game's side of the folder. `game/src/game/agent.rs` takes the plans up.
+
+- **The words of the files:** a plan (`.exercise`) begins with `[practice]`, which may have a `message` for the player, also without an exercise. A result has a `state`: waiting, running, over, refused, replaced, missed or shown.
+- **What a start may leave out:** without `offset` or `speed` it is the driver's own line or speed there, and without `gear` the driver's own gear. `offset` and `speed` may be a range.
+- **A piece of a kept lap** has the setup, tyres and aids of that lap, so a plan can't ask for others with it.
+- **Refused with "not yet":** sets of more than one exercise, goals, and ranges.
+- **An exercise with another setup** may follow another one. The session brings its car along, and the player's own is back at the end.
+- **A waiting exercise** has a button, "Your agent's exercise", on the start screen and in the pause of a drive. It goes if the player changes the car or the track.
+- **"Faster" and "Slower"** in an agent's exercise make it one of the player's own: the result then says "over".
+- **`game.txt` is deleted as the game closes,** and is only written while the switch is on. So a missing file means that the game is closed or the agent is off.
+- **The verdict of an attempt** is a number in the table of attempts, since a row holds only numbers. `Verdict` has the words.
+- **Not built:** `say` of its own, since a plan with only a message does that. The result doesn't hold the path of an attempt yet, which `results` is to give in step 7.

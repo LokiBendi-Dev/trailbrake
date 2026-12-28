@@ -1,18 +1,20 @@
 //! What the game and the player's AI agent write for each other, in the folder `practice` of the player's files.
 //!
 //! The agent's program writes plans with exercises, and the game writes what became of each, and what it is doing now.
-//! Both use this package, so they can't disagree about the form. It opens no file and drives no car: whether a car can do
-//! what a plan says is for the game to find out.
+//! Both use this package, so they can't disagree about the form. It drives no car: whether a car can do
+//! what a plan says is for the game to find out. `Folder` is the game's side of the files, and asks the store for them.
 //!
 //! A plan may come from any program, so any text is taken without panicking, and refused with a reason that an agent can
 //! work with. `docs/PRACTICE-AGENT.md` has the reasons.
 
+mod folder;
 mod now;
 mod plan;
 mod report;
 #[cfg(test)]
 mod tests;
 
+pub use folder::Folder;
 pub use now::Now;
 pub use plan::{Exercise, Goal, Plan, Range, Start, Then, Tyres, MOST_EXERCISES};
 pub use report::{Attempt, Part, Report, State, Verdict, MOST_ATTEMPTS};
@@ -21,9 +23,9 @@ use store::Kind;
 
 pub const FOLDER: &str = "practice";
 /// Written by the agent's program, under a name of its own.
-pub const PLAN: Kind = Kind { ending: ".exercise", most_bytes: 128 * 1024 };
+pub const PLAN: Kind = Kind { ending: ".exercise", most_bytes: 131_072 };
 /// Written by the game, under the name of the plan.
-pub const REPORT: Kind = Kind { ending: ".result", most_bytes: 1024 * 1024 };
+pub const REPORT: Kind = Kind { ending: ".result", most_bytes: 1_048_576 };
 /// Written by the game, as `NOW_NAME`.
 pub const NOW: Kind = Kind { ending: ".txt", most_bytes: 4096 };
 pub const NOW_NAME: &str = "practice/game";
