@@ -1,6 +1,6 @@
 # Exercises from an AI agent
 
-Status: a plan of 2026-12-28, not begun. It is the closer plan for the second part of [PRACTICE.md](PRACTICE.md), whose decisions in section 7 hold here too. Section 7 below has what the owner still has to decide. Nothing marked "to measure" has been measured.
+Status: a plan of 2026-12-28, not begun, checked against the code by a fresh reviewer, whose findings are worked in. It is the closer plan for the second part of [PRACTICE.md](PRACTICE.md), whose decisions in section 7 hold here too. Section 7 below has what the owner still has to decide. Nothing marked "to measure" has been measured.
 
 ## Overview
 
@@ -8,79 +8,99 @@ The player tells an agent of their own, such as Claude, "I keep losing time in K
 
 1. **A small program beside the game** is the MCP server. The agent's app starts it. It reads kept laps, writes exercises and reads results.
 2. **The two meet only in the player's folder.** The game opens no port, and works the same if that program isn't there.
-3. **Every start is driven, never made up.** Either it is a piece of a drive that was recorded, or the computer's driver drives there first. Both end in the `Lesson` that step 4 has built, so the attempts, the ghost and the list stay as they are.
+3. **Every start is driven, never made up.** Either it is a piece of a drive that was recorded, or the computer's driver drives there first. Both end in the `Lesson` that step 4 has built, so the attempts and the list stay as they are.
 4. **The computer's driver comes first,** since the player gets something from it without any agent: buttons for "faster" and "slower".
 5. **Opponents come last,** after the new drivers.
 
 ## 1. An exercise
 
-A text in the format of the other data files, of 16 KB at most:
+A text in the format of the other data files, of 128 KB at most. A name of a section may occur only once there, so each has the number of its exercise:
 
 ```text
-[exercise]
+[practice]
 version = 1
 track = falkenbruch
 car = roadster
+
+[exercise 1]
 title = Köhlerkehre, 5 km/h faster
 # What the player reads before the first attempt.
 note = Brake at the same place as before and turn in later.
 
-[start]
+[start 1]
 place = 2010        # m along the track from the start line
 offset = 3.5        # m to the left of the middle
 speed = 51.4        # m/s
-gear = 4
+gear = 4            # may be left out
 
-[end]
+[end 1]
 place = 2260
 
-[goal]
+[goal 1]
 time = 9.8          # s
 times = 3           # so many attempts in a row
 then = faster       # or next, or stay
 by = 1.4            # m/s
 ```
 
-- **`[start]` is a wish,** as above, or **a piece of a kept lap**: the lap's name with two times. The second is exact, but needs the lap's recording, of which the game keeps the last 100. If that is gone, the exercise is refused with that reason, and the agent can make a wish from what the lap shows at that place.
+- **`[start 1]` is a wish,** as above, or **a piece of a kept lap**: the lap's name with two times. The second is exact, but needs the lap's recording, of which the game keeps the last 100. If that is gone, the exercise is refused with that reason, and the agent can make a wish from what the lap shows at that place.
 - **The file never holds a car's state.** That would be exact only with the same physics, and a made-up one could be a car that can't exist. This leaves out the "moment" of the first outline.
 - **Also possible:** a setup by its name or with values within the car's limits, new or warm tyres, the aids, and the automatic. What is left out is as the player has it.
 - **The player's own car, setup and aids are back** once the exercise is over, as in step 4.
-- **Several exercises can wait in a row** as one set, for "next". It is one file with up to 20, so that a set is there as a whole or not at all.
+- **A file has up to 20 exercises,** a set for "next". So a set is there as a whole or not at all. It is for one track and one car.
 
 ## 2. A wish
 
-1. The computer's driver starts from the grid without a picture, on its practised line for that car and track, or on a calculated one.
-2. From some way before the start on, its line bends over to the wished offset, and its speed goes to the wished one.
-3. From there it drives to the end point as fast as it can.
-4. All its inputs are kept as those of a recording are, and `Lesson` presses the button of the exercise at the two places.
+1. The computer's driver drives without a picture, on its practised line for that car and track, or on a calculated one.
+2. From some way before the start on, its line bends over to the wished offset, and its speed goes to the wished one. Both are reached before the 2.5 s of the lead-in begin, as far as the track allows.
+3. As the lead-in begins, the car gets the tyres that are wanted: new or warm ones, or those of the exercise that this one is a change of.
+4. From the start on, it drives to the end point as fast as it can.
+5. All its inputs are kept in memory as a recording, and `Lesson` presses the button of the exercise at the two places.
 
-- **The computer's drive through the piece is the first ghost,** and its time the first to beat. So the player always sees one way to do it.
-- **What it can't do is refused with the best that it can:** "The car gets there at 187 km/h at most." The limits for "got there" are 0.5 m, 0.5 m/s and the right gear. They are a first guess, **to measure**.
-- **It takes about a second,** if a lap takes 100,000 ticks of 5 to 10 microseconds. **To measure,** with the time for its line. It runs on a thread of its own, during the attempts before.
-- **"Faster" and "slower"** are the same place with 5 km/h more or less. This also works in an exercise that the player made with the button: place, offset, gear and speed are those of its start.
+**What has to be built for it,** besides the driving itself:
 
-**The risk is here.** Nobody has tried whether the driver gets to any place, offset and speed well enough, above all in the middle of a corner. So step 5 begins with a measurement: a wish every 50 m, on three tracks with three cars, at the driver's own speed and up to 10 km/h above and below, and at three offsets. If fewer than nine of ten that the car could do succeed, the owner hears of it before anything else is built.
+- **A wished gear.** The driver chooses gears by itself, so something around it shifts from before the lead-in until the start. `sim/driver` belongs to the racecraft thread, and this doesn't change it.
+- **"After the present attempt".** Today a lesson begins at once and cuts the attempt off, and the search for it is dropped as soon as the player leaves the film. So the session gets a place for a lesson that waits until the next attempt would begin, without "The exercise is over".
+- **The first ghost stays.** The computer's drive through the piece is the first ghost, and its time the first to beat, until an attempt is quicker. Today the first attempt that is done always takes that place, which is right only for a drive of the player's own.
+
+**What counts as "got there":** 0.5 m, 0.5 m/s, 3 degrees between the car and its line, hardly any sliding, the right gear, and a clean drive through the piece. These are a first guess, **to measure**. All else is refused with the best that it can do: "The car gets there at 187 km/h at most."
+
+**"Faster" and "slower"** are the same place with 5 km/h more or less. This also works in an exercise that the player made with the button. `Practice` keeps the snapshot of its start for that, which has the place, offset, speed and gear.
+
+**The time:** a lap takes about 100,000 ticks of 5 to 10 microseconds, so up to a second, and the line some more. **To measure.** It runs on a thread of its own during the attempts before. If that is too slow, one lap is driven beforehand, the car and driver are kept every few seconds of it, and each wish goes on from the nearest one.
+
+**The risk is here.** Nobody has tried whether the driver gets to a place, offset and speed well enough, above all in the middle of a corner. So step 5 begins with a measurement, and goes on only if it is good:
+
+- **The wishes are fixed beforehand:** every 200 m on each of the three tracks with each of the three cars, at the driver's own speed and 5 and 10 km/h above and below, on its line and 1.5 m to each side. That is about 60 places, and some 2,600 drives.
+- **Above the driver's own speed,** only places count where the car could be 10 km/h quicker at full throttle.
+- **They go on from kept states** of one lap for each car and track, so that it takes minutes.
+- **If fewer than nine of ten succeed, the owner hears of it** before anything else is built, with the misses by kind.
+- **It is repeated once the racecraft thread's new drivers are in `main`.**
 
 ## 3. The folder
 
 | File | Written by | Holds |
 |---|---|---|
-| `practice/NUMBER.exercise` | The agent's program | One exercise or a set |
-| `practice/NUMBER.result` | The game | Each attempt: time, whether it was done, why not, the key speeds, and the reason if the exercise was refused |
-| `practice/game.txt` | The game | Whether it runs, its version, track, car, and the number of the present exercise |
+| `practice/NAME.exercise` | The agent's program | One exercise or a set |
+| `practice/NAME.result` | The game | For each exercise: whether it could be done, and if not, why; the computer's time; the last 200 attempts, each with its time, whether it was done, why not, and the key speeds |
+| `practice/game.txt` | The game | The time of writing, its version, track, car, whether the switch of section 7 is on, and the present exercise |
 
 - **Both programs use `game/store`:** a file is written under another name and then renamed, names have only letters, digits and hyphens, and each kind has a largest size.
-- **A number is given once.** It is one more than the highest there, and the program refuses to write over a file. The last 100 are kept.
+- **`NAME` is the time and the program's process number,** such as `2026-12-28-141502z-4711`. A plain number would be taken twice as soon as two agents run at once, since the store replaces files without asking. The game deletes an exercise together with its result once there are more than 100.
 - **The game looks once a second,** and only at the list of names. If several wait, the newest counts, and the others get the result "replaced".
-- **A refused one never takes the place of the one that runs.**
+- **What waited while the game didn't run** gets the result "missed" at its next start, so that last week's exercise doesn't begin.
+- **`game.txt` is written anew every 10 s.** If it is older than 30 s, the game counts as not running, also after a crash.
+- **A refused one never takes the place of the one that runs.** One for another track or car than the game has now is refused, and the agent reads which it has.
 - **When it begins:** during an exercise, after the present attempt, with its title and note on the display. That is decided. At any other time, see section 7.
 
 ## 4. The agent's program
 
 `TrailbrakeAgent` is in the download beside the game, for Linux and Windows, written in Rattle as the rest is. It speaks MCP over its standard input and output, by hand, since there is no library for it in Rattle.
 
+- **It has no simulation in it.** It checks the form and the ranges of an exercise. Whether the car can do it is found out by the game, which has to drive it anyway, and stands in the result. So there is no tool to try something out without the game, as the first outline had.
 - **Protocol:** the current revision is 2026-07-28 and has no handshake: `server/discover`, `tools/list` and `tools/call`. Agents that are older than that begin with `initialize`, so it answers this and `ping` too. Which of the two the common apps use today is looked up at the start of step 7.
 - **JSON** gets a small package of its own, `text/json`: up to 1 MB for a message and 32 levels, tested with damaged texts.
+- **`--data`** names another folder for the player's files, as for the game. The test version has one of its own, so `tools/install-test` installs this program too.
 
 | Tool | Answers with |
 |---|---|
@@ -88,18 +108,18 @@ by = 1.4            # m/s
 | `track` | Corners with names, where they begin and end, radius, width |
 | `laps` | Kept laps of a track and car, with sector times |
 | `look_at_lap` | One piece of a lap: a line every few metres with speed, pedals, steering, gear and offset, and for each corner where braking began, the least speed and where the throttle came. With a second lap, the difference. |
-| `try_exercise` | The computer's driver drives it. Whether it can be done, and in what time. |
-| `set_exercise` | Its number, or a clear reason why not |
-| `results` | All attempts of an exercise |
+| `set_exercise` | Its name, or a clear reason why not |
+| `results` | What the game made of an exercise, the computer's time, and all attempts |
 
 - **Times, speeds and places are given in words that a person uses too,** such as km/h and the corner's name, so that the agent has less to work out wrongly.
 - **Corners are only a comment in the track files today.** `tools/track/track.py` gets to write them into a file of their own, as it does for the cameras. A new section in the track file would change its number, and with that the comparison with old laps and recordings.
+- **Kept laps can only be read by a package that brings the session and the net along.** What a lap's file says moves into a small package below it, `game/laps/head`.
 
 **What it can't do:**
 
 - No tool changes settings, deletes or changes laps, drives the car, starts programs or takes a path. The only files that it writes are its exercises.
-- It may use neither `net` nor sockets nor processes. `tools/check_packages.py` gets a rule for that, so it is refused at the build.
-- What it hands to the agent is numbers, the game's own words, and names. Names in the player's folder may come from strangers, so only letters, digits, spaces and hyphens of them get through, 40 at most. Otherwise one could hide an order to the agent in a name.
+- It uses no sockets and starts no processes. `tools/check_packages.py` gets a rule for its packages and looks through its sources for `std::net` and `std::process`, so `ci.sh` refuses them.
+- What it hands to the agent is numbers, the game's own words, and names. Names in the player's folder may come from strangers and could hold an order to the agent. They stand only in fields for names, with 40 letters, digits, spaces and hyphens at most. That lowers the risk, and doesn't remove it. The worst that an agent could be talked into here is a silly exercise, but it may have other tools as well.
 - **What the agent itself does with the data is up to the player's agent.** It sends what it reads to its maker. The page about it says so in plain words.
 
 ## 5. Goals
@@ -112,9 +132,9 @@ by = 1.4            # m/s
 
 | Step | What | Shown by |
 |---|---|---|
-| 5. Drive to a wish | The measurement of section 2, then `Lesson` from a wish, and "Faster" and "Slower" in an exercise. **Test version, no agent needed.** | The measurement again in `simlab`, and one wish in the part `laps` of `game/check.sh` |
-| 6. Files | Reading and writing exercises, results and `game.txt`; the game takes up new ones | Damaged and too large files in unit tests; one script that puts a file into the folder while the game drives |
-| 7. The agent's program | `text/json`, the corners, the seven tools, the download, a page on how to add it to an agent. **Test version with the owner's own agent.** | A script that talks to it as an old and as a new client, with broken messages too |
+| 5. Drive to a wish | The measurement of section 2 and the owner's look at it. Then the wish, the lesson that waits, the ghost that stays, and "Faster" and "Slower" in an exercise. **Test version, no agent needed.** | The measurement in `simlab`, unit tests of the session, and one wish in the part `laps` of `game/check.sh` |
+| 6. Files | The whole form of exercises and results, sets and goals included, which are answered with "not yet"; `game.txt`; the game takes up new ones | Damaged and too large files in unit tests; one script that puts a file into the folder while the game drives |
+| 7. The agent's program | `text/json`, the corners, the six tools, the download, a page on how to add it to an agent. **Test version with the owner's own agent.** | A script that talks to it as an old and as a new client, with broken messages too |
 | 8. Goals and sets | Section 5. **Test version.** | Unit tests of the rules |
 | 9. Opponents | Place, speed and strength of other cars. It gets a plan of its own, since today an exercise is for a drive alone and a race is another kind of session. After the new drivers of the racecraft thread. | |
 
@@ -127,8 +147,11 @@ by = 1.4            # m/s
 | | Proposed | Why |
 |---|---|---|
 | 1. A new exercise while no exercise runs | A notice and a button to begin. By itself only during an exercise. | Otherwise an agent could end a good lap. Never in a race or online. |
-| 2. A switch in the settings, "Exercises from an agent" | Yes, off at first | Whoever doesn't use it has nothing that looks for files. The agent is told that it is off, and can say so. |
+| 2. A switch in the settings, "AI agent" | Yes, off at first. Off also means that the agent's program shows no laps. | An agent sends what it reads to its maker, so the player should have said yes to that once |
 | 3. Order | "Faster" and "Slower" first, then the agent | It tries out the risky part, and is of use to everybody |
-| 4. Opponents | After the new drivers, with a plan of their own | Their drivers are being changed right now |
+| 4. Exercises for another track or car than the present one | Refused at first. The agent asks the player to change. | Loading another track in the middle of a drive is much more work |
+| 5. Mac | Left out at first | The Mac isn't officially supported yet |
+
+Opponents after the new drivers, with a plan of their own, follow from the work that is going on there.
 
 **Not tested by anybody so far:** a real steering wheel, as in the first part.
