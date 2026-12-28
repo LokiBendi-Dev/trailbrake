@@ -82,7 +82,7 @@ UDP, with at most 1200 bytes in a packet, since larger ones get lost on some con
 - **The compact state** has position (2 mm), velocity (4 mm/s), orientation, turn rate, wheel travel, wheel spin, tyre slip, wear and temperature, engine speed, gear and shift, and the last input. The memory of the driving aids is left out, which cost less than 1 cm at 150 ms.
 - **The board** has what changes rarely: names, liveries, setups, lap and sector times, phase, results. For the lap that somebody is on it says when that began, so it needn't change while the time runs. It has a version number, the latest one counts, and it is repeated until the player confirms it. A large one goes in several packets.
 - **The server sends the exact state without being asked** if an input came too late, after putting back, or if another car is within 50 m, since tow and contact then depend on both.
-- **A full server sends 3 to 5 Mbit/s.** Every rented server manages that, and many home connections.
+- **A full server sends 3 to 5 Mbit/s.** Every rented server manages that, and many home connections. [IDEAS.md](IDEAS.md#24-players-on-a-server) has what 24 players would take, and how many servers fit on one machine.
 
 ### Own car
 
