@@ -6,10 +6,11 @@
 #   tools/windows/setup            fetch it, unless it is there
 #   tools/windows/setup --again    fetch it even so
 set -euo pipefail
-source "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/versions.sh"
+cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../.."
+source tools/windows/versions.sh
 
 if [ "${1:-}" != --again ] && [ "$(cat "$toolchain/installed" 2> /dev/null)" = "$wanted" ]; then
-    echo "setup: $toolchain is ready"
+    echo "setup: $toolchain is ready, and $(tools/openxr)"
     exit
 fi
 
@@ -61,3 +62,4 @@ for part in rust llvm sdl; do
 done
 echo "$wanted" > "$toolchain/installed"
 echo "setup: $toolchain has $wanted"
+echo "setup: OpenXR for VR is in $(tools/openxr)"

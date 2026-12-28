@@ -13,6 +13,7 @@ set -euo pipefail
 cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/../.."
 source tools/windows/versions.sh
 need_toolchain
+openxr=$(tools/openxr)
 
 wants_zip=
 for option in "$@"; do
@@ -70,7 +71,8 @@ headers=/usr/include
 ln -sfn "$headers/vulkan" "$out/work/include/vulkan"
 ln -sfn "$headers/vk_video" "$out/work/include/vk_video"
 c_flags=(-std=c17 -O2 -Wall -Wextra -Werror -Wconversion -Wshadow -Wstrict-prototypes -Wmissing-prototypes)
-headers_hash=$(hash_of tools/windows/versions.sh backend/include/*.h backend/src/*.h "$sdl_folder"/include/SDL3/*.h "$headers"/vulkan/*.h)
+headers_hash=$(hash_of tools/windows/versions.sh backend/include/*.h backend/src/*.h "$sdl_folder"/include/SDL3/*.h "$headers"/vulkan/*.h \
+    "$openxr"/include/openxr/*.h)
 cc_version=$("$cc" --version)
 objects=()
 c_jobs=()
@@ -82,7 +84,7 @@ for source in backend/src/*.c backend/tb_backend/layout/layout.c; do
     if [ ! -f "$object" ] || [ ! -f "$stamp" ] || [ "$(cat "$stamp")" != "$key" ]; then
         (
             "$cc" "${c_flags[@]}" \
-                -Ibackend/include -I"$sdl_folder/include" -I"$out/work/include" -c "$source" -o "$object.tmp"
+                -Ibackend/include -I"$sdl_folder/include" -I"$out/work/include" -I"$openxr/include" -c "$source" -o "$object.tmp"
             mv "$object.tmp" "$object"
             printf '%s\n' "$key" > "$stamp"
         ) &
@@ -201,14 +203,15 @@ for shader in backend/shaders/*.vert backend/shaders/*.frag; do
 done
 wait_all ${shader_jobs[@]+"${shader_jobs[@]}"}
 cp "${spvs[@]}" "$ship/program/shaders/"
-cp "$out/crates/game.exe" "$sdl_folder/bin/SDL3.dll" "$ship/program/"
+# The loader of OpenXR is only loaded for VR.
+cp "$out/crates/game.exe" "$sdl_folder/bin/SDL3.dll" "$openxr/openxr_loader.dll" "$ship/program/"
 cp "$sdl_folder/bin/SDL3.dll" "$out/tools/"
 cp -r content "$ship/program/content"
 printf '[[actions]]\nname = "play"\npath = "Trailbrake.exe"\n' > "$ship/.itch.toml"
 sed -e "s/VERSION/$version/" -e $'s/$/\r/' tools/windows/README.txt > "$ship/README.txt"
 {
     echo "Trailbrake is under the MIT License. It contains parts of the following. All licences are below."
-    printf '\n  SDL 3, in SDL3.dll\n  The Rust standard library, in game.exe\n  mingw-w64 and LLVM, in both programs\n'
+    printf '\n  SDL 3, in SDL3.dll\n  The loader of OpenXR, with JsonCpp, in openxr_loader.dll\n  The Rust standard library, in game.exe\n  mingw-w64 and LLVM, in both programs\n'
     printf '\n\n======== Trailbrake ========\n\n'
     cat LICENSE
     for file in "$toolchain/sdl/LICENSE.txt" "$toolchain"/rust/share/doc/rust/licenses/{MIT,Apache-2.0}.txt \
@@ -216,6 +219,8 @@ sed -e "s/VERSION/$version/" -e $'s/$/\r/' tools/windows/README.txt > "$ship/REA
         printf '\n\n======== %s ========\n\n' "${file#"$toolchain/"}"
         cat "$file"
     done
+    printf '\n\n======== OpenXR ========\n\n'
+    cat "$openxr/LICENCES.txt"
 } | LC_ALL=C sed $'s/\r*$/\r/' > "$ship/LICENCES.txt"
 echo "$version" > "$ship/program/version"
 tools/server/pack "$out/crates/trailbrake_server.exe" "$out/TrailbrakeServer" "$version" "$toolchain/llvm/LICENSE.TXT" \
