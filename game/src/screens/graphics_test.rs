@@ -39,7 +39,8 @@ pub(super) fn page(game: &Game) -> Page {
                 Some(true) => "Copied",
                 Some(false) => "The system doesn't take the text",
             };
-            let help = "For Discord. Nothing is sent by itself. It names your graphics card, driver, processor, memory, system and window size.";
+            let help = "For Discord. Nothing is sent by itself. It names your graphics card, driver, processor, memory, system and \
+                        window size, the car, the track and the game's version.";
             items.push(Item::button(COPY, label).with_help(help));
         }
     }

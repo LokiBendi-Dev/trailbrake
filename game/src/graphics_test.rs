@@ -121,8 +121,9 @@ impl GraphicsTest {
                 match looks::place_cars(&mut self.set, &view) {
                     Ok(latest) => self.scenes.push(Scene { view, latest, others: std::mem::take(&mut self.set.others) }),
                     Err(why) => {
-                        let level = |quality| Level { quality, scale: 100, times: Err(why.clone()) };
+                        let level = |quality| Level { quality, scale: scale_of(quality), times: Err(why.clone()) };
                         self.report.levels = LEVELS.map(level).into();
+                        say(&self.report.text());
                         return;
                     }
                 }
@@ -147,9 +148,7 @@ impl GraphicsTest {
             Ok(()) => Ok(Times { usual: median(&self.usual), hardest: self.hardest }),
             Err(why) => Err(why),
         };
-        // What the backend chooses, also if it had no memory for that and so uses another one.
-        let scale = if quality == Quality::Low { 70 } else { 100 };
-        self.report.levels.push(Level { quality, scale, times });
+        self.report.levels.push(Level { quality, scale: scale_of(quality), times });
         self.done = 0;
         if self.is_done() {
             // The player may have changed the window meanwhile.
@@ -227,4 +226,9 @@ fn median(times: &[f64]) -> Option<f64> {
 /// With the resolution that the game chooses for it.
 fn graphics_of(quality: Quality) -> Graphics {
     Graphics { quality: Some(quality), scale: None }
+}
+
+/// What the backend chooses, also if it had no memory for that and so uses another one.
+fn scale_of(quality: Quality) -> u32 {
+    if quality == Quality::Low { 70 } else { 100 }
 }
