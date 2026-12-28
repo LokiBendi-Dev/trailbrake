@@ -30,7 +30,7 @@ The texts are in `website/pages`, and all addresses in `website/site.json`. News
 | An AI agent reads one's laps, makes an exercise, and reads how it went, over MCP | Being built, see [PRACTICE-AGENT.md](PRACTICE-AGENT.md). The talk on the page is made up, and says so. Try it with a real agent first, and correct it. |
 | Mark a corner and repeat it | In `main`, not in the download yet |
 | Triple screens, as an experiment | In `main`, not in the download yet. Nobody has tried it on three real monitors. |
-| VR is in the works | True. It has no film yet ([VR.md](VR.md)). |
+| VR, as an experiment, tried with a Quest 3 on Linux | In `main`, not in the download yet, which also has to bring OpenXR's loader ([VR.md](VR.md)). Nobody has tried it on Windows. |
 | Broadcasting: every camera, graphics, and a place on the server | True, and in the download |
 | An RTX 3080 needs 1 to 3.5 ms for a picture | Measured with `--measure --size 2560x1440 --quality medium`: 0.7 to 3.3 ms in the median, by place |
 | "Join the Discord" | True. The bot made the invitation, so it names nobody, and it never expires. |
@@ -66,14 +66,14 @@ English only, as the game is.
 
 - **Large pictures of the game, few words, much room.** A film of 11 s at the top shows all three tracks. It has no sound, has a button to pause it, and stands still for somebody who asked their system for less motion.
 - **The order is the owner's, of 2026-12-28:** what is built from scratch, practising with an AI agent, broadcasting, more features, and only then tracks and cars. The judges come back once they are what the owner wants.
-- **Only a feature that one can use has a film,** of 7 to 13 s, which loads when somebody chooses it. The one of the AI coach takes a minute and explains it in four steps, with subtitles and the display's numbers enlarged. Its numbers are those of the drive that it shows, by a script that brakes later each time, and the talk on the page has the same ones. What isn't a feature, such as the engine, gets a short description. A list of features stands beside one screen, and two pictures turn into their films. Without JavaScript, the links open the films.
+- **Only a feature that one can use has a film,** of 7 to 17 s, which loads when somebody chooses it. The one of the AI coach takes a minute and explains it in four steps, with subtitles and the display's numbers enlarged. Its numbers are those of the drive that it shows, by a script that brakes later each time, and the talk on the page has the same ones. What isn't a feature, such as the engine, gets a short description. A list of features stands beside one screen, and two pictures turn into their films. Without JavaScript, the links open the films.
 - **The colours are those of the game:** the dark ink and orange of the icon, white paint, and one red and white kerb below the film.
 - **Letters:** Noto Sans, from our own server. The build keeps only the letters of European languages, 20 kB for each weight, and `licences.txt` has the licence of the fonts.
 - **Not:** a wall of equal boxes, invented quotes or numbers of players, stock photos, real makes of cars, or "triple A".
 
-The start page is about 5 MB, and 3.4 MB of that are the film at the top. The features' films add 16 MB, which only those get who choose them.
+The start page is about 5 MB, and 3.4 MB of that are the film at the top. The features' films add 19 MB, which only those get who choose them.
 
-The films are made of races and scripted drives that the game filmed by itself with `--film`. The one at the top has the graphics switched off by `F1` to `F8`.
+The films are made of races and scripted drives that the game filmed by itself with `--film`. The one at the top has the graphics switched off by `F1` to `F8`. The one of VR shows the pictures of both eyes, from a headset that is made up and turns by a plan, as in `backend/tests/vr_runtime.c`. The game's display is a layer of its own there, so the film doesn't have it.
 
 Pictures and the film go into the repository only for a publication, since each time adds to it for good. Until then they are in `~/.local/share/trailbrake-website/media`, and then in `website/media`, which the build prefers.
 
