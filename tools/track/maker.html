@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>Track maker</title>
+<!-- maker.py serves this page and answers what it asks. The colours are those of the maps from draw.py. -->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-columns: 1fr 300px; font: 15px/1.45 Inter, "Noto Sans", "Segoe UI", sans-serif; color: #1a1a19; background: #fcfcfb; }
+  svg { width: 100%; height: 100vh; display: block; background: #e6ecd9; touch-action: none; user-select: none; cursor: crosshair; }
+  svg.has-track { cursor: default; }
+  aside { padding: 20px; border-left: 1px solid #e4e3dd; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
+  h1 { font-size: 20px; margin: 0; }
+  p { margin: 0; }
+  label { display: block; color: #6b6a64; }
+  output { float: right; color: #1a1a19; font-variant-numeric: tabular-nums; }
+  input, select { width: 100%; margin: 4px 0 0; font: inherit; accent-color: #256abf; }
+  select { margin: 0; background: #fff; color: inherit; cursor: pointer; }
+  input[type=text], select { padding: 7px 9px; border: 1px solid #b9b8b2; border-radius: 6px; }
+  button { font: inherit; padding: 8px; white-space: nowrap; border: 1px solid #b9b8b2; border-radius: 6px; background: #fff; color: inherit; cursor: pointer; }
+  button:hover:enabled { background: #f1f0ea; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button.main { background: #256abf; border-color: #256abf; color: #fff; font-weight: 600; padding: 11px; }
+  .files { display: flex; flex-direction: column; gap: 8px; position: sticky; bottom: -20px; margin: 0 -20px -20px; padding: 10px 20px 20px; background: #fcfcfb; border-top: 1px solid #e4e3dd; }
+  button.main:hover:enabled { background: #184f95; }
+  :focus-visible { outline: 3px solid #9ec5f4; outline-offset: 1px; }
+  .modes button { border-radius: 0; padding: 8px 4px; }
+  .modes button + button { border-left: 0; }
+  .modes button[aria-pressed=true] { background: #dceafb; border-color: #6da7ec; color: #184f95; font-weight: 600; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row.modes { gap: 0; grid-template-columns: repeat(2, 1fr); }
+  .modes button:nth-child(1) { border-top-left-radius: 6px; }
+  .modes button:nth-child(2) { border-top-right-radius: 6px; }
+  .modes button:nth-child(3) { border: 1px solid #b9b8b2; border-top: 0; border-bottom-left-radius: 6px; }
+  .modes button:nth-child(4) { border-top: 0; border-bottom-right-radius: 6px; }
+  .places { gap: 0; margin: 8px 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .places button { border-radius: 0; padding: 5px 2px; font-size: 13px; line-height: 1.2; }
+  .places button:first-child { border-radius: 6px 0 0 6px; }
+  .places button:last-child { border-radius: 0 6px 6px 0; }
+  .places button + button { border-left: 0; }
+  .places button[aria-pressed=true] { background: #dceafb; border-color: #6da7ec; color: #184f95; font-weight: 600; }
+  .places svg { width: 64px; height: 34px; margin: 0 auto 2px; background: none; cursor: inherit; }
+  .places svg path { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; }
+  .places svg .flat { stroke: #8c8b84; stroke-width: 1.5; stroke-dasharray: 4 3; }
+  .places svg .moves { stroke: #d08a00; stroke-width: 2; }
+  .kinds { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .kinds button { display: flex; align-items: center; gap: 7px; padding: 4px 6px; font-size: 13px; text-align: left; overflow: hidden; }
+  .kinds button[aria-pressed=true] { background: #dceafb; border-color: #256abf; font-weight: 600; }
+  .icon { flex: none; width: 20px; height: 20px; border-radius: 5px; background: none; cursor: inherit; }
+  .card { display: flex; flex-direction: column; gap: 10px; }
+  .card h2 { display: flex; align-items: center; gap: 8px; font-size: 16px; margin: 0; }
+  .wrong { color: #b02a2a; }
+  .facts { display: grid; grid-template-columns: 1fr 1fr; row-gap: 8px; }
+  .facts b { display: block; font-size: 22px; font-variant-numeric: tabular-nums; }
+  .facts span, .muted { color: #6b6a64; }
+  #message { min-height: 4.4em; overflow-wrap: anywhere; }
+  #message.is-wrong { color: #b02a2a; }
+  [hidden] { display: none !important; }
+  .grid { stroke: #d3dcc0; stroke-width: 1; }
+  .road { fill: #fbfbf9; stroke: #b5b4ae; stroke-width: 1; fill-rule: evenodd; }
+  .wall { fill: none; stroke: #55544f; stroke-width: 2; }
+  .kerb { fill: none; stroke: #d03b3b; stroke-width: 4; }
+  .start { fill: none; stroke: #1a1a19; stroke-width: 5; }
+  .guide { fill: none; stroke: #6da7ec; stroke-width: 1.5; stroke-dasharray: 8 7; }
+  .stroke { fill: none; stroke: #256abf; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; }
+  .corner { cursor: grab; }
+  .corner circle { fill: #fff; stroke: #256abf; stroke-width: 3; }
+  .corner.is-chosen circle { fill: #256abf; }
+  .corner text { font-size: 24px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: #184f95; pointer-events: none; }
+  .corner.is-chosen text { fill: #fff; }
+  #model, #map { grid-area: 1 / 1; }
+  aside { grid-area: 1 / 2; }
+  #model { width: 100%; height: 100vh; }
+  svg#map.is-above { background: none; cursor: move; z-index: 1; }
+  #flights { grid-area: 1 / 1; align-self: end; justify-self: center; z-index: 2; display: flex; gap: 6px; margin-bottom: 18px; }
+  #flights button { padding: 8px 16px; }
+  .tag { cursor: ns-resize; }
+  .tag .foot { fill: #256abf; stroke: #fff; stroke-width: 2.5; cursor: move; }
+  .tag.is-chosen .foot { fill: #ffb300; }
+  .tag.is-hidden { opacity: 0.5; }
+  .tag path { stroke: #55544f; stroke-width: 1; }
+  .tag rect { fill: #fff; stroke: #b9b8b2; }
+  .corner.tag circle { fill: #e4e3dd; stroke: none; }
+  .tag text { font-size: 12px; font-weight: 600; text-anchor: middle; dominant-baseline: central; fill: #1a1a19; pointer-events: none; }
+  .tag .lean { font-size: 14px; }
+  .tag.is-own rect { fill: #dceafb; stroke: #256abf; }
+  .tag.is-own .lean { font-weight: 800; }
+  .tag.is-chosen rect { fill: #256abf; stroke: #184f95; }
+  .tag.is-chosen .lean { fill: #fff; }
+  .wedge { fill: #ffd84d; fill-opacity: 0.75; pointer-events: none; }
+  .level { stroke: #1a1a19; stroke-width: 2; stroke-dasharray: 7 5; pointer-events: none; }
+  .across { stroke: #1a1a19; stroke-width: 4; pointer-events: none; }
+  .angle { font-size: 30px; font-weight: 800; fill: #1a1a19; stroke: #fff; stroke-width: 5; paint-order: stroke; pointer-events: none; }
+
+  .prop { cursor: grab; }
+  .prop .shape { stroke: #1a1a19; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .prop .hold { fill: none; stroke: transparent; stroke-width: 14; vector-effect: non-scaling-stroke; pointer-events: stroke; }
+  .prop .glow { fill: none; }
+  .prop .along { fill: none; stroke-width: 6; vector-effect: non-scaling-stroke; }
+  .prop .trees { fill: none; stroke: #4f8a3d; stroke-width: 5.5; stroke-linecap: round; pointer-events: none; }
+  .prop .wood { fill: #6fa35a; fill-opacity: 0.28; stroke: #4f8a3d; stroke-opacity: 0.6; stroke-width: 1; vector-effect: non-scaling-stroke; }
+  .prop:hover .shape, .prop:hover .wood { stroke-width: 2.5; }
+  .prop.is-chosen .shape, .prop.is-chosen .wood { stroke: #ffb300; stroke-opacity: 1; stroke-width: 4; }
+  .prop.is-chosen .glow { stroke: #ffb300; stroke-width: 18; vector-effect: non-scaling-stroke; }
+  .prop.is-chosen .badge { stroke: #ffb300; stroke-width: 3.5; }
+  .prop.is-out .shape, .prop.is-out .wood { fill: #d03b3b; fill-opacity: 0.35; stroke: #d03b3b; stroke-dasharray: 5 4; }
+  .prop.is-out .badge { fill: #d03b3b; }
+  .prop .badge { stroke: #fff; stroke-width: 1.5; }
+  .prop .sign { fill: none; stroke: #fff; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+  .prop .small { transform: translate(calc(1px * var(--x)), calc(1px * var(--y))) scale(var(--pixel)); }
+  .is-adding .prop { cursor: crosshair; pointer-events: none; }
+  svg.is-adding { cursor: crosshair; }
+  svg.is-props { cursor: move; }
+  svg.is-props.is-adding { cursor: crosshair; }
+  .mark { fill: #256abf; stroke: #fff; stroke-width: 2; }
+  .box { fill: #256abf; fill-opacity: 0.12; stroke: #256abf; stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; pointer-events: none; }
+  .number { font-size: 19px; font-weight: 600; text-anchor: middle; fill: #55544f; pointer-events: none; }
+  .fault { fill: none; stroke: #d03b3b; stroke-width: 4; }
+  .scale { fill: none; stroke: #6b6a64; stroke-width: 2; }
+  .words { font-size: 20px; fill: #6b6a64; }
+  /* On the map with the props, `--pixel` says how many m are one pixel. */
+  .is-props .grid { stroke-width: calc(1px * var(--pixel)); }
+  .is-props .wall { stroke-width: max(0.6px, 1px * var(--pixel)); }
+  .is-props .kerb { stroke-width: max(1.2px, 2px * var(--pixel)); }
+  .is-props .scale { stroke-width: calc(2px * var(--pixel)); }
+  .is-props .number { font-size: calc(13px * var(--pixel)); dominant-baseline: central; }
+  .is-props .words { font-size: calc(14px * var(--pixel)); }
+</style>
+<canvas id="model" hidden></canvas>
+<svg id="map" viewBox="-1200 -750 2400 1500"></svg>
+<div id="flights" hidden>
+  <button id="last" aria-label="The one before">‹</button>
+  <button id="whole">Whole track</button>
+  <button id="next" aria-label="The next one">›</button>
+</div>
+<aside>
+  <h1>Track maker</h1>
+  <div class="row modes">
+    <button id="to-corners" aria-pressed="true">1. Corners</button>
+    <button id="to-heights" aria-pressed="false" disabled>2. Heights</button>
+    <button id="to-camber" aria-pressed="false" disabled>3. Camber</button>
+    <button id="to-props" aria-pressed="false" disabled>4. Props</button>
+  </div>
+  <p id="help" class="muted"></p>
+  <label>Name <input id="name" type="text" maxlength="24" value="My Track" autocomplete="off" spellcheck="false"></label>
+  <label id="width-label">Width <output id="width-says"></output><input id="width" type="range" min="8" max="16" step="1" value="12"></label>
+  <label id="radius-label" hidden><span id="radius-title"></span> <output id="radius-says"></output><input id="radius" type="range" min="20" max="400" step="5"></label>
+  <label id="height-label" hidden><span id="height-title"></span> <output id="height-says"></output><input id="height" type="range" min="-60" max="60" step="0.5"></label>
+  <label id="camber-label" hidden><span id="camber-title"></span> <output id="camber-says"></output><input id="camber" type="range" min="-5" max="15" step="0.5"></label>
+  <div id="places" hidden>
+    <div class="row places">
+      <button data-place="-1"></button>
+      <button data-place="0"></button>
+      <button data-place="1"></button>
+    </div>
+    <p id="place-says" class="muted"></p>
+  </div>
+  <div id="kinds" class="kinds" hidden></div>
+  <div id="card" class="card" hidden>
+    <h2 id="card-title"></h2>
+    <p id="card-why" class="wrong"></p>
+    <div id="sliders" class="card"></div>
+    <div class="row">
+      <button id="twin">One more like this</button>
+      <button id="unchoose">Done</button>
+    </div>
+  </div>
+  <div class="row">
+    <button id="remove" disabled>Remove</button>
+    <button id="undo" disabled>Undo</button>
+    <button id="turn" disabled>Reverse</button>
+    <button id="again" disabled>Draw again</button>
+    <button id="all" hidden>Select all</button>
+    <button id="alike" hidden></button>
+    <button id="ideas" hidden>New ideas</button>
+    <button id="none" hidden>Remove all</button>
+  </div>
+  <div class="facts">
+    <div><span>Length</span><b id="length">–</b></div>
+    <div><span>Lap, roadster</span><b id="lap">–</b></div>
+    <div><span>Up and down</span><b id="span">–</b></div>
+    <div><span>Steepest</span><b id="steepest">–</b></div>
+  </div>
+  <div class="files">
+    <p id="message" role="status"></p>
+    <div class="row">
+      <button id="save" disabled>Save</button>
+      <select id="open" aria-label="Open a drawing"></select>
+    </div>
+    <button id="create" class="main" disabled>Create</button>
+    <div id="made" class="row" hidden>
+      <button id="race">Open in game</button>
+      <button id="share">Share</button>
+    </div>
+  </div>
+</aside>
+<script src="model.js"></script>
+<script>
+"use strict";
+const get = id => document.getElementById(id);
+const map = get("map");
+// `points` are rows of x, y and the wanted radius in m, y to the north. A corner that was given a camber has it in degrees
+// after them, or null, and may have a place after that: -1 if only the inside edge moves, 1 if only the outside edge does.
+// `hills` are rows of a point's index, the share of
+// the way from its corner to the next one, and the height there in m. `shape` is what the last ones gave.
+let points = [], hills = [], shape = null, stroke = null, before = [], isBusy = false;
+// What stands beside the track, as props.py has it, or null while the program thinks of it by itself. `scenery` is what
+// the last ones gave, `kinds` what there is, and `adding` the kind that the next click on the map puts there.
+let props = null, scenery = null, kinds = {}, adding = null;
+// The part of the map that one sees with the props: its middle and how wide it is in m. All of it if null.
+let view = null;
+// "corners", "heights", "camber" or "props". With the heights and the camber, one looks at a model of the track in space.
+let step = "corners";
+// A corner, or a hill with the heights, or a prop.
+let chosen = -1, dragged = -1, grip = null;
+// With the heights and the cambers one may choose several, and these are the others. `were` is what all of them had before
+// one began to pull at one, and `box` what one draws around them.
+let others = new Set(), were = [], box = null;
+// `drawings` are those in the folder. The one with this name is on the page, so it can be replaced without asking.
+let drawings = [], opened = null, isSaved = true;
+const HIGHEST = 60;
+// By how many pixels one pulls a corner's number up for each degree, and a node's for each metre. From nearby the road goes
+// with the mouse, and there it is more for a metre.
+const PULL = 9, LIFT = 4;
+
+// The corner's number in `shape`, whose first one comes after the start line.
+function fromStart(i) {
+  return (i - shape.first + points.length) % points.length;
+}
+
+// Whether a corner has a camber that somebody gave to it, or another place for it.
+function isGiven(point) {
+  return (point[3] ?? null) !== null || !!point[4];
+}
+
+// Chooses all of these. The slider beside the map is the first one's.
+function select([first = -1, ...more]) {
+  chosen = first;
+  others = new Set(more);
+}
+
+// The same with one of them as the first.
+function put(i) {
+  select([i, ...selected().filter(it => it !== i)]);
+}
+
+function selected() {
+  return chosen < 0 ? [] : [chosen, ...others];
+}
+
+function isChosen(i) {
+  return i === chosen || others.has(i);
+}
+
+// The height of a node, or the camber of a corner.
+function valueOf(i) {
+  return step === "heights" ? hills[i][2] : points[i][3] ?? shape.cambers[fromStart(i)];
+}
+
+// From here on, `shift` moves all that is chosen. That is one step for Undo.
+function begin() {
+  remember();
+  // The model stays where it is while the track changes.
+  isWhole = false;
+  were = selected().map(i => [i, valueOf(i)]);
+}
+
+// Gives all of them so much more than they had, in halves of a metre or a degree.
+function shift(by) {
+  const [least, most] = step === "heights" ? [-HIGHEST, HIGHEST] : [-5, 15];
+  for (const [i, value] of were) (step === "heights" ? hills[i] : points[i])[step === "heights" ? 2 : 3] = Math.max(least, Math.min(most, Math.round(2 * (value + by)) / 2));
+}
+
+// The lowest and the highest of some numbers in words, or the only one.
+function range(values, words) {
+  const [least, most] = [words(Math.min(...values)), words(Math.max(...values))];
+  return least === most ? least : `${least} to ${most}`;
+}
+
+function degrees(camber) {
+  return `${camber < 0 ? "−" : ""}${Math.abs(camber).toFixed(1).replace(".0", "")}°`;
+}
+
+// The model of the track, in which one sees how high the road is and how far it leans, and what flies its camera to somewhere.
+const model = new Model(get("model"));
+let flight = 0, isWhole = true;
+
+function isModel() {
+  return (step === "heights" || step === "camber") && !!shape && !!model.gl;
+}
+
+// Cars stand where one can change something, so that one sees how large all is.
+function setModel() {
+  const { middles, length, road } = shape;
+  model.isRaised = step === "heights";
+  model.set(shape, model.isRaised ? hills.map(stationOf) : middles.map(middle => Math.round(middle / length * road.length) % road.length));
+}
+
+function drawModel() {
+  setModel();
+  if (isWhole && !flight) model.camera = model.whole(model.camera.yaw, model.camera.pitch);
+  model.draw();
+  map.innerHTML = [...(step === "camber" ? [...wedge(), ...tags()] : [...numbers(), ...nodes()]), ...faults(), ...boxed()].join("");
+}
+
+function fly(to) {
+  const from = { ...model.camera }, began = performance.now(), long = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 800;
+  // The shorter way round.
+  to = { ...to, yaw: from.yaw + Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw)) };
+  cancelAnimationFrame(flight);
+  const go = now => {
+    const t = Math.max(0, Math.min(1, (now - began) / long)), part = t * t * (3 - 2 * t);
+    for (const key in to) model.camera[key] = key === "far" ? from.far * (to.far / from.far) ** part : from[key] + part * (to[key] - from[key]);
+    flight = t < 1 ? requestAnimationFrame(go) : 0;
+    if (isModel()) drawModel();
+  };
+  flight = requestAnimationFrame(go);
+}
+
+// The station in the middle of a point's corner.
+function middleOf(i) {
+  return Math.round(shape.middles[i] / shape.length * shape.road.length) % shape.road.length;
+}
+
+function flyTo(i) {
+  if (!isModel()) return;
+  select([i]);
+  isWhole = false;
+  setModel();
+  fly(step === "heights" ? model.across(stationOf(hills[i])) : model.beside(middleOf(i)));
+  draw();
+}
+
+function flyBack() {
+  isWhole = true;
+  setModel();
+  fly(model.whole());
+}
+
+// The chosen corner's angle: the road across, the level, and what is between them.
+function wedge() {
+  if (chosen < 0 || others.size) return [];
+  // The edge that stays where it is, if one does. The level goes from there.
+  const at = model.stations[middleOf(chosen)], place = points[chosen][4], inner = shape.turns[fromStart(chosen)] * at.half;
+  const low = place ? place * inner : at.rise > 0 ? -at.half : at.half;
+  const [a, b, c] = [model.project(at, low), model.project(at, -low), model.project(at, -low, low)];
+  if (!a || !b || !c) return [];
+  const further = (p, q, part) => [q[0] + part * (q[0] - p[0]), q[1] + part * (q[1] - p[1])], end = further(a, c, 0.12), text = further(a, c, 0.16);
+  return [`<path class="wedge" d="M${a}L${b}L${c}Z"/><path class="level" d="M${a}L${end}"/><path class="across" d="M${a}L${b}"/>` +
+    `<text class="angle" x="${Math.max(80, Math.min(map.clientWidth - 80, text[0]))}" y="${(b[1] + c[1]) / 2 + 9}" text-anchor="${c[0] > a[0] ? "start" : "end"}">${degrees(shape.cambers[fromStart(chosen)])}</text>`];
+}
+
+// How far above the road a number is. From nearby, it is above a car.
+function above(least) {
+  return least + Math.max(0, Math.min(110, 5500 / model.camera.far - 25));
+}
+
+// The corners' numbers and degrees above the road. Pulling at them changes the camber.
+function tags() {
+  const isOwn = i => isGiven(points[i]) || isChosen(i), taken = [];
+  // Those that were given a camber get their place first, and the others go up until there is room.
+  const order = points.map((_, i) => i).sort((a, b) => isOwn(b) - isOwn(a));
+  return order.map(i => {
+    const at = model.stations[middleOf(i)], foot = model.project(at, 0), wide = isOwn(i) ? 78 : 60;
+    if (!foot) return "";
+    const [x] = foot;
+    let y = foot[1] - above(isOwn(i) ? 62 : 46);
+    while (taken.some(it => Math.abs(it.x - x) < (it.wide + wide) / 2 + 2 && Math.abs(it.y - y) < 28)) y -= 7;
+    taken.push({ x, y, wide });
+    return `<g class="corner tag${isChosen(i) ? " is-chosen" : ""}${isGiven(points[i]) ? " is-own" : ""}" data-corner="${i}"><path d="M${x} ${foot[1]}V${y}"/><rect x="${x - wide / 2}" y="${y - 13}" width="${wide}" height="26" rx="13"/>` +
+      `<circle cx="${x - wide / 2 + 13}" cy="${y}" r="10"/><text x="${x - wide / 2 + 13}" y="${y}">${i + 1}</text><text class="lean" x="${x + 11}" y="${y}">${degrees(shape.cambers[fromStart(i)])}</text></g>`;
+  }).reverse();
+}
+
+async function ask(path, more = {}) {
+  const asked = { name: get("name").value.trim(), width: +get("width").value, points, hills, props, ...more };
+  try {
+    const answer = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(asked) });
+    return answer.ok ? await answer.json() : { error: "the program doesn't understand the page: load it again" };
+  } catch {
+    return { error: "the program has ended: start maker.py again" };
+  }
+}
+
+function say(words, isWrong = false) {
+  get("message").textContent = words;
+  get("message").classList.toggle("is-wrong", isWrong);
+}
+
+function path(places, isClosed) {
+  return "M" + places.map(([x, y]) => `${x} ${-y}`).join("L") + (isClosed ? "Z" : "");
+}
+
+function distance(a, b) {
+  return Math.hypot(a[0] - b[0], a[1] - b[1]);
+}
+
+// The station that is nearest to where a hill is.
+function stationOf([i, share]) {
+  const { middles, length, road } = shape, way = (middles[(i + 1) % middles.length] - middles[i] + length) % length;
+  return Math.round((middles[i] + share * way) / length * road.length) % road.length;
+}
+
+// Which point's corner is before a station, and which share of the way to the next one it lies behind it.
+function anchor(station) {
+  const { middles, length, road } = shape, s = station * length / road.length;
+  const past = middles.map(middle => (s - middle + length) % length), i = past.indexOf(Math.min(...past));
+  return [i, past[i] / ((middles[(i + 1) % middles.length] - middles[i] + length) % length)];
+}
+
+// The corners' numbers beside the road, to know where one is.
+function numbers() {
+  return points.map((_, i) => [i, middleOf(i)]).filter(([, station]) => !model.isHidden(model.stations[station])).map(([i, station]) => [i, seen(station)]).filter(([, at]) => at).map(([i, [x, y]]) => `<text class="number" x="${x}" y="${y + 24}">${i + 1}</text>`);
+}
+
+// The nodes: how high each one is, above a dot on the road.
+function nodes() {
+  const taken = [], order = hills.map((_, i) => i).sort((a, b) => isChosen(b) - isChosen(a));
+  return order.map(i => {
+    const station = stationOf(hills[i]), wide = 66;
+    // The dot is where the road will be, as soon as there is an answer.
+    const foot = isModel() ? model.project({ ...model.stations[station], z: shape.road[station][2] + hills[i][2] - shape.hilly[station][2] }) : seen(station);
+    if (!foot) return "";
+    const [x] = foot;
+    let y = foot[1] - (isModel() ? above(46) : 46);
+    while (taken.some(it => Math.abs(it.x - x) < wide + 2 && Math.abs(it.y - y) < 28)) y -= 7;
+    taken.push({ x, y });
+    const isFar = isModel() && !isChosen(i) && model.isHidden(model.stations[station]);
+    return `<g class="tag is-own${isChosen(i) ? " is-chosen" : ""}${isFar ? " is-hidden" : ""}" data-hill="${i}"><path d="M${x} ${foot[1]}V${y}"/><rect x="${x - wide / 2}" y="${y - 13}" width="${wide}" height="26" rx="13"/>` +
+      `<text class="lean" x="${x}" y="${y}">${metres(hills[i][2])}</text><circle class="foot" cx="${x}" cy="${foot[1]}" r="8"/></g>`;
+  }).reverse();
+}
+
+function metres(height) {
+  return `${height > 0 ? "+" : height < 0 ? "−" : ""}${Math.abs(height)} m`;
+}
+
+// Rings where the errors say that something is wrong.
+function faults() {
+  return (shape.faults ?? []).map(s => {
+    const at = seen(Math.round(s / shape.length * shape.road.length) % shape.road.length);
+    return at ? `<circle class="fault" cx="${at[0]}" cy="${at[1]}" r="${isModel() ? 22 : 34}"/>` : "";
+  });
+}
+
+function draw() {
+  const isSpace = isModel(), isProps = step === "props" && !!shape;
+  get("model").hidden = !isSpace;
+  get("flights").hidden = !(isSpace || isProps);
+  get("last").hidden = get("next").hidden = isProps;
+  map.classList.toggle("is-above", isSpace);
+  map.classList.toggle("is-props", isProps);
+  map.classList.toggle("is-adding", isProps && !!adding);
+  if (isProps) {
+    drawProps();
+    return panel();
+  }
+  map.setAttribute("viewBox", isSpace ? `0 0 ${map.clientWidth} ${map.clientHeight}` : "-1200 -750 2400 1500");
+  if (isSpace) {
+    drawModel();
+    return panel();
+  }
+  const parts = [];
+  for (let x = -1200; x <= 1200; x += 100) parts.push(`<path class="grid" d="M${x} -750V750"/>`);
+  for (let y = -700; y <= 700; y += 100) parts.push(`<path class="grid" d="M-1200 ${y}H1200"/>`);
+  parts.push('<path class="scale" d="M-1160 700v12h200v-12"/><text class="words" x="-1060" y="698" text-anchor="middle">200 m</text>');
+  if (points.length) parts.push(`<path class="guide" d="${path(points, true)}"/>`);
+  if (shape) {
+    parts.push(`<path class="road" d="${path(shape.edges[0], true)}${path(shape.edges[1], true)}"/>`);
+    parts.push(...shape.walls.map(wall => `<path class="wall" d="${path(wall, true)}"/>`));
+    parts.push(...shape.kerbs.map(kerb => `<path class="kerb" d="${path(kerb)}"/>`));
+    parts.push(`<path class="start" d="${path(shape.start)}"/>${arrow()}`);
+    if (step === "corners") parts.push(...hills.map(hill => shape.road[stationOf(hill)]).map(([x, y]) => `<circle class="mark" cx="${x}" cy="${-y}" r="8"/>`));
+    parts.push(...faults(), ...(step === "heights" ? nodes() : []));
+  }
+  if (stroke) parts.push(`<path class="stroke" d="${path(stroke)}"/>`);
+  if (step !== "heights") points.forEach(([x, y], i) => {
+    parts.push(`<g class="corner${isChosen(i) ? " is-chosen" : ""}" data-corner="${i}"><circle cx="${x}" cy="${-y}" r="21"/><text x="${x}" y="${-y}">${i + 1}</text></g>`);
+  });
+  map.innerHTML = [...parts, ...boxed()].join("");
+  map.classList.toggle("has-track", points.length > 0);
+  panel();
+}
+
+// Which way one drives from the start line.
+function arrow() {
+  const [[ax, ay], [bx, by]] = shape.start, [x, y] = shape.way;
+  const angle = Math.atan2(-(y - (ay + by) / 2), x - (ax + bx) / 2) * 180 / Math.PI;
+  return `<path class="start" transform="translate(${x} ${-y}) rotate(${angle})" d="M-22 0H12M0 -10L12 0L0 10"/>`;
+}
+
+// What each kind looks like on the map: its colour, and a sign of 16 by 16 for the list and for what is small.
+const LOOKS = {
+  stand: ["#8257c9", "M2 13V10H5V7H9V4H14V13Z"],
+  pits: ["#2f6fd0", "M2 13V5H14V13M5 13V9H7.5V13M9 13V9H11.5V13M2 7H14"],
+  forest: ["#4f8a3d", "M8 14V9M8 2L3 10H13Z"],
+  town: ["#d88a3a", "M2 8L8 3L14 8M4 7V13H12V7M7 13V10H9V13"],
+  brick: ["#a5502f", "M3 14V3H13V14M6 6H7M9 6H10M6 9H7M9 9H10M7 14V12H9V14"],
+  hall: ["#6f7680", "M2 13V7L6 4V7L10 4V7L14 4V13Z"],
+  church: ["#b23a6f", "M8 1V5M6.5 2.5H9.5M5 14V8L8 5L11 8V14Z"],
+  tower: ["#8a3f24", "M5 14V5H11V14M4 5V2H6V4H7V2H9V4H10V2H12V5Z"],
+  lighthouse: ["#c23636", "M6 14L7 6H9L10 14ZM6.5 6V3H9.5V6M1.5 3L4.5 4M14.5 3L11.5 4"],
+  crane: ["#c98a00", "M5 14V2M2 5H14M5 2L12 5M12 5V9M3 14H7"],
+  containers: ["#2b7f86", "M2 13V8H9V13ZM7 8V3H14V8M9 13H14V8M4 10V11M6.5 10V11"],
+  bridge: ["#1f5fa8", "M2 13V5H14V13M2 8H14M5 5V8M8 5V8M11 5V8"],
+  marshal: ["#d9480f", "M4 14V2L13 5L4 8"],
+  mast: ["#5b5a55", "M8 14V6M4 2H12V6H4ZM8 2V6M5 14H11"],
+  boards: ["#0f8f6a", "M2 4H14V10H2ZM5 10V13M11 10V13M5 7H11"],
+  fence: ["#3b6fb5", "M2 3V13M8 3V13M14 3V13M2 5L8 11M8 5L2 11M8 5L14 11M14 5L8 11"],
+  tyres: ["#1a1a19", "M5 8.5A2.7 2.7 0 1 0 5 8.4ZM11 8.5A2.7 2.7 0 1 0 11 8.4Z"],
+};
+
+function icon(kind) {
+  return `<svg class="icon" viewBox="-2 -2 20 20" style="background:${LOOKS[kind][0]}"><path d="${LOOKS[kind][1]}" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+}
+
+// The part of the map that has the track in it.
+function wholeMap() {
+  const all = shape.walls.flat(), [xs, ys] = [0, 1].map(k => all.map(at => at[k])), high = map.clientHeight / map.clientWidth || 0.6;
+  const [left, right, low, up] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+  return { x: (left + right) / 2, y: (low + up) / 2, wide: Math.max(right - left + 240, (up - low + 320) / high) };
+}
+
+// How many m are one pixel.
+function pixel() {
+  return (view ?? wholeMap()).wide / map.clientWidth;
+}
+
+// The drawings of the props that are there, each under all that it shows.
+let figures = new Map();
+// What the map was drawn from. Only what is new since then is drawn, so that it moves smoothly with thousands of trees.
+let drawnFrom = {};
+
+// The map from above in its real sizes, with all that stands there. What is small has a sign that stays large enough.
+function drawProps() {
+  const { x, y, wide } = view ?? wholeMap(), high = wide * map.clientHeight / map.clientWidth, one = pixel(), [left, top] = [x - wide / 2, -y - high / 2];
+  if (!get("figures")) {
+    map.innerHTML = '<path id="grid" class="grid"/><g id="ground"></g><g id="figures"></g><g id="scale"></g>';
+    drawnFrom = {};
+  }
+  map.setAttribute("viewBox", `${left} ${top} ${wide} ${high}`);
+  map.style.setProperty("--pixel", one);
+  let lines = "";
+  for (let s = Math.ceil(left / 100) * 100; s < left + wide; s += 100) lines += `M${s} ${top}v${high}`;
+  for (let s = Math.ceil(top / 100) * 100; s < top + high; s += 100) lines += `M${left} ${s}h${wide}`;
+  get("grid").setAttribute("d", lines);
+  const long = [10, 20, 50, 100, 200, 500].find(length => length / one > 90) ?? 500, [sx, sy] = [left + 24 * one, top + high - 24 * one];
+  get("scale").innerHTML = `<path class="scale" d="M${sx} ${sy - 8 * one}v${8 * one}h${long}v${-8 * one}"/><text class="words" x="${sx + long / 2}" y="${sy - 10 * one}" text-anchor="middle">${long} m</text>`;
+  if (drawnFrom.shape !== shape || drawnFrom.points !== points) get("ground").innerHTML = [
+    `<path class="road" d="${path(shape.edges[0], true)}${path(shape.edges[1], true)}"/>`,
+    ...shape.walls.map(wall => `<path class="wall" d="${path(wall, true)}"/>`),
+    ...shape.kerbs.map(kerb => `<path class="kerb" d="${path(kerb)}"/>`),
+    `<path class="start" d="${path(shape.start)}"/>${arrow()}`,
+    ...points.map((_, i) => shape.road[middleOf(i)]).map(([px, py], i) => `<text class="number" x="${px}" y="${-py}">${i + 1}</text>`),
+  ].join("");
+  if (drawnFrom.scenery !== scenery || drawnFrom.chosen !== chosen) drawFigures();
+  drawnFrom = { shape, points, scenery, chosen };
+}
+
+function drawFigures() {
+  const all = (scenery?.props ?? []).map((prop, i) => ({ prop, i, it: scenery.seen[i] }));
+  // Woods first, then what is large, then signs, and what is chosen over all.
+  const order = ({ prop, i, it }) => i === chosen ? 3 : prop.kind === "forest" ? 0 : it.parts.length && !isSmall(prop.kind) ? 1 : prop.kind === "fence" ? 1.5 : 2;
+  const were = figures;
+  figures = new Map();
+  for (const { prop, i, it } of all.sort((a, b) => order(a) - order(b))) {
+    let shows = JSON.stringify([prop.kind, it]);
+    while (figures.has(shows)) shows += "+";
+    const figure = were.get(shows) ?? drawProp(prop, it);
+    figure.dataset.prop = i;
+    figure.classList.toggle("is-chosen", i === chosen);
+    figures.set(shows, figure);
+  }
+  for (const [shows, figure] of were) if (!figures.has(shows)) figure.remove();
+  let next = get("figures").firstChild;
+  for (const figure of figures.values()) {
+    if (figure === next) next = next.nextSibling;
+    else get("figures").insertBefore(figure, next);
+  }
+}
+
+function isSmall(kind) {
+  return ["church", "tower", "lighthouse", "crane", "containers", "bridge", "marshal", "mast"].includes(kind);
+}
+
+function drawProp({ kind }, it) {
+  const figure = document.createElementNS(map.namespaceURI, "g"), [colour, sign] = LOOKS[kind], parts = [], shapes = it.parts.map(part => path(part, true)).join("");
+  if (it.line.length) {
+    const along = path(it.line);
+    parts.push(`<path class="hold" d="${along}"/><path class="glow" d="${along}"/><path class="along" style="stroke:${it.why ? "#d03b3b" : colour}${kind === "fence" ? ";stroke-width:8" : ""}" d="${along}"/>`);
+  } else if (kind === "forest") {
+    parts.push(`<path class="wood" d="${shapes}"/><path class="trees" d="${it.trees.map(([x, y]) => `M${x} ${-y}h0`).join("")}"/>`);
+  } else if (shapes) parts.push(`<path class="shape" style="fill:${colour}" d="${shapes}"/>`);
+  // A bridge goes over the road.
+  if (kind === "bridge") parts.push(`<path class="along" style="stroke:${colour};stroke-width:5" d="${path(it.parts.map(part => [0, 1].map(k => part.reduce((sum, at) => sum + at[k], 0) / part.length)))}"/>`);
+  if (isSmall(kind) || it.why && !shapes) {
+    parts.push(`<g class="small" style="--x:${it.at[0]};--y:${-it.at[1]}"><circle class="badge" r="11" fill="${colour}"/><path class="sign" transform="translate(-7 -7) scale(0.875)" d="${sign}"/></g>`);
+  }
+  figure.setAttribute("class", `prop${it.why ? " is-out" : ""}`);
+  figure.innerHTML = `<title>${kinds[kind]?.name ?? kind}${it.why ? `: ${it.why}` : ""}</title>${parts.join("")}`;
+  return figure;
+}
+
+// The list of what one can add, or the chosen one with its sliders.
+function propsPanel() {
+  const isHere = step === "props" && !!shape, prop = isHere ? scenery?.props[chosen] : null, list = get("kinds");
+  if (!list.children.length) {
+    list.innerHTML = Object.entries(kinds).map(([kind, { name }]) => `<button data-kind="${kind}" title="${name}">${icon(kind)}${name}</button>`).join("");
+  }
+  list.hidden = !isHere || !!prop;
+  for (const button of list.children) {
+    button.setAttribute("aria-pressed", button.dataset.kind === adding);
+    button.disabled = isBusy;
+  }
+  get("card").hidden = !prop;
+  if (!prop) return;
+  const { name, sliders } = kinds[prop.kind], why = scenery.seen[chosen].why;
+  get("card-title").innerHTML = `${icon(prop.kind)}${name}`;
+  get("card-why").textContent = why ? `No room here: ${why}. It is left out.` : "";
+  get("card-why").hidden = !why;
+  // Sliders that are there already stay, as somebody may be pulling at one.
+  if (get("sliders").dataset.kind !== prop.kind) {
+    get("sliders").dataset.kind = prop.kind;
+    get("sliders").innerHTML = Object.entries(sliders).map(([key, [title, least, most, by]]) =>
+      `<label>${title} <output></output><input type="range" data-key="${key}" min="${least}" max="${most}" step="${by}"></label>`).join("");
+  }
+  for (const input of get("sliders").querySelectorAll("input")) {
+    const unit = sliders[input.dataset.key][5], value = +prop[input.dataset.key].toFixed(2);
+    if (document.activeElement !== input || !isSliding) input.value = value;
+    input.previousElementSibling.textContent = unit === "×" ? `${value} ×` : `${value}${unit === "°" ? "" : " "}${unit}`;
+    input.disabled = isBusy;
+  }
+}
+
+// Which edges move for a corner's camber, as pictures from the front of a car, and in words.
+function placesPanel(corner) {
+  get("places").hidden = !corner;
+  if (!corner) return;
+  const place = corner[4] ?? 0, isLeft = shape.turns[fromStart(chosen)] > 0, isDown = shape.cambers[fromStart(chosen)] >= 0;
+  const names = isDown ? ["Inside lowered", "Both", "Outside raised"] : ["Inside raised", "Both", "Outside lowered"];
+  for (const button of document.querySelectorAll("[data-place]")) {
+    const its = +button.dataset.place, up = isDown ? 1 : -1;
+    // Heights of the inner and the outer edge above the level at 17.
+    const [inner, outer] = [its > 0 ? 0 : its < 0 ? -11 * up : -6 * up, its < 0 ? 0 : its > 0 ? 11 * up : 6 * up];
+    const [a, b] = [inner, outer].map(high => 17 - high), [ax, bx] = isLeft ? [10, 54] : [54, 10];
+    const tick = (x, y) => y === 17 ? "" : `M${x} 17V${y}`;
+    button.innerHTML = `<svg viewBox="0 0 64 34"><path class="flat" d="M4 17H60"/><path class="moves" d="M0 0${tick(ax, a)}${tick(bx, b)}"/><path d="M${ax} ${a}L${bx} ${b}"/></svg>${names[its + 1].replace(" ", "<br>")}`;
+    button.setAttribute("aria-pressed", selected().every(i => (points[i][4] ?? 0) === its));
+    button.disabled = isBusy;
+  }
+  const inside = isLeft ? "left" : "right", outside = isLeft ? "right" : "left";
+  get("place-says").textContent = place < 0
+    ? `Only the inside edge (${inside}) goes ${isDown ? "down" : "up"}. The outside edge stays at the height of the road.`
+    : place > 0
+    ? `Only the outside edge (${outside}) goes ${isDown ? "up" : "down"}. The inside edge stays at the height of the road.`
+    : `The inside edge (${inside}) goes ${isDown ? "down" : "up"} and the outside edge (${outside}) ${isDown ? "up" : "down"}, half each.`;
+}
+
+function panel() {
+  const isRaising = step === "heights", isLeaning = step === "camber", isProps = step === "props";
+  const has = points.length > 0, corner = isRaising || isProps ? null : points[chosen], hill = isRaising ? hills[chosen] : null;
+  propsPanel();
+  placesPanel(isLeaning && shape ? corner : null);
+  document.querySelector(".facts").hidden = isProps;
+  get("turn").hidden = isProps;
+  const several = selected(), count = isRaising ? hills.length : points.length, isMany = isRaising || isLeaning && !!shape;
+  get("all").hidden = !isMany || count < 2;
+  get("all").disabled = isBusy || several.length === count;
+  get("alike").hidden = !isMany || several.length < 2;
+  get("name").parentElement.hidden = isProps;
+  get("remove").hidden = isProps && !scenery?.props[chosen];
+  get("ideas").hidden = get("none").hidden = !isProps || !!scenery?.props[chosen];
+  get("again").hidden = isProps && !!scenery?.props[chosen];
+  get("ideas").disabled = isBusy;
+  get("none").disabled = isBusy || !scenery?.props.length;
+  for (const it of ["corners", "heights", "camber", "props"]) {
+    get(`to-${it}`).setAttribute("aria-pressed", step === it);
+    get(`to-${it}`).disabled = isBusy || it !== "corners" && !(step === it || shape);
+  }
+  get("help").textContent = isProps
+    ? adding
+      ? `Now click on the map where the ${kinds[adding].name.toLowerCase()} should be. Esc stops that.`
+      : scenery?.props[chosen]
+      ? "Drag it to move it. Done, or a click on the ground, brings back the list of what you can add."
+      : (props ? "" : "The tool chose all of these. ") + "Drag one to move it, click on it to change it. Wheel to zoom, drag the ground to move the map. To add one, choose it here:"
+    : isLeaning
+    ? "Click on a corner to fly there. Pull its number up or down to tilt it. Hold Shift to click on several, or to draw a box around them: they tilt together. Drag to turn, right-drag to move, wheel to zoom. Angles and heights are as in the game, with a line on the ground every 5 m of height."
+    : isRaising
+    ? hills.length === 1
+      ? "With one node, all of the road is as high as that. Add another one."
+      : "Press on the road to make a node. Pull its number up or down, or its dot along the road. Click on it to fly there. Hold Shift to click on several, or to draw a box around them. Drag to turn, right-drag to move, wheel to zoom. Heights are as in the game, with a line on the ground every 5 m. The bluer the road, the higher."
+    : has
+    ? "Pull the corners about. Click on one to change its radius or to remove it. A double click beside the road adds one."
+    : "Draw a loop on the map with the mouse, in the direction in which you want to drive.";
+  get("width-label").hidden = step !== "corners";
+  get("width-says").textContent = `${get("width").value} m`;
+  get("radius-label").hidden = !corner || isLeaning;
+  if (corner && !isLeaning) {
+    const wanted = Math.round(corner[2]), given = shape ? Math.round(shape.radii[fromStart(chosen)]) : wanted;
+    get("radius-title").textContent = `Radius of corner ${chosen + 1}`;
+    get("radius").value = wanted;
+    get("radius-says").textContent = Math.abs(given - wanted) > 1 ? `${given} m at most here` : `${wanted} m`;
+  }
+  get("camber-label").hidden = !(corner && isLeaning && shape);
+  if (!get("camber-label").hidden) {
+    const camber = corner[3] ?? shape.cambers[fromStart(chosen)], given = isBehind ? camber : shape.cambers[fromStart(chosen)];
+    get("camber-title").textContent = others.size ? `${several.length} corners` : `Corner ${chosen + 1}`;
+    get("camber").value = camber;
+    get("alike").textContent = `All at ${degrees(Math.round(2 * camber) / 2)}`;
+    const less = isBehind ? 0 : several.filter(i => Math.abs(valueOf(i) - shape.cambers[fromStart(i)]) > 0.05).length;
+    get("camber-says").textContent = others.size ? `${range(several.map(valueOf), degrees)}${less ? `, less fits in ${less}` : ""}` : Math.abs(given - camber) > 0.05 ? `only ${degrees(given)} fits here` : `${degrees(camber)}${(corner[3] ?? null) === null ? ", automatic" : ""}`;
+  }
+  get("height-label").hidden = !hill;
+  if (hill) {
+    get("height").value = hill[2];
+    get("height-title").textContent = others.size ? `Height of ${several.length} nodes` : "Height of this node";
+    get("height-says").textContent = range(several.map(valueOf), metres);
+    get("alike").textContent = `All at ${metres(hill[2])}`;
+  }
+  get("remove").textContent = isLeaning ? "Automatic" : "Remove";
+  get("remove").disabled = isBusy || !(hill || isProps && scenery?.props[chosen] || corner && (isLeaning ? several.some(i => isGiven(points[i])) : points.length > 3));
+  get("undo").disabled = isBusy || !before.length;
+  get("again").textContent = isRaising ? "All level" : isLeaning || isProps ? "All automatic" : "Draw again";
+  get("again").disabled = isBusy || !(isRaising ? hills.length : isLeaning ? points.some(isGiven) : isProps ? props : has);
+  get("turn").disabled = get("save").disabled = isBusy || !has;
+  get("open").disabled = isBusy || !drawings.length;
+  const heights = shape?.road.map(at => at[2]);
+  get("span").textContent = shape ? `${(Math.max(...heights) - Math.min(...heights)).toFixed(1)} m` : "–";
+  get("steepest").textContent = shape ? `${(100 * shape.steepest).toFixed(1)}%` : "–";
+  get("length").textContent = shape ? `${(shape.length / 1000).toFixed(2)} km` : "–";
+  localStorage.setItem("track", JSON.stringify({ name: get("name").value, width: get("width").value, points, hills, props, opened, isSaved }));
+}
+
+function remember() {
+  before.push(structuredClone({ points, hills, props }));
+}
+
+// Gives all that lies between corners another place there: `to` makes a new corner and share from the old ones.
+function reanchor(to) {
+  hills = hills.map(([i, t, height]) => [...to(i, t), height]);
+  props = props?.map(prop => {
+    const [corner, share] = to(prop.corner, prop.share);
+    return { ...prop, corner, share };
+  }) ?? null;
+}
+
+let isAsking = false, isStale = false, timer = 0;
+// Whether the shape is still that of earlier points.
+let isBehind = false;
+
+// How often something was changed, so that an answer to something older is known.
+let changes = 0, ages = 0, isLooking = false, isLate = false, job = {};
+
+// Something was changed, so the track has to be looked at again.
+function touched() {
+  changes += 1;
+  isSaved = false;
+  clearTimeout(timer);
+  get("create").disabled = true;
+  get("made").hidden = true;
+}
+
+// Asks where the props are. `more` may be `add` with a kind and a place, `move` with a place for the chosen one, or `idea`.
+// While an answer is on its way, only the last place counts.
+async function look(more = {}) {
+  job = { ...job, ...more };
+  isLate = true;
+  if (isLooking) return;
+  isLooking = true;
+  while (isLate && points.length) {
+    const its = job, was = changes, age = ages, isJob = Object.keys(its).length > 0;
+    job = {};
+    isLate = false;
+    const rows = "idea" in its ? null : props ?? (isJob ? scenery?.props : null) ?? null;
+    if (its.move) its.move = [chosen, ...its.move];
+    const answer = await ask("/props", { ...its, props: rows });
+    // Something was undone or opened since, so this answer is about another track.
+    if (age !== ages) { isLate = true; continue; }
+    if (answer.error) { scenery = null; break; }
+    scenery = answer;
+    // Somebody is still pulling at a slider.
+    if (was !== changes && !isJob && props?.length === answer.props.length) scenery.props = structuredClone(props);
+    if (isJob) props = answer.props;
+    if (its.move || its.add) {
+      chosen = props.length - 1;
+      if (dragged >= 0) dragged = chosen;
+    }
+    if (chosen >= scenery.props.length) chosen = -1;
+    if (step === "props") draw();
+  }
+  isLooking = false;
+  if (step !== "props" || dragged >= 0) return;
+  clearTimeout(timer);
+  timer = setTimeout(examine, 300);
+}
+
+// Asks for the shape of the points. While an answer is on its way, only the last change counts.
+async function changed() {
+  isStale = isBehind = true;
+  ages += 1;
+  touched();
+  get("lap").textContent = "–";
+  if (isAsking) return;
+  isAsking = true;
+  while (isStale) {
+    isStale = false;
+    if (!points.length) { shape = scenery = view = null; step = "corners"; isSaved = true; say(""); draw(); break; }
+    const answer = await ask("/shape");
+    if (isStale) continue;
+    shape = answer.error ? null : answer;
+    // The road without what the cambers lift, which is what one pulls at with the heights.
+    if (shape) shape.hilly = shape.road.map(([x, y, z], i) => [x, y, z - shape.lifts[i]]);
+    if (step === "props" && !shape) step = "corners";
+    isBehind = false;
+    say(answer.error ?? "", !!answer.error);
+    draw();
+  }
+  isAsking = false;
+  if (step === "props") return look();
+  if (shape) timer = setTimeout(examine, 300);
+}
+
+async function examine() {
+  if (dragged >= 0 || box) {
+    timer = setTimeout(examine, 300);
+    return;
+  }
+  // The corners get the numbers that they have from the start line on.
+  if (shape.first) {
+    const first = shape.first, n = points.length;
+    points = [...points.slice(first), ...points.slice(0, first)];
+    shape.middles = [...shape.middles.slice(first), ...shape.middles.slice(0, first)];
+    reanchor((i, share) => [(i - first + n) % n, share]);
+    if (scenery) for (const prop of scenery.props) prop.corner = props ? prop.corner : (prop.corner - first + n) % n;
+    if (props && scenery) scenery.props = structuredClone(props);
+    if (step !== "heights" && step !== "props") {
+      select(selected().map(i => (i - first + n) % n));
+    }
+    shape.first = 0;
+    draw();
+  }
+  say("Looking at it …");
+  const was = changes, answer = await ask("/examine");
+  if (was !== changes) return;
+  const errors = answer.error ? [answer.error] : answer.errors;
+  if (answer.lap) get("lap").textContent = answer.lap;
+  // A new one, so that the model is made again.
+  shape = { ...shape, flying: answer.flying, faults: errors.flatMap(error => [...error.matchAll(/\bat (\d+) m\b/g)].map(found => +found[1])) };
+  draw();
+  const jumps = answer.flying?.length ? "The roadster takes off where the road is orange. " : "";
+  const left = answer.left_out ? `${answer.left_out === 1 ? "One prop has" : `${answer.left_out} props have`} no room and will be left out${step === "props" ? ": see what is red" : ""}. ` : "";
+  say(errors.length ? errors.slice(0, 3).join(". ") : `All is well. ${left}${step === "heights" || !jumps ? jumps : "The roadster takes off on some crests: look at the heights. "}${answer.is_made ? "The track is created." : "Create it, and the computer’s drivers go out to practise."}`, errors.length > 0);
+  get("made").hidden = !answer.is_made;
+  get("create").disabled = errors.length > 0 || isBusy;
+}
+
+// Another place of the map, or nearer to it, on the page with the props.
+function see(to) {
+  view = { ...(view ?? wholeMap()), ...to };
+  view.wide = Math.max(60, Math.min(5000, view.wide));
+  drawProps();
+}
+
+// Takes hold of a prop, puts a new one there, or takes hold of the map.
+function hold(event) {
+  const at = place(event), i = +(event.target.closest("[data-prop]")?.dataset.prop ?? -1);
+  if (event.button === 0 && adding) {
+    remember();
+    touched();
+    look({ add: [adding, ...at] });
+    adding = null;
+  } else if (event.button === 0 && i >= 0) {
+    chosen = dragged = i;
+    remember();
+    grip = { x: event.clientX, y: event.clientY, by: scenery.seen[i].at.map((its, k) => its - at[k]), isMoved: false };
+  } else if (event.button === 0 || event.button === 2) grip = { x: event.clientX, y: event.clientY, view: view ?? wholeMap(), isMap: true, isMoved: false };
+}
+
+function carry(event) {
+  if (!grip) return;
+  if (!grip.isMoved && Math.hypot(event.clientX - grip.x, event.clientY - grip.y) < 4) return;
+  grip.isMoved = true;
+  if (grip.isMap) return see({ x: grip.view.x - (event.clientX - grip.x) * pixel(), y: grip.view.y + (event.clientY - grip.y) * pixel() });
+  if (dragged < 0) return;
+  touched();
+  look({ move: place(event).map((its, k) => its + grip.by[k]) });
+}
+
+function letGo() {
+  const was = grip;
+  grip = null;
+  if (!was) return;
+  if (was.isMap) {
+    if (!was.isMoved) chosen = -1;
+  } else {
+    dragged = -1;
+    if (was.isMoved) look();
+    else before.pop();
+  }
+  draw();
+}
+
+// Where the mouse is in the picture.
+function spot(event) {
+  return new DOMPoint(event.clientX, event.clientY).matrixTransform(map.getScreenCTM().inverse());
+}
+
+// Where a station is in the picture, or null behind the camera.
+function seen(station) {
+  const [x, y] = shape.road[station];
+  return isModel() ? model.project(model.stations[station]) : [x, -y];
+}
+
+// The station that is drawn nearest to there, and how far away it is.
+function nearest(at) {
+  const far = shape.road.map((_, i) => seen(i)).map(it => it ? distance(it, [at.x, at.y]) : Infinity), least = Math.min(...far);
+  return [far.indexOf(least), least];
+}
+
+// Whether the road is there. With the heights a click makes a node, so it has to be closer.
+function isRoad(at) {
+  return nearest(at)[1] <= (step === "heights" ? 14 : 25);
+}
+
+// Begins to draw a box, in which everything gets chosen that it touches. Without a box, it is a click on `it`, or on nothing.
+function openBox(event, it) {
+  const things = [...map.querySelectorAll("[data-hill], [data-corner]")].map(one => [+(one.dataset.hill ?? one.dataset.corner), one.getBoundingClientRect()]);
+  box = { x: event.clientX, y: event.clientY, from: spot(event), to: null, had: selected(), it, things };
+}
+
+function stretchBox(event) {
+  if (!box.to && Math.hypot(event.clientX - box.x, event.clientY - box.y) < 4) return;
+  const [left, right] = [box.x, event.clientX].sort((a, b) => a - b), [top, low] = [box.y, event.clientY].sort((a, b) => a - b);
+  box.to = spot(event);
+  select([...new Set([...box.had, ...box.things.filter(([, at]) => at.left < right && at.right > left && at.top < low && at.bottom > top).map(([i]) => i)])]);
+  draw();
+}
+
+function closeBox() {
+  const { to, it, had } = box;
+  box = null;
+  if (!to) select(it < 0 ? had : had.includes(it) ? had.filter(i => i !== it) : [it, ...had]);
+  draw();
+}
+
+function boxed() {
+  if (!box?.to) return [];
+  const { from, to } = box;
+  return [`<path class="box" d="M${from.x} ${from.y}H${to.x}V${to.y}H${from.x}Z"/>`];
+}
+
+// Takes hold of a node, or makes one where the road is.
+function grab(event) {
+  const node = event.target.closest("[data-hill]"), at = spot(event);
+  if (!shape) return;
+  if (node) {
+    dragged = +node.dataset.hill;
+    if (isChosen(dragged)) put(dragged);
+    else select([dragged]);
+    begin();
+  } else {
+    const [station] = nearest(at), count = shape.road.length;
+    if (!isRoad(at)) return select([]);
+    remember();
+    isWhole = false;
+    hills.push([...anchor(station), Math.round(2 * shape.hilly[station][2]) / 2]);
+    dragged = hills.length - 1;
+    select([dragged]);
+    were = [[dragged, hills[dragged][2]]];
+    // The first one alone would lift all of the road.
+    if (hills.length === 1) hills.push([...anchor((station + Math.round(count / 2)) % count), 0]);
+    changed();
+  }
+  const it = isModel() ? model.stations[stationOf(hills[dragged])] : null, [foot, top] = it ? [it, { ...it, z: it.z + 1 }].map(one => model.project(one)) : [];
+  grip = { isFoot: event.target.classList.contains("foot"), y: at.y, lift: Math.max(LIFT, foot && top ? foot[1] - top[1] : 0) };
+}
+
+function pull(event) {
+  const at = spot(event);
+  if (grip.isFoot) hills[dragged].splice(0, 2, ...anchor(nearest(at)[0]));
+  else shift((grip.y - at.y) / grip.lift);
+}
+
+let turning = null;
+
+function turn(event) {
+  const { camera } = model, [x, y] = [event.offsetX, event.offsetY];
+  if (x === turning.x && y === turning.y) return;
+  isWhole = turning.isClick = false;
+  if (turning.isMove) {
+    const [from, to] = [model.under(turning.x, turning.y), model.under(x, y)];
+    if (from && to) [camera.x, camera.y] = [camera.x + from[0] - to[0], camera.y + from[1] - to[1]];
+  } else {
+    camera.yaw -= 0.006 * (x - turning.x);
+    camera.pitch = Math.max(0.05, Math.min(1.5, camera.pitch + 0.006 * (y - turning.y)));
+  }
+  [turning.x, turning.y] = [x, y];
+  drawModel();
+}
+
+map.addEventListener("contextmenu", event => event.preventDefault());
+
+map.addEventListener("wheel", event => {
+  if (step === "props" && shape) {
+    event.preventDefault();
+    const from = view ?? wholeMap(), wide = Math.max(60, Math.min(5000, from.wide * Math.exp(0.0012 * event.deltaY))), at = spot(event), part = 1 - wide / from.wide;
+    return see({ x: from.x + (at.x - from.x) * part, y: from.y + (-at.y - from.y) * part, wide });
+  }
+  if (!isModel()) return;
+  event.preventDefault();
+  cancelAnimationFrame(flight);
+  flight = 0;
+  const { camera } = model, far = Math.max(8, Math.min(4000, camera.far * Math.exp(0.0012 * event.deltaY))), to = model.under(event.offsetX, event.offsetY);
+  // What is under the mouse stays there.
+  if (to) for (const [key, i] of [["x", 0], ["y", 1]]) camera[key] += (to[i] - camera[key]) * (1 - far / camera.far);
+  camera.far = far;
+  isWhole = false;
+  drawModel();
+}, { passive: false });
+
+window.addEventListener("resize", draw);
+get("whole").addEventListener("click", () => {
+  if (step !== "props") return flyBack();
+  view = null;
+  draw();
+});
+// The corner or the node before the chosen one or after it, along the lap.
+function flyOn(way) {
+  const order = step === "heights" ? [...hills.keys()].sort((a, b) => stationOf(hills[a]) - stationOf(hills[b])) : [...points.keys()], { length } = order;
+  if (length) flyTo(order[(Math.max(order.indexOf(chosen), way < 0 ? 0 : -1) + way + length) % length]);
+}
+get("last").addEventListener("click", () => flyOn(-1));
+get("next").addEventListener("click", () => flyOn(1));
+
+// The corner whose road is there, or -1.
+function cornerAt(at) {
+  if (!isRoad(at)) return -1;
+  const { middles, length, road } = shape, [station] = nearest(at);
+  const ways = middles.map(middle => Math.abs((station * length / road.length - middle + 1.5 * length) % length - length / 2));
+  return ways.indexOf(Math.min(...ways));
+}
+
+// Pulls the outside of the chosen corners up or down, and says whether that changes anything.
+function tilt(event) {
+  const by = (grip.y - spot(event).y) / PULL, was = JSON.stringify(points);
+  // A click that slips a little only chooses the corner.
+  if ((points[dragged][3] ?? null) === null && Math.abs(by) < 0.4) return false;
+  shift(by);
+  return JSON.stringify(points) !== was;
+}
+
+function place(event) {
+  const at = spot(event);
+  return [Math.round(at.x * 10) / 10, Math.round(-at.y * 10) / 10];
+}
+
+map.addEventListener("pointerdown", event => {
+  if (isBusy) return;
+  if (step === "props") {
+    if (!shape) return;
+    map.setPointerCapture(event.pointerId);
+    hold(event);
+    return draw();
+  }
+  if (event.button === 0 && shape && (step === "heights" || step === "camber") && (event.shiftKey || event.ctrlKey || event.metaKey)) {
+    const it = event.target.closest("[data-hill], [data-corner]")?.dataset;
+    cancelAnimationFrame(flight);
+    flight = 0;
+    map.setPointerCapture(event.pointerId);
+    return openBox(event, it ? +(it.hill ?? it.corner) : step === "camber" ? cornerAt(spot(event)) : -1);
+  }
+  if (isModel() && !event.target.closest("[data-corner], [data-hill]") && (event.button === 2 || event.button === 0 && !isRoad(spot(event)))) {
+    // Turns the model, or moves it.
+    cancelAnimationFrame(flight);
+    flight = 0;
+    turning = { x: event.offsetX, y: event.offsetY, isMove: event.button === 2, isClick: event.button === 0 };
+    return map.setPointerCapture(event.pointerId);
+  }
+  if (event.button) return;
+  const corner = event.target.closest("[data-corner]");
+  map.setPointerCapture(event.pointerId);
+  if (step === "heights") {
+    grab(event);
+  } else if (step === "camber") {
+    const i = !shape ? -1 : corner ? +corner.dataset.corner : cornerAt(spot(event));
+    if (isChosen(i) && i >= 0) put(i);
+    else select(i < 0 ? [] : [i]);
+    if (i >= 0) {
+      dragged = i;
+      begin();
+      grip = { y: spot(event).y };
+    }
+  } else if (corner) {
+    chosen = dragged = +corner.dataset.corner;
+    remember();
+  } else if (points.length) {
+    chosen = -1;
+  } else {
+    stroke = [place(event)];
+  }
+  draw();
+});
+
+map.addEventListener("pointermove", event => {
+  if (step === "props") return carry(event);
+  if (turning) return turn(event);
+  if (box) return stretchBox(event);
+  const at = place(event);
+  if (stroke) {
+    if (Math.hypot(at[0] - stroke.at(-1)[0], at[1] - stroke.at(-1)[1]) > 3) stroke.push(at);
+    draw();
+  } else if (dragged >= 0) {
+    if (step === "heights") pull(event);
+    else if (step === "camber") {
+      if (!tilt(event)) return;
+    }
+    else points[dragged] = [...at, ...points[dragged].slice(2)];
+    draw();
+    changed();
+  }
+});
+
+map.addEventListener("pointerup", async () => {
+  if (turning) {
+    // A click on the ground chooses nothing.
+    if (turning.isClick) select([]);
+    turning = null;
+    return draw();
+  }
+  if (step === "props") return letGo();
+  if (box) return closeBox();
+  if (stroke) {
+    const drawn = stroke, length = drawn.reduce((sum, at, i) => sum + (i ? Math.hypot(at[0] - drawn[i - 1][0], at[1] - drawn[i - 1][1]) : 0), 0);
+    if (length < 600) {
+      stroke = null;
+      draw();
+      return say("That is too short for a track: draw a larger loop.", true);
+    }
+    const answer = await ask("/sketch", { stroke: drawn });
+    stroke = null;
+    if (answer.error) {
+      draw();
+      return say(answer.error, true);
+    }
+    remember();
+    points = answer.points;
+    hills = [];
+    props = null;
+    changed();
+  } else if (dragged >= 0) {
+    const it = dragged;
+    dragged = -1;
+    const [last, now] = [before.at(-1), { points, hills, props }];
+    if (JSON.stringify(last) === JSON.stringify(now)) {
+      before.pop();
+      // A click on one of several chooses only that one.
+      select([it]);
+      if (isModel()) return flyTo(it);
+    } else changed();
+    draw();
+  }
+});
+
+map.addEventListener("dblclick", event => {
+  if (!points.length || isBusy || step !== "corners" || event.target.closest("[data-corner]")) return;
+  const at = place(event), n = points.length;
+  // Between the two corners whose straight is nearest.
+  const far = points.map(([ax, ay], i) => {
+    const [bx, by] = points[(i + 1) % n], dx = bx - ax, dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((at[0] - ax) * dx + (at[1] - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(at[0] - ax - t * dx, at[1] - ay - t * dy);
+  });
+  chosen = far.indexOf(Math.min(...far)) + 1;
+  remember();
+  points.splice(chosen, 0, [...at, 80]);
+  // The hills and props stay about where they are, here and below.
+  const one = chosen - 1, two = chosen, part = share(one, two);
+  reanchor((i, t) => i > one ? [i + 1, t] : i < one ? [i, t] : t < part ? [one, t / part] : [two, (t - part) / (1 - part)]);
+  changed();
+});
+
+// How much of the way from a point over the next one to the one after that is before the middle one.
+function share(one, two) {
+  const before = distance(points[one], points[two]), after = distance(points[two], points[(two + 1) % points.length]);
+  return Math.max(0.01, Math.min(0.99, before / (before + after)));
+}
+
+function removeCorner(two) {
+  const n = points.length, one = (two + n - 1) % n, part = share(one, two);
+  reanchor((i, t) => i === one ? [one, t * part] : i === two ? [one, part + t * (1 - part)] : [i, t]);
+  reanchor((i, t) => [i > two ? i - 1 : i, t]);
+  points.splice(two, 1);
+}
+
+get("radius").addEventListener("pointerdown", remember);
+get("radius").addEventListener("input", () => { points[chosen][2] = +get("radius").value; changed(); });
+get("width").addEventListener("input", () => { panel(); if (points.length) changed(); });
+get("name").addEventListener("input", () => { if (points.length) changed(); });
+for (const id of ["height", "camber"]) {
+  get(id).addEventListener("input", event => {
+    // All that one pull does is one step for Undo.
+    if (!event.target.isPulled) begin();
+    event.target.isPulled = true;
+    shift(+event.target.value - were[0][1]);
+    changed();
+    draw();
+  });
+  get(id).addEventListener("change", event => { event.target.isPulled = false; });
+}
+get("all").addEventListener("click", () => { select([...(step === "heights" ? hills : points).keys()]); draw(); });
+get("alike").addEventListener("click", () => {
+  const value = valueOf(chosen);
+  begin();
+  were = were.map(([i]) => [i, value]);
+  shift(0);
+  changed();
+  draw();
+});
+for (const button of document.querySelectorAll("[data-place]")) {
+  button.addEventListener("click", () => {
+    const them = selected().map(i => points[i]), wanted = +button.dataset.place;
+    if (them.every(point => (point[4] ?? 0) === wanted)) return;
+    remember();
+    for (const point of them) {
+      // Without a camber of its own, it keeps the automatic one.
+      point[3] ??= null;
+      point[4] = wanted;
+      if (!isGiven(point)) point.length = 3;
+    }
+    changed();
+    draw();
+  });
+}
+
+// Changes the props that are there now, which are the player's own from then on.
+function change(how) {
+  remember();
+  props = structuredClone(scenery.props);
+  how();
+  touched();
+  look();
+}
+
+function removeProp() {
+  change(() => props.splice(chosen, 1));
+  chosen = -1;
+  draw();
+}
+
+get("kinds").addEventListener("click", event => {
+  const kind = event.target.closest("[data-kind]")?.dataset.kind;
+  if (!kind) return;
+  adding = adding === kind ? null : kind;
+  draw();
+});
+let isSliding = false;
+get("sliders").addEventListener("pointerdown", () => { isSliding = true; });
+addEventListener("pointerup", () => { isSliding = false; });
+get("sliders").addEventListener("input", event => {
+  const input = event.target, prop = scenery.props[chosen];
+  // All that one pull does is one step for Undo.
+  if (!input.isPulled) remember();
+  input.isPulled = true;
+  prop[input.dataset.key] = +input.value;
+  props = structuredClone(scenery.props);
+  touched();
+  look();
+  propsPanel();
+});
+get("sliders").addEventListener("change", event => { event.target.isPulled = false; });
+get("unchoose").addEventListener("click", () => { chosen = -1; draw(); });
+get("twin").addEventListener("click", () => {
+  const { at } = scenery.seen[chosen], prop = scenery.props[chosen], [x, y] = shape.road[(shape.road.findIndex(it => distance(it, at) === Math.min(...shape.road.map(it => distance(it, at)))) + Math.ceil(((prop.long ?? 20) + 8) / shape.length * shape.road.length)) % shape.road.length];
+  const [px, py] = shape.road.reduce((best, it) => distance(it, at) < distance(best, at) ? it : best);
+  remember();
+  props = [...structuredClone(scenery.props), structuredClone(prop)];
+  chosen = props.length - 1;
+  touched();
+  // Beside this one, further along the road.
+  look({ move: [at[0] + x - px, at[1] + y - py] });
+});
+get("ideas").addEventListener("click", () => {
+  remember();
+  chosen = -1;
+  touched();
+  look({ idea: 1 + Math.floor(Math.random() * 1e6) });
+});
+get("none").addEventListener("click", () => { chosen = -1; change(() => { props = []; }); });
+addEventListener("keydown", event => {
+  if (isBusy || event.target.matches("input[type=text], select")) return;
+  if ((step === "heights" || step === "camber") && shape) {
+    if (event.key === "Escape") {
+      select([]);
+      draw();
+    } else if (event.key.toLowerCase() === "a" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      get("all").click();
+    } else if (event.key === "Delete" && dragged < 0) get("remove").click();
+  }
+  if (step !== "props") return;
+  if (event.key === "Escape") {
+    if (adding) adding = null;
+    else chosen = -1;
+    draw();
+  } else if ((event.key === "Delete" || event.key === "Backspace") && scenery?.props[chosen] && dragged < 0) removeProp();
+});
+get("remove").addEventListener("click", () => {
+  if (step === "props") return removeProp();
+  remember();
+  if (step === "camber") for (const i of selected()) points[i].length = 3;
+  else {
+    if (step === "heights") hills = hills.filter((_, i) => !isChosen(i));
+    else removeCorner(chosen);
+    select([]);
+  }
+  changed();
+});
+get("turn").addEventListener("click", () => {
+  const n = points.length;
+  remember();
+  points.reverse();
+  reanchor((i, t) => [(2 * n - 2 - i) % n, 1 - t]);
+  props?.forEach(prop => { prop.side = -prop.side; });
+  if (step !== "heights") select([]);
+  changed();
+});
+get("again").addEventListener("click", () => {
+  remember();
+  if (step === "camber") points = points.map(point => point.slice(0, 3));
+  else if (step === "props") props = null;
+  else hills = [];
+  if (step === "corners") { points = []; props = opened = null; }
+  select([]);
+  changed();
+});
+get("undo").addEventListener("click", () => {
+  const count = [points.length, hills.length];
+  ({ points, hills, props } = before.pop());
+  if (step !== "camber" && step !== "heights" || count[0] !== points.length || count[1] !== hills.length) select([]);
+  changed();
+});
+for (const wanted of ["corners", "heights", "camber", "props"]) {
+  get(`to-${wanted}`).addEventListener("click", () => {
+    if (step === wanted) return;
+    // A corner stays chosen from the first step to the third.
+    select(chosen < 0 || [step, wanted].some(it => it === "heights" || it === "props") ? [] : [chosen]);
+    step = wanted;
+    adding = grip = null;
+    if (step === "props") {
+      view = null;
+      look();
+    }
+    if (step === "heights" || step === "camber") {
+      isWhole = true;
+      model.camera = { ...model.camera, yaw: Math.PI / 2, pitch: 0.5 };
+    }
+    draw();
+  });
+}
+
+function wantedName() {
+  return get("name").value.trim();
+}
+
+// What a track's files are called, as in maker.py. Two names may have the same ones.
+function fileOf(name) {
+  const spelled = { ä: "ae", ö: "oe", ü: "ue", " ": "-" };
+  return name.toLowerCase().replace(/[äöü ]/g, letter => spelled[letter]);
+}
+
+// Whether the files of this name may be written.
+function mayReplace() {
+  const other = drawings.find(it => fileOf(it.name) === fileOf(wantedName()));
+  return wantedName() === opened || !other || confirm(`There is a drawing with the name ${other.name} already. Replace it?`);
+}
+
+async function listDrawings() {
+  drawings = (await ask("/drawings")).drawings ?? [];
+  get("open").replaceChildren(new Option(drawings.length ? "Open …" : "None saved", ""), ...drawings.map((it, i) => new Option(it.name, i)));
+  panel();
+}
+
+function kept() {
+  opened = wantedName();
+  isSaved = true;
+  return listDrawings();
+}
+
+get("save").addEventListener("click", async () => {
+  if (!mayReplace()) return;
+  const answer = await ask("/save");
+  if (!answer.error) await kept();
+  say(answer.error ?? `The drawing is saved: ${answer.drawing}`, !!answer.error);
+});
+
+get("open").addEventListener("change", () => {
+  const drawing = drawings[get("open").value];
+  get("open").value = "";
+  if (!drawing || !isSaved && points.length && !confirm("The drawing on the page isn’t saved. Open the other one anyway?")) return;
+  ({ points, hills, props = null } = structuredClone(drawing));
+  scenery = view = null;
+  get("name").value = opened = drawing.name;
+  get("width").value = drawing.width;
+  before = [];
+  select([]);
+  step = "corners";
+  changed();
+  isSaved = true;
+});
+
+addEventListener("beforeunload", event => { if (!isSaved && points.length) event.preventDefault(); });
+
+get("create").addEventListener("click", async () => {
+  if (!mayReplace()) return;
+  isBusy = true;
+  get("create").disabled = true;
+  document.querySelectorAll("aside input").forEach(it => { it.disabled = true; });
+  panel();
+  const begin = Date.now();
+  const clock = setInterval(() => say(`The computer’s drivers are practising: ${Math.round((Date.now() - begin) / 1000)} s`), 500);
+  let answer = await ask("/create");
+  if (answer.taken) answer = confirm(`The game has another track with this name, maybe from a friend: ${answer.taken}. Replace it?`) ? await ask("/create", { replace: true }) : { error: "Give your track another name, and create it then." };
+  clearInterval(clock);
+  isBusy = false;
+  document.querySelectorAll("aside input").forEach(it => { it.disabled = false; });
+  get("create").disabled = false;
+  get("made").hidden = !!answer.error;
+  if (answer.error) panel();
+  else await kept();
+  say(answer.error ?? "It is ready. When the game starts the next time, its list of tracks has it too.", !!answer.error);
+});
+
+get("race").addEventListener("click", async () => {
+  const answer = await ask("/race");
+  say(answer.error ?? "The game opens. For a race, choose Race there.", !!answer.error);
+});
+
+get("share").addEventListener("click", async () => {
+  const answer = await ask("/share");
+  if (answer.error) return say(answer.error, true);
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([Uint8Array.from(atob(answer.zip), letter => letter.charCodeAt(0))], { type: "application/zip" }));
+  link.download = answer.file;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+  say(`${answer.file} is among your downloads. Send it to your friends: a text in it says what to do.`);
+});
+
+const last = JSON.parse(localStorage.getItem("track") ?? "null");
+if (last) {
+  get("name").value = last.name;
+  get("width").value = last.width;
+  ({ points, hills = [], props = null, opened = null } = last);
+}
+ask("/kinds").then(answer => { ({ kinds = {} } = answer); panel(); });
+draw();
+if (points.length) {
+  changed();
+  isSaved = last.isSaved ?? false;
+}
+listDrawings();
+</script>
+</html>

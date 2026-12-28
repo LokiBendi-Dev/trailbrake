@@ -46,6 +46,10 @@ The game for Windows is built on Linux, a Mac or Windows, also with stock Rust a
 
 `tools/server/build` makes the server for Linux in `target/server/linux`, also on a Mac. The ones for Windows and macOS come with the game's builds. [docs/SERVER.md](docs/SERVER.md) says how anybody can run one, and [docs/M5-MULTIPLAYER.md](docs/M5-MULTIPLAYER.md) how it works.
 
+### A track of your own
+
+`tools/track/maker.py` opens a page on which you draw a track with the mouse, and then drive on it. [docs/TRACK-MAKER.md](docs/TRACK-MAKER.md) says how.
+
 ## Taking part
 
 Reports and ideas are welcome as issues, and changes as pull requests. [CONTRIBUTING.md](CONTRIBUTING.md) says what helps in both.
