@@ -7,7 +7,8 @@
 use exercise::{Drill, Forgotten, Mark, Maker, Next, Outcome, Press, Refusal, Stage, LEAD, NO_FORCE_YET};
 use math::blend;
 use sim::State;
-use tb_types::{Aids, ControlInput, RawInput, Snapshot, Source, TrackInfo};
+use tb_types::{Aids, ControlInput, Lap, RawInput, Snapshot, Source, TrackInfo};
+use trace::{Sample, Sampler};
 
 use super::hands::{Hands, Held};
 use super::notes::Note;
@@ -67,6 +68,8 @@ pub struct ExerciseNow {
     pub own: Option<ControlInput>,
     /// The driver hasn't got the car alone: in the lead-in, and with a wheel for a moment after it.
     pub has_other_hands: bool,
+    /// For so many ticks the driver has had the car, also after the attempt. It means nothing in a lead-in.
+    pub held: u64,
     /// They stay as they were at the start of the piece.
     pub aids: Aids,
     pub is_automatic: bool,
@@ -129,6 +132,8 @@ pub(super) struct Practice {
     lead: Lead,
     drill: Option<Drill>,
     own: Option<ControlInput>,
+    /// Of the present drive through the piece.
+    sampler: Sampler,
     /// Of all exercises so far, in which the drive stood still.
     ticks: u64,
 }
@@ -142,6 +147,7 @@ impl Practice {
             lead: Lead { state: *state, inputs, held: None, aids: Aids::NONE, is_automatic: false },
             drill: None,
             own: None,
+            sampler: Sampler::new(trace::EVERY),
             ticks: 0,
         }
     }
@@ -159,7 +165,20 @@ impl Practice {
         let forget = |maker: &mut Maker| maker.after(seen).or_else(|| if has_changed { maker.change() } else { None });
         if let Some(forgotten) = self.maker.as_mut().and_then(forget) {
             notes.push(Note::Practice(PracticeNote::Forgotten(forgotten)));
+        } else if let Some(ticks) = self.maker.as_ref().and_then(|maker| maker.ticks()) {
+            self.sampler.tick(&sample(ticks, seen), &mut |sample, is_break| notes.push(Note::Piece { sample: *sample, is_break }));
         }
+    }
+
+    /// A drive through the piece begins here, with whoever drives in the next tick.
+    fn begin_piece(&mut self, seen: &Snapshot, notes: &mut Vec<Note>) {
+        self.sampler = Sampler::new(trace::EVERY);
+        self.sampler.jump(&sample(0, seen), &mut |sample, is_break| notes.push(Note::Piece { sample: *sample, is_break }));
+    }
+
+    /// It ends with the last tick.
+    fn end_piece(&mut self, notes: &mut Vec<Note>) {
+        self.sampler.finish(&mut |sample, is_break| notes.push(Note::Piece { sample: *sample, is_break }));
     }
 
     /// The car stands somewhere else, at rest.
@@ -182,9 +201,11 @@ impl Practice {
                         self.lead.aids = raw.aids;
                         self.lead.is_automatic = raw.is_automatic;
                     }
+                    self.begin_piece(latest, notes);
                     PracticeNote::Started
                 }
                 Press::Made(made) => {
+                    self.end_piece(notes);
                     let drill = Drill::new(made, self.lead.inputs.len() as u32);
                     self.drill = Some(drill);
                     PracticeNote::Made(*drill.last())
@@ -235,8 +256,19 @@ impl Practice {
         }
     }
 
-    pub(super) fn after(&mut self, seen: &Snapshot) -> Next {
-        self.drill.as_mut().map_or(Next::Nothing, |drill| drill.after(seen))
+    pub(super) fn after(&mut self, seen: &Snapshot, notes: &mut Vec<Note>) -> Next {
+        let Some(drill) = &mut self.drill else { return Next::Nothing };
+        let was_driving = matches!(drill.stage(), Stage::Driving { .. });
+        let (next, ticks) = (drill.after(seen), drill.held());
+        if was_driving {
+            self.sampler.tick(&sample(ticks, seen), &mut |sample, is_break| notes.push(Note::Piece { sample: *sample, is_break }));
+        }
+        match next {
+            Next::HandOver => self.begin_piece(seen, notes),
+            Next::Over(_) => self.end_piece(notes),
+            _ => {}
+        }
+        next
     }
 
     pub(super) fn fault(&mut self) -> Next {
@@ -304,8 +336,14 @@ impl Practice {
             last: *drill.last(),
             own: self.own,
             has_other_hands: matches!(drill.stage(), Stage::LeadIn { .. }) || drill.held() < GOES_OVER,
+            held: drill.held(),
             aids: self.lead.aids,
             is_automatic: self.lead.is_automatic,
         })
     }
+}
+
+/// Of a drive through the piece, so many ticks after its start. Laps mean nothing in it, and nobody asks who shifted.
+fn sample(ticks: u64, seen: &Snapshot) -> Sample {
+    Sample { time: ticks, snapshot: *seen, lap: Lap::None, is_automatic: false }
 }

@@ -649,6 +649,7 @@ fn quads_are_finite_and_in_the_window() {
         let passage = Passage { ticks: u64::MAX, braked: Braked::After(value), lowest_speed: value, last_speed: value };
         let mut practice = hud.practice.clone().unwrap();
         practice.best = Some(passage);
+        practice.gap = Some(value);
         practice.last.against = Some(passage);
         practice.own = Some(ControlInput { steering: value, throttle: value, brake: value, ..ControlInput::NONE });
         hud.set_practice(Some(practice));
@@ -2050,6 +2051,7 @@ fn practising(stage: PracticeStage, failure: Option<&'static str>) -> Hud {
     hud.set_practice(Some(Practice {
         stage,
         number: 11,
+        gap: Some(-1_234.0),
         best: Some(passage(7_000, 84.0)),
         last,
         own: Some(ControlInput { steering: 0.5, brake: 1.0, ..ControlInput::NONE }),

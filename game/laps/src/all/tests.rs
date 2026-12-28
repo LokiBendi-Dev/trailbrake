@@ -8,6 +8,7 @@ use timing::Timer;
 use trace::{Sample, Sampler, EVERY};
 
 mod files;
+mod piece;
 
 use super::head::Head;
 use super::*;

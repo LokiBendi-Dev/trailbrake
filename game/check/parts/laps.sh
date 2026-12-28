@@ -69,12 +69,12 @@ grep -q "^body: .*, 28 meshes of cars" "$out/full-card" || fail "a refused car l
 
 # An exercise on the ring: an attempt that is done, one off the track, one that is given up, one with a pause in it, and a
 # pause in a lead-in, before which it had begun. Once it is ended, a lap counts, and only that one. Every jump of the
-# exercise is in the recording.
+# exercise is in the recording. The ghost is the first drive, and then the first attempt, since no other is quicker.
 start practice 60 --script practice --fast --track "$out/ring.track" --mute --data "$out/players/practice" \
     --recordings "$out/recordings" --frames 4500
 finish practice 70000
 track="$out/ring.track" replays practice 7
-said=$(sed -n 's/^Exercise: //p; s/^\(Lap\) of .* s, \(.*\)$/\1 \2/p; s/^\(ABS is .*\)$/\1/p' "$out/practice" | sed 's/ of [0-9.]* s//' | paste -sd ';')
-expected="Started;drive 0, Done;attempt 1, Done;attempt 2, Failed(OffTrack);attempt 3, Restarted;IsOn;attempt 4, Done;Ended;ABS is off;Lap valid"
+said=$(sed -n 's/^Exercise: //p; s/^\(Lap\) of .* s, \(.*\)$/\1 \2/p; s/^\(ABS is .*\)$/\1/p; s/^The ghost drives attempt \([0-9]*\) .*/ghost \1/p' "$out/practice" | sed 's/ of [0-9.]* s//' | paste -sd ';')
+expected="Started;drive 0, Done;ghost 0;attempt 1, Done;ghost 1;attempt 2, Failed(OffTrack);attempt 3, Restarted;IsOn;attempt 4, Done;Ended;ABS is off;Lap valid"
 [ "$said" = "$expected" ] || fail "the exercise went \"$said\" and not \"$expected\""
 [ "$(find "$out/players/practice/laps" -name "*.lap" | wc -l)" = 1 ] || fail "the lap after the exercise isn't saved, or something else is"
