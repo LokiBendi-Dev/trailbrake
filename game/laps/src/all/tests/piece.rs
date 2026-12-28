@@ -17,12 +17,15 @@ struct Exercise {
     drive: Drive,
     number: u32,
     held: u64,
+    /// The last result, and where the picture is between two ticks.
+    last: Outcome,
+    share: f64,
 }
 
 impl Exercise {
     /// Made of a drive at 20 m/s.
     fn new() -> Exercise {
-        let mut one = Exercise { drive: Drive::new(), number: 0, held: 0 };
+        let mut one = Exercise { drive: Drive::new(), number: 0, held: 0, last: outcome(0, End::Done, 0, false), share: 1.0 };
         one.begin(0);
         one.go(20.0, PIECE);
         one.drive.notes.push(Note::Practice(PracticeNote::Made(outcome(0, End::Done, one.held, true))));
@@ -66,7 +69,6 @@ impl Exercise {
 
     /// A frame, whose notes come after its reading.
     fn look(&mut self, stage: Stage) -> Shown {
-        let last = outcome(0, End::Done, 0, false);
         let now = ExerciseNow {
             stage,
             number: self.number,
@@ -74,14 +76,14 @@ impl Exercise {
             length: PIECE,
             progress: self.drive.way - FROM,
             best: None,
-            last,
+            last: self.last,
             own: None,
             has_other_hands: false,
             held: self.held,
             aids: Aids::NONE,
             is_automatic: false,
         };
-        let reading = Reading { laps: None, practice: PracticeNow::On(now), ..self.drive.reading(1.0) };
+        let reading = Reading { laps: None, practice: PracticeNow::On(now), ..self.drive.reading(self.share) };
         let time = self.drive.now();
         self.drive.laps.hear(&self.drive.notes, &time);
         self.drive.notes.clear();
@@ -160,4 +162,34 @@ fn an_exercise_begins_without_the_ghost_of_another() {
     one.look(Stage::LeadIn { left: 100 });
     one.begin(1);
     assert!(one.drives().against.is_none());
+}
+
+/// The first samples of a new drive are lost, and those of one that was given up are still there.
+#[test]
+fn a_drive_isnt_joined_to_one_that_was_given_up() {
+    let mut one = Exercise::new();
+    one.begin(1);
+    one.go(20.0, 30.0);
+    one.look(Stage::Driving { ticks: 1500 });
+    one.begin(1);
+    one.go(20.0, PIECE);
+    one.drive.notes.remove(0);
+    if let Note::Piece { is_break, .. } = &mut one.drive.notes[0] {
+        *is_break = true;
+    }
+    one.end(End::Done, true);
+    assert!(one.look(Stage::LeadIn { left: 100 }).against.is_none());
+}
+
+#[test]
+fn after_a_fault_the_ghost_stands_still_too() {
+    let mut one = Exercise::new();
+    one.begin(1);
+    one.go(40.0, 60.0);
+    one.last = outcome(1, End::Failed(Reason::Fault), one.held, false);
+    let ways = [0.0, 0.5, 1.0].map(|share| {
+        one.share = share;
+        way_of(&one.look(Stage::Over { left: 900 }))
+    });
+    assert!(ways[0] == ways[1] && ways[1] == ways[2]);
 }

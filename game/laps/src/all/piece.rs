@@ -1,7 +1,7 @@
 //! An exercise: the present attempt against the best one, or before there is one against the drive that the exercise was
 //! made from.
 
-use exercise::{Outcome, Stage};
+use exercise::{End, Outcome, Reason, Stage};
 use session::{ExerciseNow, PracticeNote};
 use std::sync::Arc;
 use tb_types::Snapshot;
@@ -48,9 +48,10 @@ impl Piece {
         Piece { recorder: Recorder::new(), places: Vec::new(), best: None, present: None }
     }
 
-    /// A sample of a drive through the piece, which begins at 0.
+    /// A sample of a drive through the piece, which begins at 0. After a break it is of no use any more, and mustn't be joined
+    /// to one that was given up before.
     pub(super) fn see(&mut self, sample: &Sample, is_break: bool) {
-        if sample.time == 0 {
+        if sample.time == 0 || is_break {
             self.recorder = Recorder::new();
             self.places.clear();
         }
@@ -80,9 +81,9 @@ impl Piece {
         if !outcome.is_best {
             return;
         }
-        // A path with a hole can't be driven against, and the best one before it isn't the best any more.
+        // A path without its beginning can't be driven against, and the best one before it isn't the best any more.
         let ticks = outcome.mark.ticks;
-        let path = recorder.path().filter(|path| path.start() == 0 && path.end() >= ticks && path.breaks().is_empty());
+        let path = recorder.path().filter(|path| path.start() == 0 && path.end() >= ticks);
         let pace = Pace::of_piece(length, places);
         self.best = path.zip(pace).map(|(path, pace)| Arc::new(Best { number: outcome.number, ticks, path, pace }));
     }
@@ -107,7 +108,9 @@ impl Piece {
             // The result says it then.
             _ => None,
         };
-        // The picture is between the last two ticks, and so is the ghost.
+        // The picture is between the last two ticks, and so is the ghost. After a fault there are no more ticks.
+        let is_stuck = matches!(now.stage, Stage::Over { .. }) && now.last.end == End::Failed(Reason::Fault);
+        let share = if is_stuck { 1.0 } else { share };
         let time = (now.held as f64 - 1.0 + share).max(0.0);
         Compared {
             gap: present.gap.map(|gap| gap.1),
