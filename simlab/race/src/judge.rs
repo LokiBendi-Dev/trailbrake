@@ -118,8 +118,19 @@ struct Findings {
     nearest: Option<f64>,
     /// Every hard hit and every gain, for a look at what isn't as it should be.
     notes: Vec<String>,
-    /// Hits from behind in which the trial says who was to blame, and whether that was the one ahead. Only if asked for.
-    backs: Vec<(Back, bool)>,
+    /// Hits from behind of which the trial says something. Only if asked for.
+    backs: Vec<(Back, Known)>,
+}
+
+/// What a trial says of a hit from behind.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Known {
+    /// The one ahead had just braked or lifted for nothing. That doesn't say that there would have been no hit without it.
+    Tricked,
+    /// The one ahead had waited for others, slowly. Nobody is clearly to blame.
+    Waited,
+    /// The one behind looked at nobody, and the one ahead did nothing odd on purpose.
+    Reckless,
 }
 
 /// One person's hands and plan.
@@ -332,10 +343,12 @@ fn person(
         let is_in = |spans: &[(u64, u64)]| spans.iter().any(|&(from, to)| back.time >= from && back.time < to);
         let is_b_on_a = is_pair && (back.behind, back.ahead) == (1, 0);
         let had_waited = trial == Trial::Reckless && waits.get(back.ahead).is_some_and(|waits| is_in(waits));
-        if had_waited || is_trap && is_b_on_a && is_in(&tricks) {
-            found.backs.push((*back, true));
+        if is_trap && is_b_on_a && is_in(&tricks) {
+            found.backs.push((*back, Known::Tricked));
+        } else if had_waited {
+            found.backs.push((*back, Known::Waited));
         } else if trial == Trial::Reckless && back.behind < people || trial == Trial::Slow && is_b_on_a {
-            found.backs.push((*back, false));
+            found.backs.push((*back, Known::Reckless));
         }
     }
     for (contact, metres) in &watcher.contacts {
@@ -708,25 +721,27 @@ pub fn backs(car: &Choice, is_tuning: bool) -> Result<(), String> {
     });
     let mut all = Vec::new();
     for ((trial, ..), found) in jobs.iter().zip(results) {
-        all.extend(found?.backs.iter().map(|&(back, is_ahead)| (*trial, back, is_ahead)));
+        all.extend(found?.backs.iter().map(|&(back, known)| (*trial, back, known)));
     }
-    let mut show = |name: &str, is_counted: &dyn Fn(Trial) -> bool, is_ahead: bool| {
-        let hits: Vec<&Back> = all.iter().filter(|hit| is_counted(hit.0) && hit.2 == is_ahead).map(|hit| &hit.1).collect();
-        let spared = |i: usize| hits.iter().filter(|hit| hit.idle[i] <= IDLE).count();
-        let by_pedals: Vec<String> = (0..SHARES.len()).map(|i| format!("{:4}", spared(i))).collect();
-        println!("  {name:32} {:4} {}", hits.len(), by_pedals.join(" "));
-    };
-    println!("  spared, if always, or unless they braked with a need below {SHARES:?} of the brakes");
-    println!("  the one ahead was to blame, so it would be wrong:");
-    for trial in TRIALS {
-        show(&format!("  {trial:?}"), &|other| other == trial, true);
+    // The trials aren't as frequent as such hits are in a race, so only the share within each line says something.
+    println!("  hits, and the share spared unless the one ahead braked with a need below {SHARES:?} of its brakes");
+    let groups = [
+        (Known::Tricked, "the one ahead had braked or lifted for nothing, so it shouldn't be spared"),
+        (Known::Reckless, "the one behind looked at nobody, so the one ahead should be spared"),
+        (Known::Waited, "the one ahead had waited for others, so nobody is clearly to blame"),
+    ];
+    for (known, what) in groups {
+        println!("  {what}:");
+        for trial in TRIALS {
+            let hits: Vec<&Back> = all.iter().filter(|hit| hit.0 == trial && hit.2 == known).map(|hit| &hit.1).collect();
+            if hits.is_empty() {
+                continue;
+            }
+            let share = |i: usize| hits.iter().filter(|hit| hit.idle[i] <= IDLE).count() as f64 / hits.len() as f64;
+            let shares: Vec<String> = (0..SHARES.len()).map(|i| format!("{:3.0}%", 100.0 * share(i))).collect();
+            println!("    {:8} {:4}  {}", format!("{trial:?}"), hits.len(), shares.join(" "));
+        }
     }
-    show("  all", &|_| true, true);
-    println!("  the one behind was to blame, so it would be right:");
-    for trial in [Trial::Reckless, Trial::Slow] {
-        show(&format!("  {trial:?}"), &|other| other == trial, false);
-    }
-    show("  all", &|_| true, false);
     Ok(())
 }
 

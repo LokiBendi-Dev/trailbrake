@@ -54,7 +54,8 @@
 //!                                         the incident points of docs/PENALTIES.md, in so many races of eleven opponents and
 //!                                         a stranger. No opponent may reach the limit. `trace` tells of each
 //!     races points FILE...                the same for recorded races
-//!     races points back [--tune]          in the trials of `judge`: whom it would spare if who is hit from behind got none
+//!     races points back [--tune]          in the trials of `judge`: whom it would spare if who is hit from behind got none, unless
+//!                                         they had braked or lifted without a need
 //!     races stalls [COUNT]                what somebody wins who fakes a stalled connection, over so many races
 //!     races ticks                         how long a tick with twelve cars takes, with the rules off and on, if the computer has
 //!                                         nothing else to do

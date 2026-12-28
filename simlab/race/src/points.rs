@@ -4,10 +4,10 @@
 //! often that would spare somebody who had braked for nothing.
 
 use driver::Limits;
-use race::{Counted, Dice, Phase, Reference};
+use race::{Counted, Dice, Fate, Phase, Reference};
 use racecraft::{field_of, Contest, Seat, Start, Tyres};
 use stewards::{Charge, Points, What};
-use tb_types::DT;
+use tb_types::{SurfaceKind, DT};
 
 use crate::judge;
 use crate::limits::{side_by_side, Stranger, CARS, STRANGER};
@@ -98,7 +98,8 @@ fn races(car: &Choice, words: &[String]) -> Result<(), String> {
         let mut contest = ring.contest(&Start { seats, grid, laps, tyres: Tyres::Warm, seed })?;
         let mut stranger = stranger.clone();
         let mut tally = Tally::new(&contest);
-        while !matches!(contest.field().phase(), Phase::Over | Phase::Ended) && contest.field().tick() < 1_500_000 {
+        // Until all are home, and not only the stranger.
+        while contest.field().phase() != Phase::Ended && contest.field().tick() < 1_500_000 {
             let order = stranger.order(&contest);
             contest.step(&[order]);
             tally.see(&contest);
@@ -187,6 +188,9 @@ const AHEAD: f64 = 300.0;
 /// than so many m across it.
 const BEHIND: f64 = 0.7;
 const ACROSS: f64 = 1.5;
+/// And a car is in trouble that is slower than this in m/s, or slides by more than this share of its speed.
+const CREEPS: f64 = 5.0;
+const SLIDES: f64 = 0.21;
 
 /// Finds hits from behind, and whether the one ahead had braked or lifted for nothing by its pedals.
 pub struct Backs {
@@ -194,7 +198,7 @@ pub struct Backs {
     length: f64,
     /// Of each car: its length in m, and the hardest that it can brake in m/s^2.
     cars: Vec<(f64, f64)>,
-    /// Where each was after the last tick, along the track and across it.
+    /// Where each was after the last tick, along the track and across it. `None` for whoever doesn't race, or is in trouble.
     places: Vec<Option<(f64, f64)>>,
     /// For each car, the last `BEFORE` ticks, and for which shares it had no need.
     idle: Vec<Vec<u8>>,
@@ -264,11 +268,18 @@ impl Backs {
         }
         for (car, runner) in field.runners().iter().enumerate() {
             let place = runner.place().filter(|_| runner.is_on_road());
-            self.places[car] = place.map(|place| (place.distance, place.offset));
+            let snapshot = runner.snapshot();
+            let is_on = |kind| matches!(kind, SurfaceKind::Asphalt | SurfaceKind::Kerb);
+            let own = snapshot.body.orientation.inverse().rotate(snapshot.body.velocity);
+            let is_well = runner.fate() == Fate::Racing
+                && snapshot.wheels.iter().any(|wheel| is_on(wheel.surface))
+                && own.x > CREEPS
+                && own.y.abs() < SLIDES * own.x;
+            self.places[car] = place.filter(|_| is_well).map(|place| (place.distance, place.offset));
             let mut flags = 0;
-            let control = runner.snapshot().control;
+            let control = snapshot.control;
             if let Some(place) = place.filter(|_| control.brake > 0.1 || control.throttle < 0.5) {
-                let need = self.need(car, place.distance, runner.snapshot().body.velocity.length()) / self.cars[car].1;
+                let need = self.need(car, place.distance, snapshot.body.velocity.length()) / self.cars[car].1;
                 for (i, share) in SHARES.iter().enumerate() {
                     flags |= ((need < *share) as u8) << i;
                 }
