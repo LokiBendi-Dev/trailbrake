@@ -8,7 +8,7 @@ use tb_types::{Lap, LapTimes, Snapshot, DT};
 use timing::Pace;
 use trace::{Recorder, View};
 
-use super::head::{Car, Head, Rules};
+use lap_head::{Car, Head, Rules};
 use super::piece::{Compared, Piece};
 use super::table::{Goal, Kept, Rival, Table};
 
