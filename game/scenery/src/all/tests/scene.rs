@@ -57,7 +57,7 @@ columns = at, side, offset, turn, size
 paved = 40
 [houses]
 columns = from, to, side, offset, depth, floors, style
-100, 200, -1, 6, 11, 3, 1
+100, 240, -1, 6, 11, 3, 1
 640, 720, -1, 6, 16, 4, 2
 640, 700, 1, 6, 20, 1, 3
 [landmarks]
