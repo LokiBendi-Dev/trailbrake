@@ -1,6 +1,6 @@
 # A second track
 
-Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 and 6 are done and in `main`. "As built in step 2" and "As built in step 6" in section 4 have what was made. The owner accepted the scenery on 2026-12-27, after pictures and a drive. Step 5, the server, is built. Step 4, races, is built too, and "Step 4 so far" in section 4 has what is measured: the long runs wait for the final drivers. Section 8 has what was decided that night, for the owner to confirm.
+Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3, 5 and 6 are done and in `main`. "As built in step 2" and "As built in step 6" in section 4 have what was made. The owner accepted the scenery on 2026-12-27, after pictures and a drive. Step 4, races, is built but not in `main` yet, and "Step 4 so far" in section 4 has what is measured: the long runs wait for the final drivers. Section 8 has what was decided that night, for the owner to confirm.
 
 ## Overview
 
@@ -243,7 +243,7 @@ What one sees is as for the car, whose pattern is in `main`:
 
 **Step 4 so far:**
 
-- **`CAR@TRACK` names a car on another track** in `races`, `check_races` and `crowd`: `races car gt3@rabenkamm starts`. Without a track it is the Falkenbruchring. The places where the trials look at a race, such as the end of the first bend, stand beside each other for both tracks in `simlab/race/src/whole.rs`. `check_races` without names takes every line that lies beside a track.
+- **`CAR@TRACK` names a car on another track** in `races`, `check_races` and `crowd`: `races car gt3@rabenkamm starts`. Without a track it is the Falkenbruchring. The places where the trials look at a race, such as the end of the first bend, stand beside each other for all tracks in `simlab/race/src/whole.rs`. `check_races` without names takes every line that lies beside a track.
 - **`simlab/net` and `simlab/wheel` stay on the Falkenbruchring.** They test the net and the steering wheel, and another track would find nothing new.
 - **A race of twelve plays back on the Rabenkamm** with each car, and is refused on the other track.
 - **The practised lines of all three cars are in,** and `ci.sh laps` says if one of them is another line now. So "Race" can be chosen there, which only test versions offer. `check_races` still has to keep its limits there before players get the track. The first lap from rest takes 120.7 s in the roadster, 96.7 in the GT3 car and 105.8 in the touring car.
@@ -256,13 +256,16 @@ What one sees is as for the car, whose pattern is in `main`:
 |---|---|---|---|---|
 | Start at strength 100, behind full throttle | -0.001 s | 0.001 s | 0.000 s | 0.01 s |
 | Start at strength 0, behind full throttle | 0.199 s | 0.201 s | 0.200 s | 0.21 s |
-| `rude 160`, a car that brakes, stands or weaves: 480 trials | no hit | no hit | no hit | none, and 2 m/s beside one that weaves |
-| `rude 160`, a car that comes the wrong way: 160 trials | 2 hits, at 42.4 m/s | no hit | no hit | none |
+| `rude 160`, a car that brakes, stands or weaves | no hit in 480 trials | no hit in 471 | no hit in 478 | none, and 2 m/s beside one that weaves |
+| `rude 160`, a car that comes the wrong way | 2 hits in 160 trials, at 42.4 m/s | no hit in 160 | no hit in 160 | none |
 
 - **The roadster's two hits** are at 3006 and 3074 m. The 8 trials of `check_races` have none of them. RACECRAFT.md has the likely cause.
+- **In 9 trials with the GT3 car and 2 with the touring car** the other car never came to brake, so they don't count.
+- **On the Falkenbruchring the GT3 car still hits a car that comes the wrong way:** twice in the 64 trials of `races car gt3 rude 64 trace`, at 34.2 and 29.3 m/s near 2960 m. With the drivers before it was 4 times. The 8 trials of `check_races` don't have these either.
 - **The practised lines of all three cars** come out the same as those in `content/tracks`.
-- **The touring car's 150 races** keep all limits, with the drivers just before these: section 13 of [TOURING-CAR.md](TOURING-CAR.md).
+- **The touring car's 150 races** keep all limits. Section 13 of [TOURING-CAR.md](TOURING-CAR.md) has them, and says with which drivers.
 - **Not driven yet with these drivers:** 150 races with the roadster and with the GT3 car, and all trials of `judge` with any car. In the few trials of `judge --few`, with 7a0ef9f and the roadster, it judged 1 of 6 hits on a car that braked for nothing, where none may be, and none of 3 on a slow one. More trials have to tell whether that is chance.
+- **`judge` won't pass there, whatever the drivers do.** That it finds too few hits is known from the Falkenbruchring, and [RACE-RULES.md](RACE-RULES.md) says why that goal goes on failing. With the GT3 car there are also too few hits to judge by: 184 on a car that braked for nothing, where the program wants 300. On the Falkenbruchring it had 241. None of the 184 was judged wrongly. So what counts is that no ruling is wrong.
 
 ### Server
 
@@ -278,7 +281,7 @@ What one sees is as for the car, whose pattern is in `main`:
 - **A server that begins anew with another car or track** takes along whoever was on it for 10 s.
 - **Cancel** on the way keeps what is there already and drops the rest. While the graphics card gets the new track, for about a second, no key is heard, as with each change of the track.
 - **The game's output says why it didn't get in,** in the words that the player reads, and `online.py` looks for them. It has a server with the GT3 on the Rabenkamm and another with it on a track that doesn't come with the game. Five players begin with the roadster: one gets to the Rabenkamm, one has the other track under another name, one lacks it, one has another GT3 with the same name, and for one the graphics card doesn't take the Rabenkamm. A sixth is on a server that begins anew with the Rabenkamm. The part takes 29 s, as before the last of these.
-- **Opponents of the computer on a server's Rabenkamm** need the practised lines, which come with the races.
+- **Opponents of the computer on a server's Rabenkamm** need the practised lines, which come with step 4.
 
 ### Scenery
 
@@ -342,7 +345,7 @@ The times are from a busy PC, and what counts is how much longer the whole run t
 
 - **It drives well for the computer and badly for a person.** That is why the first test version comes right after step 1. The layout may still change then, and the lines are only made afterwards.
 - **The GT3 car off the road is a hard hit** at some places, though none is worse than on the first track. The places are in section 1.
-- **A car that comes the wrong way** was hit head-on by a GT3 opponent in 3 of 8 trials with the final layout, each time between Hang and Viadukt, where the road is narrow and fast. In the roadster it never was. Step 4 found the cause, and that it isn't gone everywhere (section 4).
+- **A car that comes the wrong way** was hit head-on by a GT3 opponent in 3 of 8 trials with the final layout, each time between Hang and Viadukt, where the road is narrow and fast. One cause was that opponents saw only 120 m ahead, too little for two cars that near each other at 65 m/s and more. It is rarer now, but not gone: the roadster still has it there, and the GT3 car on the Falkenbruchring (section 4).
 - **The dip at Talsohle** may press the outer wheels onto their bump stops, in both cars. That was an estimate, and step 1 has measured it: the dip stays as it is. On a practised lap a wheel uses at most 64% of its way to the stop in the roadster and 76% in the GT3 car, and 73% and 87% with the softest springs. Only with the softest anti-roll bars too does one wheel of the GT3 car touch its stop, for 0.14 s and by 0.5 mm. With that setup the roadster leans on a stop for 1.0 s in Kessel, by 1.2 mm, which is the long bend and not the dip.
 - **The new beginning in the same window** ends and starts the car's thread, sound and wheel, which today happens once for each run. A steering wheel must not jerk, and the sound must not crack.
 - **Speed of the picture:** from the ridge one sees more of the track at once than anywhere on the Falkenbruchring. `--measure` has to get places of its own there, and tells in step 1.
