@@ -5,7 +5,7 @@ use super::layout::{layout, Layout, Part, Spot, View};
 use super::page::{Answer, Id, Item, Kind, Page};
 use canvas::{Canvas, Sheet};
 use math::clamp_finite;
-use tb_types::{Event, PadId, PadKind, Texture};
+use tb_types::{Event, PadId, PadKind, Texture, WheelId, WHEEL_HATS};
 
 /// In seconds: until a held direction repeats, and then from one time to the next.
 const FIRST_REPEAT: f64 = 0.4;
@@ -32,12 +32,32 @@ const MOST_BESIDE: u32 = 1 << 24;
 pub enum Device {
     Keyboard,
     Gamepad(PadKind),
+    /// The buttons of a steering wheel.
+    Wheel(WheelHints),
     /// Only then the pointer is to be seen.
     Mouse,
 }
 
+/// Which buttons of a steering wheel the hints name. What is on none has no hint.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Press {
+pub struct WheelHints {
+    pub choose: Option<u32>,
+    pub second: Option<u32>,
+    pub back: Option<u32>,
+    pub tabs: [Option<u32>; 2],
+}
+
+/// Counted from 1, as people do.
+pub fn wheel_button_name(button: u32) -> String {
+    if button < WHEEL_HATS {
+        return format!("{}", button + 1);
+    }
+    let direction = ["up", "right", "down", "left"][(button % 4) as usize];
+    format!("D-pad {direction}")
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Press {
     Up,
     Down,
     Left,
@@ -57,6 +77,7 @@ enum Origin {
     Key(u32),
     Button(PadId, u32),
     Stick(PadId),
+    Wheel(WheelId, u32),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -286,6 +307,7 @@ impl Menu {
             }
             Event::PadAdded { pad, kind } => self.meet(pad, kind),
             Event::PadRemoved(pad) => self.forget(pad),
+            Event::WheelRemoved(_) => self.forget_wheel(),
             _ => {}
         }
     }
@@ -306,12 +328,23 @@ impl Menu {
             Event::PadRemoved(pad) => {
                 let is_held = self.held.is_some_and(|held| match held.from {
                     Origin::Button(its, _) | Origin::Stick(its) => its == pad,
-                    Origin::Key(_) => false,
+                    Origin::Key(_) | Origin::Wheel(..) => false,
                 });
                 if is_held {
                     self.let_go(page, answers);
                 }
                 self.forget(pad);
+                false
+            }
+            Event::WheelButton { wheel, button, down: false } => {
+                self.release(Origin::Wheel(wheel, button), page, answers);
+                false
+            }
+            Event::WheelRemoved(wheel) => {
+                if self.held.is_some_and(|held| matches!(held.from, Origin::Wheel(its, _) if its == wheel)) {
+                    self.let_go(page, answers);
+                }
+                self.forget_wheel();
                 false
             }
             Event::Key { scancode, down: true } => {
@@ -389,6 +422,27 @@ impl Menu {
         }
     }
 
+    /// A button of a steering wheel that means `press` went down. Which one does what is the player's choice, so the caller
+    /// has to say it, and what the hints are to name. `handle` takes the end of it.
+    pub fn press_on_wheel(
+        &mut self,
+        (wheel, button): (WheelId, u32),
+        press: Press,
+        hints: WheelHints,
+        page: &Page,
+        answers: &mut Vec<Answer>,
+    ) {
+        self.use_device(Device::Wheel(hints));
+        self.press(press, Origin::Wheel(wheel, button), page, answers);
+    }
+
+    /// The buttons that the hints name, which the player may have changed since the last press.
+    pub fn set_wheel_hints(&mut self, hints: WheelHints) {
+        if let Device::Wheel(shown) = &mut self.device {
+            *shown = hints;
+        }
+    }
+
     /// Whether the focus is on a field, and the backend has to say what is typed.
     pub fn wants_text(&self, page: &Page) -> bool {
         self.focused(page).is_some_and(|place| {
@@ -461,6 +515,13 @@ impl Menu {
             self.pad = None;
         }
         if matches!(self.device, Device::Gamepad(_)) && (was_used || self.pads.is_empty()) {
+            self.use_device(Device::Keyboard);
+        }
+    }
+
+    /// The hints would name buttons that may be gone.
+    fn forget_wheel(&mut self) {
+        if matches!(self.device, Device::Wheel(_)) {
             self.use_device(Device::Keyboard);
         }
     }
