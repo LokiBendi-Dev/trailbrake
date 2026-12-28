@@ -13,9 +13,9 @@ use super::race::{speed_along, Race};
 pub enum Level {
     /// There is no judge.
     Off,
-    /// The judge shows flags, makes cars see-through and says who gained time off the road.
+    /// The judge shows flags, makes cars see-through and says who gained time off the road. Incident points are counted.
     Warnings,
-    /// That time also costs seconds in the result.
+    /// That time also costs seconds in the result, and too many points bring the black flag.
     Penalties,
 }
 
@@ -126,7 +126,10 @@ impl Judged {
 /// Slower than this over the ground in m/s, a car hasn't lost itself, wherever it points.
 const LOST_FROM: f64 = 5.0;
 
-/// Shows each tick of a race to who counts the points. No race does it itself yet, so it is shown one from outside.
+/// For so long after the black flag a car may still drive, to get out of the way, in ticks.
+pub const BLACK_FLAG: u64 = 10_000;
+
+/// Shows each tick of a race to who counts the points.
 pub struct Counted {
     points: Points,
     /// Who raced before the tick.
@@ -151,14 +154,32 @@ impl Counted {
         &self.points
     }
 
-    /// After each tick. `time` is since the lights went out, and `is_driven` tells whether anybody steers a car.
+    /// Gives a car as many points as end its race.
+    #[cfg(test)]
+    pub(super) fn fill(&mut self, place: usize, epoch: u64) {
+        let mut rides = vec![Ride::NOWHERE; self.rides.len()];
+        rides[place] = Ride { counts: true, epoch, wall: 9.0, ..Ride::NOWHERE };
+        let mut time = 1;
+        while !self.points.is_at_limit(place) {
+            self.points.see(time, &rides, &[]);
+            time += stewards::TOGETHER;
+        }
+    }
+
+    /// Before a tick.
+    pub fn prepare(&mut self, runners: &[Runner]) {
+        for (raced, runner) in self.raced.iter_mut().zip(runners) {
+            *raced = runner.fate == Fate::Racing;
+        }
+    }
+
+    /// After the cars' step. `time` is since the lights went out, and `is_driven` tells whether anybody steers a car.
     pub fn see(&mut self, runners: &[Runner], touches: &[Touch], time: u64, is_driven: impl Fn(usize) -> bool) {
         self.blows.clear();
         self.blows.extend(touches.iter().map(|touch| stewards::Blow { cars: touch.cars, speed: touch.speed }));
         for (place, runner) in runners.iter().enumerate() {
             let counts = self.raced[place] && runner.is_on_road && is_driven(place);
             self.rides[place] = ride_of(&runner.snapshot, counts);
-            self.raced[place] = runner.fate == Fate::Racing;
         }
         self.points.see(time, &self.rides, &self.blows);
     }

@@ -39,6 +39,7 @@ impl Tally {
     fn see(&mut self, contest: &Contest) {
         let field = contest.field();
         self.counted.see(field.runners(), field.together().touches(), time_of(contest), |_| true);
+        self.counted.prepare(field.runners());
         for car in 0..field.runners().len() {
             let Some(last) = self.counted.points().last(car) else { continue };
             match self.charges.iter_mut().rev().find(|known| known.0 == car) {
