@@ -1,6 +1,6 @@
 # Race rules
 
-Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. The line "Off the track" was taken out again on 2026-12-28. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
+Status: a plan, revised on 2026-12-27 after a review by four independent reviewers. Steps 1 to 4 are built, and 4b and 4c, "Off the track" and the reference lap, with its new limits for later laps. The lines "Off the track" and "No penalty" were taken out again on 2026-12-28. So races alone in the game have the rules, and step 5 brought them to servers, as messages. With step 6a, time gained costs seconds alone in the game, which is the usual setting since the owner tried it on 2026-12-28. See "What step 1 found" and the four after it in section 4, and "What step 4c found", "After step 4c" and "What step 6a found" in section 9. **Section 8 has what was decided overnight, for the owner to confirm. Section 9 has what they decided after their first two races:** "Off the track", a ready reference lap, and seconds.
 
 ## Overview
 
@@ -239,7 +239,7 @@ Anybody can join, and there are no accounts. Seconds don't impress somebody who 
 | Being see-through | A line under one's place: "Others can't touch you" |
 | Sound | One short tone for a new flag or ruling, made like the other sounds, with the overall volume. No voice. |
 
-- **One at a time:** wrong way, yellow, blue, ruling, "No penalty", then all other notices. A ruling waits up to 5 s for its turn.
+- **One at a time:** wrong way, yellow, blue, ruling, then all other notices. A ruling waits up to 5 s for its turn.
 - **In a pause** notices have to wait, which they don't do today.
 
 ### Server and packets
@@ -587,7 +587,7 @@ While step 4 was built, these came up:
 
 ### "Off the track" [Decision 33]
 
-**The line "Off the track" is gone again,** by the owner's word on 2026-12-28. The game says nothing while a car is off the road and just after. A ruling with its penalty comes as before, as the owner wants. So does "No penalty", which they weren't asked about yet. The judge still knows each state below, and a server still sends them. The rest of this section is as it was built then.
+**Both lines, "Off the track" and "No penalty", are gone again,** by the owner's word on 2026-12-28. Of being off the road, the game tells only a ruling, with its penalty. The judge still knows each state below, and a server still sends them. The rest of this section is as it was built then.
 
 | State | Shown | Becomes |
 |---|---|---|
@@ -787,7 +787,7 @@ It isn't recommended. Each time off had cost them 0.2 to 9.4 s already, and it p
 
 | Step | Work | Done when |
 |---|---|---|
-| 4b. "Off the track" | `sim/stewards` says how each time off ended. `game` shows it. | Each row of its table has a test, and a script brings it up in the game. The owner has tried it, and took the line out again. |
+| 4b. "Off the track" | `sim/stewards` says how each time off ended. `game` shows it. | Each row of its table has a test, and a script brings it up in the game. The owner has tried it, and took both lines out again. |
 | 4c. The reference, as messages. Cases of places in `races judged`. | `sim/racecraft` makes it, `sim/race` passes it on, `sim/stewards` uses it. Least times for each kind of car. | The tables above come out again with new seeds: no wrong ruling in clean driving. A cut in the first lap that is slower than a jump gets its message, and one that wins nothing doesn't. The same on the Rabenkamm, with the quickest setup of each car, and over up to 800 m. The owner's two races give the list above. |
 | 6a. Seconds for time gained, alone in the game | The third choice, results, panel, recording | Each has a test: overtaken by the clock, lapped, tied, two penalties, a time off that is open at the line. A race plays back the same with "Warnings" and with "Penalties". |
 | 6b. Places | The table of states above, and the computer's drivers | Its list was right in the owner's races and in the trials. **Before anybody is told of a hit,** in this step or a later one, braking for nothing has to excuse the car behind also if the one ahead was slower a lap earlier: see "Two findings before 6b". |
@@ -910,7 +910,7 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 - **A race with "Warnings" has the same hash as before,** and the same race with "Penalties" differs only from the first penalty on. Races recorded with the rules on before this step can't be played, since `JUDGE` is another.
 - **What came after this section was planned changes nothing here.** The rule for walls makes a lap of the time trial invalid and isn't part of a race. The third track has a reference lap like the others.
 - **Clean drivers aren't blamed, also with the new opponents and on the third track.** `races clean` with the three cars on the three tracks, 8 races each on the Möwenkai and 4 each on the others: 0 of 641,562 stretches wrong, in the first lap and later. The greatest gain was 0.10 s, where at least 0.3 s are free. The Möwenkai had never been measured before.
-- **No bend of the tracks in the game is known to be worth a penalty** (see "Overview" of this plan), so a player who tries it on the Falkenbruchring sees "No penalty". On a made-up track whose road goes 60 m round a meadow, driving straight on with full throttle costs 8 to 10 s with each car. With half a heart it costs 2 s or nothing, since the grass is slow.
+- **No bend of the tracks in the game is known to be worth a penalty** (see "Overview" of this plan), so a player who tries it on the Falkenbruchring gets no message. On a made-up track whose road goes 60 m round a meadow, driving straight on with full throttle costs 8 to 10 s with each car. With half a heart it costs 2 s or nothing, since the grass is slow.
 
 ### Two findings before 6b, and before anybody is told of a hit
 
@@ -925,7 +925,7 @@ Both came up with the touring car in `races judge`, and neither shows in the gam
 
 | | Decided | Instead |
 |---|---|---|
-| 33 | **"Off the track" from 0.3 s on, and "No penalty" after it,** without a tone. As the next step, before all others. On 2026-12-28 the owner took "Off the track" out again. | No line, or only one with a ruling |
+| 33 | **"Off the track" from 0.3 s on, and "No penalty" after it,** without a tone. As the next step, before all others. On 2026-12-28 the owner took both out again. | No line, or only one with a ruling |
 | 34 | **The reference is worked out when the race loads, from the opponents' line, and judges where there is no clean lap yet,** with 0.5 s and 5% free. Later laps go by today's rule, until decision 40. | The reference in all laps, which finds less in later ones |
 | 35 | **It isn't scaled to slower drivers,** so small gains in the first lap go unpunished | Scaled, with more than 1 s free |
 | 36 | **Places won off the road are only listed at first,** and cost 5 s later unless one gives them back | A message in the game at once. Or only time counts, and the crowd of the first lap stays open to abuse. |

@@ -5,7 +5,7 @@ use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
 use crate::captions::{Facts, Sectors};
 use crate::files::{self, stem, Built, LooksFrom, Making, NewCar};
-use crate::flags::{banner_of, outing_text, ruling_text};
+use crate::flags::{banner_of, ruling_text};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
@@ -247,7 +247,6 @@ pub struct Game<'a> {
     /// The one that the driver is shown, and the number of the last ruling that they were told.
     flag: Option<Banner>,
     ruling: u32,
-    outing: Option<&'static str>,
     /// The wheel had run away in the last frame, and has no force.
     was_locked: bool,
     /// Of the graphics card, and the driver has been told.
@@ -307,7 +306,6 @@ impl<'a> Game<'a> {
             race: None,
             flag: None,
             ruling: 0,
-            outing: None,
             is_show: false,
             watching: Watching::new(),
             sight: None,
@@ -813,7 +811,7 @@ impl<'a> Game<'a> {
         self.lost_recording = None;
         self.reloads = 0;
         self.race = None;
-        (self.flag, self.ruling, self.outing) = (None, 0, None);
+        (self.flag, self.ruling) = (None, 0);
         self.notice.forget_rules(self.painter.hud());
     }
 
@@ -1454,13 +1452,6 @@ impl<'a> Game<'a> {
             if let Some(car) = player.filter(|car| car.penalty > 0) {
                 say(&format!("Penalties: {} s in all", car.penalty));
             }
-        }
-        let time = reading.race.map_or(0, |race| race.time);
-        let outing = outing_text(rules.outing, time, reading.has_rolled_over);
-        if outing != self.outing {
-            say(&format!("Off the road at tick {}: {}", reading.latest.tick, outing.unwrap_or("none")));
-            self.notice.stray(self.painter.hud(), outing);
-            self.outing = outing;
         }
     }
 
