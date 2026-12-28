@@ -9,11 +9,15 @@
 //! so whatever stops the lap's clock stops the ghost too.
 
 //!
+//! **An exercise** goes the same way: its attempts go against the best one, which is chosen as the driver gets the car. Only
+//! that one is kept, and none is a file. See `piece.rs`.
+//!
 //! **Valid laps are files** in the player's folder, which `Laps::pass` reads and writes through the store. `head.rs` says
 //! what is in one besides the path, and `table.rs` which laps are kept. `list.rs` is for the pages.
 
 mod head;
 mod list;
+mod piece;
 mod playing;
 mod race;
 mod table;

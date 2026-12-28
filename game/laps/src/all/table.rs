@@ -41,6 +41,8 @@ pub(super) struct Kept {
 /// Why the player drives against this lap.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Rival {
+    /// In an exercise, the attempt with this number, or with 0 the drive that it was made from.
+    Attempt(u32),
     Best,
     /// By the player, in the list.
     Picked,
