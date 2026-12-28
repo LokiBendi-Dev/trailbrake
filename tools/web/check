@@ -69,20 +69,27 @@ const drive = async (name, page, port) => {
   const fits = ([w, h, wide, high]) => Math.abs(w - wide) < 3 && Math.abs(h - high) < 3;
   must(fits(await sizes()), `the picture has another size than its place: ${await sizes()}`);
 
-  await press("whole");
-  await until("the full screen", 3, async () => { const all = await sizes(); return await page.evaluate("!!document.fullscreenElement") && fits(all) && Math.abs(all[2] - all[4]) < 3; });
-  await wait(500);
-  await show("full-screen");
-  must(await moves() > 0.05, "the car stops in the full screen");
-  await page.evaluate("document.exitFullscreen().then(() => true)");
-  await until("the pause after the full screen", 3, async () => await moves() < 0.002);
+  if (name === "chromium") {
+    await press("whole");
+    await until("the full screen", 3, async () => { const all = await sizes(); return await page.evaluate("!!document.fullscreenElement") && fits(all) && Math.abs(all[2] - all[4]) < 3; });
+    await wait(500);
+    await show("full-screen");
+    must(await moves() > 0.05, "the car stops in the full screen");
+    await page.evaluate("document.exitFullscreen().then(() => true)");
+  } else {
+    // A hidden Firefox never counts as the active window, and gets no full screen.
+    console.log("check: Firefox: its full screen isn't tried");
+    await tap("Escape");
+  }
+  await until("the pause", 3, async () => await moves() < 0.002);
   await show("paused");
   must(fits(await sizes()), "the picture kept the size of the full screen");
   await page.key("KeyW", false);
   await tap("Escape");
   await page.key("KeyW", true);
   await until("going on after a pause", 3, async () => await moves() > 0.02);
-  await page.evaluate(`(${at("canvas")}.blur(), true)`);
+  // Nor does it tell the canvas that it has lost the keys.
+  await page.evaluate(`(${at("canvas")}.${name === "chromium" ? "blur()" : 'dispatchEvent(new Event("blur"))'}, true)`);
   await until("the pause when somebody clicks elsewhere", 3, async () => await moves() < 0.002);
   await page.key("KeyW", false);
 
@@ -102,6 +109,7 @@ const refuse = async (page, port) => {
   await wait(500);
   must(/can't draw|no 3D/.test(await page.evaluate(`document.getElementById("told").textContent`)) && await page.evaluate(`document.getElementById("start").hidden`),
     "a browser without WebGL2 still gets the button");
+  must(await page.evaluate(`document.querySelector("#cover video")?.readyState > 1`), "a browser without WebGL2 doesn't get the film");
 };
 
 // A window counts as active only on a desktop with a keyboard, and a browser gives the full screen to no other.

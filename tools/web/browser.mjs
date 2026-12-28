@@ -76,7 +76,7 @@ export const firefox = async program => {
   const folder = mkdtempSync(join(tmpdir(), "drive-firefox-"));
   writeFileSync(join(folder, "user.js"), Object.entries({"browser.shell.checkDefaultBrowser": false, "browser.aboutwelcome.enabled": false, "datareporting.policy.dataSubmissionEnabled": false,
     "toolkit.telemetry.enabled": false, "app.update.enabled": false, "app.normandy.enabled": false, "media.volume_scale": "0.0", "browser.startup.homepage_override.mstone": "ignore",
-    "termsofuse.bypassNotification": true, "full-screen-api.allow-trusted-requests-only": false, "full-screen-api.warning.timeout": 0}).map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});\n`).join(""));
+    "termsofuse.bypassNotification": true}).map(([name, value]) => `user_pref(${JSON.stringify(name)}, ${JSON.stringify(value)});\n`).join(""));
   const {child, address} = await starts(program, ["--no-remote", "--profile", folder, "--remote-debugging-port", "0", "--width", "1280", "--height", "900", "about:blank"],
     {PULSE_SERVER: "/nonexistent", PIPEWIRE_REMOTE: "none", MOZ_ENABLE_WAYLAND: "1", MOZ_CRASHREPORTER_DISABLE: "1"}, /WebDriver BiDi listening on (ws:\S+)/);
   const {ask, hear} = await talk(address + "/session");
@@ -93,7 +93,6 @@ export const firefox = async program => {
       if (exceptionDetails) throw new Error(exceptionDetails.text);
       return result.value === undefined ? undefined : JSON.parse(result.value);
     },
-    activate: () => ask("browsingContext.activate", {context}),
     open: url => ask("browsingContext.navigate", {context, url, wait: "complete"}),
     key: (code, down) => act("key", "keys", [{type: down ? "keyDown" : "keyUp", value: FIREFOX_KEYS[code]}]),
     click: (x, y) => act("pointer", "mouse", [{type: "pointerMove", x: Math.round(x), y: Math.round(y)}, {type: "pointerDown", button: 0}, {type: "pointerUp", button: 0}], {parameters: {pointerType: "mouse"}}),

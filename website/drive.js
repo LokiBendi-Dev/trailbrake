@@ -6,7 +6,7 @@ const has = stand.dataset;
 
 // What this browser lacks for the game, or nothing. WebAssembly.Suspending lets the game wait for the next picture.
 const lacks = () => {
-  if (!("Suspending" in WebAssembly)) return "This browser is too old for the game. It runs in Chrome or Edge from 137, Firefox from 153 and Safari from 27.";
+  if (!("Suspending" in WebAssembly)) return "This browser is too old for the game. It runs in Chrome or Edge from 137, Firefox from 159 and Safari from 27.";
   const drawn = document.createElement("canvas").getContext("webgl2");
   if (!drawn) return "This browser draws no 3D pictures here (WebGL2). Perhaps its graphics acceleration is switched off.";
   const missing = ["EXT_clip_control", "EXT_texture_compression_bptc"].filter(name => !drawn.getExtension(name));
@@ -78,6 +78,15 @@ const listen = text => {
 };
 
 let drives = false;
+// What somebody sees who can't drive here.
+const film = () => {
+  const shown = document.createElement("video");
+  Object.assign(shown, {src: "f-ghost.mp4", poster: "roadster.jpg", muted: true, loop: true, playsInline: true});
+  shown.setAttribute("aria-label", "A lap behind one's own ghost");
+  cover.querySelector("img").replaceWith(shown);
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) shown.play().catch(() => {});
+};
+
 const drive = async () => {
   if (drives) return;
   drives = true;
@@ -159,9 +168,11 @@ document.addEventListener("fullscreenchange", () => {
 
 if (matchMedia("(hover: none) and (pointer: coarse)").matches) {
   tell("This needs a computer, with a keyboard or a gamepad.");
+  film();
 } else {
   const why = lacks();
   start.hidden = !!why;
+  if (why) film();
   tell(why || `${(has.packed / 1e6).toFixed(1)} MB, with sound.`);
 }
 start.onclick = drive;

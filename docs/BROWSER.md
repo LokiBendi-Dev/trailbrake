@@ -1,6 +1,14 @@
 # Drive in the browser: a demo on the website
 
-Status, 2026-12-28: a plan. Step 0, the trial on other computers, is done and went well, see section 2. The owner has decided what is in the demo and that it goes on the website. Whether it gets built is still open, see section 8. Nothing of it is in the game or on the website.
+Status, 2026-12-28: built, on the branch `browser-demo`. It drives in Chromium and Firefox on Linux. The owner tries it next. It isn't merged, and nothing is online. The website opens only once it is ready.
+
+| Command | Does |
+|---|---|
+| `tools/web/setup` | Fetches the tools once, into a folder of their own |
+| `tools/web/build` | Makes the demo in `target/web/demo`, in about half a minute |
+| `tools/website/build` | Puts it into the website, with its page and the links to it. Without the demo, both are left out. |
+| `tools/web/serve` | Shows the site on this computer, at `http://localhost:8767/drive.html`, with the rules of the real web server |
+| `tools/web/check` | Drives it in a hidden Chromium and Firefox, before each release |
 
 ## Overview
 
@@ -10,16 +18,16 @@ A visitor of the website presses a button and drives, without a download.
 2. **The physics are the same to the last bit.** A lap of 116.586 s ended in the same state in the PC's program and in the engines of Chrome, Firefox and Safari.
 3. **It looks like the game at Medium,** also with images of half the size, which keep the download small.
 4. **One car and one track are 6.7 MB,** more than the website's start page. So it loads only once somebody presses the button.
-5. **It costs an agent about 5 to 7 hours, and the owner two short drives.** After that comes upkeep: whoever changes the drawing in the game has a second place to change it.
+5. **It costs upkeep: whoever changes the drawing in the game has a second place to change it.**
 6. **Two things aren't known.** Whether it runs well on a cheap laptop, since we have none to try. And whether people who drove in the browser then download the game.
 
-**Proposal:** build it after the website is open. It measures itself and gives way to the film where it is too slow.
+**It gives way where it can't run.** It lowers its quality by itself if images take too long. A browser that lacks something shows a film and says why.
 
 ## 1. The ways to do it
 
 | Way | Looks and feels | Costs | Verdict |
 |---|---|---|---|
-| **The real game, drawn with WebGL2** | As the game at Medium | 5 to 7 hours, then upkeep of about 1,000 lines | **Proposed** |
+| **The real game, drawn with WebGL2** | As the game at Medium | Upkeep of about 1,000 lines | **Built** |
 | The real game, drawn with WebGPU | The same | All shaders in another language. Firefox on Linux has it [only in test versions](https://github.com/gpuweb/gpuweb/wiki/Implementation-Status). | No gain, since WebGL2 can do all that we need |
 | The real physics with a simpler picture | The physics alone are 0.2 MB, but the picture is a poor advertisement | A second game to look after | Not needed, since the real one works |
 | Streaming from a computer with a graphics card | Full quality, but the car answers late | $0.38 ([AWS](https://aws.amazon.com/ec2/instance-types/g4/)) to $0.89 ([Runpod](https://www.runpod.io/pricing)) an hour. By calculation $63 to $148 for 1,000 visitors of 10 minutes, if each has a machine and none ever idles. | No: it costs with each visitor, and somebody has to run it |
@@ -114,9 +122,9 @@ The same trial on 2026-12-28, in Chrome 159. Both computers were locked. A whole
 
 ## 3. What the visitor gets
 
-| | Proposal |
+| | |
 |---|---|
-| Contents | The roadster on the Falkenbruchring, alone, against the ghost of a good lap **[Decision 2]** |
+| Contents | The roadster on the Falkenbruchring, alone, against the ghost of a lap of 2:09. The computer drives it with 70% of the grip, and with all of it would take 1:56. So a newcomer can keep up. |
 | Start | A picture with a button. Nothing loads before it is pressed. Then a bar, and the car stands on the track. |
 | Until driving | About 3 to 9 s, estimated for 16 to 50 Mbit/s and a PC up to half as fast as the owner's |
 | Control | Keyboard or gamepad, with the aids and automatic shifting on |
@@ -124,7 +132,7 @@ The same trial on 2026-12-28, in Chrome 159. Both computers were locked. A whole
 | Sound | Yes, after the press of the button, since [browsers want one first](https://developer.chrome.com/blog/autoplay) |
 | Left out | Other cars and tracks, races, driving with others, recordings, setups |
 | Kept | Nothing. The best lap is gone with the page, so "the site stores nothing" stays true. |
-| After a lap | "That was one car and one track. The download has three of each, races and more", with the link |
+| After a lap | Below the picture, the time and what the whole game has more. The download stands beside the keys. |
 | Phones and tablets | No. There is no touch control, and many can't read our images. They see the film, and a line that says it needs a computer. |
 
 ### Where it runs
@@ -144,50 +152,44 @@ First version with all that the trial uses, from [Mozilla's compatibility data](
 - **Tried:** Chromium 159 and Firefox 162 on Linux, Chrome and Edge 159 on Windows, all with NVIDIA cards, and Chrome 159 on a Mac. In Safari 27.2 only pictures and measurements.
 - **Not tried:** AMD and Intel graphics, Firefox on Windows, and driving in Safari.
 - **A browser that lacks something** gets the film and a sentence, not an error.
-- **On a Mac it runs in Chrome,** though the site offers no download for it. The page then has to say so.
+- **On a Mac it runs in Chrome,** though the site offers no download for it. The page says "for Windows and Linux" beside the download.
 
 ## 4. What it takes
 
 ### In the game
 
-| Part | In the trial | For the real one |
+| Part | In the trial | As built |
 |---|---|---|
 | Physics, driver, track, display, camera | Unchanged | Unchanged |
-| The car's thread | 60 changed lines in `game/session`, so that the page's loop does the steps | The same in proper form, with proofs and tests. It has to count time that it gives up, which the trial doesn't. No thread, so the site needs no special headers (COOP and COEP). |
-| Other threads: loading, best laps, saving, recording | Loading runs at once. Saving and recording are off. | Loading and laps in pieces between images. `content`, `laps` and `store` change for it. |
-| **Ghost** | None | A lap file that comes with the demo, and a way to load it without the player's folder. It counts only for the same physics, car and track, so the build drives it anew each time. |
-| **Pages** | Not looked at | The pause page without setups, laps and "Quit", and no start page |
-| **After a lap** | None | A way for the game to tell the page |
-| Drawing | `gfx_web.c`, 550 lines in place of 3,900 for Vulkan | About 1,000 lines: errors, a lost graphics card, window sizes. No side monitors. |
-| Shaders | The game's own, turned into WebGL's language by a script of 30 lines | The same script, so there is one source. One line of `light.glsl` changes for images of half size, see section 2. |
-| Images | Firefox refuses those of unevenness in their packing (BC5), so its surfaces were smooth | Packed as BC7, which it takes, and all of half size |
+| The car's thread | 60 changed lines in `game/session`, so that the page's loop does the steps | `Session::start_drawn`, with a test that the drive is the same as with a thread. It makes up at most 0.1 s and counts the rest as given up. No thread, so the site needs no special headers (COOP and COEP). |
+| Other threads: loading, best laps, saving, recording | Loading runs at once. Saving and recording are off. | Done at once where there are no threads, in `content`, `laps` and `store`. Nothing is recorded. |
+| **Ghost** | None | `game/laps/ghost` drives it anew in each build, since it counts only for the same physics, car and track. The page puts it where the player's laps are. |
+| **Pages** | Not looked at | `--demo`, also on a PC: a short pause page, no start page, and only settings that work. `game/check.sh demo` tries it. |
+| **After a lap** | None | The page reads what the game prints anyway |
+| Drawing | `gfx_web.c`, 550 lines in place of 3,900 for Vulkan | `backend/web/gfx_web.c`. No side monitors and no headset. |
+| Shaders | The game's own, turned into WebGL's language by a script of 30 lines | `backend/web/shaders.py`, so there is one source. It also changes the one line for images of half size, see section 2, so the PC's stay as they are. |
+| Images | Firefox refuses those of unevenness in their packing (BC5), so its surfaces were smooth | Packed as BC7, which it takes, and all of half size: `pack small` in `tools/images` |
 | Window, keyboard, sound | SDL's own web version, with one flag changed | The same. Its sound runs in the page's loop, so a long image can leave a gap. |
-| `backend/src/api.c` | A check for 64 bits taken out | Products counted in 64 bits, since the browser has 32 |
+| `backend/src/api.c` | A check for 64 bits taken out | The largest products are checked against the size of numbers there, when it is compiled |
 | Clock | Works. Firefox rounds it to 1 ms. | Unchanged |
 | Network | Left out | Left out |
 
 For players on Linux and Windows, neither the pictures nor the hashes may change.
 
-### Steps
+### What is left
 
-| Step | Work | Agent, estimated | Owner |
-|---|---|---|---|
-| **0. Does it hold?** | **Done.** It holds on Windows and on a Mac mini. | Done | Done |
-| 1. The game | The session without a thread, loading, the ghost, the pages, 64 bits | 2 hours with proofs | |
-| 2. Drawing | `gfx_web.c` for real, and the images | 1 to 1½ hours | |
-| 3. Page and build | `tools/web/build`, the button, bar, film as the way out, texts, the web server's rules | 1 hour | Drives for 10 minutes, with keyboard and gamepad |
-| 4. Checks and review | See below, and the full checks | 1 to 1½ hours | |
-| 5. Online | A rehearsal, then `tools/website/deploy` | Minutes | Drives once more, and gives the go-ahead |
-
-The basis: the mirror took 100 minutes for 1,270 lines, and the trial's code took me about 25 minutes. This would be about 2,000 lines.
-
-**The estimate stays** at 5 to 7 hours after step 0: Windows needs no repair. Before it goes online, a tester with a plain laptop should open it.
+| Step | Who |
+|---|---|
+| Drive it, with keyboard and gamepad | Owner |
+| Review, full checks, merge | Agent, with the owner's yes for the merge |
+| A plain laptop | A tester |
+| A rehearsal, then `tools/website/deploy` | The website's thread, with the owner's go-ahead |
 
 ### Staying in step, and small
 
 - **It is built from the released commit,** as the site's news are. There is no second copy of the game's code, only of the drawing part. In the last 7 days, 39 commits touched the Vulkan one, its shaders or its headers.
 - **It may stay behind.** Nothing connects it to servers or other players, so an older demo harms nobody. Its built files then have to be kept, since each deployment sends the whole site.
-- **One check, before a release and not in `ci.sh`:** build it, compare one lap's hash with the PC's, and five pictures in a hidden Chromium. In the trial, compiling took 5 s, linking 12 to 22 s, and all 26 pictures 3 to 11 s.
+- **One check, before a release and not in `ci.sh`:** `tools/web/check` takes about 20 s. It finds what no other check can: whether page, rules and packed files fit together, and whether driving, full screen, pausing and a lost graphics card work in real browsers.
 - **A limit on the size:** the build stops above 7.5 MB with Brotli.
 - **The tools** (Emscripten) take 1.6 GB, in a folder of their own as for Windows.
 
@@ -198,20 +200,20 @@ The basis: the mirror took 100 minutes for 1,270 lines, and the trial's code too
 | Rules for the browser (CSP) | Only our own style, script, images, film and font | On the demo's page alone also `'wasm-unsafe-eval'` in `script-src`, and `connect-src 'self'`. [The first](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/script-src) allows WebAssembly, but no script from text. Both browsers drove under exactly these rules without a complaint. Without the first, Chromium refused the program. |
 | How that is set | One line for all pages | A `map` by address, as for caching. A `location` with a header of its own would lose all the others. |
 | COOP and COEP | None | None |
-| Packing | gzip for text, made for each visitor | Files that lie there packed. Brotli needs a module for nginx, which has to be looked at. gzip needs none, and then it is 8.1 MB. |
+| Packing | gzip for text, made for each visitor | Files that lie there packed with Brotli. nginx needs no module, only a header that says so. Each browser that can run the demo reads Brotli. |
 | Caching | A day for images and film | The demo's files too, with a sum in their names |
 | Traffic | About 5 MB for the start page | 6.7 MB for each visitor who presses the button, so 6.7 GB for 1,000 |
-| Speed limit | From 2 MB of a file on | No file reaches it: the largest has 1.6 MB, or 1.8 MB with gzip |
-| `tools/website/deploy` | Files in one folder, without folders in it | The demo's files have to lie in the same folder, or the script learns about more |
-| Licences | `website/licences.txt` | Also Emscripten, its C library, SDL and Rust's library, whose licences have to be read first. The scans in the images are CC0. |
+| Speed limit | From 2 MB of a file on | The images are one file of 5.4 MB, so its last 3.4 MB take at least 2.3 s |
+| `tools/website/deploy` | Files in one folder, without folders in it | The demo's files lie in the same folder. It compares them packed, as they are sent. |
+| Licences | `website/licences.txt` | `drive-licences.txt` has those of Emscripten, its C library, SDL and Rust's library. The scans in the images are CC0. |
 
-**Another place for it** is the game's page on itch.io, which [takes games for the browser](https://itch.io/docs/creators/html5) of up to 500 MB. It would cost our server nothing. Whether it can stand there beside the download has to be looked at **[Decision 4]**.
+**Another place for it** is the game's page on itch.io, which [takes games for the browser](https://itch.io/docs/creators/html5) of up to 500 MB. It would cost our server nothing. Whether it can stand there beside the download has to be looked at.
 
 **What the page may say:** "the same physics as in the game, 1000 steps a second" is true. "Proved" isn't, as for the download. And that it is an experiment.
 
 ### Where it goes
 
-Proposed from the start page as it was on the branch `website` at 7978bfe. The owner hasn't agreed to it yet.
+Built like this for the owner to look at. They haven't agreed to it yet.
 
 | Place | What is there |
 |---|---|
@@ -231,7 +233,7 @@ The site's one goal is a download that somebody starts and tells us about.
 - **Against it:** most visitors have only a keyboard at hand, and a sim is at its worst with one. Whoever slides off in the first corner may leave. And most phones are left out.
 - **We would hardly see its effect.** The site counts nothing, and itch.io only sees that somebody came from it. A week with and a week without the button would be a rough answer.
 
-I think it is worth these hours, but not a delay of the opening.
+The owner wants it ready before the site opens.
 
 ## 7. Risks
 
@@ -253,8 +255,8 @@ I think it is worth these hours, but not a delay of the opening.
 | 2 | What is in it? | The roadster, the Falkenbruchring and a ghost, no opponents (2026-12-28) |
 | 3 | How large may it be? | 6.7 MB, with images of half size (2026-12-28) |
 | 4 | Where? | On the website (2026-12-28) |
-| 5 | **Open:** which place there? | Proposed under "Where it goes" in section 5 |
-| 6 | **Open:** do we build it? | Proposed: yes, after the website is open |
+| 5 | **Open:** which place there? | Built as proposed under "Where it goes" in section 5 |
+| 6 | Do we build it? | Yes (2026-12-28), and the website opens only once it is ready |
 
 ## 9. What is measured, and what isn't
 
