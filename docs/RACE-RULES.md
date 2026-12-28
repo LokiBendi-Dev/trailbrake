@@ -907,6 +907,7 @@ Where these people had no clean lap yet, with the quickest setups, 118,313 stret
 - **The computer's drivers get penalties like people,** and drive on as before.
 - **A race with "Warnings" has the same hash as before,** and the same race with "Penalties" differs only from the first penalty on. Races recorded with the rules on before this step can't be played, since `JUDGE` is another.
 - **What came after this section was planned changes nothing here.** The rule for walls makes a lap of the time trial invalid and isn't part of a race. The third track has a reference lap like the others.
+- **Clean drivers aren't blamed, also with the new opponents and on the third track.** `races clean` with the three cars on the three tracks, 8 races each on the Möwenkai and 4 each on the others: 0 of 641,562 stretches wrong, in the first lap and later. The greatest gain was 0.10 s, where at least 0.3 s are free. The Möwenkai had never been measured before.
 - **No bend of the tracks in the game is known to be worth a penalty** (see "Overview" of this plan), so a player who tries it on the Falkenbruchring sees "No penalty". On a made-up track whose road goes 60 m round a meadow, driving straight on with full throttle costs 8 to 10 s with each car. With half a heart it costs 2 s or nothing, since the grass is slow.
 
 ### Decided
