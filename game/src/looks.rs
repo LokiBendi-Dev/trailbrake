@@ -4,6 +4,7 @@
 
 use crate::cars::COMMON;
 use crate::files::{Built, Making, NewCar};
+use crate::monitors::measured;
 use crate::options::Options;
 use crate::painter::{graphics, turn_to, Painter};
 use crate::picture;
@@ -19,6 +20,8 @@ use tb_types::{ControlInput, Graphics, Lap, LapTime, LapTimes, Plane, Quality, R
 use view::{Angle, Ghost, Shot, Tripod};
 
 const SIZE: (u32, u32) = (640, 360);
+/// Of the picture for three monitors.
+const WIDE: (u32, u32) = (960, 180);
 /// How long the car stands before the picture, in ticks, until its springs have settled.
 const SETTLING: usize = 400;
 /// How solid the ghost is.
@@ -52,6 +55,8 @@ pub struct View {
     graphics: Option<Graphics>,
     /// The car has the body for when there is no model.
     is_made_up: bool,
+    /// In a picture that is wide enough for three.
+    pub has_three_monitors: bool,
 }
 
 /// In m along the centreline, and to its left.
@@ -96,6 +101,7 @@ fn still(name: &'static str) -> View {
         has_display: false,
         graphics: None,
         is_made_up: false,
+        has_three_monitors: false,
     }
 }
 
@@ -228,6 +234,15 @@ fn views() -> Vec<View> {
             others: &PACK,
             has_display: true,
             ..still("mirror")
+        },
+        // Across both frames: the road, the fence, the cars beside and the own one, with display and mirror in the middle.
+        View {
+            place: at(140.0, -2.4),
+            camera: Eye::Game(Angle::Cockpit),
+            others: &PACK,
+            has_display: true,
+            has_three_monitors: true,
+            ..still("three")
         },
     ]
 }
@@ -370,7 +385,8 @@ pub fn draw_all(
     track: Option<Making<Built>>,
     folder: &str,
 ) -> Result<String, String> {
-    let mut stage = Stage::open(options, car, track, options.size.unwrap_or(SIZE))?;
+    let size = options.size.unwrap_or(SIZE);
+    let mut stage = Stage::open(options, car, track, size)?;
     // Else nobody would notice that the pictures show another car.
     if stage.set.body.model.is_none() {
         return Err(String::from("the car has no model that can be shown"));
@@ -385,6 +401,7 @@ pub fn draw_all(
             has_track = true;
         }
         let latest = set_up(&mut stage.set, &mut stage.backend, &mut stage.painter, view)?;
+        stage.set.resize(if view.has_three_monitors { WIDE } else { size });
         let is_close = matches!(view.camera, Eye::Display);
         stage.set.race = if is_close { Race { rival: Some(Rival::Best), gap: Some(-345.0), sector: None } } else { Race::NONE };
         stage.draw(&latest, is_close.then_some(TIMES), view.has_display, 0.0)?;
@@ -407,6 +424,7 @@ pub fn aim(set: &mut Set, backend: &mut Backend, painter: &mut Painter, view: &V
     set.dress(backend, painter, view.is_made_up)?;
     // A camera of its own, whose springs know of no view before.
     let display = set.body.model.as_ref().and_then(|model| model.places.display);
+    painter.monitors = view.has_three_monitors.then(|| measured(&Values::standard()));
     let viewer = painter.renew_viewer(&set.info);
     match view.camera {
         Eye::Beside(tripod) => viewer.set_tripod(Some(tripod)),

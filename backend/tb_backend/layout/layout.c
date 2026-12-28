@@ -49,6 +49,8 @@ static const uint64_t TABLE[] = {
 
     SIZE(TbMirror), AT(TbMirror, camera), AT(TbMirror, place),
 
+    SIZE(TbSide), AT(TbSide, view_projection), AT(TbSide, draws),
+
     TB_DRAW_MAP_NEAR, TB_DRAW_MAP_MIDDLE, TB_DRAW_MAP_FAR, TB_DRAW_UNSEEN, TB_DRAW_GHOST, TB_DRAW_GLASS,
     TB_DRAW_MAP_CABIN, TB_DRAW_LEAVES,
 

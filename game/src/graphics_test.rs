@@ -136,7 +136,10 @@ impl GraphicsTest {
             self.set.usual = graphics_of(quality);
             (self.usual, self.hardest) = (Vec::new(), None);
         }
+        // A view has one monitor, and the window's next picture has the player's again.
+        let monitors = painter.monitors;
         let result = self.turn(backend, painter);
+        painter.monitors = monitors;
         self.done += 1;
         let is_over = self.done >= self.turns();
         let times = match result {

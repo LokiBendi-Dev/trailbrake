@@ -7,6 +7,7 @@ use crate::captions::{Facts, Sectors};
 use crate::graphics_test::GraphicsTest;
 use crate::files::{self, making, stem, Built, LooksFrom, Making, NewCar};
 use crate::flags::{banner_of, ruling_text};
+use crate::monitors;
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
@@ -184,6 +185,8 @@ pub struct Game<'a> {
     pub watching: Watching,
     /// What the last look gave. `None` unless the player watches.
     sight: Option<Sight>,
+    /// The camera is in the cockpit for now, whatever is chosen.
+    sits_in_car: bool,
     /// All cars at the last look, and how quick each has been.
     moment: Option<Moment>,
     sectors: Sectors,
@@ -334,6 +337,7 @@ impl<'a> Game<'a> {
             is_show: false,
             watching: Watching::new(),
             sight: None,
+            sits_in_car: false,
             moment: None,
             sectors: Sectors::default(),
             fixed_cameras: Vec::new(),
@@ -1009,6 +1013,11 @@ impl<'a> Game<'a> {
         self.painter.viewer().set_tripod(is_faced.then_some(BEFORE_THE_CAR));
     }
 
+    /// The driver sees the world from the cockpit, whatever camera is chosen, until this is called with `false`.
+    pub fn sit_in_car(&mut self, is_in: bool) {
+        self.sits_in_car = is_in;
+    }
+
     pub fn open_setups(&mut self) {
         self.setups.open(&self.store);
     }
@@ -1127,6 +1136,7 @@ impl<'a> Game<'a> {
         self.painter.style.has_frame_rate = now.is_on(Setting::FrameRate);
         self.painter.has_radar = now.is_on(Setting::Radar);
         self.painter.has_mirror = now.is_on(Setting::Mirror);
+        self.painter.monitors = monitors::of(&now, self.options);
         self.painter.has_gauges = now.choice(Setting::Gauges) == 0;
         self.rumble.set_strength(now.share(Setting::Rumble));
         devices.set_mouse_speed(now.share(Setting::MouseSpeed));
@@ -1806,13 +1816,20 @@ impl<'a> Game<'a> {
         // Who watches sees the race of the car in the picture.
         let followed = self.sight.as_ref().map(|sight| sight.number);
         let angle = self.sight.as_ref().map_or(self.settings.present().choice(Setting::Camera), |sight| sight.angle);
-        self.painter.set_angle(angle);
+        if self.sits_in_car {
+            self.painter.sit_in_car();
+        } else {
+            self.painter.set_angle(angle);
+        }
         let race_view = reading.race.map(|mut race| {
             race.player = followed.unwrap_or(race.player);
             standings.look(&race, &reading.latest, &self.others, &paints, length, &self.info)
         });
         let lights = race_view.as_ref().map_or(Lights::None, |view| view.lights);
-        let watch = self.watch_of_picture(reading.race.as_ref(), paints, lights, length);
+        let mut watch = self.watch_of_picture(reading.race.as_ref(), paints, lights, length);
+        if let (Some(watch), true) = (&mut watch, self.sits_in_car) {
+            watch.shot = None;
+        }
         let has_display = has_display && !(watch.is_some() && self.watching.extent() == Extent::Nothing);
         let seen = match shown {
             Some(Shown { reading, aids, is_automatic, .. }) if self.has_guest => Seen {

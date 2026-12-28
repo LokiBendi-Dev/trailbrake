@@ -123,8 +123,8 @@ int32_t tb_gfx_images_set(uint32_t kind, uint32_t side, uint32_t layers, const u
     return TB_OK;
 }
 
-static bool check_draws(const TbDraw *draws, size_t count) {
-    CHECK(count <= TB_MAX_DRAWS && (count == 0) == (draws == NULL));
+static bool check_draws(const TbDraw *draws, size_t count, size_t most) {
+    CHECK(count <= most && (count == 0) == (draws == NULL));
     bool handles_good = true;
     for (size_t i = 0; i < count; i++) {
         check_floats(draws[i].transform, 16);
@@ -154,8 +154,16 @@ static int32_t check_scene(const TbScene *scene) {
         check_floats(scene->lines[i].position, 3);
         check_floats(scene->lines[i].colour, 4);
     }
-    bool handles_good = check_draws(scene->draws, scene->draw_count);
-    handles_good = check_draws(scene->mirror_draws, scene->mirror_draw_count) && handles_good;
+    bool handles_good = check_draws(scene->draws, scene->draw_count, TB_MAX_DRAWS);
+    handles_good = check_draws(scene->mirror_draws, scene->mirror_draw_count, TB_MAX_DRAWS) && handles_good;
+    CHECK(scene->side_count == (scene->sides == NULL ? 0 : TB_SIDES));
+    size_t side_draws = 0;
+    for (size_t i = 0; i < scene->side_count; i++) {
+        check_floats(scene->sides[i].view_projection, 16);
+        side_draws += scene->sides[i].draws;
+    }
+    CHECK(side_draws == scene->side_draw_count);
+    handles_good = check_draws(scene->side_draws, scene->side_draw_count, TB_MAX_SIDE_DRAWS) && handles_good;
     for (size_t i = 0; i < scene->quad_count; i++) {
         const TbQuad *quad = &scene->quads[i];
         const float corners[8] = { quad->x, quad->y, quad->w, quad->h, quad->u0, quad->v0, quad->u1, quad->v1 };

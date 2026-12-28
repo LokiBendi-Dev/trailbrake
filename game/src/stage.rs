@@ -12,6 +12,7 @@ use crate::sound;
 use hud::Race;
 use session::{Jump, OtherCar, PracticeNow, Reading};
 use sim::Car;
+use std::time::Instant;
 use tb_backend::{Backend, Config, Error, Stats};
 use tb_types::{Aids, CarInfo, Graphics, LapTimes, Phase, Quality, Snapshot};
 use timing::Details;
@@ -45,6 +46,8 @@ pub struct Set {
     pub shot: Option<Shot>,
     /// For the views that don't have their own.
     pub usual: Graphics,
+    /// How long the processor took to say what is in the last image, in seconds.
+    pub list_time: f64,
     /// The last image.
     pub rgba: Vec<u8>,
 }
@@ -127,7 +130,15 @@ impl Set {
     pub fn new(car: Car, info: CarInfo, body: Body, track: Track, size: (u32, u32), usual: Graphics) -> Set {
         let rgba = vec![0u8; size.0 as usize * size.1 as usize * 4];
         let (ghost, others, race, shot) = (None, Vec::new(), Race::NONE, None);
-        Set { car, info, body, track, size, ghost, others, paints: Paints::new(None, 0), race, shot, usual, rgba }
+        Set { car, info, body, track, size, ghost, others, paints: Paints::new(None, 0), race, shot, usual, list_time: 0.0, rgba }
+    }
+
+    /// Of the next images.
+    pub fn resize(&mut self, size: (u32, u32)) {
+        if size != self.size {
+            self.size = size;
+            self.rgba = vec![0u8; size.0 as usize * size.1 as usize * 4];
+        }
     }
 
     /// Gives the car its own body or the made-up one, if it has the other.
@@ -187,7 +198,9 @@ impl Set {
         };
         // What this image will have.
         painter.quality = backend.stats().map_err(graphics)?.wanted_quality();
+        let began = Instant::now();
         let painted = painter.paint(&seen, seconds, 60.0, self.size);
+        self.list_time = began.elapsed().as_secs_f64();
         let (width, height) = self.size;
         backend.draw_offscreen(width, height, &scene_of(&painted), &mut self.rgba).map_err(graphics)?;
         backend.stats().map_err(graphics)

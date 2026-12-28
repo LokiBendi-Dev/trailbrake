@@ -13,8 +13,10 @@ const CONTROLS: Id = 100;
 const DEFAULTS: Id = 200;
 /// The button that opens the steering wheel's page. The caller has to do that.
 pub const WHEEL: Id = 201;
-/// The one that tests the graphics card. That is up to the caller too.
-pub const GRAPHICS_TEST: Id = 202;
+/// The same for the page with the measures of three monitors, which has `monitor_items`.
+pub const MONITORS: Id = 202;
+/// The same for the test of the graphics card.
+pub const GRAPHICS_TEST: Id = 203;
 
 /// How long a new key may take, in seconds.
 const PATIENCE: f64 = 5.0;
@@ -149,7 +151,7 @@ impl Sheet {
                     self.waiting = Some(Waiting { control, cell, left: PATIENCE });
                 }
             }
-            Answer::Chosen(WHEEL | GRAPHICS_TEST) | Answer::Back | Answer::Go | Answer::Asked(_) => return false,
+            Answer::Chosen(WHEEL | MONITORS | GRAPHICS_TEST) | Answer::Back | Answer::Go | Answer::Asked(_) => return false,
             _ => {}
         }
         true
@@ -200,11 +202,22 @@ pub fn race_items(settings: &Settings) -> Vec<Item> {
     items
 }
 
+/// The measures of three monitors, in the same way.
+pub fn monitor_items(settings: &Settings) -> Vec<Item> {
+    let mut items = Vec::new();
+    add_settings(&mut items, Tab::Monitors, settings);
+    items
+}
+
 fn add_settings(items: &mut Vec<Item>, tab: Tab, settings: &Settings) {
     for i in 0..Setting::ALL.len() {
         let setting = Setting::ALL[i];
         if setting.row().tab == tab {
             items.push(item(SETTINGS + i as Id, setting, settings));
+            if setting == Setting::Monitors && settings.present().has_three_monitors() {
+                let help = "Their size, distance and angle, so that the picture runs on from one to the next.";
+                items.push(Item::button(MONITORS, "Measures of the monitors").with_help(help));
+            }
         }
     }
 }
@@ -270,6 +283,7 @@ fn item(id: Id, setting: Setting, settings: &Settings) -> Item {
             Kind::Choice { options, at: settings.present().choice(setting) }
         }
         Range::Percent { least, most, step } => Kind::Slider { value, least, most, step, unit: String::from("%") },
+        Range::Measure { least, most, step, unit } => Kind::Slider { value, least, most, step, unit: String::from(unit) },
         Range::Count { least, most } => Kind::Slider { value, least, most, step: 1.0, unit: String::new() },
     };
     let second = if let Range::Switch = row.range { None } else { Some(String::from("Default")) };

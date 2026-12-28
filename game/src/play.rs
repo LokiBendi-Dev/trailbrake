@@ -3,6 +3,7 @@
 use crate::files::{self, Built, LooksFrom, stem, Making, NewCar, NewTrack};
 use crate::game::{new_tyres, Game, Kept};
 use crate::loading::{self, Frames, Loaded};
+use crate::monitors;
 use crate::options::Options;
 use crate::painter::{graphics, Looks, Painted, Painter};
 use crate::recording::{self, Label, Recording};
@@ -116,7 +117,7 @@ fn driven(
     let mut kept = Kept { store, keeper, settings, servers, wheel, joins: None };
     let mut round = Round { of_run, base: of_run, own: Worn { car, file, info }, number, setups, painter, track: None, complaint };
     let mut looks = None;
-    let mut frames = Frames::new();
+    let mut frames = Frames::new(monitors::of(kept.settings.present(), options).is_some());
     if let Some(making) = track {
         // The backend tells of each gamepad once, and that is now.
         let loaded = match frames.wait(backend, &mut devices, making)? {
@@ -188,7 +189,7 @@ fn driven(
         paths.extend(left.paths);
         let next = match (outcome, &looks) {
             (Ok(Over::Track(number, built)), Some(looks)) => {
-                frames = Frames::new();
+                frames = Frames::new(monitors::of(kept.settings.present(), options).is_some());
                 let devices = &mut devices;
                 Next { backend, options, devices, kept: &mut kept, frames: &mut frames, looks }
                     .round(left.painter, (left.car, left.base), number, built)
@@ -555,11 +556,13 @@ impl Run<'_, '_> {
         // Behind a page, the gauges of a car that waits only disturb.
         let has_display = !self.pages.is_open();
         self.game.face_car(self.pages.shows_car());
+        self.game.sit_in_car(self.pages.shows_seat());
         let mut painted = self.game.paint(reading, shown, has_display, times, size);
         // The display has it only while the car drives.
         if self.pages.is_open() || reading.phase != Phase::Running {
-            let (notice, below) = self.game.painter.hud().notice(size);
-            painted.quads.extend(self.pages.quads(self.game, size, below));
+            let middle = self.game.painter.middle(size);
+            let (notice, below) = self.game.painter.hud().notice(middle.size);
+            painted.quads.extend(self.pages.quads(self.game, middle, below));
             painted.quads.extend(notice);
         }
         painted
@@ -586,5 +589,7 @@ pub fn scene_of(painted: &Painted) -> Scene<'_> {
         quads: &painted.quads,
         mirror: &picture.mirror,
         mirror_draws: &picture.mirror_draws,
+        sides: &picture.sides,
+        side_draws: &picture.side_draws,
     }
 }

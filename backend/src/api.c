@@ -56,6 +56,7 @@ _Static_assert(sizeof(TbWheelStats) == 48, "TbWheelStats");
 _Static_assert(sizeof(TbVertex) == 40 && offsetof(TbVertex, packed_normal) == 8 * sizeof(float), "TbVertex");
 _Static_assert(sizeof(TbLineVertex) == 7 * sizeof(float), "TbLineVertex");
 _Static_assert(sizeof(TbCamera) == 192 * sizeof(float), "TbCamera");
+_Static_assert(sizeof(TbSide) == 68 && offsetof(TbSide, draws) == 16 * sizeof(float), "TbSide");
 _Static_assert(sizeof(TbDraw) == 88 && offsetof(TbDraw, mesh) == 20 * sizeof(float), "TbDraw");
 _Static_assert(sizeof(TbQuad) == 56 && offsetof(TbQuad, texture) == 12 * sizeof(float), "TbQuad");
 _Static_assert(sizeof(size_t) == 8, "products of checked lengths need 64 bits");
@@ -172,6 +173,17 @@ static bool valid_draws(const TbDraw *draws, size_t count) {
     return true;
 }
 
+// None or two, whose draws are exactly those that are there. The sum can't overflow in 64 bits.
+static bool valid_sides(const TbSide *sides, size_t count, size_t draw_count) {
+    if (count != 0 && count != TB_SIDES) return false;
+    size_t sum = 0;
+    for (size_t i = 0; i < count; i++) {
+        if (!all_finite(sides[i].view_projection, 16)) return false;
+        sum += sides[i].draws;
+    }
+    return sum == draw_count;
+}
+
 // Checks all of a scene but its handles, and replaces the addresses of empty slices by null. The other
 // ranges in the header that go beyond "finite", such as a sun direction of unit length, only affect
 // colours, so they are not enforced.
@@ -180,14 +192,20 @@ static bool valid_scene(TbScene *scene) {
         || !valid_slice(scene->draws, scene->draw_count, TB_MAX_DRAWS)
         || !valid_slice(scene->lines, scene->line_vertex_count, TB_MAX_LINE_VERTICES)
         || !valid_slice(scene->quads, scene->quad_count, TB_MAX_QUADS)
-        || !valid_slice(scene->mirror_draws, scene->mirror_draw_count, TB_MAX_DRAWS)) return false;
+        || !valid_slice(scene->mirror_draws, scene->mirror_draw_count, TB_MAX_DRAWS)
+        || !valid_slice(scene->sides, scene->side_count, TB_SIDES)
+        || !valid_slice(scene->side_draws, scene->side_draw_count, TB_MAX_SIDE_DRAWS)) return false;
     if (scene->draw_count == 0) scene->draws = NULL;
     if (scene->line_vertex_count == 0) scene->lines = NULL;
     if (scene->quad_count == 0) scene->quads = NULL;
     if (scene->mirror_draw_count == 0) scene->mirror_draws = NULL;
+    if (scene->side_count == 0) scene->sides = NULL;
+    if (scene->side_draw_count == 0) scene->side_draws = NULL;
 
     if (!valid_camera(scene->camera) || !valid_draws(scene->draws, scene->draw_count)
-        || !valid_draws(scene->mirror_draws, scene->mirror_draw_count)) return false;
+        || !valid_draws(scene->mirror_draws, scene->mirror_draw_count)
+        || !valid_sides(scene->sides, scene->side_count, scene->side_draw_count)
+        || !valid_draws(scene->side_draws, scene->side_draw_count)) return false;
     // The graphics part decides by the image's size whether its place is in there.
     if (scene->mirror != NULL && !valid_camera(&scene->mirror->camera)) return false;
     for (size_t i = 0; i < scene->quad_count; i++) {
@@ -544,11 +562,12 @@ int32_t tb_images_set(uint32_t kind, uint32_t side, uint32_t layers, const uint8
 int32_t tb_frame_draw(const TbCamera *camera, const TbDraw *draws, size_t draw_count,
                       const TbLineVertex *lines, size_t line_vertex_count,
                       const TbQuad *quads, size_t quad_count,
-                      const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count) {
+                      const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
+                      const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count) {
     int32_t refused = admit();
     if (refused != TB_OK) return refused;
     TbScene scene = { camera, draws, draw_count, lines, line_vertex_count, quads, quad_count,
-                      mirror, mirror_draws, mirror_draw_count };
+                      mirror, mirror_draws, mirror_draw_count, sides, side_count, side_draws, side_draw_count };
     if (!valid_scene(&scene)) return TB_ERR_ARGUMENT;
     if (tb_platform_window() == NULL) return TB_ERR_STATE;
     return tb_gfx_frame(&scene);
@@ -569,11 +588,12 @@ int32_t tb_draw_offscreen(uint32_t width, uint32_t height, const TbCamera *camer
                           const TbLineVertex *lines, size_t line_vertex_count,
                           const TbQuad *quads, size_t quad_count,
                           const TbMirror *mirror, const TbDraw *mirror_draws, size_t mirror_draw_count,
+                          const TbSide *sides, size_t side_count, const TbDraw *side_draws, size_t side_draw_count,
                           uint8_t *rgba, size_t rgba_len) {
     int32_t refused = admit();
     if (refused != TB_OK) return refused;
     TbScene scene = { camera, draws, draw_count, lines, line_vertex_count, quads, quad_count,
-                      mirror, mirror_draws, mirror_draw_count };
+                      mirror, mirror_draws, mirror_draw_count, sides, side_count, side_draws, side_draw_count };
     if (!valid_image(width, height, TB_MAX_OFFSCREEN_SIDE, rgba, rgba_len) || !valid_scene(&scene)) {
         return TB_ERR_ARGUMENT;
     }
