@@ -69,7 +69,7 @@ It counts without blame. Its [Sporting Code](https://ir-core-sites.iracing.com/m
 |---|---|---|---|
 | 3 | 19 | 11 | None of the 16 races reached it, but the last one had 17 after one and a half laps |
 | 5, as usual on a server | 25 | 19 | |
-| 10 | 40 | 38 | Close. The first idea, 2 for each lap, would have thrown them out in the seventh. |
+| 10 | 40 | 38 | Close. With 2 for each lap it would be 30, which they would reach in the eighth lap. |
 
 **No exception yet for who was hit from behind.** It would be fairer, but it needs to know whether they had braked for nothing, and that is where today's judge is weak: it names only the first reason that it finds, knows none below 3 m/s, and none in the first lap or in a race of two. So the exception would often go to the wrong car. Step 1 measures how often, also with what the drivers did with their pedals, and then the owner decides.
 
