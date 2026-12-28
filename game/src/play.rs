@@ -326,7 +326,7 @@ impl Next<'_> {
         };
         // Where a server drives is no choice of the player's.
         if complaint.is_none() && self.kept.joins.is_none() {
-            self.options.tracks.remember(number, &mut self.kept.settings);
+            self.options.tracks.remember(number, &mut self.kept.settings, &self.kept.store);
         }
         say(&format!("track: {}, {} meshes", self.options.track.as_deref().map_or("", stem), loaded.scenery.len()));
         let (of_run, car, other) = car_or_common(self.options, cars.0, &mut self.kept.settings, true)?;

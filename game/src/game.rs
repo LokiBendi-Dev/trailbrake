@@ -1042,7 +1042,7 @@ impl<'a> Game<'a> {
         let Some(present) = options.track_number() else { return };
         if number == present {
             // The settings may still name one that couldn't be read at the start.
-            options.tracks.remember(number, &mut self.settings);
+            options.tracks.remember(number, &mut self.settings, &self.store);
         }
         self.fetch_track(number, present);
     }

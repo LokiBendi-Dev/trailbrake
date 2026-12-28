@@ -32,5 +32,10 @@ SETTINGS
   They are in settings.txt in the same folder. Without that file, the game
   starts with its defaults.
 
+MORE TRACKS
+  Somebody has drawn one and sent you its files? Put them into the folder
+  "tracks" there, and start the game again. The start screen offers it after
+  the game's own ones.
+
 REMOVE IT
   Delete the app, and the folder above.
