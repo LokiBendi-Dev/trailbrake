@@ -26,8 +26,8 @@ platform-tsan 2  500
 wheels        2  500
 setups        9 1000 build
 gt3           6 1000 build
-touring       5 1000 build
-laps          7 1500 build
+touring       6 1000 build
+laps          8 1500 build
 conditions    5  300 build
 opponents     4  500 build
 judge         2  500 build
@@ -109,35 +109,40 @@ step() {
         conditions) simlab/check/conditions.sh - bazel-bin/game/input/lab/lab ;;
         # Whether best laps still count: the drives that tell. If they changed, it says what to do.
         physics) bazel-bin/simlab/physics/physics check ;;
-        # The GT3 car gets the same checks as the roadster.
-        gt3)
-            tools/check_car content/cars/gt3.car
-            cmp target/gt3/falkenbruch.line content/tracks/falkenbruch.gt3.line || {
-                echo "the GT3's practised line has changed: copy target/gt3/falkenbruch.line to content/tracks/falkenbruch.gt3.line"
+        # The racing cars get the same checks as the roadster. The touring car is the only one with driven front wheels.
+        gt3|touring)
+            tools/check_car "content/cars/$1.car"
+            cmp "target/$1/falkenbruch.line" "content/tracks/falkenbruch.$1.line" || {
+                echo "its practised line has changed: copy target/$1/falkenbruch.line to content/tracks/falkenbruch.$1.line"
                 return 1
             }
             ;;
-        # So does the touring car, the only one with driven front wheels.
-        touring) tools/check_car content/cars/touring.car ;;
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
-            local track=content/tracks/falkenbruch
-            local lap=bazel-bin/simlab/lap/lap car job jobs=()
-            last lap-kerbs $lap $track.track kerbs laps 4 check & jobs+=($!)
+            local tracks=content/tracks lap=bazel-bin/simlab/lap/lap car line job jobs=() failed=
+            last lap-kerbs $lap $tracks/falkenbruch.track kerbs laps 4 check & jobs+=($!)
+            last lap $lap $tracks/falkenbruch.track check line target/falkenbruch.roadster.line & jobs+=($!)
             # Whether each car can be driven on the Rabenkamm, with its hills.
             for car in roadster gt3 touring; do
-                last lap-rabenkamm-$car $lap content/tracks/rabenkamm.track car content/cars/$car.car check & jobs+=($!)
+                last lap-rabenkamm-$car $lap $tracks/rabenkamm.track car content/cars/$car.car check line target/rabenkamm.$car.line & jobs+=($!)
             done
-            last lap $lap $track.track check line target/falkenbruch.roadster.line
-            # The opponents drive this line, so it has to be the one of today's track, car and driver.
-            cmp target/falkenbruch.roadster.line $track.roadster.line || {
-                echo "the practised line has changed: copy target/falkenbruch.roadster.line to content/tracks/ and commit it"
-                return 1
-            }
+            # Only the lines of the Möwenkai, until the owner has decided on the limits for its laps.
+            for car in roadster gt3 touring; do
+                last lap-moewenkai-$car $lap $tracks/moewenkai.track car content/cars/$car.car line target/moewenkai.$car.line & jobs+=($!)
+            done
             for job in "${jobs[@]}"; do
-                wait "$job"
+                wait "$job" || failed=1
             done
+            [ -z "$failed" ] || return 1
+            # The opponents drive these lines, so they have to be those of today's tracks, cars and driver.
+            for line in falkenbruch.roadster {rabenkamm,moewenkai}.{roadster,gt3,touring}; do
+                cmp target/$line.line $tracks/$line.line || {
+                    echo "the practised line has changed: copy target/$line.line to $tracks/ and commit it"
+                    failed=1
+                }
+            done
+            [ -z "$failed" ] || return 1
             ;;
         # Whether recorded races can still be played. If not, it says what to do.
         rules) bazel-bin/simlab/race/races rules check ;;

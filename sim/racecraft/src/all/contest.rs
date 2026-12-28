@@ -134,7 +134,10 @@ impl Contest {
             None => Future::standing(field.tick(), 0.0),
         };
         let futures = (0..self.futures.len()).map(guess).collect();
-        Contest { field, sights, futures, ..self }
+        // Nor is anybody at the start, where they would give full throttle until they are quick.
+        let mut pilots = self.pilots;
+        pilots.iter_mut().flatten().for_each(Pilot::get_under_way);
+        Contest { field, sights, futures, pilots, ..self }
     }
 
     /// A driver of the computer leaves the race for good in the next tick. It means nothing for a person, who leaves by

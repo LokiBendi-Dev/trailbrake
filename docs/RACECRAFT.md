@@ -80,6 +80,8 @@ These are few tries with simple programs as people. They are enough to find caus
 - **Better:** behind a person there are 15 to 40% fewer changes of way, and 40 to 70% fewer there and back. The attacker from behind passes in 12 / 3 of 48 starts, and blows above 1 m/s went from 3 / 8 to 0 / 2, the hardest 4.1 m/s.
 - **Worse:** behind a person, an opponent loses 0.2 to 0.5 s a lap more than the old drivers did with the mended ABS, and up to 1.0 s behind one who covers the inside. It passes one who covers the inside in 1 of 48 starts, where it was 5. It now changes its way less readily, counts on having to brake for a person who turns in, stays on its side of them from 2.5 s before it gets there, and gives way to one who comes across.
 
+**After the changes for the Rabenkamm,** also of 2026-12-27, an opponent loses 0 to 0.2 s a lap more behind a person: 5.5 / 6.1 s at 90%, 4.7 / 5.2 s at 93%, 4.0 / 4.3 s at 96% and 3.6 / 3.9 s at 98%, and 5.9 / 7.6 s and 4.2 / 5.1 s behind one who covers the inside. It gets past as often as before, and so does the attacker from behind.
+
 **What the repair cost has to be won back.** Loss against driving alone, a lap, GT3 / roadster, both with the mended ABS:
 
 | The other car | Old drivers | Repaired drivers | Who wins it back |
@@ -88,6 +90,24 @@ These are few tries with simple programs as people. They are enough to find caus
 | At 96% | 3.5 / 4.0 s | 4.0 / 4.3 s | The same |
 | Covers the inside, 90% | 5.5 / 6.5 s, past in 2 / 1 of 12 | 5.8 / 7.5 s, past in 0 / 0 of 12 | Step 3, with the score. The changes in `ways.rs` cost it, not the earlier giving way in `pilot.rs`: with the old `ways.rs` alone, the passes come back. `CHANGE_MOVING` makes up most of the time |
 | Covers the inside, 96% | 3.8 / 4.6 s, past in 1 / 1 of 12 | 4.2 / 5.0 s, past in 1 / 0 of 12 | The same |
+
+**After step 2,** of 2026-12-28, GT3 / roadster:
+
+| The other car | The opponent gets past | Near | Loses against driving alone, a lap | Brakes for nothing, a minute | Changes of way, a minute | There and back, a minute |
+|---|---|---|---|---|---|---|
+| A person at 90% | **0 / 0 of 12** | 52 / 89% | 3.8 / 3.8 s | 0.7 / 1.2 | 10 / 9 | 1.6 / 2.9 |
+| At 93% | **0 / 0 of 12** | 32 / 88% | 3.4 / 2.9 s | 0.4 / 0.9 | 9 / 9 | 1.1 / 2.3 |
+| At 96% | **0 / 0 of 12** | 23 / 54% | 3.1 / 2.4 s | 0.6 / 0.4 | 9 / 6 | 1.4 / 1.6 |
+| At 98% | **0 / 0 of 12** | 16 / 44% | 3.0 / 2.1 s | 0.8 / 0.5 | 8 / 6 | 0.8 / 1.7 |
+| Covers the inside, 90% | 1 / 1 of 12 | 74 / 89% | 6.0 / 6.9 s | 3.5 / 4.5 | 12 / 11 | 2.3 / 3.8 |
+| Covers the inside, 96% | 0 / 0 of 12 | 29 / 71% | 3.6 / 4.3 s | 0.9 / 2.0 | 10 / 7 | 1.8 / 2.1 |
+| Another opponent, 90% | 8 / 12 of 12 | 82 / 73% | 4.9 / 5.1 s | 2.6 / 2.7 | 10 / 10 | 2.1 / 1.9 |
+| Another opponent, 96% | 1 / 1 of 12 | 93 / 96% | 2.1 / 2.8 s | 1.3 / 1.9 | 5 / 4 | 0.4 / 0.2 |
+
+- **They stay with a person now,** the roadster much better than the GT3. No blow above 1 m/s in any of these duels.
+- **They still get past nobody who gives nothing away.** That is for steps 3 to 5.
+- **Braking for nothing** is down to between a fifth and a little over half of what it was behind a person. Four of six cases of the GT3 and six of 17 of the roadster at 96% come from the way that the yardstick starts, with a car put 10 m behind another one at full speed. Most of the others come from a lane that is chosen and dropped again within 0.6 s, which is step 3.
+- **The attacker from behind** passes in 12 / 4 of 48 starts, as before.
 
 **It notices changes.** Opponents who don't brake for a car ahead were planted: behind covering drivers, blows above 1 m/s went from 0 to 3 of 24, up to 6.6 m/s. With cause 1 below mended, the GT3 was near a person for 40 to 87% of the time instead of 10 to 12%, and still never got past.
 
@@ -200,7 +220,55 @@ Claiming late and granting early leaves a zone in which both hold back. That is 
 
 ### Following
 
-The gap comes from the braking that is really needed. Both speeds count from that of the next bend, since nobody brakes to a standstill there:
+**What step 2 built is simpler than the plan below.** Behind a person who is quicker than 15 m/s, an opponent keeps 0.25 s and counts on 0.65 of its brakes, instead of 0.3 s and 0.47. That goes over to the old numbers down to 5 m/s, since a slow one may stop. Opponents behind each other follow as before: later braking there doubled the braking in a pack and brought no passes. Beside that:
+
+- **Whoever's path meets its own is let in from further away, the quicker they go:** 1.7 s ahead, and within 12 m and the way that they make in 2 s. Before, that held within 13 m only. An opponent went for the inside 7 to 11 m/s quicker than a person who came across to the apex, and needed 30 m when they braked: 7 of 160 trials of the touring car on the Rabenkamm ended in a blow of up to 12 m/s, and now none. At any distance, an opponent braked for whoever crawled along the edge, 80 m before it got there. That cost up to 1 s a lap, and brought nothing in the duels.
+- **It tells the others so before it brakes,** and its own choice of a way knows it. By itself, that brought the roadster from 49 to 70% of the time near a person at 96%, and halved its braking for nothing. The next rule took a part of it back, to 54%.
+- **In a bend it keeps up to 0.2 s more,** by what the bend takes from its brakes. Both brake as hard as they can there, but the one behind is quicker and has a tenth less left. Without it, 2 of 160 trials with the roadster hit, at up to 6.3 m/s. It costs a part of the time near: 0.15 s left a blow of 4.5 m/s in the duels, and 0.25 s cost more.
+- **Tried and left out:** 0.8 of the brakes (hit cars that stopped, and stood behind them for good), 0.2 s (6 of 160 trials with the roadster hit), the first rule only for whoever is clearly quicker (the GT3 hit at 3.7 m/s).
+- **Tried and left out: a plan that looks as closely as the safety brake,** every 0.2 s instead of every 0.6 s, at the place where the other one is, and with the rule for bends. An opponent at times brakes for a person without having told those behind it, and that was meant as the cure for the hits from behind. The last room, below, prevents those without it. With it, there was no clear difference in the duels. The roadster hit somebody who came the wrong way on the Rabenkamm in 4 instead of 2 of 80 trials, which can be chance, and one drove into the tail of a stranger who braked early.
+
+**The last room: nobody moves behind an opponent for whom they could no longer brake.** In the first 500 races of step 2, opponents hit each other from behind at up to 8.1 m/s. All seven such hits of the roadster that were looked at went the same way. One was on another lane, at full throttle, while the one ahead braked. Then a third car closed its lane, and it dodged behind the one ahead, for whom it could no longer brake. From there both slowed down equally, so the difference in speed stayed until the hit.
+
+`Form::last_room = length + 0.5 m + 0.2 s × (v − s) + ((v − s)² − (w − s)²) / (2 × 0.9 × b)`
+
+Here `v` and `w` are the speeds of the one behind and the one ahead, `s` is the least speed that the one ahead has told for the next 3 s, looked at after 0.5, 1, 2 and 3 s, and `b` is what the brakes do at the speed `v`. If `v` is less than `s`, `s` counts instead. With less than that to an opponent on another lane, the side towards them is closed (`sides`), whatever way is chosen. Going away from them and leaving their lane stay free, so pulling out of the tow does too: of 1,506 such cases in 250 races before the rule none ended in a hit, and 28% became a pass.
+
+- **"Another lane" counts from the own way at the place where the other one is.** Measured straight across, whoever followed on the same line was on another lane in every bend. Passes fell from 28.5 to 22.1 a race.
+- **It doesn't hold for a car that is being lapped,** with the rules on, since that one makes way. Nor if somebody further ahead stands, crawls or comes the wrong way, since the whole road is needed then. That counts for anybody below 5 m/s within the 120 m or more that an opponent sees, also on the grass. No hit from it is known.
+- **Down to the told speed and not to a stop.** With a stop, the quicker of two opponents was held up for a whole lap in 11 of 128 races instead of 7. Now it is 8.
+- **Tried and left out:** a price for coming in too late (a fifth fewer passes), full braking whenever there is less room (nothing left for it to mend), and no way on which one has to brake harder with somebody close behind (past a slower opponent in 6 of 12 starts instead of 12).
+
+The 600 races below were driven with the plan that looked as closely as the safety brake, which is left out now.
+
+| The same 600 races from seed 1001 on, not looked at before | Without it | With it |
+|---|---|---|
+| Hits above 3 m/s between opponents | 6, up to 8.7 m/s | 1, 7.1 m/s |
+| Groups of 50 races above the 5 m/s that are allowed | 4 of 12 | 1 of 12 |
+| Passes a race, roadster / GT3 | 29.5 / 18.7 | 28.5 / 17.9 |
+| Hits above 3 m/s by an opponent into the test person | 4 | 7, up to 5.0 m/s |
+
+- **All 500 races keep the nine limits,** with either car and the rules off: seeds 101, 201, 501, 701 and 801, 50 races each. The hardest hit between two opponents was 3.1 m/s, where 8.1 m/s had been. The roadsters pass each other 27.9 times a race, and the GT3 17.9 times.
+- **It costs a leader who laps slow roadsters time,** and so `tools/check_races --rules` fails for the roadster, by one limit of `races lapping`: at half of the cars the leader may lose 1 s. The GT3 keeps the limit, with 0.97 s.
+
+| What the leader loses for each roadster it laps | Before | Now |
+|---|---|---|
+| The 54 cases of the check, by half, 1 s allowed | 0.95 s | **a little over 1.00 s** |
+| The same, on average | 0.89 s | 1.12 s |
+| 162 other cases, by half | 0.87 s | 0.94 s |
+| The same, in 90%, 2 s allowed | 1.51 s | 1.82 s |
+
+- **Somebody who rolls back by a hair doesn't come the wrong way.** Below 4 m/s backwards a car counts as standing (`is_wrong_way`). Before, a car that stood on its brakes at -0.00 m/s was taken for one that comes the wrong way, nobody kept a distance to it, and one hit it at 5.3 m/s at the start on the Möwenkai.
+- **A car that hardly moves is seen from further away, the quicker one is** (`sees`): from where one can still stop for it, and go round it with the slowest move across the road. At 52 m/s that is 182 m. It was 120 m for the roadster at any speed, and one went across in front of a standing car and hit it at 27.4 m/s. For cars that drive it stays as it was, since they are further on by then.
+- **Nobody is at the start who begins on the lap.** `races strangers` and `races duel` put cars onto the road while they move. An opponent gives full throttle without brakes at the start until it is quick enough, and did so there too. On the narrow Möwenkai the GT3 so drove into the wall, and the next one into it, at up to 22.4 m/s. Races from the grid aren't affected.
+- **Open, for step 3: a way that it can't slow down for.** In a tight bend it may choose a lane at the other side, although its plan already asks for less speed than it has. It runs wide then. The touring car did so on the Rabenkamm (`races car touring@rabenkamm limits 1 5 519`): it entered the bend at 2650 m 4.6 m aside at 27 m/s, ran wide to 10.4 m, and was off the road for 1.74 s, once in 300 races.
+- **Open: behind a lapped car that brakes,** with the rules on, a dodge as in those seven hits is possible again, since the last room doesn't hold there. No test covers it. In the lapping races the hardest hit was 0.0 m/s.
+- **Open, for step 3: the plan misses somebody who comes the wrong way in some of its steps.** It looks every 0.6 s, but counts them as past after what they and it make in 0.2 s. Allowing for 0.6 s changed nothing on the Rabenkamm: 2 of 80 trials hit with either.
+- **Open: in a hairpin, one turns in on the other.** Race 1163 of the roadster, at 2130 m and 10 m/s: the one ahead goes for the apex, although the other is there already. Distances count along the middle of the road, so on the inside of a narrow bend two cars are nearer than they seem.
+- **Open: touches side by side with the test person,** at 3 to 5 m/s, about one in 100 races. 4 before and 7 now is chance. The person comes from the outside to the apex at 4 to 5 m/s, and the opponent beside them gives way only 0.3 to 0.7 s before. `GIVES_WAY_GUESSED` in `pilot.rs` is the place for a mend.
+- **Open: somebody who comes the wrong way on the Rabenkamm.** The roadster hit them in 4 of 80 trials before, all between 3050 and 3090 m, and in 2 of 80 now that ways are no longer compared once the two have passed each other. The likely cause: `judge` brakes for them as soon as both are on one lane, and not only if they are when they meet. The 8 trials of `tools/check_races` hold.
+
+The plan: the gap comes from the braking that is really needed. Both speeds count from that of the next bend, since nobody brakes to a standstill there:
 
 `gap = u × t + u² / (2 b) − w² / (2 c)`
 
@@ -287,6 +355,19 @@ Each step is a branch of its own, ends with `tools/check_races` for both cars, w
 
 **The goals of steps 2 to 6 are first guesses.** Step 1 shows whether they are sensible, and the owner decides if one has to get looser.
 
+**What step 2 reached,** GT3 / roadster:
+
+| Goal | Before | Now | |
+|---|---|---|---|
+| Within 1 s of a person at 96% for half of the race | 11 / 12% | 23 / 54% | The roadster does, **the GT3 doesn't** |
+| Braking for nothing once in 10 minutes | 15 / 19 times | 6 / 4 times | **Missed** |
+| The safety brake drives for 4% of the time | | 10 / 13% behind a person at 96% | **Missed.** Whoever follows closely is held by it nearly all the time, so it says little |
+
+- **The real grip off the line isn't in it.** Tried by itself, it brought the GT3 from 11 to 12% and the roadster from 12 to 15%, and the GT3 hit a slower driver at 3.5 m/s. It is worth something once an opponent gets beside somebody, so it belongs to step 5.
+- **Nor are ways without kinks.** A smoother change of lane brought nothing. What makes them brake is the choice that goes there and back, which is step 3.
+- **A person is expected to accelerate only if they are ahead.** With one behind as well, every other way looked blocked, and in 59 instead of 10 of 128 races the quicker of two opponents was held up for a whole lap.
+- **In 8 of 128 races the quicker of two opponents is held up for the whole lap,** where it was 19 with the drivers' repair and 4 before it.
+
 **The first repairs aren't finished with the trials.** Those had 2 seeds each. Step 2 tries each repair by itself with hundreds of starts, so that one that does harm can't hide behind the others.
 
 ## 6. How it is measured
@@ -304,7 +385,7 @@ Each step is a branch of its own, ends with `tools/check_races` for both cars, w
 
 **Time:** 192 duels take 62 s on the 6 cores of the owner's Windows PC, for one car. `races duel KIND` drives only one kind of driver, and `races duel few` 8 duels in some seconds.
 
-- **Nothing in `ci.sh` yet.** A short run would find nothing there today: following with no distance and hardly any brakes was planted, and 8 duels didn't notice, since the cars are seldom close enough. `races rude` finds that. A limit comes with step 2, when they do get close.
+- **Nothing in `ci.sh` yet.** A short run would find nothing there today: following with no distance and hardly any brakes was planted, and 8 duels didn't notice, since the cars are seldom close enough. `races rude` finds that. A limit comes with step 3, once the GT3 gets close too.
 - **In `tools/check_races`:** 200 starts for each car, as a new limit.
 - **`races chase` gets a person in front,** beside the opponent that it has.
 - **How people really drive:** RaceRoom compared its drivers with recordings of people, for the gap, the place where they pull out, and the room side by side. Whoever wants to can do the same with their own recordings, at home.

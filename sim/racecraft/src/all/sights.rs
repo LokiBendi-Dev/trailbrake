@@ -24,6 +24,8 @@ pub(super) struct Sight {
     pub(super) slows: f64,
     /// It doesn't go where it points, so what its driver wants means nothing.
     pub(super) slides: bool,
+    /// How far its nose points across the track: the sine of that angle, from 0 to 1.
+    pub(super) turned: f64,
 }
 
 /// Above this speed in m/s, a car slides if its nose points further away from where it goes than by 25 degrees, whose
@@ -62,7 +64,8 @@ impl Sights {
                     let (speed, aside) = (velocity.dot(centre.forward), velocity.dot(centre.left));
                     let nose = runner.snapshot().body.orientation.rotate(FORWARD);
                     let slides = velocity.length() > SLOWEST && nose.dot(velocity) < POINTS * velocity.length();
-                    Some(Sight { distance: at.distance, offset: at.offset, speed, aside, slows: 0.0, slides })
+                    let turned = nose.dot(centre.left).abs().min(1.0);
+                    Some(Sight { distance: at.distance, offset: at.offset, speed, aside, slows: 0.0, slides, turned })
                 }
                 _ => None,
             };
@@ -88,9 +91,9 @@ impl Sights {
         digest.add(self.tick as u64);
         for sight in &self.past {
             match sight {
-                Some(Sight { distance, offset, speed, aside, slides, .. }) => {
+                Some(Sight { distance, offset, speed, aside, slides, turned, .. }) => {
                     digest.add(2 + *slides as u64);
-                    [distance, offset, speed, aside].iter().for_each(|number| digest.add_float(**number));
+                    [distance, offset, speed, aside, turned].iter().for_each(|number| digest.add_float(**number));
                 }
                 None => digest.add(1),
             }

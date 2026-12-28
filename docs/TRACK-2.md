@@ -1,6 +1,6 @@
 # A second track
 
-Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3 and 6 are done and in `main`. "As built in step 2" and "As built in step 6" in section 4 have what was made. The owner accepted the scenery on 2026-12-27, after pictures and a drive. Step 4 has begun: "Step 4 so far" in section 4 has what it found, and the rest waits for the drivers' repair. Section 8 has what was decided that night, for the owner to confirm.
+Status: a plan, reviewed by several models in the night to 2026-12-27. Being built: steps 1 to 3, 5 and 6 are done and in `main`. "As built in step 2" and "As built in step 6" in section 4 have what was made. The owner accepted the scenery on 2026-12-27, after pictures and a drive. Step 4, races, is built but not in `main` yet, and "Step 4 so far" in section 4 has what is measured: the long runs wait for the final drivers. Section 8 has what was decided that night, for the owner to confirm.
 
 ## Overview
 
@@ -227,7 +227,7 @@ What one sees is as for the car, whose pattern is in `main`:
 - **The code:** `game/src/tracks.rs` numbers the tracks of a run and holds the one that is on its way. In `play.rs`, a `Round` is what a game begins with, and `Next` leads from one track to the next.
 - **Laps, ghosts and best times** are kept for each track and car, as before. A lap that ended just before the change is saved before the old game goes. The new track shows its own best, and the ghost is that one.
 - **The setup** belongs to the car. The car keeps the one that it had last, on every track.
-- **The car stays.** If only the roadster has a practised line on the new track, the opponents drive that one. If there is no line at all, "Race" is greyed out with the reason, and one drives alone. The Rabenkamm has none until step 4, so there are no races on it yet.
+- **The car stays.** If only the roadster has a practised line on the new track, the opponents drive that one. If there is no line at all, "Race" is greyed out with the reason, and one drives alone. The Rabenkamm has one for each car since step 4.
 - **"Drive" waits also on the pages of the settings.** P there used to begin a drive in the old car while another was on its way. If the track can't be had, no drive begins by itself.
 - **On a server** nothing is new. One that has another track refuses the player as before, until step 5.
 - **A track of `--track` is offered too,** under the name of its file. It never gets into the settings.
@@ -237,20 +237,35 @@ What one sees is as for the car, whose pattern is in `main`:
 ### Races
 
 - **The grid's side stands in the track file:** `pole = right` under `[track]`, and left without it. The grid and the painted boxes both go by it. It can't come from the practised line, since a server without opponents has none, and each car has another. The Falkenbruchring's file stays as it is. Done in step 3.
-- **A line for each track and car:** `rabenkamm.roadster.line` and `rabenkamm.gt3.line`, named as GT3 step 4 does. The touring car adds one for each track. They are made only once the owner accepts the layout.
+- **A line for each track and car:** `rabenkamm.roadster.line`, `rabenkamm.gt3.line` and `rabenkamm.touring.line`, named as GT3 step 4 does.
 - **Following downhill gets a test first:** one car behind another, the same speed and gap, on the level and at 9% down. Only if the slope alone makes it fail do the brakes get the slope, in `Form` and in `Desk::judge`, so that following and choosing a way reckon alike. That would change races on both tracks and end older recordings of races, so it would belong in one release with the opponents' changes of GT3 step 4.
 - **`races`, `net` and `crowd` take a track,** and what they expect of it is written beside each other for both, with the reason. As built, `net` doesn't: see below.
 
 **Step 4 so far:**
 
-- **`CAR@TRACK` names a car on another track** in `races`, `check_races` and `crowd`: `races car gt3@rabenkamm starts`. Without a track it is the Falkenbruchring. The places where the trials look at a race, such as the end of the first bend, stand beside each other for both tracks in `simlab/race/src/whole.rs`. `check_races` without names takes every line that lies beside a track.
+- **`CAR@TRACK` names a car on another track** in `races`, `check_races` and `crowd`: `races car gt3@rabenkamm starts`. Without a track it is the Falkenbruchring. The places where the trials look at a race, such as the end of the first bend, stand beside each other for all tracks in `simlab/race/src/whole.rs`. `check_races` without names takes every line that lies beside a track.
 - **`simlab/net` and `simlab/wheel` stay on the Falkenbruchring.** They test the net and the steering wheel, and another track would find nothing new.
 - **A race of twelve plays back on the Rabenkamm** with each car, and is refused on the other track.
-- **The practised lines aren't in the repository yet.** As soon as one is, "Race" can be chosen on that track, and `check_races` has to keep its limits there first. A lap with them passes all checks of `lap check` with both cars.
-- **The slope isn't what makes following fail.** `races slope` lets a car brake as hard as it can ahead of an opponent that can't pass it, on the level, at 9% down and at 9% up. The roadster never hits it, and stops 0.9 m behind it each time. The GT3 car hits it from 50 m/s on, also on the level: at 2.0 and 2.3 m/s there, at 2.2 and 2.9 downhill, and at 1.2 uphill. So the brakes don't get the slope. What is wrong is how the GT3 car follows at high speed: in a copy where it kept 0.4 s behind a stranger instead of 0.3 s, it hit nobody. What that costs in races wasn't tried. That is for whoever mends the opponents, and until then `races car gt3 slope` fails, rightly. So `check_races` doesn't run it yet.
-- **The car that comes the wrong way:** the opponents in the GT3 car saw only 120 m ahead, too little for two cars that near each other at 65 m/s and more. Over 64 trials with more speeds and places than the 8 of `races rude`, 9 ended in a hit with that sight, and none with the longer one that GT3 step 4 gave them. **It isn't gone everywhere:** with that longer sight, the GT3 car still has 4 of 64 on the Falkenbruchring, and the roadster 6 of 64 on the Rabenkamm. In the two that were looked at, the opponent brakes in the way of the other car instead of getting out of it.
-- **Whole races go well there,** with the opponents of 172c293: in 20 races of 5 laps from seed 101 each car keeps all limits that so few races judge. No opponent left the road or was put back, and the hardest contact was 3.77 m/s with the roadster and 3.89 with the GT3 car, where 5 are allowed. They changed their mind 2.6 and 2.4 times a minute, where 4 are allowed. An attacker wins 0.68 and 0.51 places by the third bend, and all 50 quicker cars got past. `check_races` drives 150 such races with each car, which is still to do. So of its parts, only `rude` is known to fail there, with the roadster.
-- **`races rude COUNT` drives more trials than 8,** and with `trace` it tells where each hit was. It shows what 8 don't. On the Rabenkamm, of 40 trials each, the roadster hit a car that braked once, at 8.9 m/s. Beside a car that weaves, where 2 m/s are allowed, it had one hit at 3.5 m/s, and the GT3 car three at up to 3.1. On the Falkenbruchring there was none of these. The causes are open.
+- **The practised lines of all three cars are in,** and `ci.sh laps` says if one of them is another line now. So "Race" can be chosen there, which only test versions offer. `check_races` still has to keep its limits there before players get the track. The first lap from rest takes 120.7 s in the roadster, 96.7 in the GT3 car and 105.8 in the touring car.
+- **The slope wasn't what made following fail.** `races slope` lets a car brake as hard as it can ahead of an opponent that can't pass it, on the level, at 9% down and at 9% up. With the first opponents, the GT3 car hit it from 50 m/s on, also on the level, and the roadster never did. So the brakes don't get the slope, and how opponents follow was mended instead, which [M4-OPPONENTS.md](M4-OPPONENTS.md) and [RACECRAFT.md](RACECRAFT.md) tell. With the drivers of 37550ce no car hits anybody there, and each stops at least 1.9 m behind.
+- **`races rude COUNT` drives more trials than 8,** and with `trace` it tells where each hit was. It shows what 8 don't: with the opponents of 172c293 and 7a0ef9f, cars that braked, stood or weaved were hit at up to 11.7 m/s, most of them behind the dip of Talsohle and near 3000 m.
+
+**With the drivers of 37550ce,** measured on 2026-12-28. They aren't final: they change once more, for cars that stand and for how far opponents see. So these numbers have to be measured again, and `judge` and `check_races` wait for that.
+
+| On the Rabenkamm | Roadster | GT3 car | Touring car | Allowed |
+|---|---|---|---|---|
+| Start at strength 100, behind full throttle | -0.001 s | 0.001 s | 0.000 s | 0.01 s |
+| Start at strength 0, behind full throttle | 0.199 s | 0.201 s | 0.200 s | 0.21 s |
+| `rude 160`, a car that brakes, stands or weaves | no hit in 480 trials | no hit in 471 | no hit in 478 | none, and 2 m/s beside one that weaves |
+| `rude 160`, a car that comes the wrong way | 2 hits in 160 trials, at 42.4 m/s | no hit in 160 | no hit in 160 | none |
+
+- **The roadster's two hits** are at 3006 and 3074 m. The 8 trials of `check_races` have none of them. RACECRAFT.md has the likely cause.
+- **In 9 trials with the GT3 car and 2 with the touring car** the other car never came to brake, so they don't count.
+- **On the Falkenbruchring the GT3 car still hits a car that comes the wrong way:** twice in the 64 trials of `races car gt3 rude 64 trace`, at 34.2 and 29.3 m/s near 2960 m. With the drivers before it was 4 times. The 8 trials of `check_races` don't have these either.
+- **The practised lines of all three cars** come out the same as those in `content/tracks`.
+- **The touring car's 150 races** keep all limits. Section 13 of [TOURING-CAR.md](TOURING-CAR.md) has them, and says with which drivers.
+- **Not driven yet with these drivers:** 150 races with the roadster and with the GT3 car, and all trials of `judge` with any car. In the few trials of `judge --few`, with 7a0ef9f and the roadster, it judged 1 of 6 hits on a car that braked for nothing, where none may be, and none of 3 on a slow one. More trials have to tell whether that is chance.
+- **`judge` won't pass there, whatever the drivers do.** That it finds too few hits is known from the Falkenbruchring, and [RACE-RULES.md](RACE-RULES.md) says why that goal goes on failing. With the GT3 car there are also too few hits to judge by: 184 on a car that braked for nothing, where the program wants 300. On the Falkenbruchring it had 241. None of the 184 was judged wrongly. So what counts is that no ruling is wrong.
 
 ### Server
 
@@ -266,7 +281,7 @@ What one sees is as for the car, whose pattern is in `main`:
 - **A server that begins anew with another car or track** takes along whoever was on it for 10 s.
 - **Cancel** on the way keeps what is there already and drops the rest. While the graphics card gets the new track, for about a second, no key is heard, as with each change of the track.
 - **The game's output says why it didn't get in,** in the words that the player reads, and `online.py` looks for them. It has a server with the GT3 on the Rabenkamm and another with it on a track that doesn't come with the game. Five players begin with the roadster: one gets to the Rabenkamm, one has the other track under another name, one lacks it, one has another GT3 with the same name, and for one the graphics card doesn't take the Rabenkamm. A sixth is on a server that begins anew with the Rabenkamm. The part takes 29 s, as before the last of these.
-- **Opponents of the computer on a server's Rabenkamm** need the practised lines, which come with the races.
+- **Opponents of the computer on a server's Rabenkamm** need the practised lines, which come with step 4.
 
 ### Scenery
 
@@ -330,7 +345,7 @@ The times are from a busy PC, and what counts is how much longer the whole run t
 
 - **It drives well for the computer and badly for a person.** That is why the first test version comes right after step 1. The layout may still change then, and the lines are only made afterwards.
 - **The GT3 car off the road is a hard hit** at some places, though none is worse than on the first track. The places are in section 1.
-- **A car that comes the wrong way** was hit head-on by a GT3 opponent in 3 of 8 trials with the final layout, each time between Hang and Viadukt, where the road is narrow and fast. In the roadster it never was. Step 4 found the cause, and that it isn't gone everywhere (section 4).
+- **A car that comes the wrong way** was hit head-on by a GT3 opponent in 3 of 8 trials with the final layout, each time between Hang and Viadukt, where the road is narrow and fast. One cause was that opponents saw only 120 m ahead, too little for two cars that near each other at 65 m/s and more. It is rarer now, but not gone: the roadster still has it there, and the GT3 car on the Falkenbruchring (section 4).
 - **The dip at Talsohle** may press the outer wheels onto their bump stops, in both cars. That was an estimate, and step 1 has measured it: the dip stays as it is. On a practised lap a wheel uses at most 64% of its way to the stop in the roadster and 76% in the GT3 car, and 73% and 87% with the softest springs. Only with the softest anti-roll bars too does one wheel of the GT3 car touch its stop, for 0.14 s and by 0.5 mm. With that setup the roadster leans on a stop for 1.0 s in Kessel, by 1.2 mm, which is the long bend and not the dip.
 - **The new beginning in the same window** ends and starts the car's thread, sound and wheel, which today happens once for each run. A steering wheel must not jerk, and the sound must not crack.
 - **Speed of the picture:** from the ridge one sees more of the track at once than anywhere on the Falkenbruchring. `--measure` has to get places of its own there, and tells in step 1.

@@ -6,6 +6,7 @@ use tb_types::DT;
 
 use super::circuit::Circuit;
 use super::sights::Sight;
+use super::Form;
 
 /// How far a driver looks ahead, in steps of `STEP` s.
 pub(super) const STEPS: usize = 30;
@@ -20,11 +21,13 @@ const STEEP: f64 = 0.3;
 const CROSSES: f64 = 3.0;
 /// Whoever slows down by at least so much, in m/s^2, before a bend goes on with that until they are as slow as the bend asks.
 const FOR_A_BEND: f64 = 3.0;
+/// Whoever slows down by no more than this, in m/s^2, isn't on the brakes and may be on the throttle at once.
+const COASTS: f64 = 1.0;
 /// A car that slides across the road gets at least so much slower, in m/s^2.
 const SLIDES: f64 = 5.0;
 /// The time in which it comes back to the line, in s, and a speed in m/s below which it doesn't.
 const COMES_BACK: f64 = 8.0;
-const CRAWLS: f64 = 5.0;
+pub(super) const CRAWLS: f64 = 5.0;
 
 /// What a car is up to: for each step the way along the track from where it was, and the offset, both in m.
 ///
@@ -42,15 +45,21 @@ pub(super) struct Future {
     pub(super) is_guess: bool,
     /// So many m more than usual it takes to each side, since it slides across the road.
     pub(super) wide: f64,
+    /// Of a guess: the way of somebody who doesn't get quicker. Whoever is ahead of them reckons with that one.
+    pub(super) steady: Option<[f64; STEPS + 1]>,
+    /// Of a guess about somebody who brakes: the least speed in m/s that the road asks for until they would stand, or 0.
+    pub(super) bend: f64,
 }
 
 impl Future {
     pub(super) fn standing(tick: u64, offset: f64) -> Future {
-        Future { tick, way: [0.0; STEPS + 1], offset: [offset; STEPS + 1], is_moving: false, is_guess: false, wide: 0.0 }
+        let way = [0.0; STEPS + 1];
+        Future { tick, way, offset: [offset; STEPS + 1], is_moving: false, is_guess: false, wide: 0.0, steady: None, bend: 0.0 }
     }
 
     /// Of a car whose driver nobody knows. It takes the bends as the line does, bit by bit comes nearer to it, and gets
-    /// no quicker than the road allows. If it brakes or moves across the track, it goes on with that for a moment.
+    /// quicker as far as its engine and the road allow. If it brakes or moves across the track, it goes on with that for a
+    /// moment first. Without the throttle, everybody at the exit of a bend would seem to stay slow.
     /// `caps` are the greatest speeds of the best driver on the line. Without them, every braking zone would come as a
     /// surprise.
     pub(super) fn guess(tick: u64, circuit: &Circuit, caps: &[f64], sight: &Sight) -> Future {
@@ -64,6 +73,7 @@ impl Future {
         let near = circuit.station(sight.distance);
         let bend = (0..stops).fold(f64::MAX, |least, k| least.min(caps[(near + k) % caps.len()]));
         let (mut way, mut speed) = (0.0, sight.speed);
+        let (mut steady, mut kept, mut kept_speed) = ([0.0; STEPS + 1], 0.0, sight.speed);
         let line = |way: f64| circuit.targets[0][circuit.station(sight.distance + way)];
         let beside = sight.offset - line(0.0);
         // One that stands, crawls or slides doesn't follow the line.
@@ -72,10 +82,17 @@ impl Future {
         let is_steep = sight.speed.abs() <= CRAWLS || sight.aside.abs() > STEEP * sight.speed.abs();
         let crosses = is_steep && !sight.slides && sight.aside * beside < 0.0;
         for step in 1..STEPS + 1 {
-            if ((step - 1) as f64 * STEP < brakes || speed > bend) && speed > 0.0 {
-                speed = (speed - slows * STEP).max(0.0);
-            }
-            speed = speed.min(caps[circuit.station(sight.distance + way)].max(0.0));
+            let next = |way: f64, speed: f64, pushes: bool| {
+                let is_braking = (step - 1) as f64 * STEP < brakes || speed > bend;
+                let mut next = if is_braking && speed > 0.0 { (speed - slows * STEP).max(0.0) } else { speed };
+                if pushes && is_moving && next > 0.0 && (!is_braking || slows <= COASTS && next <= bend) {
+                    next += circuit.pull(next) * STEP;
+                }
+                next.min(caps[circuit.station(sight.distance + way)].max(0.0))
+            };
+            (speed, kept_speed) = (next(way, speed, true), next(kept, kept_speed, false));
+            kept += kept_speed * STEP;
+            steady[step] = kept;
             way += speed * STEP;
             future.way[step] = way;
             let time = step as f64 * STEP;
@@ -90,29 +107,42 @@ impl Future {
                 clamp(turned + aside * drifted, right, left)
             };
         }
-        future
+        Future { steady: Some(steady), bend: if stops > 0 { bend } else { 0.0 }, ..future }
     }
 
     /// The way, the offset and the speed `time` s after the beginning.
     pub(super) fn at(&self, time: f64) -> (f64, f64, f64) {
-        let at = clamp(time / STEP, 0.0, STEPS as f64);
-        let low = (at as usize).min(STEPS - 1);
-        let share = at - low as f64;
-        let speed = (self.way[low + 1] - self.way[low]) / STEP;
-        // Beyond the end it goes on like that.
-        let more = (time - STEPS as f64 * STEP).max(0.0) * speed;
-        (
-            blend(self.way[low], self.way[low + 1], share) + more,
-            blend(self.offset[low], self.offset[low + 1], share),
-            speed,
-        )
+        let (way, speed) = along(&self.way, time);
+        (way, along(&self.offset, time.min(STEPS as f64 * STEP)).0, speed)
     }
 
     pub(super) fn add_to(&self, digest: &mut Digest) {
         digest.add(4 * self.tick + 2 * self.is_guess as u64 + self.is_moving as u64);
-        self.way.iter().chain(&self.offset).chain([&self.wide]).for_each(|number| digest.add_float(*number));
+        self.way.iter().chain(&self.offset).chain(self.steady.iter().flatten()).chain([&self.wide, &self.bend]).for_each(|number| digest.add_float(*number));
     }
 }
+
+/// Where somebody is `time` s after the beginning, who is there at the end of each step, and how fast that changes. Beyond
+/// the end it goes on like that.
+fn along(there: &[f64; STEPS + 1], time: f64) -> (f64, f64) {
+    let at = clamp(time / STEP, 0.0, STEPS as f64);
+    let low = (at as usize).min(STEPS - 1);
+    let speed = (there[low + 1] - there[low]) / STEP;
+    let more = (time - STEPS as f64 * STEP).max(0.0) * speed;
+    (blend(there[low], there[low + 1], at - low as f64) + more, speed)
+}
+
+/// Somebody brakes hard who gets slower by more than this in m/s^2 over the next `BRAKES_SOON` s.
+const BRAKES_HARD: f64 = 3.0;
+const BRAKES_SOON: f64 = 0.6;
+/// For `Form::last_room` it counts how slow somebody has told to be in so many s.
+const SLOWS: [f64; 4] = [0.5, 1.0, 2.0, 3.0];
+/// Where they may be by then, in so many s.
+const MOVES_OVER: [f64; 4] = [0.0, 0.3, 0.6, 0.9];
+/// So much more room in m than others has to be beside them, before somebody goes there.
+const BESIDE: f64 = 1.8;
+/// A slow car that is off its way comes back to it within so many m.
+const BACK_ON_WAY: f64 = 12.0;
 
 /// Another car, as a driver takes it to be.
 #[derive(Clone, Copy, Debug)]
@@ -127,21 +157,75 @@ pub(super) struct Rival<'a> {
     pub(super) age: f64,
     /// It is about a lap further, and the rules are on: it is let past, and stays past.
     pub(super) laps: bool,
+    /// It is about a lap behind, and the rules are on: it makes way.
+    pub(super) makes_way: bool,
+    /// It has no speed, although the lights have long been out, and this car is slow. So there is time to go round it.
+    pub(super) stands: bool,
+    /// If it stands, by how much more than half its width it reaches to each side in m, since it may stand across the road.
+    pub(super) reaches: f64,
 }
 
 impl Rival<'_> {
+    /// Whether a way with these offsets leads past this car, which stands, with so much `room` in m between the sides. The
+    /// driver is `error` m to the left of that way now.
+    pub(super) fn is_passed(&self, circuit: &Circuit, offsets: &[f64], distance: f64, error: f64, room: f64) -> bool {
+        let Form { length, width, .. } = circuit.form;
+        let (from, to) = ((self.gap - length - 0.5).max(0.0), self.gap + length);
+        let steps = ((to - from).max(0.0) / circuit.spacing()) as usize + 1;
+        (0..steps + 1).all(|k| {
+            let way = from + k as f64 * circuit.spacing();
+            let left = error * (1.0 - way / BACK_ON_WAY).max(0.0);
+            (offsets[circuit.station(distance + way)] + left - self.offset).abs() > width + self.reaches + room
+        })
+    }
+
     pub(super) fn of<'a>(sight: &Sight, gap: f64, future: &'a Future, tick: u64) -> Rival<'a> {
         let age = tick.saturating_sub(future.tick) as f64 * DT;
-        Rival { gap, offset: sight.offset, speed: sight.speed, future, age, laps: false }
+        Rival {
+            gap,
+            offset: sight.offset,
+            speed: sight.speed,
+            future,
+            age,
+            laps: false,
+            makes_way: false,
+            stands: false,
+            reaches: 0.0,
+        }
     }
 
     /// Its gap from where the driver is now, its offset and its speed in `time` s: by what it is up to, and in the
-    /// beginning also by where it really is.
+    /// beginning also by where it really is. A stranger ahead gets quicker, or everybody would back off at the exit of a
+    /// bend. One behind doesn't: with that, every other way looked blocked as soon as somebody came from behind, and in
+    /// 59 instead of 10 of 128 races the quicker of two opponents was held up by the slower one for a whole lap.
     pub(super) fn after(&self, time: f64) -> (f64, f64, f64) {
-        let (then, then_offset, speed) = self.future.at(self.age + time);
-        let (now, now_offset, _) = self.future.at(self.age);
+        let way = self.future.steady.as_ref().filter(|_| self.gap <= 0.0).unwrap_or(&self.future.way);
+        let ((then, speed), (now, _)) = (along(way, self.age + time), along(way, self.age));
+        let (then_offset, now_offset) = (self.future.at(self.age + time).1, self.future.at(self.age).1);
         let fading = clamp(1.0 - time, 0.0, 1.0);
         (self.gap + then - now, then_offset + fading * (self.offset - now_offset), speed)
+    }
+
+    /// Whether a car with this speed that comes behind it could no longer brake for it. That says nothing about one that stands
+    /// or comes the wrong way.
+    pub(super) fn is_too_near(&self, form: &Form, speed: f64) -> bool {
+        let least = SLOWS.iter().fold(self.speed, |least, &time| least.min(self.after(time).2));
+        self.speed > CRAWLS && self.gap > 0.6 * form.length && self.gap < form.last_room(speed, self.speed, least)
+    }
+
+    /// Whether it gets slower quickly in `time` s.
+    pub(super) fn brakes_hard(&self, time: f64) -> bool {
+        let then = if time > 0.0 { self.after(time).2 } else { self.speed };
+        then - self.after(time + BRAKES_SOON).2 > BRAKES_HARD * BRAKES_SOON
+    }
+
+    /// Whether it is a stranger who brakes hard in `time` s, and may then stay in front of a car at this offset, or come
+    /// there. Nobody goes beside them until there is room.
+    pub(super) fn shuts(&self, time: f64, offset: f64, width: f64) -> bool {
+        let there = self.after(time).1;
+        let apart = |soon: f64| (there + self.drift(time + soon) - self.drift(time) - offset).abs();
+        let is_near = |&soon: &f64| apart(soon) - BESIDE < width + 0.2 + self.future.wide;
+        self.future.is_guess && self.brakes_hard(time) && MOVES_OVER.iter().any(is_near)
     }
 
     /// How far it moves to the left in the next `time` s.

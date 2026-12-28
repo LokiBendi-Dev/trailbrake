@@ -26,11 +26,18 @@ const SHARES: [f64; 3] = [1.0, 0.97, 0.94];
 /// How long a trial takes in ticks.
 const EARLY: u64 = 30_000;
 const RETURNS: u64 = 12_000;
-/// What happens before this doesn't count with `Early`. A trial can begin where the stranger brakes and the others come up
-/// much too fast, which nobody drives into by themselves.
-const SETTLES: u64 = 8_000;
+/// `Early` never begins where the first opponent would hit the stranger even if it braked by so much from the first moment on,
+/// in m/s^2. That is less than either car can do. Such a trial begins earlier on the lap, by so many m at a time.
+const BRAKES: f64 = 8.0;
+const EARLIER: f64 = 50.0;
 /// It sets off when the first one still needs so many s to get to it: at least, and so much more.
 const SETS_OFF: (f64, f64) = (2.4, 1.6);
+
+/// How a car was at each of these places, and its speed in m/s there.
+pub struct Lap {
+    pub states: Vec<(State, f64)>,
+    speeds: Vec<f64>,
+}
 
 struct Lab {
     ring: Ring,
@@ -38,25 +45,26 @@ struct Lab {
     limits: Limits,
     line: Plan,
     /// Of an opponent's car alone, and of the stranger.
-    quick: Vec<(State, f64)>,
-    slow: Vec<(State, f64)>,
+    quick: Lap,
+    slow: Lap,
 }
 
 /// A flying lap of whoever has the first seat.
-fn lap(ring: &Ring, mut person: impl FnMut(&Contest) -> Order) -> Result<Vec<(State, f64)>, String> {
+pub fn lap(ring: &Ring, mut person: impl FnMut(&Contest) -> Order) -> Result<Lap, String> {
     let length = ring.circuit.track().info().length;
     let start = Start { seats: vec![Seat::Person(ring.car())], grid: vec![0], laps: 3, tyres: Tyres::Warm, seed: 0 };
     let mut contest = ring.contest(&start)?;
-    let mut states = Vec::new();
+    let mut lap = Lap { states: Vec::new(), speeds: Vec::new() };
     while contest.field().time() < 500_000 {
         let order = person(&contest);
         contest.step(&[order]);
         let past = contest.field().runners()[0].progress().metres() - length;
         if past >= length {
-            return Ok(states);
+            return Ok(lap);
         }
-        if past >= states.len() as f64 * APART {
-            states.push((contest.field().states()[0].clone(), past));
+        if past >= lap.states.len() as f64 * APART {
+            lap.states.push((contest.field().states()[0].clone(), past));
+            lap.speeds.push(contest.field().runners()[0].snapshot().body.velocity.length());
         }
     }
     Err(String::from("a car doesn't get round alone"))
@@ -79,13 +87,32 @@ impl Lab {
         Ok(Lab { ring, course, limits, line, quick, slow })
     }
 
+    /// Whether an opponent that comes up `gap` behind the stranger, who is at `spot`, both in m, can still brake for them.
+    fn can_stop(&self, spot: f64, gap: f64) -> bool {
+        let speed = |lap: &Lap, metres: f64| {
+            lap.speeds[(metres.rem_euclid(self.course.length) / APART) as usize % lap.speeds.len()]
+        };
+        let begins = speed(&self.quick, spot - gap);
+        let room = gap - self.ring.car_length();
+        let (mut time, mut way) = (0.0, 0.0);
+        // Until it stands, or is as slow as the stranger is there.
+        while begins - BRAKES * time > speed(&self.slow, spot + way) {
+            time += APART / speed(&self.slow, spot + way).max(1.0);
+            way += APART;
+            if begins * time - 0.5 * BRAKES * time * time > way + room {
+                return false;
+            }
+        }
+        true
+    }
+
     /// One trial: the hits on the stranger, and those of the opponents among each other.
     fn trial(&self, kind: Kind, turn: u64) -> Result<Vec<Contact>, String> {
         let length = self.course.length;
         let mut dice = Dice::new(turn ^ 0x5eed);
         let mut share = |parts: u64| dice.below(parts) as f64 / parts as f64;
-        // Evenly spread, however many there are.
-        let spot = (turn as f64 * 0.618_034).fract() * length;
+        // Evenly spread, however many there are, but for those of `Early` that have to begin earlier.
+        let mut spot = (turn as f64 * 0.618_034).fract() * length;
         let at = |states: &[(State, f64)], metres: f64| -> (State, f64) {
             let (state, past) = &states[(metres.rem_euclid(length) / APART) as usize % states.len()];
             (state.clone(), past + length * ((metres - past) / length).round())
@@ -96,8 +123,11 @@ impl Lab {
         let mut cars = Vec::new();
         let mut gap = 0.0;
         if kind == Kind::Early {
-            cars.push(at(&self.slow, spot + length));
             gap = 15.0 + 25.0 * share(100);
+            while !self.can_stop(spot, gap) {
+                spot -= EARLIER;
+            }
+            cars.push(at(&self.slow.states, spot + length));
         } else {
             let centre = self.ring.circuit.track().centre(spot);
             let is_left = turn % 2 == 0;
@@ -111,7 +141,7 @@ impl Lab {
             gap = 220.0;
         }
         for _ in SHARES {
-            cars.push(at(&self.quick, spot + length - gap));
+            cars.push(at(&self.quick.states, spot + length - gap));
             gap += 12.0 + 20.0 * share(100);
         }
         let contest = self.ring.contest(&start)?.moving(&cars);
@@ -140,9 +170,7 @@ impl Lab {
             },
             |contest| contest.field().time() > lasts,
         )?;
-        let first = if kind == Kind::Early { SETTLES } else { 0 };
-        let counts = |hit: &Contact| hit.behind != STRANGER && hit.speed > 0.5 && hit.last > first;
-        Ok(found.contacts.into_iter().filter(counts).collect())
+        Ok(found.contacts.into_iter().filter(|contact| contact.behind != STRANGER && contact.speed > 0.5).collect())
     }
 }
 

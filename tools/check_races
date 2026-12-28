@@ -32,9 +32,11 @@ failed=
 for car in "$@"; do
     echo "== $car"
     "$program" car "$car" $rules starts 100 || failed+=" $car"
-    # With the rules on, the others drive through most of the cars of `rude`, so it would find nothing.
+    # With the rules on, the others drive through most of the cars of `rude` and `pileup`, so they would find nothing.
     [ -n "$rules" ] || "$program" car "$car" rude || failed+=" $car"
     [ -n "$rules" ] || "$program" car "$car" strangers || failed+=" $car"
+    # Only in a street can cars across the road let nobody past.
+    [ -n "$rules" ] || [ "${car#*@}" != moewenkai ] || "$program" car "$car" pileup || failed+=" $car"
     "$program" car "$car" $rules chase 50 || failed+=" $car"
     # What happens once in hundreds of races would break a limit by chance with one seed and not with another one.
     "$program" car "$car" $rules limits 50 5 101 201 501 || failed+=" $car"

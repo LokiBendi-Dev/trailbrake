@@ -123,7 +123,9 @@ pub fn drive<L: Layout>(car: &Car, layout: &L, limits: &Limits, plan: &Plan, ord
         // letting go of the brake each time gives away much of it.
         let mut told = snapshot.clone();
         if orders.pedals.are_keys && orders.pedals.aids == Aids::ALL {
-            told.wheels.iter_mut().for_each(|wheel| wheel.grip_used = wheel.grip_used.min(1.0));
+            // The most with which the driver leaves both pedals down. It gives driven front wheels less throttle at their grip.
+            let most = if car.powertrain.is_front_driven { 0.85 } else { 1.0 };
+            told.wheels.iter_mut().for_each(|wheel| wheel.grip_used = wheel.grip_used.min(most));
         }
         let mut input = driver.drive(plan, &told);
         input.aids = orders.pedals.aids;

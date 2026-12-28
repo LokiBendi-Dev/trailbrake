@@ -21,7 +21,7 @@ mod window;
 #[cfg(test)]
 mod tests;
 
-pub use control::{Driver, Hands, Mode};
+pub use control::{Driver, Hands, Launch, Mode};
 pub use course::{Course, Station};
 pub use learn::{axle_used, Feel};
 pub use limits::{Gear, Limits, Row, Slope};
