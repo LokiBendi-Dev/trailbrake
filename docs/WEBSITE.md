@@ -70,7 +70,7 @@ English only, as the game is.
 - **Large pictures of the game, few words, much room.** A film of 11 s at the top shows all three tracks. It has no sound, has a button to pause it, and stands still for somebody who asked their system for less motion.
 - **The order is the owner's, of 2026-12-28:** what is built from scratch, practising with an AI agent, broadcasting, more features, and only then tracks and cars. The judges come back once they are what the owner wants.
 - **Only a feature that one can use has a film,** of 7 to 17 s, which loads when somebody chooses it. The one of the AI coach takes a minute and explains it in four steps, with subtitles and the display's numbers enlarged. Its numbers are those of the drive that it shows, by a script that brakes later each time, and the talk on the page has the same ones. What isn't a feature, such as the engine, gets a short description. A list of features stands beside one screen, and two pictures turn into their films. Without JavaScript, the links open the films.
-- **The colours are those of the game:** the dark ink and orange of the icon, white paint, and one red and white kerb below the film.
+- **The colours are those of the game:** the dark ink (`#161622`) and orange (`#ff8a1a`) of the icon, white paint, and one red and white kerb below the film.
 - **Letters:** Noto Sans, from our own server. The build keeps only the letters of European languages, 20 kB for each weight, and `licences.txt` has the licence of the fonts.
 - **Not:** a wall of equal boxes, invented quotes or numbers of players, stock photos, real makes of cars, or "triple A".
 

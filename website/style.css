@@ -1,4 +1,4 @@
-.tb{--ink:#161622;--paint:#f6f7f5;--line:#d3d6d1;--soft:#52575c;--signal:#ff502a;
+.tb{--ink:#161622;--paint:#f6f7f5;--line:#d3d6d1;--soft:#52575c;--signal:#ff8a1a;
   container-type:inline-size;background:var(--paint);color:var(--ink);font:400 17px/1.55 "Trailbrake Sans",system-ui,sans-serif;border-radius:var(--radius,0);overflow:clip}
 .tb{position:relative}
 .tb .skip{position:absolute;left:24px;top:-80px;z-index:9;padding:10px 16px;background:var(--signal);color:var(--ink);font-weight:700}
@@ -117,7 +117,8 @@ body{margin:0}
 .tb .film .play{position:absolute;left:14px;bottom:14px;padding:9px 14px;border-radius:5px;background:var(--signal);color:var(--ink);font-weight:700;font-size:15px}
 .tb .film .play:before{content:"";display:inline-block;margin-right:9px;border:solid transparent;border-width:6px 0 6px 10px;border-left-color:currentColor}
 .tb .film:hover .play,.tb .film:focus-visible .play{background:#fff;color:var(--ink)}
-.tb a:focus-visible,.tb video:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
+.tb a:focus-visible,.tb video:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.tb :is(.top,.hero,.cast,.join) :is(a,video):focus-visible{outline-color:var(--signal)}
 .tb .coach>video,.tb .cast video{display:block;width:100%;aspect-ratio:16/9;background:var(--ink)}
 .tb .cast{margin-top:84px;padding:72px 0;background:var(--ink);color:#fff}
 .tb .cast .lead{color:#c9cbd2}
@@ -148,7 +149,6 @@ body{margin:0}
 .tb .ai .lead{color:var(--ink);font-size:20px;max-width:52ch}
 .tb .ai+.cast{margin-top:0}
 .tb .ai .play{background:var(--ink);color:#fff}
-.tb .ai a:focus-visible,.tb .ai video:focus-visible{outline-color:var(--ink)}
 .tb .coach{margin-top:32px;display:grid;gap:24px;align-items:center}
 .tb .chat{background:var(--paint);border-radius:8px;padding:22px 24px;display:grid;gap:14px}
 .tb .chat b{display:block;font-size:14px;color:var(--soft)}
