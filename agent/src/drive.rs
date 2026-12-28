@@ -139,8 +139,19 @@ impl Drive {
     /// A place of the track as this drive counts them. One that it hasn't got is after its end.
     fn along(&self, place: f64) -> f64 {
         let along = self.first() + (place - self.first()).rem_euclid(self.round);
-        // A lap may begin a few cm after the line, and its place 0 is there, and not at the end.
-        if along - self.round > self.first() - 5.0 { self.first() } else { along }
+        // A lap may begin a few cm after the line. Its place 0 is there, and not at the end, but 1 m before the line is at the end.
+        let is_just_before = (self.first() - 5.0..self.first()).contains(&place);
+        if is_just_before || (along > self.last() && along - self.round > self.first() - 5.0) { self.first() } else { along }
+    }
+
+    fn is_round(&self) -> bool {
+        self.last() - self.first() > self.round - 5.0
+    }
+
+    /// Where a whole lap begins, it ends as well.
+    fn is_end_of_round(&self, place: f64) -> bool {
+        let off = (place - self.first()).rem_euclid(self.round);
+        self.is_round() && off.min(self.round - off) < 0.5
     }
 
     /// The first look that is as far along, and how far between the one before and it that place is.
@@ -163,11 +174,10 @@ impl Drive {
 
     /// In s since the start, at a place of the track. On the line where a lap begins and ends, `is_end` says which one it is.
     pub fn time_at(&self, place: f64, is_end: bool) -> Option<f64> {
-        let along = self.along(place);
-        if is_end && along == self.first() && self.last() - self.first() > self.round - 5.0 {
+        if is_end && self.is_end_of_round(place) {
             return Some(self.seconds());
         }
-        self.ticks_at(along).map(|ticks| ticks * S)
+        self.ticks_at(self.along(place)).map(|ticks| ticks * S)
     }
 
     /// From where to where it goes, for the agent.
@@ -175,14 +185,22 @@ impl Drive {
         format!("It goes from {:.0} m to {:.0} m.", self.on_track(self.first()), self.on_track(self.last()))
     }
 
+    /// When the other one was where this one is, in ticks since its own start.
+    fn theirs(&self, other: &Drive, along: f64) -> Option<f64> {
+        // Two laps count alike. By the place on the track, nobody could tell the beginning from the end.
+        let is_alike = self.is_round() && other.is_round() && (self.first() - other.first()).abs() < 5.0;
+        let there = if is_alike { along } else { other.along(self.on_track(along)) };
+        // They end at the same line, but each a few cm after it.
+        let over = there - other.last();
+        if over.abs() < 1.0 && (over > 0.0 || along >= self.last() - 1e-9) {
+            return Some(other.looks[other.looks.len() - 1].ticks);
+        }
+        other.ticks_at(there)
+    }
+
     /// How many seconds later than the other this one is at a place, each since its own start.
     fn gap(&self, other: &Drive, along: f64) -> Option<f64> {
-        let theirs = if along >= self.last() - 1e-9 && self.last() - self.first() > self.round - 5.0 {
-            other.looks[other.looks.len() - 1].ticks
-        } else {
-            other.ticks_at(other.along(self.on_track(along)))?
-        };
-        Some((self.ticks_at(along)? - theirs) * S)
+        Some((self.ticks_at(along)? - self.theirs(other, along)?) * S)
     }
 
     pub fn seconds(&self) -> f64 {
@@ -194,7 +212,7 @@ impl Drive {
         let begin = from.map_or(self.first(), |from| self.along(from)).max(self.first());
         let end = to.map_or(self.last(), |to| {
             let end = begin + (to - begin).rem_euclid(self.round);
-            if end == begin { self.last() } else { end.min(self.last()) }
+            if end == begin || self.is_end_of_round(to) { self.last() } else { end.min(self.last()) }
         });
         (begin, end)
     }
@@ -243,8 +261,7 @@ impl Drive {
                 let _ = write!(text, ", {:.digits$}", value(&car));
             }
             if let Some(other) = other.as_deref_mut() {
-                let its = other.along(place);
-                if let Some(theirs) = other.ticks_at(its) {
+                if let Some(theirs) = self.theirs(other, along) {
                     let car = other.view.at(other.view.path().start() as f64 + theirs).snapshot;
                     let (speed, offset) = (car.body.velocity.length() * KMH_PER_M_S, car.place.map_or(0.0, |place| place.offset));
                     let (throttle, brake) = (car.control.throttle, car.control.brake);
@@ -332,7 +349,7 @@ impl Drive {
                 continue;
             }
             let Some(passage) = self.passage(corner, before) else { continue };
-            let out = into + (corner.to - corner.from).rem_euclid(self.round);
+            let out = (into + (corner.to - corner.from).rem_euclid(self.round)).min(end);
             if let Some(lost) = lost(since, into) {
                 let _ = writeln!(text, "- on the way to {}: {lost:+.3} s", corner.name);
             }

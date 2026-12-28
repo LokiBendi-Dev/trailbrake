@@ -129,6 +129,21 @@ fn a_whole_lap_has_a_beginning_and_an_end() {
     let parts = told.lines().filter(|line| line.starts_with("- "));
     let lost: f64 = parts.map(|line| line.split(": ").nth(1).unwrap().trim_end_matches(" s").parse::<f64>().unwrap()).sum();
     assert!((lost - (slow.seconds() - quick.seconds())).abs() < 0.005, "{lost}: {told}");
+    // One that is compared with itself loses nothing, also just before the line, where a lap could be at its beginning.
+    for begin in [0.04, 999.98] {
+        let (mut one, mut same) = (drive_of(begin, 1000.02, into_the_second), drive_of(begin, 1000.02, into_the_second));
+        assert_eq!(one.time_at(0.0, true), Some(one.seconds()));
+        for (from, to) in [(None, None), (Some(0.0), Some(0.0)), (None, Some(0.0)), (Some(996.0), None), (Some(550.0), Some(998.0))] {
+            let table = one.table(from, to, 1.0, &[], Some(&mut same));
+            let numbers = table.lines().skip(1).filter(|line| !line.starts_with("This is as much"));
+            let rows: Vec<Vec<f64>> = numbers.map(|line| line.split(", ").map(|value| value.parse().unwrap_or(0.0)).collect()).collect();
+            assert!(rows.len() > 2 && rows.iter().all(|row| row.len() == 14 && row[8].abs() < 0.0011), "{begin} {from:?} {to:?}: {table}");
+            let told = one.corners(&corners, from, to, Some(&same));
+            assert!(told.lines().filter(|line| line.starts_with("- ")).all(|line| line.ends_with("0.000 s")), "{told}");
+        }
+        let last = one.table(Some(996.0), None, 1.0, &[], None);
+        assert!(last.lines().nth(1).unwrap().starts_with("996.0"), "{last}");
+    }
     let nowhere = drive_of(300.0, 100.0, |_| (60.0, false)).table(Some(700.0), None, 10.0, &[], None);
     assert!(nowhere.contains("It goes from 300 m to "), "{nowhere}");
 }

@@ -168,18 +168,21 @@ impl Game<'_> {
         if let Some(message) = self.agent.folder.failed() {
             complain(&message);
         }
-        for (lesson, number, bytes) in self.laps.take_attempts() {
-            if let Some((_, plan)) = self.agent.begun.iter().find(|(begun, _)| *begun == lesson) {
-                self.agent.folder.keep_path(&self.store, plan, number, bytes);
-            }
-        }
         if !now.is_agent_on {
             self.agent.forget(State::Refused, OFF);
             self.agent.end(OFF);
+            self.agent.begun.clear();
             for (number, coming) in &self.coming {
                 if matches!(coming, Coming::Agent { is_next: true, .. }) {
                     self.session.drop_next(*number);
                 }
+            }
+        }
+        // After the switch, so that nothing is written of what is driven while it is off.
+        let begun = &self.agent.begun;
+        for (lesson, number, bytes) in self.laps.take_attempts(|lesson| begun.iter().any(|(begun, _)| *begun == lesson)) {
+            if let Some((_, plan)) = begun.iter().find(|(begun, _)| *begun == lesson) {
+                self.agent.folder.keep_path(&self.store, plan, number, bytes);
             }
         }
         if !self.is_changing() {

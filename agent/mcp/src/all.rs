@@ -10,9 +10,9 @@ mod tests;
 use json::Json;
 
 pub const REVISION: &str = "2026-07-28";
-/// Those with a greeting, the newest first. For a server with tools alone they are all the same. 2025-03-26 isn't among them,
-/// since it alone has several messages in one.
-const OLDER: [&str; 3] = ["2025-11-25", "2025-06-18", "2024-11-05"];
+/// Those with a greeting, the newest first. For a server with tools alone they are all the same,
+/// but for several messages in one, which only 2025-03-26 has. Hardly any app sends those, and they are refused.
+const OLDER: [&str; 4] = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 const VERSION_FIELD: &str = "io.modelcontextprotocol/protocolVersion";
 const SERVER_FIELD: &str = "io.modelcontextprotocol/serverInfo";
 /// The tools stay as they are for as long as the program runs, in ms.

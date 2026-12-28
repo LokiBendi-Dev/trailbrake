@@ -283,9 +283,9 @@ impl Laps {
     }
 
     /// The attempts that ended since the last call: the number of the exercise, see `session::Beginning`, that of the attempt,
-    /// and its path as a file. 0 is the drive that the exercise was made of.
-    pub fn take_attempts(&mut self) -> Vec<(u32, u32, Vec<u8>)> {
-        let ended = self.piece.take_ended().into_iter();
+    /// and its path as a file. 0 is the drive that the exercise was made of. Those of exercises that nobody wants are dropped.
+    pub fn take_attempts(&mut self, is_wanted: impl Fn(u32) -> bool) -> Vec<(u32, u32, Vec<u8>)> {
+        let ended = self.piece.take_ended().into_iter().filter(|(lesson, _, _)| is_wanted(*lesson));
         ended.filter_map(|(lesson, number, path)| Some((lesson, number, trace::file::write("", &path)?))).collect()
     }
 

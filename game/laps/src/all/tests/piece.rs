@@ -121,8 +121,8 @@ fn an_attempt_goes_against_the_first_drive_and_then_the_best_attempt() {
     assert!(shown.ghost.is_none() && shown.against == Some((Rival::Attempt(1), 2500)));
     // The agent gets both, each from its start to its end, and only once.
     let read = |(_, number, bytes): (u32, u32, Vec<u8>)| (number, trace::file::read(&bytes).unwrap().1.end());
-    assert!(one.drive.laps.take_attempts().into_iter().map(read).eq([(0, 5000), (1, 2500)]));
-    assert!(one.drive.laps.take_attempts().is_empty());
+    assert!(one.drive.laps.take_attempts(|_| true).into_iter().map(read).eq([(0, 5000), (1, 2500)]));
+    assert!(one.drive.laps.take_attempts(|_| true).is_empty());
     // Slower than that, and off the track. The ghost is through, rolls on and is gone.
     one.begin(2);
     one.go(20.0, 40.0);
@@ -153,7 +153,7 @@ fn an_attempt_stays_with_its_exercise() {
     one.drive.notes.push(Note::Practice(PracticeNote::Ended));
     one.look(Stage::Over { left: 1400 });
     let of = |(lesson, number, _): (u32, u32, Vec<u8>)| (lesson, number);
-    assert!(one.drive.laps.take_attempts().into_iter().map(of).eq([(0, 0), (0, 1), (7, 0)]));
+    assert!(one.drive.laps.take_attempts(|_| true).into_iter().map(of).eq([(0, 0), (0, 1), (7, 0)]));
 }
 
 /// Better none than one that isn't what the times are compared with.
