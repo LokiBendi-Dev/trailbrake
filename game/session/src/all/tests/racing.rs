@@ -222,7 +222,10 @@ fn a_race_ends_and_stands_still() {
     grid.until(race::Phase::Racing);
     // Nobody drives a whole lap here. Without the only person, the race is over.
     grid.racer.contest.step(&[Order { wish: Wish::Leave, ..Order::NONE }]);
+    // The snapshot stays as it was, engine and all, so whoever makes a sound of it has to know.
+    assert!(grid.reading().has_car);
     grid.shared.news = grid.racer.news(grid.now);
+    assert!(!grid.reading().has_car && grid.reading().latest.engine_speed > 0.0);
     assert!(grid.race().phase == race::Phase::Ended && grid.reading().phase == Phase::Paused);
     assert!(grid.race().fate() == Fate::Out && grid.race().standings().any(|car| car.fate == Fate::Racing));
     grid.run(10);

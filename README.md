@@ -40,7 +40,7 @@ tools/rbuild quick //simlab   # compile and run the headless simulator, without 
 
 ### For Windows
 
-The game for Windows is built on Linux or a Mac, also with stock Rust and without proofs. [docs/WINDOWS.md](docs/WINDOWS.md) has the details.
+The game for Windows is built on Linux, a Mac or Windows, also with stock Rust and without proofs. [docs/WINDOWS.md](docs/WINDOWS.md) has the details.
 
 ### A server for several players
 
