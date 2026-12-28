@@ -79,7 +79,7 @@ impl Diary {
     }
 
     /// For the display.
-    pub fn view(&self, now: &ExerciseNow, has_list: bool) -> Practice {
+    pub fn view(&self, now: &ExerciseNow, gap: Option<f64>, has_list: bool) -> Practice {
         Practice {
             stage: match now.stage {
                 Stage::LeadIn { left } => PracticeStage::LeadIn { left, of: now.lead },
@@ -87,6 +87,7 @@ impl Diary {
                 Stage::Over { .. } => PracticeStage::Over,
             },
             number: now.number,
+            gap,
             best: now.best.as_ref().map(passage),
             last: attempt(&now.last),
             own: now.own,
@@ -179,7 +180,7 @@ mod tests {
 
     fn outcome(number: u32, end: End, ticks: u64) -> Outcome {
         let keys = Keys { braking: Braking::At(80.0), lowest_speed: 20.0, last_speed: 40.0 };
-        Outcome { number, end, mark: Mark { ticks, keys }, against: None }
+        Outcome { number, end, mark: Mark { ticks, keys }, against: None, is_best: false }
     }
 
     fn after(outcomes: &[Outcome]) -> Diary {
@@ -220,13 +221,14 @@ mod tests {
             last: all[202],
             own: None,
             has_other_hands: false,
+            held: 0,
             aids: Aids::NONE,
             is_automatic: false,
         };
-        let view = diary.view(&now, true);
+        let view = diary.view(&now, None, true);
         assert!(view.attempts.len() == MOST_ATTEMPTS && view.attempts[0] == view.last && view.stage == PracticeStage::Over);
         now.stage = Stage::LeadIn { left: 900 };
-        let view = diary.view(&now, false);
+        let view = diary.view(&now, None, false);
         assert!(view.attempts.is_empty() && view.stage == PracticeStage::LeadIn { left: 900, of: 2_500 });
         // Another exercise begins with none.
         diary.hear(&PracticeNote::Made(outcome(0, End::Failed(Reason::TooSlow), 9_000)));

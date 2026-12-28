@@ -197,7 +197,7 @@ impl<C: Course, T: Tape> Runner<C, T> {
             match stepped {
                 Ok(feedback) => {
                     self.latest = self.observer.after(&self.car, &self.course, &self.state, &control, &feedback);
-                    self.practice.after(&self.latest)
+                    self.practice.after(&self.latest, &mut self.notebook.fresh)
                 }
                 Err(_) => {
                     self.count_fault();
