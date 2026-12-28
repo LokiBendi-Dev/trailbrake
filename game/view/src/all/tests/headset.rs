@@ -113,14 +113,14 @@ fn neither_eye_misses_anything() {
         for eye in &head.eyes {
             let [left, right, up, down] = eye.sides.map(|side| side as f64);
             for away in [0.7, 3.0, 60.0] {
-                // A ball that touches the edge from outside.
-                let more = 0.9 * RADIUS / away;
+                // A ball that just touches the edge from outside.
+                let more = |edge: f64| 0.99 * RADIUS / away * (1.0 + edge * edge).sqrt();
                 for share in [0.0, 0.3, 0.7, 1.0] {
                     let (beside, above) = (left - share * (left + right), up - share * (up + down));
-                    pieces.push(seen_by(eye, seat, &own.body, beside, up + more, away));
-                    pieces.push(seen_by(eye, seat, &own.body, beside, -down - more, away));
-                    pieces.push(seen_by(eye, seat, &own.body, left + more, above, away));
-                    pieces.push(seen_by(eye, seat, &own.body, -right - more, above, away));
+                    pieces.push(seen_by(eye, seat, &own.body, beside, up + more(up), away));
+                    pieces.push(seen_by(eye, seat, &own.body, beside, -down - more(down), away));
+                    pieces.push(seen_by(eye, seat, &own.body, left + more(left), above, away));
+                    pieces.push(seen_by(eye, seat, &own.body, -right - more(right), above, away));
                 }
             }
         }
