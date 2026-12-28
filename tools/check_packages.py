@@ -21,7 +21,12 @@ RULES = [
     ("sim/elementary", ()),
     ("sim/math", ("sim/elementary",)),
     ("types", LOWEST),
+    ("text/json", ()),
     ("text", LOWEST),
+    # What the player's AI agent and its program say to each other.
+    ("agent/mcp", ("text/json",)),
+    # The agent's program. It has no simulation, and the player's laps and exercises are all that it knows of the game.
+    ("agent", ("text/json", "game/coach", "game/laps/head", "game/store", "sim/car_file", "sim/timing", "sim/trace", "sim/track", *PLAIN)),
     # The car sees a track only through the trait `Road`, and timing sees the car only as a `Snapshot`.
     ("sim/track/lab", ANY),
     ("sim/track", PLAIN),
@@ -78,6 +83,7 @@ RULES = [
     ("game/audio/lab", ANY),
     ("game/store/lab", ANY),
     ("game/session", ("sim", "types", "game/input", "game/wheel", "net")),
+    ("game/laps/head", ("game/store", "sim/timing", "types", "text", *LOWEST)),
     # Which laps count, and how the present one compares. It hears of them from the session.
     ("game/laps", ("game/session", "game/store", "sim", *PLAIN)),
     # What one sees of a track, which may know all that a track is made of.
