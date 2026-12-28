@@ -174,7 +174,7 @@ impl Facts<'_> {
     }
 }
 
-/// A file's name as that of a place.
+/// With a large first letter, for a track of the player's own, which is called by its file.
 fn capitalised(name: &str) -> String {
     let mut letters = name.chars();
     letters.next().map_or(String::new(), |first| first.to_uppercase().chain(letters).collect())

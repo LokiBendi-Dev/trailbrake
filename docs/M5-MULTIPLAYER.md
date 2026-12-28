@@ -27,7 +27,7 @@ Read in the code at d288238, and on branch `m4-plan` at 472b51c.
 | Input | The steering filter and the automatic gearbox need the car's speed and have a memory. They run on the car's thread and give one `ControlInput` a tick. |
 | Session | One car on one thread. The lap clock, the last safe place and the count of faults are kept beside `State`, not in it. |
 | Several cars, races | M4 is at its step 3, contact and tow. Its step 4, the race itself, isn't begun. |
-| Typing | None. The backend reports keys by their place on the keyboard, and the font has ASCII only. |
+| Typing | None. The backend reports keys by their place on the keyboard, and the font has only ASCII and umlauts. |
 | Sockets | Rattle's library has UDP and name lookup, at the commit that we use. Only an `#[unconfined]` function may use a socket. Spike S2 built one with a proof. |
 
 **Measured** with scratch programs on an Apple M1 Pro with stock Rust, while other work ran, from two drives of 209 and 292 s that were recorded in the game.
