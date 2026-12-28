@@ -1,6 +1,6 @@
 # VR: sitting in the car
 
-Status: being built since 2026-12-28, after the owner's go-ahead. Steps 0 to 2 are done, and step 3, the owner's first drive in a headset, is next. Section 9 has what was built differently from this plan of 2026-12-27, which four independent reviewers had checked.
+Status: being built since 2026-12-28, after the owner's go-ahead. It is in `main` since that day, switched off at first. The owner has driven it with a Quest 3, and liked it. What comes next is a release with it, and then testers with other headsets. Section 9 has what was built differently from this plan of 2026-12-27, which four independent reviewers had checked.
 
 ## Overview
 
@@ -286,7 +286,7 @@ The owner's tests settle the view over bumps and the place of the display.
 - **The page "Seat and display in VR"** came right after the owner's first drive on 2026-12-28, who liked it and asked for just that. It opens from Display once VR is on, and is the only page that leaves the display in sight. The display looks as large at any distance, so size and distance don't disturb each other.
 - **Later:** placing the map, the times and the gauges each by itself. The owner wants it, but not now (2026-12-28).
 - **The first drive** with the Quest 3 ran at 90 Hz, with 15 of 7,156 pictures late. The graphics card took 3.5 ms in the median and 5.6 ms in 99 of 100. The car was off by 0.01 ms in the median, but by 2.6 ms in 99 of 100, which the made-up headset doesn't show. Most likely, the headset's software wakes the game several ms early now and then, and the latest tick wasn't there yet for such a picture. The made-up headset does the same since then, by 4 ms for one picture in 16, and was off by 1.9 ms too.
-- **So the lag follows the longest times from waking to being seen,** not the usual ones: the second longest of each 128 pictures, over the last 6 s, and 2.5 ms more. It begins with 7 ms to spare. The made-up headset's car is off by 0.02 ms in 99 of 100 since then. The car is shown a few ms later for it, where the software is uneven, and the head isn't. The report says how much the time varies, and how often the lag was too short.
+- **So the lag follows the longest times from waking to being seen,** not the usual ones: the second longest of each 128 pictures, over the last 4 to 6 s, and 2.5 ms more. It begins with 7 ms to spare. The made-up headset's car is off by 0.02 ms in 99 of 100 since then. The car is shown a few ms later for it, where the software is uneven, and the head isn't. The report says how much the time varies, and how often the lag was too short.
 - **After a loss,** Vulkan's device and instance are left to the end of the process, since what is left of the headset's software may still use them.
 - **The setting shows in every build,** also in the one for macOS, which has no VR. There, a notice says that this version has none.
 - **The loader for Linux is our own build of Khronos's source,** since there is none to download that is both current and runs on Ubuntu 22.04. `tools/openxr` gets both loaders and the headers, each file pinned by its hash, and the builds of the downloads call it.

@@ -52,6 +52,7 @@ if [ ! -e "$folder" ]; then
     } > "$work/made/LICENCES.txt"
     # If another run was faster, its folder is as good.
     [ -e "$folder" ] || mv "$work/made" "$folder"
+    rm -rf "${folder:?}/made" # where it lands if the other one came in between
     rm -rf "$work"
 fi
 

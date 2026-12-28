@@ -86,7 +86,7 @@ pub struct Lag {
     late: u32,
 }
 
-/// The second longest time ahead of so many blocks of so many pictures counts, which is about 6 s. One freak in a block doesn't.
+/// The second longest time ahead of so many blocks of so many pictures counts, which is 4 to 6 s at 90 Hz. One freak in a block doesn't.
 const BLOCKS: usize = 4;
 const BLOCK: u32 = 128;
 /// The world is this much older than the moment at which the game works on such a picture. That is one tick, `WAKING`, and the
@@ -98,8 +98,9 @@ const FIRST_SPARE: f64 = 0.007;
 const DRIFT: f64 = 0.001;
 /// No picture makes the lag grow by more than this at once, however far ahead it is.
 const MOST_MORE: f64 = 0.005;
-/// If so many pictures in a row are seen sooner by more than this, pictures take less time than before.
-const TOO_LONG: f64 = 0.010;
+/// If so many pictures in a row are seen sooner by more than this, pictures take less time than before. It is more than a whole
+/// picture at 72 Hz, since software may wake the game for some of them that early.
+const TOO_LONG: f64 = 0.018;
 const EARLY_ONES: u32 = 30;
 /// The same for those that leave less than this for the ticks to be there. Such pictures aren't even anyway.
 const LEAST: f64 = 0.0015;
