@@ -81,7 +81,7 @@ Noted on 2026-12-28, when the owner asked how many people one machine can hold, 
 
 ## A road that isn't perfectly smooth
 
-Built on 2026-12-29, see [ROAD-BUMPS.md](ROAD-BUMPS.md). Its last step is still open: a rougher road could look more worn.
+Built on 2026-12-29, see [ROAD-BUMPS.md](ROAD-BUMPS.md). Still open: how the opponents race on it, what a tester with a steering wheel says, and a more worn look where it is rougher.
 
 ## On Xbox and PS5
 

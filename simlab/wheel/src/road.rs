@@ -243,7 +243,7 @@ pub fn road(name: &str, place: &str) {
         let Centre { position, forward, left, width_left, width_right, .. } = even.centre(distance);
         Station { distance, position, forward, left, width_left, width_right }
     });
-    let line = PractisedLine::read(&read(&format!("content/tracks/{place}.{name}.line")), &Origin::of(&even_text, &text), &course, limits.width);
+    let line = PractisedLine::read(&read(&format!("content/tracks/{place}.{name}.line")), &Origin::of(&track_text, &text), &course, limits.width);
     let plan = line.unwrap_or_else(|error| panic!("the practised line: {error}")).plan(&course, &limits, 1.0);
     let (mut from, mut longest, mut run) = (0.0, 0.0, 0.0);
     for i in 0..(even.info().length as usize) {
