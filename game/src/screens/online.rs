@@ -109,7 +109,7 @@ pub(super) fn pause(game: &Game, is_sudden: bool) -> Page {
         Item::button(LEAVE, "Leave the server"),
         Item::button(QUIT, "Quit"),
     ]);
-    items.extend(controls::in_brief(game.device, &game.names));
+    items.extend(controls::in_brief(game));
     Page {
         subtitle: game.wish().map_or(String::new(), |wish| wish.address.clone()),
         text: String::from("The others drive on, and your car rolls without you."),

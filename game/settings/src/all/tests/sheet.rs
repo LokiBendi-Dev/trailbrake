@@ -120,6 +120,24 @@ fn only_three_monitors_have_measures() {
 }
 
 #[test]
+fn the_demo_has_only_what_works_on_a_page() {
+    let settings = standard();
+    let (mut whole, mut demo) = (Sheet::new(), Sheet::of_demo());
+    let mut counts = Vec::new();
+    for tab in 0..page(&whole, &settings).tabs.len() {
+        for sheet in [&mut whole, &mut demo] {
+            sheet.answer(&Answer::Tab(tab), &mut standard(), false);
+        }
+        let own = page(&demo, &settings).items;
+        for word in ["Fullscreen", "AI agent", "Monitors", "VR headset", "Steering wheel", "Quit from a page", "Practise"] {
+            assert!(own.iter().all(|item| !item.label.starts_with(word)));
+        }
+        counts.push(page(&whole, &settings).items.len() - own.len());
+    }
+    assert!(counts == [1, 9, 0, 6]);
+}
+
+#[test]
 fn only_a_headset_has_a_seat() {
     let mut settings = standard();
     let mut sheet = Sheet::new();

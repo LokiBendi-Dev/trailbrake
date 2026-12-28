@@ -38,6 +38,8 @@ usage: game [OPTION]...
   --no-tc          start with traction control off; 2 or the D-pad's right switches it at any time
   --manual         start with shifting by hand; 3 or the D-pad's up switches it at any time
   --cold-tyres     new tyres are as cold as the air, at the start, after a reset and with F5
+  --demo           one car on one track, as on the website: it begins at once, and there is no start screen. It keeps
+                   nothing without --data
   --mute           no sound
   --quality LEVEL  low, medium or high, for shadows, grain and trees, instead of the player's setting
   --scale PERCENT  how large the world is drawn before it fills the image, instead of the player's setting: 50, 60, 70, 80,
@@ -126,6 +128,8 @@ pub struct Options {
     pub is_automatic: bool,
     /// `Cold` for this run. The settings say so otherwise.
     pub new_tyres: NewTyres,
+    /// What a page of a website shows: no start screen, no way to quit, and only what makes sense there.
+    pub demo: bool,
     pub mute: bool,
     pub graphics: Graphics,
     pub window: bool,
@@ -189,6 +193,7 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
         aids: Aids::ALL,
         is_automatic: true,
         new_tyres: NewTyres::Warm,
+        demo: false,
         mute: false,
         graphics: Graphics::AUTOMATIC,
         window: false,
@@ -278,6 +283,10 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
             }
             "--broadcast" => {
                 options.broadcast = true;
+                continue;
+            }
+            "--demo" => {
+                options.demo = true;
                 continue;
             }
             "--mute" => {
@@ -370,8 +379,11 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
     if options.join.is_none() && options.broadcast || !options.broadcast && options.code.is_some() {
         return Err(String::from("--broadcast goes with --join, and --code with --broadcast"));
     }
+    if options.demo && (options.race.is_some() || options.join.is_some() || options.tests_graphics || options.track.is_none()) {
+        return Err(String::from("--demo is a drive alone on a track"));
+    }
     // Tests mustn't change the player's settings, and their recordings would push the driver's out.
-    if options.script.is_none() {
+    if options.script.is_none() && !options.demo {
         if options.data.is_none() {
             options.data = own_folder().map(|folder| format!("{folder}/trailbrake"));
         }

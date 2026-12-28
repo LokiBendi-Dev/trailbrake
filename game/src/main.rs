@@ -137,7 +137,7 @@ fn settled(options: &Options, store: &Store) -> Opened {
         (Setting::Abs, !options.aids.has_abs),
         (Setting::TractionControl, !options.aids.has_traction_control),
         (Setting::Automatic, !options.is_automatic),
-        (Setting::Fullscreen, options.window),
+        (Setting::Fullscreen, options.window || options.demo),
     ];
     for (setting, is_off) in is_off {
         if is_off {
