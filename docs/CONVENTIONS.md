@@ -21,9 +21,10 @@ What every package keeps to. [PLAN.md](PLAN.md) has the reasons for the architec
 
 ```
 game                                             the program: window, threads, files
-weekend  starting                                a race weekend's rules; the command line and the test scripts
+starting                                         the command line and the test scripts
 pages  telling  spectator                        open pages; what one is told of a race; cameras for who watches
 content                                          what the program reads from files
+weekend                                          the rules of a race weekend
 coach                                            what the game and the player's AI agent write for each other
 agent                                            the program that the player's AI agent starts, beside the game and not in it
 laps                                             which laps count, the ghost and the gap

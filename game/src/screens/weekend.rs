@@ -22,7 +22,7 @@ pub(super) fn focus(game: &Game) -> Option<Id> {
     })
 }
 
-pub(super) fn page(game: &Game) -> Page {
+pub(super) fn page(is_sudden: bool, game: &Game) -> Page {
     let mut items = Vec::new();
     if let Some(weekend) = &game.weekend {
         let why_not = weekend.why_no_qualifying().map(String::from);
@@ -48,7 +48,7 @@ pub(super) fn page(game: &Game) -> Page {
         items.push(Item::fact("Opponents", &weekend.opponents().to_string()));
         items.push(Item::fact("Laps", &game.laps_of_weekend().to_string()));
     }
-    Page { subtitle: game.title(), darkness: 0.0, back: Some(String::from("End the weekend")), ..side("Race weekend", items) }
+    Page { subtitle: game.title(), darkness: 0.0, is_sudden, back: Some(String::from("End the weekend")), ..side("Race weekend", items) }
 }
 
 pub(super) fn answer(answer: &Answer, game: &mut Game) -> Step {

@@ -475,7 +475,7 @@ impl Run<'_, '_> {
             self.game.follow(backend, &reading, &stats, frame_time, self.pages.has_start_screen())?;
             if self.game.has_qualified() {
                 if script.is_none() {
-                    self.pages.open_weekend(self.game);
+                    self.pages.open_weekend(true, self.game);
                 } else if !self.game.prepare_race() {
                     return Err(String::from("there can't be a race"));
                 }

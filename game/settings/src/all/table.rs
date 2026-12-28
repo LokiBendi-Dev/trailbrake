@@ -183,7 +183,7 @@ impl Setting {
                 tab: Tab::Driving,
                 name: "new_tyres",
                 label: "Tyres at the start",
-                help: "Counts from the next start or reset on. Cold tyres grip less until they are warm.",
+                help: "Counts from the next start or reset on, and in a race weekend from the next one on. Cold tyres grip less until they are warm.",
                 range: Range::Choice { names: &["warm", "cold"], labels: &["Warm", "Cold"] },
                 default: 0.0,
             },

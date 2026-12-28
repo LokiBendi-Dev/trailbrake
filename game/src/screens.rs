@@ -68,7 +68,10 @@ pub enum Screen {
     /// What the next race is like.
     Race,
     /// Between the parts of a race weekend.
-    Weekend,
+    Weekend {
+        /// Qualifying was over by itself, and nobody asked for the page.
+        is_sudden: bool,
+    },
     /// Whether to end a race or a part of a weekend, for this.
     EndRace(end_race::Next),
     /// Of a race.
@@ -172,7 +175,7 @@ impl Screen {
             Screen::Stopped => stopped::page(game),
             Screen::Quit => quit::page(game),
             Screen::Race => race_page::page(game),
-            Screen::Weekend => weekend::page(game),
+            Screen::Weekend { is_sudden } => weekend::page(*is_sudden, game),
             Screen::EndRace(next) => end_race::page(*next, game),
             Screen::Results => results::page(game),
             Screen::Laps => laps::page(game),
@@ -200,7 +203,7 @@ impl Screen {
             Screen::Stopped => stopped::answer(answer, game),
             Screen::Quit => quit::answer(answer),
             Screen::Race => race_page::answer(answer, game),
-            Screen::Weekend => weekend::answer(answer, game),
+            Screen::Weekend { .. } => weekend::answer(answer, game),
             Screen::EndRace(next) => end_race::answer(*next, answer, game),
             Screen::Results => results::answer(answer, game),
             Screen::Laps => laps::answer(answer, game),
@@ -303,10 +306,10 @@ impl Pages {
     }
 
     /// Ends what is being driven of the weekend.
-    pub fn open_weekend(&mut self, game: &mut Game) {
+    pub fn open_weekend(&mut self, is_sudden: bool, game: &mut Game) {
         game.end_part();
         self.stack.clear();
-        self.open(Screen::Weekend);
+        self.open(Screen::Weekend { is_sudden });
         self.stack.menu.open(weekend::focus(game));
     }
 
@@ -606,7 +609,7 @@ impl Pages {
             }
             Step::Do(command) => commands.push(command),
             Step::Practise(wanted) => game.look_for(wanted),
-            Step::Weekend => self.open_weekend(game),
+            Step::Weekend => self.open_weekend(false, game),
             Step::StartScreen => {
                 game.end_weekend();
                 game.begin_drive();
@@ -618,7 +621,7 @@ impl Pages {
     }
 
     fn is_above_weekend(&self) -> bool {
-        let is_weekend = |screen: Option<&Screen>| screen.is_some_and(|screen| matches!(screen, Screen::Weekend));
+        let is_weekend = |screen: Option<&Screen>| screen.is_some_and(|screen| matches!(screen, Screen::Weekend { .. }));
         is_weekend(self.stack.first()) && !is_weekend(self.stack.top())
     }
 

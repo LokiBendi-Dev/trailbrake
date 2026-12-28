@@ -24,7 +24,7 @@ use tb_types::{Aids, DT};
 
 const OFF: &str = "The player has switched the agent off.";
 const NEWER: &str = "A newer one took its place.";
-const RACES: &str = "The player is in a race or online, where there are no exercises.";
+const RACES: &str = "The player is in a race, a race weekend or online, where there are no exercises.";
 
 /// What the player reads of an exercise.
 #[derive(Clone)]
