@@ -16,6 +16,7 @@ rattle_library(
         "//game/view",
         "//sim/car_file",
         "//sim/driver",
+        "//sim/race",
         "//sim/race/tape",
         "//sim/racecraft",
         "//sim/replay",

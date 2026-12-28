@@ -34,6 +34,13 @@ pub struct Finish {
     pub laps: u32,
 }
 
+impl Finish {
+    /// The time that counts for a car with so many s of penalties, in ticks.
+    pub fn ticks_with(&self, penalty: u32) -> u64 {
+        self.ticks.saturating_add(penalty as u64 * 1_000)
+    }
+}
+
 /// What a car is up to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Fate {
@@ -60,6 +67,8 @@ pub struct Runner {
     pub(super) good: f64,
     /// The ticks of the last two faults, the older one first.
     pub(super) recent_faults: [Option<u64>; 2],
+    /// In s.
+    pub(super) penalty: u32,
     pub(super) snapshot: Snapshot,
     pub(super) observer: Observer,
 }
@@ -81,6 +90,11 @@ impl Runner {
     /// From the end of the last tick. Being put back begins a new epoch.
     pub fn snapshot(&self) -> &Snapshot {
         &self.snapshot
+    }
+
+    /// All its penalties together in s, which count once it has finished.
+    pub fn penalty(&self) -> u32 {
+        self.penalty
     }
 
     pub fn place(&self) -> Option<TrackPoint> {
@@ -185,11 +199,21 @@ impl Field {
         &self.together
     }
 
-    /// The places of all cars from the first to the last. Finished cars go by their laps and then by their time, others by
-    /// their progress. One that still drives is ahead of a finished one if it will have more laps at the line. Those that
-    /// are out come last, by progress.
+    /// The places of all cars from the first to the last. Finished cars go by their laps and then by their time
+    /// with its penalties, others by their progress. One that still drives is ahead of a finished one if it will have more
+    /// laps at the line. Those that are out come last, by progress.
     pub fn order(&self) -> &[usize] {
         &self.order
+    }
+
+    /// Whether a car that has finished can still lose its place to one on the way, which only its penalties make possible.
+    pub fn can_be_passed(&self, place: usize) -> bool {
+        let Some(Runner { fate: Fate::Finished(own), penalty, .. }) = self.runners.get(place) else { return false };
+        // At the soonest, somebody finishes in the next tick.
+        let is_early = |other: &Runner| self.time() + 1 + other.penalty as u64 * 1_000 < own.ticks_with(*penalty);
+        let is_coming = |other: &Runner| matches!(other.fate, Fate::Racing | Fate::Waiting { .. });
+        self.phase != Phase::Ended
+            && self.runners.iter().any(|other| is_coming(other) && self.laps_to_come(other) == own.laps && is_early(other))
     }
 
     /// The judge with its flags and rulings, if the rules are on.
@@ -217,7 +241,7 @@ impl Field {
         for (place, runner) in self.runners.iter().enumerate() {
             // It names every field, so that a new one can't be forgotten. The observer only counts the snapshots' epochs
             // and turns the wheels for the picture.
-            let Runner { fate, is_on_road, progress, good, recent_faults, snapshot, observer: _ } = runner;
+            let Runner { fate, is_on_road, progress, good, recent_faults, penalty, snapshot, observer: _ } = runner;
             match *fate {
                 Fate::Empty => digest.add(0),
                 Fate::Held => digest.add(1),
@@ -232,6 +256,10 @@ impl Field {
             progress.words().iter().for_each(|word| digest.add(*word));
             digest.add_float(*good);
             recent_faults.iter().for_each(|fault| digest.add(fault.map_or(0, |tick| tick + 1)));
+            // Without any, the hash is that of a race that only warns.
+            if *penalty > 0 {
+                [6, *penalty as u64].iter().for_each(|word| digest.add(*word));
+            }
             digest.add(snapshot.epoch);
             digest.add(sim::hash(&self.states[place]));
         }

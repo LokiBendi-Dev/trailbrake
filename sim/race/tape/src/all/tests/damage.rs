@@ -181,13 +181,14 @@ fn headers_have_to_make_sense() {
 #[test]
 fn it_says_what_is_wrong() {
     let bytes = record(1_200).bytes();
-    let error = |at: usize| {
+    let with = |at: usize, bit: u8| {
         let mut changed = bytes.clone();
-        changed[at] ^= 1;
+        changed[at] ^= bit;
         Recording::open(changed).err()
     };
+    let error = |at: usize| with(at, 1);
     assert!(error(0) == Some(OpenError::NotARace));
-    assert!(error(4) == Some(OpenError::OtherVersion(3)));
+    assert!(with(4, 4) == Some(OpenError::OtherVersion(7)));
     assert!(error(6) == Some(OpenError::OtherPhysics));
     assert!(error(14) == Some(OpenError::OtherRules));
     // Whether there is a judge, which one, and the track.

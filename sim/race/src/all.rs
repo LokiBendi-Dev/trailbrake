@@ -22,7 +22,8 @@
 //!
 //! **The rules** are off unless `Race::with_rules` or `with_reference` asks for them. Then the judge of `sim/stewards`
 //! watches each tick, and whoever it calls see-through drives through the others from the next tick on. Without them there
-//! is no judge, and the race is the same to the last bit as if there had never been one.
+//! is no judge, and the race is the same to the last bit as if there had never been one. `Race::with_penalties` adds
+//! seconds for time gained off the road. They change nothing on the road, and count between cars that have finished.
 //!
 //! Nothing here reads a clock or a file, and equal orders give equal races. `Field::hash` covers all that the next tick
 //! goes by.
@@ -43,7 +44,7 @@ pub use digest::Digest;
 pub use field::{Fate, Field, Finish, Phase, Runner};
 pub use progress::Progress;
 pub use race::{Entry, Race, Refusal};
-pub use rules::Judged;
+pub use rules::{penalty_for, Judged, Level};
 /// What the judge shows a driver, and how it judged.
 pub use stewards::{Account, Against, Flag, Kind, Measure, Outing, Reference, Ruling};
 

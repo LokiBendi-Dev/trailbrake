@@ -5,7 +5,7 @@
 //! alone counts there.
 
 use math::{smooth_step, Vec3};
-use race::{Fate, Field, Flag, Order, Outing, Phase, Ruling, Wish, MOST_CARS};
+use race::{Fate, Field, Finish, Flag, Level, Order, Outing, Phase, Ruling, Wish, MOST_CARS};
 use racecraft::Contest;
 use tb_types::{LapTimes, RawInput, Snapshot};
 use timing::{Details, Timer};
@@ -46,6 +46,15 @@ pub struct Standing {
     pub fate: Fate,
     /// Since the line at the start, and below 0 on the grid.
     pub metres: f64,
+    /// All its penalties together in s. None on a server.
+    pub penalty: u32,
+}
+
+impl Standing {
+    /// How it finished, and its time with the penalties, in ticks.
+    pub fn finish(&self) -> Option<(Finish, u64)> {
+        if let Fate::Finished(finish) = self.fate { Some((finish, finish.ticks_with(self.penalty))) } else { None }
+    }
 }
 
 /// `RaceNow::player` of a race that somebody only watches.
@@ -62,13 +71,21 @@ pub struct RulesNow {
     pub outing: Outing,
     /// The last one about the player.
     pub ruling: Option<Ruling>,
+    /// Time gained costs seconds.
+    pub has_penalties: bool,
 }
 
 impl RulesNow {
-    pub const NONE: RulesNow =
-        RulesNow { flag: Flag::None, is_wrong_way: false, is_see_through: false, outing: Outing::None, ruling: None };
+    pub const NONE: RulesNow = RulesNow {
+        flag: Flag::None,
+        is_wrong_way: false,
+        is_see_through: false,
+        outing: Outing::None,
+        ruling: None,
+        has_penalties: false,
+    };
 
-    fn of(field: &Field, player: usize) -> RulesNow {
+    fn of(field: &Field, level: Level, player: usize) -> RulesNow {
         let (Some(stewards), Some(runner)) = (field.stewards(), field.runners().get(player)) else { return RulesNow::NONE };
         let is_racing = runner.fate() == Fate::Racing;
         RulesNow {
@@ -77,6 +94,7 @@ impl RulesNow {
             is_see_through: runner.is_on_road() && field.is_see_through(player),
             outing: if is_racing { stewards.outing(player) } else { Outing::None },
             ruling: last_about(stewards.rulings(), player),
+            has_penalties: level == Level::Penalties,
         }
     }
 }
@@ -111,6 +129,8 @@ pub struct RaceNow {
     pub player: usize,
     /// From 3 s after the player finished or was out. A driver has the car then, if it finished.
     pub are_results_open: bool,
+    /// The player has finished, and somebody on the way can still get ahead, since the player's penalties count.
+    pub can_be_passed: bool,
     pub rules: RulesNow,
     /// From the first car to the last.
     pub(super) order: [Option<Standing>; MOST_CARS],
@@ -122,7 +142,7 @@ impl RaceNow {
         let mut order = [None; MOST_CARS];
         for (row, &number) in order.iter_mut().zip(field.order()) {
             let runner = &field.runners()[number];
-            *row = Some(Standing { number, fate: runner.fate(), metres: runner.progress().metres() });
+            *row = Some(Standing { number, fate: runner.fate(), metres: runner.progress().metres(), penalty: runner.penalty() });
         }
         RaceNow {
             phase: field.phase(),
@@ -130,7 +150,8 @@ impl RaceNow {
             laps: contest.race().laps(),
             player,
             are_results_open: field.are_results_open(),
-            rules: RulesNow::of(field, player),
+            can_be_passed: field.can_be_passed(player),
+            rules: RulesNow::of(field, contest.race().level(), player),
             order,
         }
     }
@@ -141,7 +162,7 @@ impl RaceNow {
         for (row, car) in order.iter_mut().zip(cars) {
             *row = Some(*car);
         }
-        RaceNow { phase, time, laps, player, are_results_open: false, rules: RulesNow::NONE, order }
+        RaceNow { phase, time, laps, player, are_results_open: false, can_be_passed: false, rules: RulesNow::NONE, order }
     }
 
     /// All cars from the first to the last.

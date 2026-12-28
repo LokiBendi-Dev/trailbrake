@@ -1,7 +1,7 @@
 //! What the rules of a race tell the driver: flags, what the judge decides, and being off the road.
 
 use hud::{Banner, BannerKind};
-use race::{Flag, Kind, Outing, Ruling};
+use race::{penalty_for, Flag, Kind, Outing, Ruling};
 use session::RulesNow;
 
 /// The distance to a yellow flag's car is told in steps of so many m.
@@ -21,9 +21,13 @@ pub fn banner_of(rules: &RulesNow, has_rolled_over: bool) -> Option<Banner> {
     Some(Banner { kind, text })
 }
 
-/// What the judge has decided.
-pub fn ruling_text(ruling: &Ruling) -> String {
+/// What the judge has decided, and with penalties what it costs.
+pub fn ruling_text(ruling: &Ruling, has_penalties: bool) -> String {
     match ruling.kind {
+        // A jump can have gained less than a tenth, which costs nothing.
+        Kind::Gain { seconds } if has_penalties && penalty_for(seconds) > 0 => {
+            format!("You gained {seconds:.1} s off the road: {} s penalty", penalty_for(seconds))
+        }
         Kind::Gain { seconds } => format!("You gained {seconds:.1} s off the road"),
         // Races don't ask the judge for this yet.
         Kind::Hit { .. } => String::from("You hit somebody from behind"),
@@ -64,8 +68,12 @@ mod tests {
 
     #[test]
     fn what_the_judge_decides_has_tenths() {
-        let kind = Kind::Gain { seconds: 1.26 };
-        assert!(ruling_text(&Ruling { number: 1, time: 0, car: 0, kind }) == "You gained 1.3 s off the road");
+        let told = |seconds: f64, has_penalties: bool| {
+            ruling_text(&Ruling { number: 1, time: 0, car: 0, kind: Kind::Gain { seconds } }, has_penalties)
+        };
+        assert!(told(1.26, false) == "You gained 1.3 s off the road");
+        assert!(told(1.26, true) == "You gained 1.3 s off the road: 3 s penalty");
+        assert!(told(0.03, true) == "You gained 0.0 s off the road");
     }
 
     #[test]

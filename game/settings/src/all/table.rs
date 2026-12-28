@@ -320,8 +320,8 @@ impl Setting {
                 tab: Tab::Race,
                 name: "rules",
                 label: "Rules",
-                help: "Flags, and a message if you gain time off the road. Nobody can hit a car that is in the way.",
-                range: Range::Choice { names: &["off", "warnings"], labels: &["Off", "Warnings"] },
+                help: "Flags, and a message if you gain time off the road. With penalties it also costs seconds. Nobody can hit a car that is in the way.",
+                range: Range::Choice { names: &["off", "warnings", "penalties"], labels: &["Off", "Warnings", "Penalties"] },
                 default: 1.0,
             },
         }

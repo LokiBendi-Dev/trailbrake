@@ -116,7 +116,8 @@ impl Facts<'_> {
             let line = self.line(car.number);
             let is_away = self.entry(car.number).is_some_and(|entry| entry.stage == Stage::Away);
             let state = match car.fate {
-                Fate::Finished(Finish { ticks, laps, .. }) => {
+                Fate::Finished(finish) => {
+                    let (ticks, laps) = (finish.ticks_with(car.penalty), finish.laps);
                     let winner = if let Fate::Finished(first) = cars[0].fate { first.laps } else { laps };
                     State::Finished { ticks, laps_down: winner.saturating_sub(laps) }
                 }
@@ -137,7 +138,7 @@ impl Facts<'_> {
     fn gap(&self, ahead: &Standing, behind: &Standing) -> Option<Gap> {
         match (ahead.fate, behind.fate) {
             (Fate::Finished(first), Fate::Finished(second)) => Some(match first.laps.saturating_sub(second.laps) {
-                0 => Gap::Time(second.ticks.saturating_sub(first.ticks)),
+                0 => Gap::Time(second.ticks_with(behind.penalty).saturating_sub(first.ticks_with(ahead.penalty))),
                 laps => Gap::Laps(laps),
             }),
             (_, Fate::Racing | Fate::Held | Fate::Waiting { .. }) => {
@@ -390,7 +391,7 @@ mod tests {
 
     fn race(time: u64, fate: impl Fn(usize) -> Fate) -> RaceNow {
         let metres = |start: u64| 0.05 * (time as f64 - start as f64);
-        let cars = STARTS.map(|(number, start)| Standing { number, fate: fate(number), metres: metres(start) });
+        let cars = STARTS.map(|(number, start)| Standing { number, fate: fate(number), metres: metres(start), penalty: 0 });
         RaceNow::new(Phase::Racing, time, 3, usize::MAX, &cars)
     }
 
@@ -450,6 +451,12 @@ mod tests {
         assert!((gap - 1.75).abs() < 0.002);
         assert!(story.lines[3].to_leader == Some(Gap::Laps(2)) && story.lines[3].to_ahead.is_none());
         assert!(story.lines[3].state == State::Finished { ticks: 61_000, laps_down: 2 });
+        // A penalty is in the times and the gaps.
+        let cars = [(2, 60_443, 0), (5, 60_000, 3)]
+            .map(|(number, ticks, penalty)| Standing { number, fate: home(ticks, 3), metres: 0.0, penalty });
+        let story = self::story(&RaceNow::new(Phase::Over, time, 3, usize::MAX, &cars), &gaps, Lights::None, None, &moment(&[]));
+        assert!(story.lines[1].state == State::Finished { ticks: 63_000, laps_down: 0 });
+        assert!(story.lines[1].to_ahead == Some(Gap::Time(2_557)));
     }
 
     #[test]

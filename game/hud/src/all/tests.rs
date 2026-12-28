@@ -770,20 +770,28 @@ fn each_flag_has_its_colour_and_none_shows_in_a_pause() {
     assert!(kinds.iter().all(|(_, colour)| bands(&hud, Phase::Running, *colour) == 0));
 }
 
-/// Below the panel of a race there is room for it.
+/// Below the panel of a race there is room for it. Penalties have room within it.
 #[test]
-fn whoever_is_see_through_is_told() {
+fn whoever_is_see_through_or_has_a_penalty_is_told() {
     for size in usual_windows() {
-        let shown = |is_see_through: bool| {
+        let shown = |change: RaceView| {
             let mut hud = in_a_race(Lights::Go);
-            hud.set_race_view(Some(RaceView { is_see_through, ..running(Lights::Go) }));
+            hud.set_race_view(Some(change));
             hud.quads(&driving(), Phase::Running, 60.0, size)
         };
-        let (without, with) = (shown(false), shown(true));
-        let new: Vec<&Quad> = with.iter().filter(|quad| !without.iter().any(|other| is_same(quad, other))).collect();
-        assert!(new.len() > 20);
-        for quad in new {
-            assert!(is_fine(quad, size) && !without.iter().any(|other| meet(quad, other)), "{size:?} {quad:?}");
+        let without = shown(running(Lights::Go));
+        let changes = [
+            (RaceView { is_see_through: true, ..running(Lights::Go) }, 20),
+            (RaceView { penalty: u32::MAX, ..running(Lights::Go) }, 4),
+        ];
+        for (change, letters) in changes {
+            let is_within = change.penalty > 0;
+            let with = shown(change);
+            let new: Vec<&Quad> = with.iter().filter(|quad| !without.iter().any(|other| is_same(quad, other))).collect();
+            assert!(new.len() > letters);
+            // Within it, only the panel itself lies below.
+            let is_free = |quad: &Quad| without.iter().filter(|other| meet(quad, other)).count() <= is_within as usize;
+            assert!(new.iter().all(|quad| is_fine(quad, size) && is_free(quad)), "{size:?} {new:?}");
         }
     }
 }
@@ -1210,6 +1218,7 @@ fn running(lights: Lights) -> RaceView {
         is_beside_left: true,
         is_beside_right: true,
         is_see_through: false,
+        penalty: 0,
         dots: vec![dot(1000.0, 0.0), dot(500.0, 0.0), dot(f64::NAN, 0.0), dot(1e9, -1e9)],
     }
 }

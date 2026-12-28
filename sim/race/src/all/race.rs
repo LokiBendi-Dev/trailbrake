@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use math::vec3;
 use sim::{Car, Observer, Presence, State};
-use stewards::Reference;
+use stewards::{Kind, Reference};
 use tb_types::{ControlInput, Snapshot, SurfaceKind, TrackPoint};
 use track::Track;
 use tyre::Tread;
@@ -12,7 +12,7 @@ use tyre::Tread;
 use super::dice::Dice;
 use super::field::{Fate, Field, Finish, Phase, Runner};
 use super::progress::{Gates, Progress};
-use super::rules::Judged;
+use super::rules::{penalty_for, Judged, Level};
 use super::{Order, Wish, GRID_GAP, MOST_CARS, MOST_LAPS};
 
 /// In ticks, which are ms.
@@ -76,7 +76,7 @@ pub struct Race {
     /// How long the lights stay on, in ticks.
     lights: u64,
     has_contact: bool,
-    has_rules: bool,
+    level: Level,
     reference: Option<Reference>,
 }
 
@@ -138,7 +138,7 @@ impl Race {
             grid: grid.to_vec(),
             lights: LEAST_LIGHTS + Dice::new(seed).below(MORE_LIGHTS + 1),
             has_contact: true,
-            has_rules: false,
+            level: Level::Off,
             reference: None,
         })
     }
@@ -150,16 +150,23 @@ impl Race {
 
     /// The same race with a judge, who shows flags and makes cars see-through that nobody should run into.
     pub fn with_rules(self) -> Race {
-        Race { has_rules: true, ..self }
+        Race { level: Level::Warnings, ..self }
     }
 
-    /// The same, and the judge knows how long each car needs at its best: one kind of car for each place, also for an
+    /// The same as `with_rules`, and time gained off the road costs seconds in the result.
+    pub fn with_penalties(self) -> Race {
+        Race { level: Level::Penalties, ..self }
+    }
+
+    /// The same race with a judge, who only warns unless the race has penalties already, and who knows how long each car
+    /// needs at its best: one kind of car for each place, also for an
     /// empty one, and a time for each of the `pieces` of the lap.
     pub fn with_reference(self, reference: Reference) -> Result<Race, Refusal> {
         if !reference.fits(self.gates.length, self.count()) {
             return Err(Refusal::Reference);
         }
-        Ok(Race { has_rules: true, reference: Some(reference), ..self })
+        let level = if self.has_rules() { self.level } else { Level::Warnings };
+        Ok(Race { level, reference: Some(reference), ..self })
     }
 
     /// Of a reference lap.
@@ -168,7 +175,11 @@ impl Race {
     }
 
     pub fn has_rules(&self) -> bool {
-        self.has_rules
+        self.level != Level::Off
+    }
+
+    pub fn level(&self) -> Level {
+        self.level
     }
 
     pub fn track(&self) -> &Track {
@@ -223,13 +234,14 @@ impl Race {
                 progress: Progress::new(at),
                 good: at,
                 recent_faults: [None; 2],
+                penalty: 0,
                 snapshot,
                 observer,
             });
         }
         let mut field = Field::new(runners, states, &self.grid, self.gates.length);
         // Nobody asks it who drove into whom, so it needn't know how hard the cars brake.
-        field.judged = self.has_rules.then(|| Judged::new(self, self.reference.as_ref(), |_| 0.0));
+        field.judged = self.has_rules().then(|| Judged::new(self, self.reference.as_ref(), |_| 0.0));
         field
     }
 
@@ -306,7 +318,7 @@ impl Race {
                 field.forget_shifts(place, &given);
             }
             let is_there = field.runners[place].is_on_road;
-            let is_unsteered = self.has_rules && order(place).wish == Wish::Unsteered;
+            let is_unsteered = self.has_rules() && order(place).wish == Wish::Unsteered;
             let is_solid = self.has_contact && !is_unsteered && !field.is_see_through(place);
             field.presences[place] = match (is_there, is_solid) {
                 (false, _) => Presence::Absent,
@@ -364,8 +376,16 @@ impl Race {
     fn judge(&self, field: &mut Field, order: &impl Fn(usize) -> Order) {
         let time = if field.phase == Phase::Lights { 0 } else { field.time() };
         let Field { judged, runners, together, .. } = field;
-        if let Some(judged) = judged {
-            judged.see(self.track(), runners, together.touches(), time, |place| order(place).wish != Wish::Unsteered);
+        let Some(judged) = judged else { return };
+        judged.see(self.track(), runners, together.touches(), time, |place| order(place).wish != Wish::Unsteered);
+        if self.level != Level::Penalties {
+            return;
+        }
+        // Also for whoever finished in the tick before, since a time off that is open at the line is judged then.
+        for ruling in judged.stewards().rulings().iter().rev().take_while(|ruling| ruling.time == time) {
+            if let (Kind::Gain { seconds }, Some(runner)) = (ruling.kind, runners.get_mut(ruling.car)) {
+                runner.penalty = runner.penalty.saturating_add(penalty_for(seconds));
+            }
         }
     }
 
