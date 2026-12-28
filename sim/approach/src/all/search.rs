@@ -22,6 +22,8 @@ const WARM_UP: usize = 20_000;
 const MOST_TICKS: usize = 700_000;
 /// Nor the way on from the place.
 const MOST_AFTER: usize = 90_000;
+/// It goes on for so long in any case, since a shorter piece is no exercise.
+const LEAST_AFTER: usize = 1100;
 const TRIES: usize = 9;
 /// Good enough to stop, as a share of `NEAR`.
 const GOOD: f64 = 0.5;
@@ -80,7 +82,7 @@ impl Ride {
 
 fn speed_of(seen: &Snapshot) -> f64 {
     let velocity = seen.body.velocity;
-    (velocity.x * velocity.x + velocity.y * velocity.y).sqrt()
+    velocity.length()
 }
 
 fn is_off(seen: &Snapshot) -> bool {
@@ -193,7 +195,7 @@ fn drive(circuit: &Circuit, car: &Car, plan: &Plan, wish: &Wish, usual: &Usual, 
         }
     }
     // A little further, since whoever drives this again looks at the end a tick later.
-    while goes_on && gone < usual.before + wish.length + 1.0 {
+    while goes_on && (gone < usual.before + wish.length + 1.0 || way.inputs.len() < way.start + LEAST_AFTER) {
         if way.inputs.len() > way.start + MOST_AFTER {
             return None;
         }
@@ -229,6 +231,14 @@ impl Aim {
             }
             _ => self.now - error,
         };
+    }
+}
+
+/// As `approach`, but if that misses with the wished gear, then with one that the driver likes.
+pub fn approach_in_any_gear(circuit: &Circuit, car: &Car, wish: &Wish, is_wanted: impl Fn() -> bool) -> Result<Way, NoWay> {
+    match approach(circuit, car, wish, &is_wanted) {
+        Err(NoWay::Missed(_)) if wish.gear.is_some() => approach(circuit, car, &Wish { gear: None, ..*wish }, &is_wanted),
+        found => found,
     }
 }
 

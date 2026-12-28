@@ -83,6 +83,7 @@ impl Exercise {
             aids: Aids::NONE,
             is_automatic: false,
             start: Start::NONE,
+            lesson: 0,
         };
         let reading = Reading { laps: None, practice: PracticeNow::On(now), ..self.drive.reading(self.share) };
         let time = self.drive.now();

@@ -38,7 +38,7 @@ use race::{Fate, Flag, Level, Phase as RacePhase, Ruling};
 use racecraft::Contest;
 use replay::{CarFile, Recording};
 use session::{
-    PracticeNote, PracticeNow, Lesson, NoLesson,
+    ExerciseNow, PracticeNote, PracticeNow, Lesson, NoLesson,
     Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, RulesNow, Session, Timing, WheelNow,
     NOBODY,
 };
@@ -101,11 +101,11 @@ struct Nearing {
     _wish: Wished,
 }
 
-/// Which exercise comes next.
+/// An exercise that the session was given.
 enum Coming {
     /// Out of a recording, with the car of that drive.
     Lesson(Option<CarFile>),
-    /// The present one with another start, and its speed.
+    /// The present one with another start, at this speed.
     Start(f64),
 }
 
@@ -283,8 +283,12 @@ pub struct Game<'a> {
     nearing: Option<Nearing>,
     /// The speed at the start that the player has asked for, until it is there or can't be had.
     next_speed: Option<f64>,
-    /// What the session was given and hasn't begun yet.
-    coming: Option<Coming>,
+    /// What the session was given and hasn't begun yet, by `ExerciseNow::lesson`, the latest at the end.
+    coming: Vec<(u32, Coming)>,
+    lessons: u32,
+    /// The exercise as it was before the first other start, but with the speed that is wished for the present one. Each start
+    /// is made from this one, or the small misses of the computer's driver would add up.
+    first_start: Option<ExerciseNow>,
     /// The car's file of an exercise out of a recording.
     exercise_car: Option<CarFile>,
     /// The session's latest.
@@ -406,7 +410,9 @@ impl<'a> Game<'a> {
             search: None,
             nearing: None,
             next_speed: None,
-            coming: None,
+            coming: Vec::new(),
+            lessons: 0,
+            first_start: None,
             exercise_car: None,
             notes: Vec::new(),
             lasting: None,
@@ -1420,15 +1426,32 @@ impl<'a> Game<'a> {
                     self.notice.show(self.painter.hud(), text, SHORT);
                 }
                 match note {
-                    PracticeNote::Made(_) => match self.coming.take() {
-                        Some(Coming::Lesson(car)) => self.exercise_car = car,
-                        // A wish that came after it still holds.
-                        Some(Coming::Start(_)) => self.next_speed = self.next_speed.filter(|_| self.nearing.is_some()),
-                        None => self.exercise_car = None,
-                    },
+                    PracticeNote::Made(_) => {
+                        let PracticeNow::On(now) = self.practice else { continue };
+                        say(&format!("The start is at {:.1} m/s", now.start.speed));
+                        let begun = self.coming.iter().position(|(number, _)| *number == now.lesson);
+                        let begun = begun.map(|at| self.coming.swap_remove(at).1);
+                        // The numbers rise, and one that was given earlier doesn't come any more.
+                        self.coming.retain(|(number, _)| *number > now.lesson);
+                        match begun {
+                            Some(Coming::Lesson(car)) => (self.exercise_car, self.first_start) = (car, None),
+                            Some(Coming::Start(speed)) => {
+                                if let Some(first) = &mut self.first_start {
+                                    first.start.speed = speed;
+                                }
+                                // A wish that came after it still holds.
+                                if self.nearing.is_none() {
+                                    self.next_speed = self.coming_speed();
+                                }
+                            }
+                            None if now.lesson == 0 => (self.exercise_car, self.first_start) = (None, None),
+                            None => {}
+                        }
+                    }
                     PracticeNote::Ended | PracticeNote::Broke => {
-                        (self.nearing, self.next_speed, self.exercise_car) = (None, None, None);
-                        self.coming = self.coming.take().filter(|coming| matches!(coming, Coming::Lesson(_)));
+                        (self.nearing, self.next_speed) = (None, None);
+                        (self.exercise_car, self.first_start) = (None, None);
+                        self.coming.retain(|(_, coming)| matches!(coming, Coming::Lesson(_)));
                     }
                     _ => {}
                 }
@@ -1442,6 +1465,7 @@ impl<'a> Game<'a> {
     pub fn start_faster(&mut self, by: f64) {
         let PracticeNow::On(now) = self.practice else { return };
         let (Some(track), Some(track_path)) = (self.painter.track().clone(), self.options.track.clone()) else { return };
+        let now = *self.first_start.get_or_insert(now);
         let speed = (self.next_speed.unwrap_or(now.start.speed) + by).max(LEAST_START);
         let car = match &self.exercise_car {
             Some(file) => String::from(file.text()),
@@ -1461,30 +1485,42 @@ impl<'a> Game<'a> {
         Some((now.start.speed, self.next_speed))
     }
 
+    /// Of the start that the session has and that waits for the end of the attempt.
+    fn coming_speed(&self) -> Option<f64> {
+        match self.coming.last() {
+            Some((_, Coming::Start(speed))) => Some(*speed),
+            _ => None,
+        }
+    }
+
+    /// Gives the lesson its number.
+    fn number(&mut self, lesson: Lesson, coming: Coming) -> Lesson {
+        self.lessons += 1;
+        self.coming.push((self.lessons, coming));
+        lesson.numbered(self.lessons)
+    }
+
     fn take_start(&mut self) {
         // A fast drive would else have it at another time each time.
         let is_fast = self.options.is_fast;
         // The wish has to live until the end, or the driver gives up.
         let Some(Nearing { making, _wish }) = self.nearing.take_if(|nearing| is_fast || nearing.making.is_done()) else { return };
-        // If this one fails, the one that was made before it still comes.
-        let before = match self.coming {
-            Some(Coming::Start(speed)) => Some(speed),
-            _ => None,
-        };
+        let Some(speed) = self.next_speed else { return };
         match making.take() {
             Ok(Ok(lesson)) => {
+                let lesson = self.number(lesson, Coming::Start(speed));
                 self.session.practise_next(lesson);
-                self.coming = self.next_speed.map(Coming::Start);
             }
             Ok(Err(reason)) => {
                 say(&format!("Exercise: no other start, {reason:?}"));
-                self.next_speed = before;
+                // The one that was made before it still comes.
+                self.next_speed = self.coming_speed();
                 let is_mph = self.settings.present().choice(Setting::SpeedUnit) == 1;
-                let text = practice::why_no_start(&reason, |speed| practice::speed_text(speed, is_mph));
+                let text = practice::why_no_start(&reason, speed, |speed| practice::speed_text(speed, is_mph));
                 self.notice.show(self.painter.hud(), text, LONG);
             }
             Err(message) => {
-                self.next_speed = before;
+                self.next_speed = self.coming_speed();
                 complain(&message);
             }
         }
@@ -1520,7 +1556,8 @@ impl<'a> Game<'a> {
         Some(match making.take() {
             Ok(Ok(_)) if is_other_car => Err(String::from("The car or the track has just changed. Choose the end once more.")),
             Ok(Ok(lesson)) => {
-                self.coming = Some(Coming::Lesson(lesson.file().cloned()));
+                let car = lesson.file().cloned();
+                let lesson = self.number(lesson, Coming::Lesson(car));
                 self.session.practise_lesson(lesson);
                 let text = String::from("The car has the setup and the driving aids of that drive until the exercise is over");
                 self.notice.show(self.painter.hud(), text, LONG);

@@ -75,6 +75,8 @@ pub struct ExerciseNow {
     pub aids: Aids,
     pub is_automatic: bool,
     pub start: Start,
+    /// What `Lesson::numbered` said, or 0.
+    pub lesson: u32,
 }
 
 /// How the car is as the driver gets it.
@@ -156,6 +158,7 @@ pub(super) struct Practice {
     own: Option<ControlInput>,
     /// The computer's driver drives now, and not whoever will do the attempts.
     is_shown: bool,
+    lesson: u32,
     /// Of the present drive through the piece.
     sampler: Sampler,
     /// Of all exercises so far, in which the drive stood still.
@@ -181,6 +184,7 @@ impl Practice {
             drill: None,
             own: None,
             is_shown: false,
+            lesson: 0,
             sampler: Sampler::new(trace::EVERY),
             ticks: 0,
         }
@@ -220,6 +224,10 @@ impl Practice {
         self.sampler.finish(&mut |sample, is_break| notes.push(Note::Piece { sample: *sample, is_break }));
     }
 
+    pub(super) fn set_lesson(&mut self, number: u32) {
+        self.lesson = number;
+    }
+
     /// The car stands somewhere else, at rest.
     pub(super) fn put(&mut self, notes: &mut Vec<Note>) {
         self.history.ticks = 0;
@@ -249,6 +257,7 @@ impl Practice {
                 Press::Made(made) => {
                     self.end_piece(notes);
                     let drill = Drill::new(made, self.lead.inputs.len() as u32);
+                    self.lesson = 0;
                     self.drill = Some(if self.is_shown { drill.with_first_to_beat() } else { drill });
                     PracticeNote::Made(*drill.last())
                 }
@@ -394,6 +403,7 @@ impl Practice {
                 gear: self.lead.gear,
                 treads: self.lead.state.treads,
             },
+            lesson: self.lesson,
         })
     }
 }

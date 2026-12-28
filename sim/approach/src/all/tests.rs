@@ -35,10 +35,9 @@ fn again(circuit: &Circuit, way: &Way) -> (Reached, f64) {
         let feedback = sim::step(&car, track, &mut state, input).unwrap();
         seen = observer.after(&car, track, &state, input, &feedback);
         if tick + 1 == way.start {
-            let velocity = seen.body.velocity;
             let place = seen.place.unwrap();
             start = place.distance;
-            reached = Reached { offset: place.offset, speed: (velocity.x * velocity.x + velocity.y * velocity.y).sqrt(), gear: seen.gear };
+            reached = Reached { offset: place.offset, speed: seen.body.velocity.length(), gear: seen.gear };
         }
     }
     (reached, seen.place.unwrap().distance - start)
@@ -58,6 +57,15 @@ fn the_way_leads_to_the_wish_and_on() {
         assert!(gear.is_none_or(|gear| gear == reached.gear));
         assert!(came >= wish.length && way.start > 2600 && way.inputs[way.start].aids == Aids::ALL);
     }
+}
+
+#[test]
+fn a_short_way_goes_on_for_a_second_and_the_gear_may_give_way() {
+    let circuit = oval();
+    let wish = Wish { speed: 25.0, gear: Some(1), length: 20.0, ..wish() };
+    assert!(matches!(approach(&circuit, &car(), &wish, || true), Err(NoWay::Missed(_))));
+    let way = approach_in_any_gear(&circuit, &car(), &wish, || true).unwrap();
+    assert!(way.reached.gear > 1 && way.inputs.len() > way.start + 1000);
 }
 
 #[test]

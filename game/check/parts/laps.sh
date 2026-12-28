@@ -77,6 +77,9 @@ finish practice 70000
 track="$out/ring.track" replays practice 7
 said=$(sed -n 's/^Exercise: //p; s/^\(Lap\) of .* s, \(.*\)$/\1 \2/p; s/^\(ABS is .*\)$/\1/p; s/^The ghost drives attempt \([0-9]*\) .*/ghost \1/p' "$out/practice" | sed 's/ of [0-9.]* s//' | paste -sd ';')
 expected="Started;drive 0, Done;ghost 0;attempt 1, Done;ghost 1;attempt 2, Failed(OffTrack);attempt 3, Restarted;IsOn;attempt 4, Done;drive 0, Done;ghost 0;Ended;ABS is off;Lap valid"
+faster=$(sed -n 's/^The start is at \([0-9.]*\) m.*/\1/p' "$out/practice" | paste -sd ' ')
+awk -v speeds="$faster" 'BEGIN { split(speeds, at, " "); by = at[2] - at[1]; exit !(by > 0.4 && by < 1.6) }' ||
+    fail "a start that is to be 1 m/s faster went from and to $faster m/s"
 [ "$said" = "$expected" ] || fail "the exercise went \"$said\" and not \"$expected\""
 [ "$(find "$out/players/practice/laps" -name "*.lap" | wc -l)" = 1 ] || fail "the lap after the exercise isn't saved, or something else is"
 

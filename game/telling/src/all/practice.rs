@@ -1,6 +1,6 @@
 //! An exercise in words: what the driver is told of it, and the attempts so far.
 
-use approach::NoWay;
+use approach::{NoWay, NEAR};
 use content::starts::Unmade;
 use exercise::{Braking, End, Forgotten, Mark, Outcome, Reason, Refusal, Stage};
 use hud::{Attempt, Braked, Passage, Practice, PracticeStage, MOST_ATTEMPTS};
@@ -188,10 +188,13 @@ pub fn speed_text(speed: f64, is_mph: bool) -> String {
     if is_mph { format!("{:.0} mph", kmh / 1.609344) } else { format!("{kmh:.0} km/h") }
 }
 
-/// Why the exercise can't begin faster or slower. `speed` writes one.
-pub fn why_no_start(reason: &Unmade, speed: impl Fn(f64) -> String) -> String {
+/// Why the exercise can't begin at the speed `wished`. `speed` writes one.
+pub fn why_no_start(reason: &Unmade, wished: f64, speed: impl Fn(f64) -> String) -> String {
     match reason {
-        Unmade::Way(NoWay::Missed(reached)) => format!("The computer's driver gets there at {} and not as you want it, so the start stays as it is", speed(reached.speed)),
+        Unmade::Way(NoWay::Missed(reached)) if (reached.speed - wished).abs() <= NEAR => {
+            format!("The computer's driver doesn't get to the same side of the road at {}, so the start stays as it is", speed(wished))
+        }
+        Unmade::Way(NoWay::Missed(reached)) => format!("The computer's driver gets there at {} and not at {}, so the start stays as it is", speed(reached.speed), speed(wished)),
         Unmade::Way(NoWay::NoRoom | NoWay::Lost) => String::from("The computer's driver doesn't get through there, so the start stays as it is"),
         Unmade::Way(NoWay::GivenUp) => String::from("The start stays as it is"),
         Unmade::Lesson(_) | Unmade::File(_) => String::from("That start can't be made, so it stays as it is"),
@@ -262,6 +265,7 @@ mod tests {
             aids: Aids::NONE,
             is_automatic: false,
             start: Start::NONE,
+            lesson: 0,
         };
         let view = diary.view(&now, None, true);
         assert!(view.attempts.len() == MOST_ATTEMPTS && view.attempts[0] == view.last && view.stage == PracticeStage::Over);

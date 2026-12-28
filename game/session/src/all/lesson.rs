@@ -108,6 +108,12 @@ impl Lesson {
         Err(NoLesson::NotThere)
     }
 
+    /// `ExerciseNow` shows this number, so that whoever gave several lessons knows which one has begun.
+    pub fn numbered(mut self, number: u32) -> Lesson {
+        self.practice.set_lesson(number);
+        self
+    }
+
     /// The car's file with its setup. `None` if it is too long for a recording.
     pub fn file(&self) -> Option<&CarFile> {
         self.car.file.as_ref()

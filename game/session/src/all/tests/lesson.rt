@@ -333,9 +333,9 @@ fn the_next_one_waits_for_the_attempt() {
     assert!(before.number == 1 && matches!(before.stage, Step::Driving { .. }));
     assert!(before.start.speed == from.snapshot.body.velocity.length() && before.start.place == from.snapshot.place.unwrap());
     notes(&mut new);
-    new.shared.orders.next_lesson = Some(Box::new(made(next(3500))));
+    new.shared.orders.next_lesson = Some(Box::new(made(next(3500)).numbered(7)));
     drive(&mut new, 100);
-    assert!(exercise(&new).start == before.start && exercise(&new).number == 1);
+    assert!(exercise(&new).start == before.start && exercise(&new).number == 1 && exercise(&new).lesson == 0);
     // To the end of the attempt, and of what is told of it.
     for _ in 0..1000 {
         if exercise(&new).start != before.start {
@@ -343,6 +343,7 @@ fn the_next_one_waits_for_the_attempt() {
         }
         drive(&mut new, 10);
     }
+    assert!(exercise(&new).lesson == 7);
     assert!(exercise(&new).number == 0 && matches!(exercise(&new).stage, Step::LeadIn { .. }));
     assert!(new.runner.car == car_file::parse_car(ROADSTER).unwrap());
     let said = notes(&mut new);
