@@ -48,7 +48,7 @@ The game for Windows is built on Linux or a Mac, also with stock Rust and withou
 
 ## Taking part
 
-Reports and ideas are welcome as issues. Pull requests aren't taken for now. [CONTRIBUTING.md](CONTRIBUTING.md) says why, and what helps in a report.
+Reports and ideas are welcome as issues, and changes as pull requests. [CONTRIBUTING.md](CONTRIBUTING.md) says what helps in both.
 
 ## Licence
 
