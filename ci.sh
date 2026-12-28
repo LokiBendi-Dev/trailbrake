@@ -120,7 +120,7 @@ step() {
         # Tyres and driveline.
         rig) last rig bazel-bin/simlab/rig/rig all target/rig ;;
         laps)
-            local tracks=content/tracks lap=bazel-bin/simlab/lap/lap car line job jobs=() failed=
+            local tracks=content/tracks lap=bazel-bin/simlab/lap/lap line job jobs=() failed=
             last lap-kerbs $lap $tracks/falkenbruch.track kerbs laps 4 check & jobs+=($!)
             last lap $lap $tracks/falkenbruch.track check line target/falkenbruch.roadster.line & jobs+=($!)
             # Whether each car can be driven on the Rabenkamm, with its hills, and on the Möwenkai, between its walls.
