@@ -2,14 +2,18 @@
 
 Each release has a section here, the newest first, written for the people who test the game. `tools/publish` posts the top one to the Discord channel for releases, and stops if it is still the one of the last release.
 
-## Incident points, and a black flag
+## Practise a corner, points for contact, and VR as an experiment
 
-- **Contact, spins, hits against a wall and leaving the road give incident points** when you race the computer. Harder contact gives more, and both cars get them. The panel shows how many you have, and how many are too many: 10, and 3 more for each lap.
-- **With too many points you get the black flag.** Nobody can touch you from then on, and 10 s later your race is over. That comes with the usual setting, "Penalties". With "Warnings" the points are only shown. Both are in Settings, Race, Rules.
-- **The results show everybody's points.**
-- Servers have no points yet. Older recordings of races with flags can't be played any more.
+- **Practise a corner again and again.** Press X, or A on the gamepad, a little before you brake, and again after the corner. Each attempt begins in the moving car, against the ghost of your best one. "Faster" and "Slower" change the speed at the start. You can also practise a piece of a lap or drive that you watch.
+- **Your own AI agent** can look at your laps and set you exercises. It is off at first, and `README.txt` says how to connect one.
+- **Contact, spins, wall hits and leaving the road give incident points** against the computer. With too many you get the black flag, and your race ends. In Settings, Race, Rules, "Warnings" only shows them. Servers have none yet.
+- **VR, as an experiment:** switch the headset on in Settings, Display, and start the game again. You need its software, such as SteamVR or WiVRn, and a gamepad, wheel or keyboard for the menus. We only tried a Quest 3 on Linux, so nobody has seen it with a headset on Windows yet.
+- **Three monitors, also as an experiment:** Settings, Display, Monitors. We don't have three, so tell me if it looks right.
+- **Test the graphics card** in Settings, Display, to see which quality suits it.
+- The computer's drivers are the same as before. Better ones come later.
+- Everybody needs the new version to play together, servers too. Older recordings of races with flags can't be played any more.
 
-I'd like to know: did you get points that you didn't deserve, or none where you did?
+I'd like to know: does practising help you, are the points fair, and does VR work with your headset?
 
 ## Two new tracks, and flags on servers
 
