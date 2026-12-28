@@ -363,7 +363,7 @@ fn note_gains(watcher: &Watcher, name: &str, found: &mut Findings) {
 }
 
 /// Somebody quicker than all others drives clean laps, and then runs wide after a bend in each lap, by 1.2 to 3.2 m
-/// more than the road. That gains nothing against their own laps.
+/// more than the road. That gains nothing against their own laps or the reference.
 fn wide(ring: &Ring, seed: u64) -> Result<Findings, String> {
     let car = ring.car();
     let limits = Limits::of(&car);

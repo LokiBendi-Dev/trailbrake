@@ -12,7 +12,7 @@ GRIP_USED = 0.96
 # From the car's middle to the edge of the asphalt, for a car that is 1.74 m wide.
 CLEARANCE = 1.05
 # Upshifts at this share of the speed limit, as simlab does. In a corner, a driver takes the lowest gear that leaves
-# some revs for the way out. First gear is only for starts.
+# some revs for the way out. First gear is only for starts, unless the layout says otherwise.
 SHIFT_UP = 0.97
 SHIFT_DOWN = 0.93
 # The slip angle at the limit in rad: that share of the lateral force slows the car.
@@ -48,7 +48,8 @@ def table(points, x):
 
 
 class Car:
-    def __init__(self, data):
+    def __init__(self, data, lowest_gear=2):
+        self.lowest_gear = lowest_gear
         chassis, front, rear = data["chassis"], data["front_axle"], data["rear_axle"]
         self.engine, self.front_tyre, self.rear_tyre = data["powertrain"], data["front_tyre"], data["rear_tyre"]
         unsprung = 2 * (front["unsprung_mass"] + rear["unsprung_mass"])
@@ -129,7 +130,7 @@ class Car:
         return force, self.engine["engine_inertia"] * (ratio / self.radius) ** 2
 
     def gear_for(self, speed):
-        for gear in range(2, len(self.ratios) + 1):
+        for gear in range(self.lowest_gear, len(self.ratios) + 1):
             if self.engine_speed(speed, gear) <= SHIFT_DOWN * self.engine["speed_limit"]:
                 return gear
         return len(self.ratios)

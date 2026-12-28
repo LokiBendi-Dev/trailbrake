@@ -143,6 +143,8 @@ Look look_of(uint material) {
         case TB_MATERIAL_LEAVES: return Look(0.80, 0.0, 0.35, 0.0);
         case TB_MATERIAL_STEEL: return Look(0.45, 0.0, 1.0, 0.0);
         case TB_MATERIAL_DIRT: return Look(0.95, 0.0, 0.3, 0.0);
+        case TB_MATERIAL_WATER: return Look(0.12, 0.0, 1.0, 0.0);
+        case TB_MATERIAL_PAVING: return Look(0.86, 0.0, 0.7, 0.0);
         default: return Look(1.00, 0.0, 0.0, 0.0);
     }
 }
@@ -333,6 +335,7 @@ float speckle(uint material, vec3 at, float pixel) {
         case TB_MATERIAL_GRASS:
             return 1.0 + 0.60 * grain(at.xy, 1.0 / 32.0, pixel) + 0.35 * grain(at.xy, 1.0 / 4.0, pixel) + 0.22 * grain(at.xy, 2.0, pixel);
         case TB_MATERIAL_CONCRETE:
+        case TB_MATERIAL_PAVING:
             return 1.0 + 0.10 * grain(at.xy + at.z, 1.0 / 32.0, pixel) + 0.08 * grain(at.xy + at.z, 1.0, pixel);
         default:
             return 1.0;
@@ -357,6 +360,7 @@ Weave weave_of(uint material) { // see look_of
         case TB_MATERIAL_LINE: return Weave(TB_LAYER_ASPHALT, 2.0, 0.4, 0.5); // the stones below it
         case TB_MATERIAL_KERB: return Weave(TB_LAYER_CONCRETE, 4.0, 0.6, 0.3);
         case TB_MATERIAL_CONCRETE: return Weave(TB_LAYER_CONCRETE, 4.0, 1.0, 1.0);
+        case TB_MATERIAL_PAVING: return Weave(TB_LAYER_CONCRETE, 4.0, 0.7, 0.6);
         case TB_MATERIAL_GRAVEL: return Weave(TB_LAYER_GRAVEL, 2.0, 1.0, 1.0);
         case TB_MATERIAL_GRASS: return Weave(TB_LAYER_GRASS, 2.0, 1.0, 1.0);
         case TB_MATERIAL_DIRT: return Weave(TB_LAYER_DIRT, 2.0, 1.0, 1.0);
@@ -390,6 +394,56 @@ bool woven(uint material, vec3 at, vec3 to_right, vec3 to_below, inout vec3 colo
         normal = normalize(normal);
     }
     return true;
+}
+
+// ---- Water -----------------------------------------------------------------------------------
+
+// The slopes of smooth hills and dales, a cell of which is 1 wide.
+vec2 slopes(vec2 at) {
+    vec2 corner = floor(at), t = at - corner;
+    vec2 soft = t * t * (3.0 - 2.0 * t), steep = 6.0 * t * (1.0 - t);
+    ivec2 i = ivec2(corner);
+    float a = chance(i), b = chance(i + ivec2(1, 0)), c = chance(i + ivec2(0, 1)), d = chance(i + ivec2(1, 1));
+    return vec2(steep.x * mix(b - a, d - c, soft.y), steep.y * mix(c - a, d - b, soft.x));
+}
+
+// Level water with small waves. `at` is the place in the world, `colour` that of deep water, and `right` and `below` how
+// far apart the places of neighbouring pixels are. From far away, the waves of a pixel blur what is mirrored.
+vec3 water(vec3 at, vec3 direction, vec3 colour, vec3 right, vec3 below) {
+    float pixel = max(length(right), length(below));
+    vec2 lean = vec2(0.0);
+    float lost = 0.0;
+    float size = 9.0, steep = 0.045;
+    mat2 turn = mat2(0.86, 0.51, -0.51, 0.86);
+    vec2 on = at.xy;
+    for (int i = 0; i < 4; i++) {
+        float seen = 1.0 - smoothstep(0.25, 0.9, pixel / size);
+        if (seen > 0.0) {
+            // Longer across the wind than along it.
+            vec2 slope = slopes(on / size * vec2(1.0, 0.55));
+            for (int j = 0; j < i; j++) {
+                slope = slope * turn; // back to the world's axes
+            }
+            lean += seen * steep * slope;
+        }
+        lost += (1.0 - seen) * steep * steep;
+        on = turn * on + 17.0;
+        size *= 0.36;
+        steep *= 1.12;
+    }
+    vec3 normal = normalize(vec3(-lean, 1.0));
+    // From a flat angle one sees the sides of waves that lean this way, so they mirror the sky further up.
+    float to_view = max(dot(normal, -direction), 0.0) + 0.55 * sqrt(lost) + 0.02;
+    vec3 mirrored = reflect(direction, normal);
+    mirrored = normalize(vec3(mirrored.xy, abs(mirrored.z) + 1.4 * sqrt(lost) + 0.01));
+    float share = 0.02 + 0.98 * pow(1.0 - min(to_view, 1.0), 5.0);
+    vec3 above = clouded(sky(mirrored), mirrored, 3);
+    vec3 inside = colour * (frame.from_above.rgb + 0.6 * frame.sunlight.rgb * max(frame.sun.z, 0.0));
+    vec3 middle = normalize(frame.sun.xyz - direction);
+    float a2 = 0.0025 + 2.5 * lost;
+    float d = square(max(dot(normal, middle), 0.0)) * (a2 - 1.0) + 1.0;
+    float glint = min(a2 / max(d * d, 1e-7), 60.0) * 0.25 * (0.02 + 0.98 * pow(1.0 - max(dot(middle, -direction), 0.0), 5.0));
+    return mix(inside, above, share) + frame.sunlight.rgb * glint;
 }
 
 // ---- What goes along with a surface -----------------------------------------------------------
@@ -459,10 +513,29 @@ void set_blocks(vec2 on, vec2 pixel, inout vec3 colour) {
     colour *= mix(vec3(1.0), vec3(0.52, 0.47, 0.40), square(clamp(on.y, 0.0, 1.0)));
 }
 
+// Slabs of stone, in rows whose joints don't meet. `at` is the place in the world.
+void lay_slabs(vec2 at, float pixel, inout vec3 colour) {
+    const vec2 SLAB = vec2(0.75, 0.5);
+    float clear = 1.0 - smoothstep(0.15, 0.5, pixel);
+    if (clear <= 0.0) {
+        return;
+    }
+    vec2 cell = at / SLAB;
+    float row = floor(cell.y);
+    cell.x += 0.5 * mod(row, 2.0);
+    vec2 inside = fract(cell);
+    vec2 to_joint = min(inside, 1.0 - inside) * SLAB;
+    colour *= 1.0 + clear * 0.22 * (chance(ivec2(floor(cell))) - 0.5);
+    colour *= 1.0 - clear * 0.4 * max(stripe(to_joint.x, 0.016, pixel), stripe(to_joint.y, 0.016, pixel));
+}
+
 // ---- One material over another ----------------------------------------------------------------
 
-// The second material of a vertex brings its colour along. Gravel has the same one in game/scenery.
+// The second material of a vertex brings its colour along. Gravel and paving have the same ones in game/scenery.
 vec3 colour_over(uint material) {
+    if (material == TB_MATERIAL_PAVING) {
+        return vec3(0.300, 0.285, 0.262);
+    }
     return material == TB_MATERIAL_GRAVEL ? vec3(0.46, 0.37, 0.24) : vec3(0.150, 0.112, 0.070);
 }
 

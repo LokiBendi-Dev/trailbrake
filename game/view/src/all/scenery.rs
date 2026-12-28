@@ -45,6 +45,14 @@ pub(super) fn draws(draws: &mut Vec<Draw>, pieces: &[Placed], eye: &Eye, lens: &
     }
 }
 
+/// Whether the scenery goes on up to the horizon by itself, as it does at the sea. Its widest piece says so.
+pub(super) fn has_horizon(pieces: &[Placed]) -> bool {
+    pieces.iter().any(|piece| piece.radius > OWN_HORIZON)
+}
+
+/// In m. The level land around a track without a sea ends nearer than this.
+const OWN_HORIZON: f64 = 15_000.0;
+
 /// The height of the land around the scenery: a little below its widest piece, which is the level land up to the horizon.
 /// A valley is lower, but the land has a hole there.
 pub(super) fn land_height(pieces: &[Placed]) -> f64 {

@@ -117,6 +117,20 @@ fn boards_stand_where_they_are_drawn() {
     }
 }
 
+/// In a street, there is no room for them before the wall.
+#[test]
+fn no_board_and_no_leg_hangs_over_a_street() {
+    let street = "[walls]\ncolumns = from, to, side, offset, height\n0, 0, 1, 5.6, 1\n0, 0, -1, 6.6, 1\n";
+    let track = parse_track(&hairpins(60.0, street)).unwrap();
+    let boards = board_feet(&track);
+    assert!(!boards.is_empty());
+    for (foot, half) in boards.into_iter().map(|foot| (foot, 0.95)).chain(gate_feet(&track).map(|foot| (foot, 0.1))) {
+        let place = track.place(foot, &mut Segment::UNKNOWN.clone()).unwrap();
+        let wall = if place.offset > 0.0 { 5.6 } else { 6.6 };
+        assert!(place.offset.abs() - half > wall, "{} m aside", place.offset);
+    }
+}
+
 #[test]
 fn one_does_not_see_through_the_right_wall() {
     let walls = "[walls]\ncolumns = from, to, side, offset, height\n0, 0, -1, 8, 1\n";
@@ -142,4 +156,11 @@ fn no_post_stands_on_the_road() {
             assert!(is_beside || post.eye.z - track.ground(post.eye, &mut near).point.z > 5.0);
         }
     }
+}
+
+/// Between walls at the edge of the road, cameras are on top of them. None is left without a place, and none loses the car.
+#[test]
+fn in_a_street_cameras_are_on_the_walls() {
+    let posts = check(&parse_track(include_str!("moewenkai.track")).unwrap());
+    assert!(posts.len() < 30);
 }

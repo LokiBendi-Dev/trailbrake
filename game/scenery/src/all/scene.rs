@@ -2,6 +2,9 @@
 //! car, and this is only how they look. Recordings hold the hash of `.track`, so none of it may go in there.
 
 use super::names;
+use super::harbour::Sort;
+use super::sea::Shore;
+use super::town::Style;
 use tb_text::{Reader, Row, TextError};
 use track::parts::{Forest, Range, side_of};
 
@@ -61,6 +64,28 @@ pub(super) struct Bank {
     pub wide: f64,
 }
 
+/// A row of houses along the road, `offset` m behind the wall's face and `depth` m deep. About `floors` high, as each one
+/// has one more or less.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Houses {
+    pub range: Range,
+    pub side: usize,
+    pub offset: f64,
+    pub depth: f64,
+    pub floors: usize,
+    pub style: Style,
+}
+
+/// At a place of the map, on land or at sea. It looks `turn` degrees from x to y.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Landmark {
+    pub x: f64,
+    pub y: f64,
+    pub turn: f64,
+    pub size: f64,
+    pub sort: Sort,
+}
+
 /// `turn` is where its door looks, in degrees from the world's x to its y. With a `size` of 1, its tower is 17 m high.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Chapel {
@@ -94,6 +119,14 @@ pub struct Scene {
     pub(super) vines: Vec<Vines>,
     pub(super) banks: Vec<Bank>,
     pub(super) chapels: Vec<Chapel>,
+    pub(super) houses: Vec<Houses>,
+    pub(super) landmarks: Vec<Landmark>,
+    /// On the pavement behind the walls. The value is from one to the next in m.
+    pub(super) lamps: Vec<Along>,
+    /// All of them together end the land. Without one, there is no sea.
+    pub(super) shores: Vec<Shore>,
+    /// How far from the centreline the ground is paved instead of grown over, in m.
+    pub(super) paved: f64,
     /// More forests than those of the track's file.
     pub(super) forests: Vec<Forest>,
 }
@@ -117,7 +150,7 @@ pub(super) fn value_at(all: &[Along], distance: f64, side: usize, whole: f64) ->
 /// The file for a track of this length in m. Any section may be missing. The comments in
 /// `content/tracks/falkenbruch.scene` explain them.
 pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
-    let ((name, line), barriers, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels, forests) = tb_text::read(text, |file| {
+    let ((name, line), barriers, fences, boards, pits, marshals, masts, bridges, vines, banks, chapels, forests, shores, paved, houses, landmarks, lamps) = tb_text::read(text, |file| {
         (
             if file.has_section("signs") { (file.words("signs", "name"), file.line_of("signs", "name")) } else { (String::new(), 0) },
             rows(file, "barriers", ["from", "to", "side", "kind"]),
@@ -131,6 +164,11 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
             rows(file, "banks", ["from", "to", "side", "height", "wide"]),
             rows(file, "chapels", ["at", "side", "offset", "turn", "size"]),
             rows(file, "trees", ["from", "to", "side", "offset", "depth", "density"]),
+            rows(file, "shores", ["x", "y", "out"]),
+            if file.has_section("ground") { file.number_or("ground", "paved", 0.0, 0.0, MOST_PAVED) } else { 0.0 },
+            rows(file, "houses", ["from", "to", "side", "offset", "depth", "floors", "style"]),
+            rows(file, "landmarks", ["x", "y", "turn", "size", "kind"]),
+            rows(file, "lamps", ["from", "to", "side", "step"]),
         )
     })?;
     if let Some(letter) = names::unknown_in(&name) {
@@ -164,6 +202,11 @@ pub fn read_scene(text: &str, length: f64) -> Result<Scene, TextError> {
         banks: slopes(&few(banks)?, length)?,
         chapels: churches(&few(chapels)?, length)?,
         forests: woods(&few(forests)?, length)?,
+        shores: coast(&few(shores)?)?,
+        paved,
+        houses: town(&few(houses)?, length)?,
+        landmarks: sights(&few(landmarks)?)?,
+        lamps: lights(&few(lamps)?, length)?,
     })
 }
 
@@ -174,6 +217,12 @@ const MOST_BOARDS: f64 = 3.0;
 const MOST_BANKS: f64 = 2.0;
 const MOST_AT_ONCE: usize = 3;
 const MOST_VINES: f64 = 300_000.0;
+
+/// A coast has so many straight parts at most, and paving goes so far from the centreline in m.
+const MOST_SHORES: usize = 4;
+const MOST_PAVED: f64 = 100.0;
+const MOST_HOUSES: f64 = 6.0;
+const MOST_LAMPS: f64 = 1000.0;
 
 fn few<const N: usize>(rows: Vec<Row<N>>) -> Result<Vec<Row<N>>, TextError> {
     match rows.get(MOST_ROWS) {
@@ -255,6 +304,59 @@ fn churches(rows: &[Row<5>], length: f64) -> Result<Vec<Chapel>, TextError> {
     Ok(all)
 }
 
+fn town(rows: &[Row<7>], length: f64) -> Result<Vec<Houses>, TextError> {
+    let (mut all, mut whole) = (Vec::new(), 0.0);
+    for row in rows {
+        let [from, to, side, offset, depth, floors, style] = row.values;
+        let range = range(row.line, from, to, side, length)?;
+        within(row.line, "how far a house stands behind the wall in m", offset, 3.0, 200.0)?;
+        within(row.line, "a house's depth in m", depth, 5.0, 40.0)?;
+        within(row.line, "the number of floors", floors, 1.0, 8.0)?;
+        within(row.line, "a house's style", style, 1.0, Style::ALL.len() as f64)?;
+        if floors.floor() != floors || style.floor() != style {
+            return wrong(row.line, String::from("the number of floors and the style have to be whole numbers"));
+        }
+        whole += range.reach;
+        if whole > MOST_HOUSES * length {
+            return wrong(row.line, format!("all rows of houses together may be {MOST_HOUSES} laps long at most"));
+        }
+        all.push(Houses { range, side: side_of(side), offset, depth, floors: floors as usize, style: Style::ALL[style as usize - 1] });
+    }
+    Ok(all)
+}
+
+fn sights(rows: &[Row<5>]) -> Result<Vec<Landmark>, TextError> {
+    let mut all = Vec::new();
+    for row in rows {
+        let [x, y, turn, size, kind] = row.values;
+        within(row.line, "a landmark's x in m", x, -5000.0, 5000.0)?;
+        within(row.line, "a landmark's y in m", y, -5000.0, 5000.0)?;
+        within(row.line, "where a landmark looks in degrees", turn, -360.0, 360.0)?;
+        within(row.line, "a landmark's size", size, 0.3, 3.0)?;
+        within(row.line, "a landmark's kind", kind, 1.0, Sort::ALL.len() as f64)?;
+        if kind.floor() != kind {
+            return wrong(row.line, format!("a landmark's kind has to be a whole number, found {kind}"));
+        }
+        all.push(Landmark { x, y, turn, size, sort: Sort::ALL[kind as usize - 1] });
+    }
+    Ok(all)
+}
+
+fn coast(rows: &[Row<3>]) -> Result<Vec<Shore>, TextError> {
+    let mut all = Vec::new();
+    for row in rows {
+        let [x, y, out] = row.values;
+        within(row.line, "a shore's x in m", x, -5000.0, 5000.0)?;
+        within(row.line, "a shore's y in m", y, -5000.0, 5000.0)?;
+        within(row.line, "where the sea is in degrees", out, -360.0, 360.0)?;
+        if all.len() == MOST_SHORES {
+            return wrong(row.line, format!("a coast has {MOST_SHORES} shores at most"));
+        }
+        all.push(Shore::new(x, y, out));
+    }
+    Ok(all)
+}
+
 /// With the limits that a track's file has.
 fn woods(rows: &[Row<6>], length: f64) -> Result<Vec<Forest>, TextError> {
     let mut all = Vec::new();
@@ -280,6 +382,18 @@ fn stretches(rows: &[Row<4>], length: f64, what: &str, low: f64, high: f64) -> R
         let range = range(row.line, from, to, side, length)?;
         within(row.line, what, value, low, high)?;
         all.push(Along { range, side: side_of(side), value });
+    }
+    Ok(all)
+}
+
+fn lights(rows: &[Row<4>], length: f64) -> Result<Vec<Along>, TextError> {
+    let all = stretches(rows, length, "from one lamp to the next in m", 8.0, 200.0)?;
+    let mut count = 0.0;
+    for (row, along) in rows.iter().zip(&all) {
+        count += along.range.reach / along.value + 1.0;
+        if count > MOST_LAMPS {
+            return wrong(row.line, format!("a track has {MOST_LAMPS} lamps at most"));
+        }
     }
     Ok(all)
 }

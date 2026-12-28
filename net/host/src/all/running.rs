@@ -1,8 +1,11 @@
 //! The race that is on: of people alone, or with drivers of the computer among them.
 
+use std::sync::Arc;
+
 use race::{Entry, Field, Order, Race, Refusal};
 use racecraft::{Circuit, Contest, Seat, Start, Tyres};
 use sim::Car;
+use track::Track;
 
 /// A race that is on, or has just been.
 pub(super) struct Running {
@@ -26,11 +29,12 @@ pub(super) struct Plan<'a> {
     pub(super) laps: u32,
     pub(super) seed: u64,
     pub(super) has_contact: bool,
+    pub(super) has_rules: bool,
 }
 
 impl Running {
-    /// `cars` are those of the people, by place.
-    pub(super) fn of_people(track: std::sync::Arc<track::Track>, cars: &[Option<Car>], plan: &Plan<'_>) -> Result<Running, Refusal> {
+    /// `cars` are those of the people, by place. The judge has its reference lap from the circuit, if there is one.
+    pub(super) fn of_people(track: Arc<Track>, circuit: Option<&Circuit>, cars: &[Option<Car>], plan: &Plan<'_>) -> Result<Running, Refusal> {
         let entry = |car: &Option<Car>| {
             let car = car.as_ref()?;
             Some(Entry { treads: car.new_tyres(), car: car.clone(), is_awaited: true })
@@ -38,6 +42,14 @@ impl Running {
         let entries: Vec<Option<Entry>> = cars.iter().map(entry).collect();
         let race = Race::new(track, &entries, plan.laps, plan.grid, plan.seed)?;
         let race = if plan.has_contact { race } else { race.without_contact() };
+        let race = match circuit {
+            _ if !plan.has_rules => race,
+            Some(circuit) => {
+                let reference = circuit.reference(&race);
+                race.with_reference(reference)?
+            }
+            None => race.with_rules(),
+        };
         let field = race.begin();
         Ok(Running { rules: Rules::People { race, field }, began: 0, names: Vec::new() })
     }
@@ -53,6 +65,7 @@ impl Running {
         let start = Start { seats, grid: plan.grid.to_vec(), laps: plan.laps, tyres: Tyres::Warm, seed: plan.seed };
         let contest = Contest::new(circuit, &start)?;
         let contest = if plan.has_contact { contest } else { contest.without_contact() };
+        let contest = if plan.has_rules { contest.with_rules()? } else { contest };
         Ok(Running { rules: Rules::Mixed(Box::new(contest)), began: 0, names: Vec::new() })
     }
 

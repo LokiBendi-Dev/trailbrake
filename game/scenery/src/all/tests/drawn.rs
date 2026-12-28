@@ -234,12 +234,12 @@ fn pieces_are_sound() {
         // Each triangle turns the way that its normals point. Only the grass in the middle of a bend, where all
         // cross-sections meet, folds over by up to 0.3 m.
         for corners in shape.indices.chunks(3) {
-            // The card takes both materials from one corner, and only these three have a colour of their own.
+            // The card takes both materials from one corner, and only these four have a colour of their own.
             let [one, two, three] = [0, 1, 2].map(|i| shape.vertices[corners[i] as usize].surface);
             assert!(one & 0xff00ff == two & 0xff00ff && one & 0xff00ff == three & 0xff00ff);
             if (one | two | three) >> 24 > 0 {
                 let over = one >> 16 & 255;
-                assert!([Material::Rubber, Material::Gravel, Material::Dirt].iter().any(|&known| known as u32 == over));
+                assert!([Material::Rubber, Material::Gravel, Material::Dirt, Material::Paving].iter().any(|&known| known as u32 == over));
                 mixed += 1;
             }
             let at = |i: usize| {

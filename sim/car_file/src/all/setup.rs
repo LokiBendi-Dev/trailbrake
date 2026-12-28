@@ -136,6 +136,22 @@ struct Limits {
     least: Balance,
     bias_weight: f64,
     coast_weight: f64,
+    /// With a final ratio above the first number, `least.on_brakes` is at least the second one. In a shorter gear the
+    /// engine slows the rear wheels more when the car brakes into a bend.
+    short_drive: Option<(f64, f64)>,
+}
+
+impl Limits {
+    /// What a car has to keep whose own balance is `own` and which drives with this final ratio. One that is looser itself
+    /// may have setups that are no looser.
+    fn least_for(&self, own: Balance, final_ratio: f64) -> Balance {
+        let on_brakes = match self.short_drive {
+            // The bit more is for the last bits of a sum.
+            Some((ratio, share)) if final_ratio > ratio + 1e-6 => self.least.on_brakes.max(share),
+            _ => self.least.on_brakes,
+        };
+        Balance { on_throttle: self.least.on_throttle.min(own.on_throttle), on_brakes: on_brakes.min(own.on_brakes) }
+    }
 }
 
 /// Why a value goes no further.
@@ -209,10 +225,9 @@ impl Garage {
     /// that has none.
     pub fn margin(&self, setup: &Setup) -> f64 {
         let Some(limits) = self.limits else { return f64::INFINITY };
-        let (own, now) = (self.balance_of(&self.car), self.balance(setup));
-        let on_throttle = now.on_throttle - limits.least.on_throttle.min(own.on_throttle);
-        let on_brakes = now.on_brakes - limits.least.on_brakes.min(own.on_brakes);
-        on_throttle.min(on_brakes)
+        let now = self.balance(setup);
+        let least = limits.least_for(self.balance_of(&self.car), self.value(setup, Value::FinalRatio));
+        (now.on_throttle - least.on_throttle).min(now.on_brakes - least.on_brakes)
     }
 
     /// The nearest setup that this car may drive with. A value that can't be changed goes, and the others go to their
@@ -301,13 +316,13 @@ impl Garage {
         if !car.chassis.is_valid() || !car.powertrain.is_valid() {
             return Some(Stop::Range);
         }
-        // A car that is looser than the limits itself may have setups that are no looser. The slack is for the last bits of
-        // a sum.
-        let (own, now) = (self.balance_of(&self.car), self.balance_of(&car));
+        // The slack is for the last bits of a sum.
+        let now = self.balance_of(&car);
+        let least = limits.least_for(self.balance_of(&self.car), car.powertrain.final_ratio);
         let slack = 1e-9;
-        if now.on_brakes < limits.least.on_brakes.min(own.on_brakes) - slack {
+        if now.on_brakes < least.on_brakes - slack {
             Some(Stop::Brakes)
-        } else if now.on_throttle < limits.least.on_throttle.min(own.on_throttle) - slack {
+        } else if now.on_throttle < least.on_throttle - slack {
             Some(Stop::Throttle)
         } else {
             None
@@ -407,7 +422,22 @@ fn limits(file: &mut Reader<'_>, section: &str) -> Option<Limits> {
         return None;
     }
     let least = Balance { on_throttle: numbers[0], on_brakes: numbers[1] };
-    Some(Limits { least, bias_weight: numbers[2], coast_weight: numbers[3] })
+    let short_drive = short_drive(file, section);
+    Some(Limits { least, bias_weight: numbers[2], coast_weight: numbers[3], short_drive })
+}
+
+/// It may be missing.
+fn short_drive(file: &mut Reader<'_>, section: &str) -> Option<(f64, f64)> {
+    let line = file.line_of(section, "short_drive");
+    if line == 0 {
+        return None;
+    }
+    let numbers = file.list(section, "short_drive");
+    if numbers.len() == 2 && numbers[0] > 0.0 && numbers[0] <= 100.0 && numbers[1] >= 0.0 && numbers[1] <= 10.0 {
+        return Some((numbers[0], numbers[1]));
+    }
+    file.refuse(line, String::from("`short_drive` needs a final ratio and a share from 0 to 10"));
+    None
 }
 
 fn range(file: &mut Reader<'_>, section: &str, name: &str) -> Option<Range> {
