@@ -345,6 +345,7 @@ fn the_points_see_the_race() {
     let mut counted = Counted::new(&race);
     let look = |counted: &mut Counted, field: &Field| {
         counted.see(field.runners(), field.together().touches(), field.time(), |_| true);
+        counted.prepare(field.runners());
     };
     look(&mut counted, &field);
     let at = field.runners()[0].progress().metres() - 20.0;
@@ -392,6 +393,7 @@ fn points_are_for_those_who_race() {
     let mut field = standing(&race);
     let mut counted = Counted::new(&race);
     let see = |counted: &mut Counted, field: &Field, time: u64| {
+        counted.prepare(field.runners());
         counted.see(field.runners(), &[], time, |place| place != 1);
     };
     field.runners[2].fate = Fate::Finished(Finish { ticks: 1, past: 0.0, laps: 2 });

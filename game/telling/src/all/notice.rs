@@ -14,13 +14,19 @@ const LEAST: f64 = 1.0;
 const RULING: f64 = 5.0;
 const WAITS: f64 = 5.0;
 
-/// What the judge of a race has decided about the player.
+/// What the judge of a race has decided about the player, or a contact that gave points.
 struct Ruling {
     text: String,
     /// In seconds. It waits only before it was seen.
     left: f64,
     waited: f64,
     is_seen: bool,
+}
+
+impl Ruling {
+    fn new(text: String) -> Ruling {
+        Ruling { text, left: RULING, waited: 0.0, is_seen: false }
+    }
 }
 
 /// While the car drives, a flag comes before a ruling, and that before all others. In a pause these two wait, and the page may
@@ -39,6 +45,8 @@ pub struct Notice {
     /// What should show now. A lesser one waits until the other has been there for `LEAST`.
     next_flag: Option<Banner>,
     ruling: Option<Ruling>,
+    /// It waits for the ruling, which may have cost seconds.
+    contact: Option<Ruling>,
     is_driving: bool,
     /// Something new came that the driver has to look at.
     rings: bool,
@@ -55,6 +63,7 @@ impl Notice {
             flag_age: 0.0,
             next_flag: None,
             ruling: None,
+            contact: None,
             is_driving: false,
             rings: false,
         }
@@ -104,13 +113,20 @@ impl Notice {
 
     /// A ruling, in place of the one before.
     pub fn rule(&mut self, hud: &mut Hud, text: String) {
-        self.ruling = Some(Ruling { text, left: RULING, waited: 0.0, is_seen: false });
+        self.ruling = Some(Ruling::new(text));
+        self.repeat(hud);
+    }
+
+    /// A contact, in place of the one before.
+    pub fn touch(&mut self, hud: &mut Hud, text: String) {
+        self.contact = Some(Ruling::new(text));
         self.repeat(hud);
     }
 
     /// Another race begins, or none.
     pub fn forget_rules(&mut self, hud: &mut Hud) {
-        (self.flag, self.next_flag, self.ruling, self.rings) = (None, None, None, false);
+        (self.flag, self.next_flag, self.rings) = (None, None, false);
+        (self.ruling, self.contact) = (None, None);
         self.repeat(hud);
     }
 
@@ -119,15 +135,15 @@ impl Notice {
         std::mem::take(&mut self.rings)
     }
 
-    /// Whether the ruling has its turn.
-    fn has_ruling(&self) -> bool {
-        self.is_driving && self.flag.is_none() && self.ruling.is_some()
+    /// The ruling or the contact that has its turn.
+    fn turn(&self) -> Option<&Ruling> {
+        self.ruling.as_ref().or(self.contact.as_ref()).filter(|_| self.is_driving && self.flag.is_none())
     }
 
     fn current(&self) -> Option<&str> {
-        match &self.ruling {
-            Some(ruling) if self.has_ruling() => Some(&ruling.text),
-            _ => self.text.as_deref().or(self.lasting.as_deref()),
+        match self.turn() {
+            Some(ruling) => Some(&ruling.text),
+            None => self.text.as_deref().or(self.lasting.as_deref()),
         }
     }
 
@@ -154,7 +170,7 @@ impl Notice {
             has_changed |= self.change_flag();
         }
         // What the driver has just done is no news later on. The rest can still be read after a flag.
-        let is_covered = is_driving && (self.flag.is_some() || self.ruling.is_some());
+        let is_covered = is_driving && (self.flag.is_some() || self.ruling.is_some() || self.contact.is_some());
         if self.text.is_some() && (!is_covered || self.is_brief) {
             self.left -= frame_time;
             if self.left <= 0.0 {
@@ -162,9 +178,14 @@ impl Notice {
                 has_changed = true;
             }
         }
-        let has_turn = self.has_ruling();
-        if let (Some(ruling), true) = (&mut self.ruling, is_driving) {
-            if has_turn {
+        if !is_driving {
+            return has_changed;
+        }
+        let is_free = self.flag.is_none();
+        // While a ruling shows, the contact behind it doesn't get old.
+        let first = if self.ruling.is_some() { &mut self.ruling } else { &mut self.contact };
+        if let Some(ruling) = first {
+            if is_free {
                 self.rings |= !ruling.is_seen;
                 ruling.is_seen = true;
                 ruling.left -= frame_time;
@@ -172,7 +193,7 @@ impl Notice {
                 ruling.waited += frame_time;
             }
             if ruling.left <= 0.0 || ruling.waited > WAITS {
-                self.ruling = None;
+                *first = None;
                 has_changed = true;
             }
         }
@@ -185,8 +206,10 @@ fn rank(flag: &Option<Banner>) -> u32 {
     match flag.as_ref().map(|flag| flag.kind) {
         None => 0,
         Some(BannerKind::Blue) => 1,
-        Some(BannerKind::Yellow) => 2,
-        Some(BannerKind::WrongWay) => 3,
+        Some(BannerKind::Points) => 2,
+        Some(BannerKind::Yellow) => 3,
+        Some(BannerKind::WrongWay) => 4,
+        Some(BannerKind::Black) => 5,
     }
 }
 
@@ -291,6 +314,22 @@ mod tests {
         assert!(is_shown(&notice, "ruling"));
         notice.forget_rules(hud);
         assert!(is_shown(&notice, "other"));
+    }
+
+    #[test]
+    fn a_contact_waits_for_the_ruling() {
+        let (mut notice, hud) = (Notice::new(), &mut hud());
+        notice.rule(hud, String::from("ruling"));
+        assert!(pass(&mut notice, hud, 10, true) == 1);
+        notice.touch(hud, String::from("contact"));
+        assert!(pass(&mut notice, hud, 30, true) == 0 && is_shown(&notice, "ruling"));
+        assert!(pass(&mut notice, hud, 20, true) == 1 && is_shown(&notice, "contact"));
+        // Another ruling takes the turn, and the rest of the contact comes after it.
+        notice.rule(hud, String::from("ruling"));
+        assert!(pass(&mut notice, hud, 45, true) == 1 && is_shown(&notice, "ruling"));
+        assert!(pass(&mut notice, hud, 10, true) == 0 && is_shown(&notice, "contact"));
+        pass(&mut notice, hud, 45, true);
+        assert!(notice.current().is_none());
     }
 
     #[test]
