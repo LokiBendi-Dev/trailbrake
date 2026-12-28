@@ -179,25 +179,25 @@ impl Online {
             has_rolled_over: self.guest.as_ref().is_some_and(|guest| {
                 guest.has_car() && guest.place().and_then(|place| guest.state(place)).is_some_and(sim::has_rolled_over)
             }),
-            // Without one, the picture soon goes over to somebody else's.
-            has_car: true,
+            has_car: self.seen_car().is_some(),
             race: self.race(),
             practice: PracticeNow::Off,
             has_no_pause: self.is_caster || self.seen.0.is_some(),
         }
     }
 
-    /// The car in the middle of the picture.
+    /// What is in the middle of the picture. Without a car, that is one that stands at the start.
     fn picture(&self) -> &Snapshot {
-        let Some(guest) = &self.guest else { return &self.standing };
-        if self.is_caster {
-            return &self.standing;
-        }
+        self.seen_car().unwrap_or(&self.standing)
+    }
+
+    /// The player's car, also if it has only just gone, or the one that is followed.
+    fn seen_car(&self) -> Option<&Snapshot> {
+        let guest = self.guest.as_ref().filter(|_| !self.is_caster)?;
         if self.missing < GAP {
-            return guest.own();
+            return Some(guest.own());
         }
-        let followed = guest.others().find(|other| Some(other.place) == self.followed);
-        followed.map_or(&self.standing, |other| other.snapshot)
+        guest.others().find(|other| Some(other.place) == self.followed).map(|other| other.snapshot)
     }
 
     /// Whom to look at. It stays with one car as long as that is there.

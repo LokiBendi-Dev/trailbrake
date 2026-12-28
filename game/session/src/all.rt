@@ -104,7 +104,7 @@ pub struct Reading {
     pub reloads: u64,
     /// It lies on its side or its roof, and doesn't get up by itself.
     pub has_rolled_over: bool,
-    /// The car is on the road. If a race has taken it off, `latest` is from when it was last there, and nothing moves in it.
+    /// There is a car. Without one, `latest` is from when there last was, or of any car at all, and nothing changes in it.
     pub has_car: bool,
     /// `None` for a drive alone.
     pub race: Option<RaceNow>,

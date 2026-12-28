@@ -148,7 +148,7 @@ pub(super) struct News {
     pub(super) last_jump: Jump,
     pub(super) reloads: u64,
     pub(super) has_rolled_over: bool,
-    /// Else the snapshot is from when there last was one.
+    /// As in `Reading`.
     pub(super) has_car: bool,
     pub(super) race: Option<RaceNow>,
     pub(super) practice: PracticeNow,

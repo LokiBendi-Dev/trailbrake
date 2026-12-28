@@ -608,7 +608,15 @@ impl<'a> Game<'a> {
         let sight = sight.or_else(|| is_caster.then(|| self.watching.wait(&reading.latest, &places, seconds)));
         let Some(sight) = sight else { return *reading };
         self.others.clone_from(&sight.others);
-        let shown = Reading { previous: sight.previous, latest: sight.latest, laps: sight.laps, has_rolled_over: false, ..*reading };
+        let shown = Reading {
+            previous: sight.previous,
+            latest: sight.latest,
+            laps: sight.laps,
+            has_rolled_over: false,
+            // The picture stays for a while where it was.
+            has_car: !sight.is_missing,
+            ..*reading
+        };
         self.sight = Some(sight);
         self.moment = Some(moment);
         shown
