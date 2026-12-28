@@ -1,6 +1,6 @@
 # Practice: the same corner again and again
 
-Status: a plan of 2026-12-27, reviewed by four independent reviewers, whose findings are worked in. The owner's decisions of that day are in section 7. The first part was begun on 2026-12-28. Steps 1 and 2 are in `main` since then, and step 3 is written on the branch `practice-ghost`, which makes the second version to try. The second part waits for the second track, the race rules and the touring car.
+Status: a plan of 2026-12-27, reviewed by four independent reviewers, whose findings are worked in. The owner's decisions of that day are in section 7. The first part was begun on 2026-12-28. Steps 1 to 3 are in `main` since then, and step 4 is written on the branch `practice-laps`, which makes the third version to try. The second part waits for the second track, the race rules and the touring car.
 
 ## Overview
 
@@ -254,7 +254,17 @@ What an observer adds, such as the angle of the wheels in the picture, isn't par
 - As with laps, the ghost rolls on for 1 s after its end point, and is hard to see near the player's car. The switch "Ghost" is that of laps, and the gap stays without it.
 - If the first drive wasn't clean, there is no ghost until an attempt is done.
 
-**Before step 4,** find out whether a lap's or drive's recording can give its exact state. Recordings have every input, so this would be exact like a start by the button, as long as physics and track are the same and the recording is still there. The estimate would then only serve the others.
+**Step 4 as built,** where it differs from the plan above:
+
+- **It is exact, and no estimate.** The recording of a drive has every input, so the game drives it again without a picture, and the button of the exercise is pressed at the two moments that were chosen. All the rules of an exercise in a drive hold by that. `game/session/src/all/lesson.rs` does it, on a thread of its own.
+- **Measured with laps of the owner** (2026-12-28): a piece of 5 s was looked for every 2 s around a lap of the Möwenkai and one of the Rabenkamm. All 91 were found, in 1.7 s at most, in a drive of 6 minutes. It takes 3 to 5 microseconds for each tick of the drive, so 10 to 20 s after an hour of driving.
+- **Without a recording there is no exercise,** and the player reads why. The game keeps the last 100 drives. The estimate from the path alone, with its limits of 0.5 m, 1 m/s and 3°, isn't built. Whether anybody misses it is still to be decided.
+- The bar has a line "Practise" with "From here", "Until here", "0.1 s back" and "0.1 s on". The last two also stop the film. The slider keeps its 2 s in the pause.
+- It works from the start screen as well, and the drive begins with the exercise then.
+- The first drive through the piece is the ghost, as after the button in a drive.
+- The car, its setup and its aids are those of the recorded drive, and the player's own car is back once the exercise is over. In the new recording both changes are reloads.
+- A pause writes out what there is of a recording, so the last second of a drive can be practised too.
+- What the recording can't say is what the hands were doing: the filter goes on from where a wheel and pedals would have been, and a shift by hand less than 3 s before the start doesn't hold the automatic back.
 
 Steps 1 and 2 touch `game/session` and `game/hud`, where the race rules are being worked on too. `types` belongs to all packages. So look at those branches before the start, and merge early.
 

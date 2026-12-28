@@ -78,3 +78,26 @@ said=$(sed -n 's/^Exercise: //p; s/^\(Lap\) of .* s, \(.*\)$/\1 \2/p; s/^\(ABS i
 expected="Started;drive 0, Done;ghost 0;attempt 1, Done;ghost 1;attempt 2, Failed(OffTrack);attempt 3, Restarted;IsOn;attempt 4, Done;Ended;ABS is off;Lap valid"
 [ "$said" = "$expected" ] || fail "the exercise went \"$said\" and not \"$expected\""
 [ "$(find "$out/players/practice/laps" -name "*.lap" | wc -l)" = 1 ] || fail "the lap after the exercise isn't saved, or something else is"
+
+# A piece of that lap by the player's bar, from the start screen: "Laps", the lap, "Watch", and there from 2 to 6 s. The drive
+# begins with the exercise then, in the moving car.
+track="$out/ring.track"
+practised() { sed -n 's/^Exercise: //p' "$out/$1" | paste -sd ';'; }
+{ taps 3300:key:81 3350:key:81 3400:key:81 3450:key:40 3800:key:40 4100:key:40 4500:key:40 4600:key:81 4700:key:79 4900:key:81 \
+    5000:key:81 5100:key:40 5200:key:82 5300:key:82 5400:key:79 5500:key:79 5600:key:81 5700:key:81 5800:key:79 5900:key:40
+    echo "7200 quit 0 0"; } > "$out/piece.hands"
+mkdir -p "$out/players/piece"
+cp -r "$out/players/practice/laps" "$out/players/piece"
+handed piece --recordings "$out/recordings"
+finish piece 200
+replays piece 1
+[ "$(practised piece)" = "drive 0 of 4.000 s, Done" ] || late "a piece of a lap became \"$(practised piece)\""
+# The last 2 s of a drive that waits: throttle for 5 s, "Watch this drive", to its end and back by 2 s, and to the end again.
+{ taps 3300:key:40 8600:key:41 8900:key:81 8950:key:81 9000:key:81 9050:key:81 9200:key:40 9500:key:40 9600:key:81 9650:key:79 \
+    9700:key:79 9750:key:79 9800:key:80 9850:key:81 9900:key:81 9950:key:40 10000:key:82 10050:key:82 10100:key:79 10150:key:79 \
+    10200:key:81 10250:key:81 10300:key:79 10350:key:40
+    printf '%s\n' "3400 key 26 1" "8550 key 26 0" "11000 quit 0 0"; } > "$out/last.hands"
+track="$out/near.track" handed last --recordings "$out/recordings"
+finish last 4000
+track="$out/near.track" replays last 1
+[ "$(practised last)" = "drive 0 of 2.000 s, Done" ] || late "the end of this drive became \"$(practised last)\""

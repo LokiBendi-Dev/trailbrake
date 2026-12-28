@@ -310,6 +310,13 @@ impl Practice {
         self.own = None;
     }
 
+    /// Goes on with an exercise that is ready to begin, and says how the first drive through it went. Its history counts as
+    /// little as that of this drive, since the car is put somewhere else after an exercise.
+    pub(super) fn take_over(&mut self, ready: Practice) -> Option<Outcome> {
+        *self = Practice { ticks: self.ticks, ..ready };
+        self.drill.as_ref().map(|drill| *drill.last())
+    }
+
     // In both.
 
     /// Whether a steering wheel may have a force.

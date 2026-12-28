@@ -27,6 +27,7 @@ use input::Devices;
 use menu::{Answer, Device, Menu, Page};
 use pages::player::Player;
 use pages::side;
+use pages::Wanted;
 use pages::stack::{Stack, Stacked};
 pub use pages::Shown;
 use session::{Connection, RaceNow, Reading};
@@ -84,6 +85,8 @@ pub enum Step {
     Drive(Option<Command>),
     /// Stays on the page and does this.
     Do(Command),
+    /// Stays there until the game has found this exercise.
+    Practise(Wanted),
     /// Ends the drive. The next one begins from the start screen.
     StartScreen,
     Quit,
@@ -95,6 +98,7 @@ impl From<pages::Step> for Step {
             pages::Step::Stay => Step::Stay,
             pages::Step::Back => Step::Back,
             pages::Step::Do(command) => Step::Do(command),
+            pages::Step::Practise(wanted) => Step::Practise(wanted),
         }
     }
 }
@@ -114,6 +118,14 @@ impl Screen {
             Screen::Player(player) => {
                 if let Some(name) = player.put_off().map(String::from) {
                     player.ask_again(game.film(&name));
+                }
+                if !player.is_looking() {
+                    game.forget_lesson();
+                }
+                match game.take_lesson() {
+                    Some(Ok(())) => return Step::Drive(None),
+                    Some(Err(why)) => player.tell(&why),
+                    None => {}
                 }
                 player.pass(frame_time).into()
             }
@@ -455,6 +467,9 @@ impl Pages {
     /// Once per frame: what is held repeats, and what takes time goes on. False if the game is to end.
     pub fn pass(&mut self, game: &mut Game, frame_time: f64, commands: &mut Vec<Command>) -> bool {
         game.device = self.stack.menu.device();
+        if !self.stack.top().is_some_and(|screen| matches!(screen, Screen::Player(_))) {
+            game.forget_lesson();
+        }
         let Some(screen) = self.stack.top_mut() else { return true };
         let step = screen.pass(game, frame_time);
         if !self.take(step, game, commands) {
@@ -486,7 +501,7 @@ impl Pages {
             let Some(screen) = self.stack.top_mut() else { return true };
             let step = screen.answer(answer, game);
             // The rest was meant for this page.
-            let stays = matches!(step, Step::Stay | Step::Do(_));
+            let stays = matches!(step, Step::Stay | Step::Do(_) | Step::Practise(_));
             if !self.take(step, game, commands) {
                 return false;
             }
@@ -513,6 +528,7 @@ impl Pages {
                 commands.extend(command);
             }
             Step::Do(command) => commands.push(command),
+            Step::Practise(wanted) => game.look_for(wanted),
             Step::StartScreen => {
                 game.begin_drive();
                 self.open_start_screen();
