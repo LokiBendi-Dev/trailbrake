@@ -86,7 +86,7 @@ The owner's game server is a rented Linux server. Installing the Trailbrake serv
 
 ## The website
 
-trailbrake.gg isn't online yet. [docs/WEBSITE.md](docs/WEBSITE.md) has what it says, how it is built, and what it still waits for. Setting up its server, opening a port, changing a DNS record and each `tools/website/deploy` need the owner's go-ahead for that very step. What the section above says about secrets holds for it too.
+trailbrake.gg is online since 2026-12-28. [docs/WEBSITE.md](docs/WEBSITE.md) has what it says and how it is built. Setting up its server, opening a port, changing a DNS record and each `tools/website/deploy` need the owner's go-ahead for that very step. What the section above says about secrets holds for it too.
 
 ## Before you write Rattle
 

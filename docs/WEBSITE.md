@@ -1,6 +1,6 @@
 # The website on trailbrake.gg
 
-Status, 2026-12-28: the owner has chosen the direction, and the pages are built. Nothing is online. **The site opens only once the MCP feature is in the released game, and with the owner's go-ahead.**
+Status: **online since 2026-12-28**, at https://trailbrake.gg, with the demo that runs in the browser. Every further deployment needs the owner's go-ahead.
 
 ## Overview
 
@@ -125,10 +125,10 @@ The domain's public entry shows the owner as "Redacted for privacy".
 | 2. Pages, pictures, film | Built. The owner looks at them. | Agent |
 | 3. Discord | **Done.** The channels stay as they are, open to everybody who joins. | Owner and agent |
 | 4. The game | **Done** with the release 0b8aac8 | Agents |
-| 5. Server | **Done** on 2026-12-28: `first-time install`, and a rehearsal that was looked at through SSH. The ports are closed. **Before the opening, `install` with the key and a rehearsal have to run once more, and the link `current` has to go:** the scripts were changed after a review, and that first rehearsal is where the site itself belongs now. | Agent, **with the owner's go-ahead** |
-| 6. Opening | Ports 80 and 443, the A, AAAA and CAA records, the certificate, and last `deploy --approved`, which is what puts the site online. Then the links in the README, on GitHub, on itch.io and in the channels' profiles. | Agent, **each with the owner's go-ahead** |
+| 5. Server | **Done** on 2026-12-28: `first-time install`, and a rehearsal that was looked at through SSH. | Agent |
+| 6. Opening | **Done** on 2026-12-28: ports 80 and 443, the A, AAAA and CAA records, the certificate, and `deploy --approved`. The README, GitHub, itch.io and the channels' profiles link to the site. | Owner and agent |
 
-The A and AAAA records come late, since they make the server's address public. The records for mail and Bluesky have to stay.
+The A and AAAA records make the server's address public. The records for mail and Bluesky have to stay.
 
 ### Later, and not planned
 

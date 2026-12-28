@@ -1,6 +1,6 @@
 # Drive in the browser: a demo on the website
 
-Status, 2026-12-28: built, on the branch `browser-demo`. It drives in Chromium and Firefox on Linux. The owner tries it next. It isn't merged, and nothing is online. The website opens only once it is ready.
+Status, 2026-12-28: merged into `main`, and online with the website at https://trailbrake.gg/drive.html. It drives in Chromium and Firefox on Linux.
 
 | Command | Does |
 |---|---|
