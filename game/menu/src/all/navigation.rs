@@ -436,6 +436,13 @@ impl Menu {
         self.press(press, Origin::Wheel(wheel, button), page, answers);
     }
 
+    /// The buttons that the hints name, which the player may have changed since the last press.
+    pub fn set_wheel_hints(&mut self, hints: WheelHints) {
+        if let Device::Wheel(shown) = &mut self.device {
+            *shown = hints;
+        }
+    }
+
     /// Whether the focus is on a field, and the backend has to say what is typed.
     pub fn wants_text(&self, page: &Page) -> bool {
         self.focused(page).is_some_and(|place| {

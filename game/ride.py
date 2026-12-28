@@ -136,10 +136,11 @@ RIDES = {
     # A setting is changed after that, which is no wish for a force. The item for it is the second in the pause.
     "locked": (to_the_wheel(thrown()).keys(DOWN, LEFT).keys(ESCAPE, ESCAPE, ESCAPE, gap=250).do("rim", 30, 100, 2500)
                .keys(ESCAPE, gap=500).keys(DOWN, ENTER, ESCAPE).do("rim", 30, 100, 2000).do("quit"), []),
-    # By the wheel's own buttons: back to the drive, and out of a pause by the D-pad and "Continue". The page's last three
-    # items are followed upwards by the buttons for the menus, from "Tab after" to "Up".
+    # By the wheel's own buttons: back to the drive, and out of a pause by "Continue". There a key goes up to "Quit",
+    # and only the D-pad leads on from it. The wheel's page ends with three items, and above them are the buttons for the
+    # menus, from "Tab after" to "Up".
     "menus": (to_the_wheel(into_a_bend()).keys(*[UP] * 7, ENTER).knobs(1).keys(UP, ENTER).knobs(0).knobs(1, 1, 1)
-              .keys(ESCAPE, gap=500).do("hat", 4, 0, 100).do("hat", 0, 0, 100).do("hat", 1, 0, 100).do("hat", 0, 0, 100)
+              .keys(ESCAPE, gap=500).keys(UP).do("hat", 4, 0, 100).do("hat", 0, 0, 200)
               .knobs(0).do("rim", 30, 100, 2000).do("quit"), []),
     "forget": (to_the_wheel(into_a_bend()).keys(UP, ENTER).keys(ESCAPE, ESCAPE, ESCAPE, gap=250).do("rim", 25, 100, 1500).do("quit"), []),
     "window": (into_a_bend().do("focus", 0, 0, 1500).do("quit"), []),

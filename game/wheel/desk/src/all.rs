@@ -260,8 +260,12 @@ impl Desk {
             MenuControl::TabBefore => Press::TabBefore,
             MenuControl::TabAfter => Press::TabAfter,
         };
-        let is_free = matches!(self.stage, Stage::Overview | Stage::Done(_));
-        if is_free || press == Press::Back { Some(press) } else { None }
+        if self.is_free() || press == Press::Back { Some(press) } else { None }
+    }
+
+    /// Whether hands may be on the rim.
+    fn is_free(&self) -> bool {
+        matches!(self.stage, Stage::Overview | Stage::Done(_))
     }
 
     /// The buttons that the menus' hints name.
@@ -395,6 +399,12 @@ impl Desk {
     pub fn handle(&mut self, event: &Event) -> bool {
         const ESCAPE: u32 = 41;
         const EAST: u32 = 1;
+        if let Event::WheelButton { wheel, button, down: true } = *event {
+            // Nor does it do its job on the road: with "Pause", the car would drive on.
+            if !self.is_free() && self.press_of(wheel, button).is_none() {
+                return true;
+            }
+        }
         let Some(Waiting { job, .. }) = self.waiting else { return false };
         match *event {
             // Whoever comes back doesn't know any more what the page waits for.
@@ -404,7 +414,15 @@ impl Desk {
             }
             Event::WheelButton { wheel, button, down: true } => {
                 self.waiting = None;
-                self.assign(job, Some(WheelButton { wheel, button }));
+                // Without these two, nobody gets on by the wheel alone.
+                match (job, self.press_of(wheel, button)) {
+                    (Job::Menu(MenuControl::Back), _) => self.assign(job, Some(WheelButton { wheel, button })),
+                    (Job::Menu(_), Some(Press::Back)) => {}
+                    (Job::Menu(to), Some(Press::Choose)) if to != MenuControl::Choose => {
+                        self.message = Some(String::from("That button is \"Choose\". Give \"Choose\" another one first."));
+                    }
+                    _ => self.assign(job, Some(WheelButton { wheel, button })),
+                }
             }
             Event::Key { scancode: ESCAPE, down: true }
             | Event::PadButton { button: EAST, down: true, .. }

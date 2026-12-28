@@ -529,6 +529,7 @@ impl Pages {
 
     /// Once per frame: what is held repeats, and what takes time goes on. False if the game is to end.
     pub fn pass(&mut self, game: &mut Game, frame_time: f64, commands: &mut Vec<Command>) -> bool {
+        self.stack.menu.set_wheel_hints(game.wheel.desk.hints());
         game.device = self.stack.menu.device();
         if !self.stack.top().is_some_and(|screen| matches!(screen, Screen::Player(_))) {
             game.forget_lesson();

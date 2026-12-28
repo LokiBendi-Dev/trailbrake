@@ -237,6 +237,7 @@ mod tests {
             Event::Key { scancode: 19, down: true },
             Event::MouseButton { button: 1, down: true, at: [0, 0] },
             Event::PadButton { pad: PadId(1), button: 0, down: true },
+            Event::WheelButton { wheel: tb_types::WheelId(1), button: 0, down: true },
             Event::Minimised(false),
             Event::Focus(true),
         ];

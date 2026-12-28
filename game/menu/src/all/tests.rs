@@ -605,11 +605,15 @@ fn a_wheel_moves_through_a_page() {
     assert!(press(&mut player, 4, Press::Choose) == [Answer::Switched(3, true)]);
     assert!(press(&mut player, 128, Press::Back) == [Answer::Back]);
     assert!(player.menu.device() == Device::Wheel(hints));
+    let others = WheelHints { choose: Some(5), ..hints };
+    player.menu.set_wheel_hints(others);
+    assert!(player.menu.device() == Device::Wheel(others));
 
     press(&mut player, 9, Press::Down);
     let focus = player.focus();
     player.uses(Event::WheelRemoved(wheel));
     player.wait(0.45);
+    player.menu.set_wheel_hints(others);
     assert!(player.focus() == focus && player.menu.device() == Device::Keyboard);
 }
 

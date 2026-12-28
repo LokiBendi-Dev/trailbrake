@@ -199,7 +199,7 @@ Once the wheel is set up, its buttons lead through every menu, so that no keyboa
 
 - On the wheel's page, below the buttons for the road, "Button in the menus" gives a button to each of up, down, left, right, choose, back, "Default, delete", and the tabs before and after. The same button can also have a job on the road, since the two never count at the same time.
 - **A D-pad gives the four directions by itself.** SDL has it as a "hat", and the backend turns it into buttons from 128 on, so it can also be put on anything else.
-- `game/input` knows which button is what, `Desk::press_of` says what it means now, and `menu` does the rest. A button that has a job in the menus never does its job on the road while a page is open.
+- `game/input` knows which button is what, `Desk::press_of` says what it means now, and `menu` does the rest. A button that has a job in the menus never does its job on the road while a page is open. While the page waits for a new button, Back's own ends the wait, and Choose's can't become another one for the menus, or the wheel alone would get no further.
 - The hints below a page name the wheel's buttons by their numbers, once one of them was used. What is on none has no hint.
 - `steering-wheel.txt` keeps them. **A version of the game from before refuses a file that has them,** and wants the wheel to be set up again.
 

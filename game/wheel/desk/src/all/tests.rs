@@ -393,8 +393,22 @@ fn the_menus_follow_the_wheel_but_the_setup_does_not() {
     assert!(player.desk.hints().choose == Some(4) && player.desk.hints().second.is_none());
     assert!(player.desk.buttons().button(Control::ShiftUp) == Some(WheelButton { wheel: BASE, button: 4 }));
 
+    // Back only ends the wait for another button, and Choose stays too. On the road, any button will do.
+    for (name, button) in [("Tab before", 5), ("Tab before", 4)] {
+        give(&mut player, name, button);
+        assert!(presses(&player) == [Some(Press::Choose), Some(Press::Back), Some(Press::Up)]);
+        assert!(player.text().contains("another one first") == (button == 4));
+    }
+    give(&mut player, "Pause", 5);
+    assert!(presses(&player)[1] == Some(Press::Back));
+
+    let road = Event::WheelButton { wheel: BASE, button: 4, down: true };
+    let back = Event::WheelButton { wheel: BASE, button: 5, down: true };
+    assert!(!player.desk.handle(&road));
     player.choose("Test the motor");
     assert!(presses(&player) == [None, Some(Press::Back), None]);
+    // What does nothing here does nothing on the road either.
+    assert!(player.desk.handle(&road) && !player.desk.handle(&back));
     player.start_test();
     assert!(presses(&player) == [None, Some(Press::Back), None]);
     player.desk.answer(&Answer::Back);

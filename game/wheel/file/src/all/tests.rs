@@ -93,10 +93,13 @@ fn a_setup_without_a_tested_motor_stays_without() {
 #[test]
 fn one_mistake_refuses_the_file() {
     assert!(!refuses(text()));
+    let text_of_buttons = text();
+    let (_, buttons) = text_of_buttons.split_once("[buttons]").unwrap();
+    let (buttons, _) = buttons.split_once("[seal]").unwrap();
     for line in text().lines().filter(|line| line.contains(" = ")) {
         // Left out, twice, with another name, and without a sense.
-        let is_button = BUTTONS.iter().map(|(_, name)| name).chain(MENU_BUTTONS.iter().map(|(_, name)| name));
-        let is_button = is_button.into_iter().any(|name| line.starts_with(&format!("{name} = ")));
+        // The rim has a "left" too.
+        let is_button = buttons.contains(line);
         assert!(refuses(text().replacen(&format!("{line}\n"), "", 1)) || is_button);
         assert!(refuses(text().replacen(line, &format!("{line}\n{line}"), 1)));
         assert!(refuses(text().replacen(line, &format!("x{line}"), 1)));
