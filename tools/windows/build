@@ -129,7 +129,7 @@ if [ ! -f "$out/work/trailbrake.ico" ] || [ "$(cat "$out/work/trailbrake.ico.sha
         pictures+=("$out/work/$size.png")
     done
     wait_all "${icon_jobs[@]}"
-    tools/windows/icon.py "$out/work/trailbrake.ico" "${pictures[@]}"
+    python3 -I tools/windows/icon.py "$out/work/trailbrake.ico" "${pictures[@]}"
     printf '%s\n' "$icon_hash" > "$out/work/trailbrake.ico.sha256"
 fi
 cp tools/windows/trailbrake.manifest "$out/work/"
