@@ -370,9 +370,12 @@ fn the_next_one_waits_for_the_attempt() {
 
     // One with another setup brings its car along. The driver's own is the one from before all of them.
     let heavier = of_mass(1200);
-    let of_heavier = Shown { state, inputs: &inputs, start: 3500, length: 0.8 * length, is_automatic: true };
-    let of_heavier = made(Lesson::of_a_show(car_file::parse_car(&heavier).unwrap(), CarFile::new(&heavier), &Ring::new(), &of_heavier));
-    new.shared.orders.next_lesson = Some(Box::new(of_heavier.numbered(8)));
+    let of_heavier = |number: u32| {
+        let shown = Shown { state, inputs: &inputs, start: 3500, length: 0.8 * length, is_automatic: true };
+        let lesson = Lesson::of_a_show(car_file::parse_car(&heavier).unwrap(), CarFile::new(&heavier), &Ring::new(), &shown);
+        Box::new(made(lesson).numbered(number))
+    };
+    new.shared.orders.next_lesson = Some(of_heavier(8));
     drive(&mut new, 10);
     new.shared.orders.wants_reset = true;
     drive(&mut new, 100);
@@ -407,4 +410,21 @@ fn the_next_one_waits_for_the_attempt() {
     new.shared.orders.wants_reset = true;
     drive(&mut new, 100);
     assert!(exercise(&new).start == before.start);
+
+    // It is back also after an exercise that began with the button, in that very car.
+    let mut own = stage(&heavy);
+    drive(&mut own, BEFORE);
+    own.shared.orders.wants_practice = true;
+    drive(&mut own, 3000);
+    own.shared.orders.wants_practice = true;
+    drive(&mut own, 100);
+    assert!(exercise(&own).lesson == 0 && own.runner.car == car_file::parse_car(&heavy).unwrap());
+    own.shared.orders.next_lesson = Some(of_heavier(1));
+    drive(&mut own, 10);
+    own.shared.orders.wants_reset = true;
+    drive(&mut own, 100);
+    assert!(exercise(&own).lesson == 1 && own.runner.car == car_file::parse_car(&heavier).unwrap());
+    own.shared.orders.wants_practice_end = true;
+    drive(&mut own, 100);
+    assert!(own.runner.car == car_file::parse_car(&heavy).unwrap());
 }

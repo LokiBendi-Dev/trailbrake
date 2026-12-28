@@ -226,6 +226,6 @@ fn a_file_full_of_sections_is_refused_at_once() {
         let others: String = (0..lines).map(|n| format!("[{n}]\n")).collect();
         let began = std::time::Instant::now();
         assert!(Plan::read(&same).is_err() && Plan::read(&others).is_err() && Report::read(&same).is_err());
-        assert!(began.elapsed().as_millis() < 2000, "{:?}", began.elapsed());
+        assert!(began.elapsed().as_millis() < 500, "{:?}", began.elapsed());
     }
 }
