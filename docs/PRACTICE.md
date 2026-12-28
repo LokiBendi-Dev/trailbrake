@@ -1,6 +1,6 @@
 # Practice: the same corner again and again
 
-Status: a plan of 2026-12-27, reviewed by four independent reviewers, whose findings are worked in. The owner's decisions of that day are in section 7. The first part was begun on 2026-12-28. Steps 1 to 3 are in `main` since then, and step 4 is written on the branch `practice-laps`, which makes the third version to try. The second part waits for the second track, the race rules and the touring car.
+Status: a plan of 2026-12-27, reviewed by four independent reviewers, whose findings are worked in. The owner's decisions of that day are in section 7. The first part was begun on 2026-12-28. All its four steps are in `main` since that day. The closer plan for the second part is [PRACTICE-AGENT.md](PRACTICE-AGENT.md).
 
 ## Overview
 
@@ -184,7 +184,7 @@ The bar of the player gets "Practise from here" and "Until here", at the moments
 
 ### Second part, in outline
 
-It gets a closer plan before it begins.
+[PRACTICE-AGENT.md](PRACTICE-AGENT.md) is the closer plan, and holds where it says something else.
 
 **An exercise is a file** in the format of the other data files. It holds track, car, setup, tyres, aids, start, end, opponents, what varies from attempt to attempt, the goal, and what happens once it is reached. A start is one of two things:
 
@@ -215,7 +215,7 @@ It gets a closer plan before it begins.
 | 2. On the display | The control, lamps, marks, time, key speeds, list, page in the pause. **First test version.** | A scripted exercise in `game/check.sh` with `--fast`: enter, fail, restart, pause, end. Then a lap still counts and the film is still there. It extends `laps` and is no part of its own. |
 | 3. Ghost and gap | Best attempt, and before it the first drive through. **Second test version.** | Tests in `game/laps` |
 | 4. From a kept lap or a watched drive | The buttons in the bar, the lap's setup, the trial without a picture. **Third test version.** | The measurement of section 1 again, now in `simlab` and with laps of people |
-| 5 and later | The second part, after its closer plan | |
+| 5 and later | The second part, in [PRACTICE-AGENT.md](PRACTICE-AGENT.md) | |
 
 **Tests of step 1,** all without a window:
 
