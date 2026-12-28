@@ -76,9 +76,9 @@ fn main() -> std::process::ExitCode {
     let mut choice = whole::Choice { car: String::from("roadster"), has_rules: false };
     let mut has_car = false;
     loop {
-        if words.first().is_some_and(|word| word == "--threads") && words.len() > 1 {
-            match words[1].parse::<u32>() {
-                Ok(n) if n > 0 => limits::set_threads(n),
+        if words.first().is_some_and(|word| word == "--threads") {
+            match words.get(1).and_then(|word| word.parse::<u32>().ok()) {
+                Some(n) if n > 0 => limits::set_threads(n),
                 _ => {
                     eprintln!("races: --threads expects a positive integer");
                     return std::process::ExitCode::FAILURE;

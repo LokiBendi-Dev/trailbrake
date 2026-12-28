@@ -229,19 +229,14 @@ class Check:
     # What a car does.
 
     def simlab(self, name):
-<<<<<<< HEAD
-        manoeuvre = ""
+        manoeuvre, seen = "", []
         for line in self.run("simlab", ",".join(MANOEUVRES), self.path(name)).splitlines():
             if line.startswith("== "):
                 manoeuvre = line[3:]
-            elif line.startswith("  FAIL  ") and not self.is_known(manoeuvre, line):
+                seen.append(manoeuvre)
+            elif line.startswith("  FAIL  ") and not self.is_known(name, manoeuvre, line):
                 self.fail(f"{name}: simlab {manoeuvre}: {' '.join(line.split()[1:])}")
-=======
-        for manoeuvre in MANOEUVRES:
-            for line in self.run("simlab", manoeuvre, self.path(name)).splitlines():
-                if line.startswith("  FAIL  ") and not self.is_known(name, manoeuvre, line):
-                    self.fail(f"{name}: simlab {manoeuvre}: {' '.join(line.split()[1:])}")
->>>>>>> e01dc5a
+        self.require(seen == MANOEUVRES, f"{name}: simlab ran {seen}, expected {MANOEUVRES}")
 
     def is_known(self, name, manoeuvre, line):
         value, limit = (numbers(part)[-1 if at == 0 else 0] if numbers(part) else None

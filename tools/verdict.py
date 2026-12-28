@@ -34,8 +34,8 @@ if out.returncode != 0:
     sys.exit(1)
 
 graph = json.loads(out.stdout)
-paths = {p["id"]: p for p in graph["pathFragments"]}
-artifacts = {a["id"]: a["pathFragmentId"] for a in graph["artifacts"]}
+paths = {p["id"]: p for p in graph.get("pathFragments", [])}
+artifacts = {a["id"]: a["pathFragmentId"] for a in graph.get("artifacts", [])}
 
 
 def path(artifact):
@@ -47,8 +47,8 @@ def path(artifact):
 
 
 by_output = {}
-for action in graph["actions"]:
-    for output_id in action["outputIds"]:
+for action in graph.get("actions", []):
+    for output_id in action.get("outputIds", []):
         by_output[path(output_id)] = action
 
 
@@ -69,7 +69,7 @@ for target in targets:
     publish, verdict = writer(program), writer(program + ".verdict")
     words = publish["arguments"] if publish else []
     check("the program is a copy of the verdict's output",
-          words[2:3] == ['cp "$1" "$2"'] and words[4].endswith(f"/{package}/{name}.verdict"),
+          len(words) > 4 and words[2:3] == ['cp "$1" "$2"'] and words[4].endswith(program + ".verdict"),
           publish["mnemonic"] if publish else "nothing writes it")
     words = verdict["arguments"] if verdict else []
     check("`rattle verdict` wrote that", words[1:2] == ["verdict"])

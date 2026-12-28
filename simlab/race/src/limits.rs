@@ -440,6 +440,8 @@ struct Limit {
 
 /// A group's greatest may be so many times what is allowed, if those of the other groups are within it.
 const MOST_ALONE: f64 = 2.0;
+const MOST_HARD: f64 = 5.0;
+const MOST_OFF: f64 = 1.0;
 
 /// Whether an opponent drove into the stranger's tail.
 pub fn is_run_into(contact: &Contact) -> bool {
@@ -455,11 +457,11 @@ fn single_race_breaks(found: &Findings, first_bend: f64, groups: usize) -> Optio
         return Some("the stranger was hit from behind");
     }
     let scale = if groups > 1 { MOST_ALONE } else { 1.0 };
-    if found.worst_off > scale * 1.0 {
+    if found.worst_off > scale * MOST_OFF {
         return Some("s off the road, of any opponent");
     }
     let hardest = fastest(hard(found).into_iter().filter(|contact| contact.at >= first_bend));
-    if hardest > scale * 5.0 {
+    if hardest > scale * MOST_HARD {
         return Some("m/s, the hardest one after the first bend");
     }
     None
@@ -507,26 +509,23 @@ pub fn limits(car: &Choice, words: &[String]) -> Result<(), String> {
                     Ok(found) => single_race_breaks(found, first_bend, group_count).is_some(),
                 },
             );
+            let ran_len = ran.len();
             let mut broke: Option<(u64, &'static str)> = None;
-            for (i, found) in &ran {
-                let found = match found {
-                    Ok(found) => found,
-                    Err(error) => return Err(error.clone()),
-                };
+            for (i, found) in ran {
+                let found = found?;
                 if traces {
-                    trace(found, seed + *i);
+                    trace(&found, seed + i);
                 }
                 if broke.is_none() {
-                    if let Some(reason) = single_race_breaks(found, first_bend, group_count) {
-                        broke = Some((seed + *i, reason));
+                    if let Some(reason) = single_race_breaks(&found, first_bend, group_count) {
+                        broke = Some((seed + i, reason));
                     }
                 }
-                group.add(found.clone());
+                group.add(found);
             }
             if let Some((race_seed, reason)) = broke {
                 println!(
-                    "  FAIL-FAST: race {race_seed} broke {reason} (stopped after {} of {count} races from seed {seed})",
-                    ran.len()
+                    "  FAIL-FAST: race {race_seed} broke {reason} (stopped after {ran_len} of {count} races from seed {seed})"
                 );
                 return Err(format!("fail-fast: race {race_seed} broke {reason}"));
             }
@@ -542,8 +541,8 @@ pub fn limits(car: &Choice, words: &[String]) -> Result<(), String> {
         println!("{count} races of {laps} laps from seed {seed}, {}", told(&group, *count));
         groups.push(judged(&group, *count, ring.marks.first_bend));
         whole.add(group);
-        if fail_fast && seeds.len() > 1 {
-            let most_allowed_broken = seeds.len() / 2;
+        if fail_fast && seeds.len() > 1 && groups.len() < seeds.len() {
+            let most_allowed_broken = (seeds.len() - 1) / 2;
             for at in 0..groups[0].len() {
                 if !groups[0][at].is_greatest {
                     continue;
@@ -659,10 +658,10 @@ fn judged(all: &Findings, count: u64, first_bend: f64) -> Vec<Limit> {
     let mut limits = vec![
         limit("contacts a race up to the end of the first bend", (hard.len() - late.len()) as f64 / races, 2.0),
         limit("contacts a race after it", late.len() as f64 / races, 1.0),
-        greatest("m/s, the hardest one after it", fastest(late.iter().copied()), 5.0),
+        greatest("m/s, the hardest one after it", fastest(late.iter().copied()), MOST_HARD),
         limit("times the stranger was hit from behind", run_into as f64, 0.0),
         limit("changes of mind there and back, a minute and car", all.back_and_forth as f64 / minutes, 4.0),
-        greatest("s off the road, of any opponent", all.worst_off, 1.0),
+        greatest("s off the road, of any opponent", all.worst_off, MOST_OFF),
         limit("of the cars out", all.out as f64 / races / CARS as f64, 0.01),
         limit("faults", all.faults as f64, 0.0),
     ];

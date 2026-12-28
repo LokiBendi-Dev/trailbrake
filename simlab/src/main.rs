@@ -1,7 +1,7 @@
 //! The headless simulator: it drives the car through manoeuvres and checks them against estimates that
 //! come from the car's data.
 //!
-//!     simlab MANOEUVRE [CAR]
+//!     simlab MANOEUVRE[,MANOEUVRE...] [CAR]
 //!     simlab csv FILE [CAR]
 //!
 //! `CAR` is `FILE@TYRES`, as `garage` says: `@live` is the game's car on tyres that warm and wear.
