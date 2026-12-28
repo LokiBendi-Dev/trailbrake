@@ -9,7 +9,7 @@ use tb_types::{Aids, ControlInput, DT};
 
 use super::circuit::TARGETS;
 use super::future::{Future, Rival, STEP, STEPS};
-use super::pilot::{is_lapped, lets_by, look, View};
+use super::pilot::{is_lapped, is_near, lets_by, look, View};
 use super::sights::Sight;
 use super::ways::{guard, sides, Book, Desk, Situation, Way};
 use super::*;
@@ -490,7 +490,7 @@ fn each_keeps_to_its_side() {
                 Rival::of(&sight, gap, if is_guess { &guessed } else { &told }, 0)
             })
             .collect();
-        sides(&circuit, &own(&rivals))
+        sides(&circuit, &own(&rivals), &Way::along(&circuit, 0))
     };
     let half = 0.5 * circuit.form.width + 0.3;
     let is = |found: (f64, f64), low: f64, high: f64| {
@@ -505,21 +505,35 @@ fn each_keeps_to_its_side() {
     assert!(is(of(&[(1.0, 2.4, 30.0, true)]), f64::MIN, 1.2 - (half + 1.2)));
     assert!(is(of(&[(1.0, 2.6, 30.0, false), (2.0, -2.8, 30.0, false)]), half - 1.4, 1.3 - half));
     // Ahead, behind, soon beside, and past within a moment.
-    assert!(of(&[(9.0, 2.4, 30.0, false), (-9.0, -2.4, 30.0, false), (3.0, 0.5, 30.0, false)]) == (f64::MIN, f64::MAX));
+    assert!(of(&[(12.0, 2.4, 30.0, false), (-9.0, -2.4, 30.0, false), (3.0, 0.5, 30.0, false)]) == (f64::MIN, f64::MAX));
     assert!(of(&[(9.0, 2.4, 24.0, false)]).1 < 1.0 && of(&[(-9.0, 2.4, 60.0, false)]).1 < 1.0);
     // Beside a stranger who is ahead it never goes nearer to them, however much room there is.
     assert!(is(of(&[(1.0, 7.0, 30.0, true)]), f64::MIN, 0.0) && is(of(&[(1.0, -7.0, 30.0, true)]), 0.0, f64::MAX));
     assert!(of(&[(-1.0, 7.0, 30.0, true)]).1 > 1.0 && of(&[(1.0, 7.0, 30.0, false)]).1 > 1.0);
-    // It keeps its side already before it gets there, but not from one that is too far away, or who tells, or comes towards it.
+    // It keeps its side already before it gets there, but not from one that is too far away, or comes towards it.
     let stranger = |gap: f64, speed: f64| of(&[(gap, 7.0, speed, true)]);
     assert!(is(stranger(20.0, 20.0), f64::MIN, 0.0) && is(of(&[(20.0, -7.0, 20.0, true)]), 0.0, f64::MAX));
     let free = (f64::MIN, f64::MAX);
     assert!(stranger(40.0, 20.0) == free && stranger(20.0, 30.0) == free && stranger(60.0, -20.0) == free);
-    assert!(of(&[(20.0, 7.0, 20.0, false)]) == free);
+    // It doesn't go behind an opponent for whom it could no longer brake, but as far as beside them, and away from them.
+    let (braking, kept) = (|offset: f64| (20.0, offset, 20.0, false), 2.0 * half - 0.3);
+    assert!(is(of(&[braking(7.0)]), f64::MIN, 7.0 - kept) && is(of(&[braking(-7.0)]), kept - 7.0, f64::MAX));
+    assert!(is(of(&[braking(kept - 0.05)]), f64::MIN, 0.0));
+    // Not if there is room enough, or they are on one lane, or somebody has to be got round.
+    assert!(of(&[(45.0, 7.0, 20.0, false)]) == free && of(&[(20.0, 7.0, 30.0, false)]) == free && of(&[braking(1.0)]) == free);
+    assert!([-20.0, 0.0, 4.0].iter().all(|&its| of(&[braking(7.0), (50.0, 0.0, its, false)]) == free));
+    // A car that it laps makes way, so it doesn't hold it up.
+    let makes_way = [Rival { makes_way: true, ..Rival::of(&Sight { speed: 20.0, ..standing(0.0, 7.0) }, 20.0, &told, 0) }];
+    assert!(sides(&circuit, &own(&makes_way), &Way::along(&circuit, 0)) == free);
+    // Whoever is on the same way through a bend isn't on another lane.
+    let mut way = Way::along(&circuit, 0);
+    way.offsets[circuit.station(20.0)] = 7.0;
+    let rivals = [Rival::of(&Sight { speed: 20.0, ..standing(0.0, 7.0) }, 20.0, &told, 0)];
+    assert!(sides(&circuit, &own(&rivals), &way) == free);
     // From further away if they brake hard and no bend is the reason, since they may stop.
     let stops = Future { bend: 20.0, ..guessed.clone() };
     let rivals = [Rival::of(&Sight { speed: 20.0, ..standing(0.0, 7.0) }, 40.0, &stops, 0)];
-    assert!(is(sides(&circuit, &own(&rivals)), f64::MIN, 0.0));
+    assert!(is(sides(&circuit, &own(&rivals), &Way::along(&circuit, 0)), f64::MIN, 0.0));
     // Somebody near the edge isn't pushed off the road.
     let (_, high) = of(&[(0.0, 2.0 * room.1, 30.0, false)]);
     assert!((high - (room.1 - 2.0 * half)).abs() < 1e-9, "{high} {room:?}");
@@ -766,7 +780,7 @@ fn it_makes_room_for_whoever_comes_nearer() {
             is_lapped: false,
             lets_by: false,
         };
-        sides(&circuit, &own).0
+        sides(&circuit, &own, &Way::along(&circuit, 0)).0
     };
     let still = least(0.0);
     assert!((least(1.0) - still - 0.5).abs() < 1e-9 && least(-1.0) == still, "{still} {}", least(1.0));
@@ -1200,6 +1214,39 @@ fn following() {
     // It comes up to a quick person later on the brakes than to an opponent, but not to a slow one, who may stand soon.
     let later = |speed: f64| form.follow(40.0, speed, speed + 10.0, true) - form.follow(40.0, speed, speed + 10.0, false);
     assert!(later(15.0) > 0.5 && later(30.0) > 0.5 && later(5.0) < 0.0);
+}
+
+/// With the last room, whoever comes behind a car that brakes fully, down to a stop or a bend's speed, gets away without a
+/// touch, and with 4 m less they don't.
+#[test]
+fn the_last_room() {
+    let form = oval().form;
+    for (own, its, least) in [(58.0, 48.0, 20.0), (40.0, 36.0, 15.0), (30.0, 28.0, 0.0)] {
+        // Both brake as hard as they can be sure of, and the one behind 0.2 s later.
+        let left = |gap: f64| {
+            let (mut gap, mut own, mut its, mut closest) = (gap - form.length, own, its, f64::MAX);
+            let slows = super::SURE * (form.brakes + (form.hardest - form.brakes) * (own / super::FAST).min(1.0).powi(2)) * DT;
+            for tick in 0..8_000 {
+                its = (its - slows).max(least);
+                own = if tick < 200 { own } else { (own - slows).max(least) };
+                gap += (its - own) * DT;
+                closest = closest.min(gap);
+            }
+            closest
+        };
+        let room = form.last_room(own, its, least);
+        assert!(left(room) > 0.0 && left(room - 4.0) < 0.0, "{own} {its}: {} {}", left(room), left(room - 4.0));
+    }
+    // One that is slower than the other one will ever be needs no room to brake.
+    assert!(form.last_room(20.0, 40.0, 38.0) < form.length + 1.0);
+}
+
+/// Whoever comes the wrong way counts until they have passed each other, and others also when they are behind.
+#[test]
+fn who_is_near() {
+    let length = oval().form.length;
+    assert!(is_near(length, 3.0, 50.0, -40.0) && is_near(length, -10.0, 50.0, -40.0) && !is_near(length, -30.0, 50.0, -40.0));
+    assert!(is_near(length, -30.0, 50.0, 40.0) && !is_near(length, 9.0, 50.0, -40.0) && !is_near(length, 9.0, 50.0, 40.0));
 }
 
 /// Opponents close behind each other don't brake where the road is free, so the last one isn't left behind.

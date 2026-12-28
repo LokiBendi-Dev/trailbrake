@@ -43,7 +43,8 @@ pub(super) const TURNS_IN_GUESSED: f64 = 1.7;
 /// Behind a stranger in a bend, it keeps so many s more for the whole of the brakes that the bend takes. Both brake as hard
 /// as they can then, but the one behind is quicker, so it has less left for it: a tenth less in a bend at 45 m/s.
 const BENDS: f64 = 0.2;
-const TURNS_IN: usize = 12;
+/// So many steps ahead it looks for that, of so many s.
+const TURNS_IN: (usize, f64) = (12, 0.2);
 /// It goes backwards only with so much room behind it, in m, and a car's width and some more to the side.
 const ROOM_BEHIND: f64 = 10.0;
 /// Behind it, a car that stands needs only so much.
@@ -190,12 +191,14 @@ pub(super) struct View<'a> {
 }
 
 impl View<'_> {
-    /// Whether that car still races and is about a lap further, as for the blue flag.
-    fn is_lapped_by(&self, seat: usize) -> bool {
-        let Some(runners) = self.lapping else { return false };
+    /// Whether that car still races and is about a lap further, as for the blue flag, and whether it is about a lap behind.
+    fn laps(&self, seat: usize) -> (bool, bool) {
+        let Some(runners) = self.lapping else { return (false, false) };
         let further = runners[seat].progress().metres() - self.runner.progress().metres();
         let is_racing = |runner: &Runner| runner.fate() == Fate::Racing;
-        is_racing(&runners[seat]) && is_racing(self.runner) && further >= LAPS * self.circuit.track().info().length
+        let race = is_racing(&runners[seat]) && is_racing(self.runner);
+        let lap = LAPS * self.circuit.track().info().length;
+        (race && further >= lap, race && further <= -lap)
     }
 }
 
@@ -258,6 +261,7 @@ impl Pilot {
             future,
             age: 0.0,
             laps: false,
+            makes_way: false,
             stands: false,
             reaches: 0.0,
         };
@@ -268,7 +272,7 @@ impl Pilot {
             for (seat, sight) in view.sights.iter().enumerate() {
                 let Some(sight) = sight else { continue };
                 let gap = view.circuit.between(own.distance, sight.distance);
-                let laps = view.is_lapped_by(seat);
+                let (laps, makes_way) = view.laps(seat);
                 // Before it goes backwards, it looks further.
                 let is_far = laps || self.goes_back || self.behind > 0;
                 let behind = if is_far { FAR_BEHIND_BLUE } else { FAR_BEHIND };
@@ -276,7 +280,7 @@ impl Pilot {
                     let is_still = sight.speed < STANDS && sight.speed > -REVERSES && sight.aside.abs() < CROSSES;
                     let stands = speed < SLOW_ROUND && is_still && view.time > STAYS;
                     let reaches = if stands { view.circuit.form.reaches(sight.turned) } else { 0.0 };
-                    rivals[count] = Rival { laps, stands, reaches, ..Rival::of(sight, gap, &view.futures[seat], view.tick) };
+                    rivals[count] = Rival { laps, makes_way, stands, reaches, ..Rival::of(sight, gap, &view.futures[seat], view.tick) };
                     seats[count] = seat;
                     count += 1;
                 }
@@ -502,6 +506,15 @@ impl Look {
     }
 }
 
+/// Whether a car `gap` m ahead is so near that it counts where both are across the track. With one that comes the wrong way
+/// that is over once they have passed each other: as long as it wasn't, its line to the inside of the next bend counted as
+/// their place, so it braked on every way instead of going round them. The two get past each other quickly, so nothing between
+/// two steps may be missed.
+pub(super) fn is_near(length: f64, gap: f64, speed: f64, its_speed: f64) -> bool {
+    let is_past = its_speed < 0.0 && gap < -(length + 1.0) - TURNS_IN.1 * (speed - its_speed);
+    gap < length + 1.0 && !is_past
+}
+
 /// From how many m on a stranger is close. Whoever stops for somebody who comes the wrong way is hit all the same, so it goes
 /// round them.
 pub(super) fn close_guessed(length: f64, speed: f64, its_speed: f64) -> f64 {
@@ -551,18 +564,20 @@ pub(super) fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64
         }
         // Where this car will be across the track when it gets there, and where the other one is then.
         let time = clamp(gap / speed.max(5.0), 0.0, 1.0);
-        let mut least = (rival.offset + rival.drift(time) - offsets[view.circuit.station(place.distance + gap)]).abs();
+        let there = offsets[view.circuit.station(place.distance + gap)];
+        // Whoever comes the wrong way is somewhere else by then.
+        let mut least = if rival.speed < 0.0 { f64::MAX } else { (rival.offset + rival.drift(time) - there).abs() };
         let (close, far) = if rival.future.is_guess {
             (close_guessed(length, speed, rival.speed), TURNS_IN_GUESSED)
         } else {
             (CLOSE, TURNS_IN_TOLD)
         };
         // One that isn't beside the other yet has to let it turn in: now, if it is close, and when it will be there.
-        for step in 0..TURNS_IN + 1 {
-            let time = step as f64 * 0.2;
+        for step in 0..TURNS_IN.0 + 1 {
+            let time = step as f64 * TURNS_IN.1;
             // Nobody knows whether a stranger goes on braking, so it doesn't count on its own brakes then.
             let made = if rival.future.is_guess { speed * time } else { made(time) };
-            if !rival.stands && gap < close && time < far || rival.after(time).0 - made < length + 1.0 {
+            if !rival.stands && gap < close && time < far || is_near(length, rival.after(time).0 - made, speed, rival.speed) {
                 let there = offsets[view.circuit.station(place.distance + speed * time)] + error;
                 least = least.min((rival.offset + rival.drift(time) - there).abs());
             }

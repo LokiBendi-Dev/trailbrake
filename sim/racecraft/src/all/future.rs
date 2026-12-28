@@ -27,7 +27,7 @@ const COASTS: f64 = 1.0;
 const SLIDES: f64 = 5.0;
 /// The time in which it comes back to the line, in s, and a speed in m/s below which it doesn't.
 const COMES_BACK: f64 = 8.0;
-const CRAWLS: f64 = 5.0;
+pub(super) const CRAWLS: f64 = 5.0;
 
 /// What a car is up to: for each step the way along the track from where it was, and the offset, both in m.
 ///
@@ -135,6 +135,8 @@ fn along(there: &[f64; STEPS + 1], time: f64) -> (f64, f64) {
 /// Somebody brakes hard who gets slower by more than this in m/s^2 over the next `BRAKES_SOON` s.
 const BRAKES_HARD: f64 = 3.0;
 const BRAKES_SOON: f64 = 0.6;
+/// For `Form::last_room` it counts how slow somebody has told to be in so many s.
+const SLOWS: [f64; 4] = [0.5, 1.0, 2.0, 3.0];
 /// Where they may be by then, in so many s.
 const MOVES_OVER: [f64; 4] = [0.0, 0.3, 0.6, 0.9];
 /// So much more room in m than others has to be beside them, before somebody goes there.
@@ -155,6 +157,8 @@ pub(super) struct Rival<'a> {
     pub(super) age: f64,
     /// It is about a lap further, and the rules are on: it is let past, and stays past.
     pub(super) laps: bool,
+    /// It is about a lap behind, and the rules are on: it makes way.
+    pub(super) makes_way: bool,
     /// It has no speed, although the lights have long been out, and this car is slow. So there is time to go round it.
     pub(super) stands: bool,
     /// If it stands, by how much more than half its width it reaches to each side in m, since it may stand across the road.
@@ -177,7 +181,17 @@ impl Rival<'_> {
 
     pub(super) fn of<'a>(sight: &Sight, gap: f64, future: &'a Future, tick: u64) -> Rival<'a> {
         let age = tick.saturating_sub(future.tick) as f64 * DT;
-        Rival { gap, offset: sight.offset, speed: sight.speed, future, age, laps: false, stands: false, reaches: 0.0 }
+        Rival {
+            gap,
+            offset: sight.offset,
+            speed: sight.speed,
+            future,
+            age,
+            laps: false,
+            makes_way: false,
+            stands: false,
+            reaches: 0.0,
+        }
     }
 
     /// Its gap from where the driver is now, its offset and its speed in `time` s: by what it is up to, and in the
@@ -190,6 +204,13 @@ impl Rival<'_> {
         let (then_offset, now_offset) = (self.future.at(self.age + time).1, self.future.at(self.age).1);
         let fading = clamp(1.0 - time, 0.0, 1.0);
         (self.gap + then - now, then_offset + fading * (self.offset - now_offset), speed)
+    }
+
+    /// Whether a car with this speed that comes behind it could no longer brake for it. That says nothing about one that stands
+    /// or comes the wrong way.
+    pub(super) fn is_too_near(&self, form: &Form, speed: f64) -> bool {
+        let least = SLOWS.iter().fold(self.speed, |least, &time| least.min(self.after(time).2));
+        self.speed > CRAWLS && self.gap > 0.6 * form.length && self.gap < form.last_room(speed, self.speed, least)
     }
 
     /// Whether it gets slower quickly in `time` s.
