@@ -16,6 +16,7 @@ use crate::statistics::{Start, Statistics};
 use crate::tracks::COMMON;
 use crate::wheel::{Way, Wheel};
 use crate::worn::{first, Worn};
+use coach::Folder;
 use crate::{car_or_common, complain, picture, say, sound};
 use input::Devices;
 use laps::{Laps, Road};
@@ -117,7 +118,7 @@ fn driven(
     let painter = Painter::new(backend, &info, shapes)?;
     let mut devices = Devices::new();
     let wheel = Wheel::new(backend, &store, &options.name);
-    let mut kept = Kept { store, keeper, settings, servers, wheel, joins: None };
+    let mut kept = Kept { store, keeper, settings, servers, wheel, folder: Folder::new(), joins: None };
     let mut round = Round { of_run, base: of_run, own: Worn { car, file, info }, number, setups, painter, track: None, complaint };
     let mut looks = None;
     let mut frames = Frames::new(monitors::of(kept.settings.present(), options).is_some());
@@ -187,7 +188,7 @@ fn driven(
             if has_gauges { "on the screen" } else { "only in the car" }
         );
         pages.leave_track(&game);
-        let left = game.leave();
+        let left = game.leave(matches!(outcome, Ok(Over::Track(..))));
         kept = left.kept;
         timing = timing.and(left.timing);
         paths.extend(left.paths);

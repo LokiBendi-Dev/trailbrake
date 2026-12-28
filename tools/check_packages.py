@@ -91,15 +91,17 @@ RULES = [
     ("game/hud", ("game/canvas", "types", *LOWEST)),
     ("game/caption", ("game/canvas", "types", *LOWEST)),
     ("game/menu", ("game/canvas", "types", *LOWEST)),
+    # What the game and the player's AI agent write for each other. The agent's program has it too, so it knows no session.
+    ("game/coach", ("game/store", "sim/car_file", "text")),
     # What a setup may change is in the car's file. It has a page, and files of the player's.
     ("game/setups", ("game/menu", "game/store", "sim/car_file", "text")),
     # What the game reads from files: cars and tracks as the physics, the opponents and the picture want them. Only its
     # tests need the menu.
-    ("game/content", ("game/laps", "game/menu", "game/model", "game/scenery", "game/session", "game/settings", "game/setups", "game/store", "game/view", "sim", "types", *LOWEST)),
+    ("game/content", ("game/coach", "game/laps", "game/menu", "game/model", "game/scenery", "game/session", "game/settings", "game/setups", "game/store", "game/view", "sim", "types", *LOWEST)),
     # The cameras for who watches a race. Only its tests need a car.
     ("game/spectator", ("game/caption", "game/content", "game/moment", "game/scenery", "game/session", "game/view", "sim/car_file", "sim/sim", "sim/track", *PLAIN)),
     # What drivers and viewers are told, also on a server. It draws nothing: the display and the captions do.
-    ("game/telling", ("game/caption", "game/content", "game/hud", "game/moment", "game/session", "game/settings", "game/store", "game/view", "net", "sim", "types", "text", *LOWEST)),
+    ("game/telling", ("game/caption", "game/coach", "game/content", "game/hud", "game/moment", "game/session", "game/settings", "game/store", "game/view", "net", "sim", "types", "text", *LOWEST)),
     # What the program's pages need that doesn't know the program: the stack of open ones, and the player for laps.
     ("game/pages", ("game/content", "game/hud", "game/laps", "game/menu", "game/session", "game/settings", "sim/race", "sim/timing", "sim/trace", "types", *LOWEST)),
     # It has a page, a file and the player's keys, and so it uses the packages for these.

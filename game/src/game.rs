@@ -1,6 +1,8 @@
 //! All that lasts from the first frame to the last: the car's session, its picture and sound, and what the player has
 //! set. The pages work on it, and the loop in `play.rs` drives it.
 
+mod agent;
+
 use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
 use crate::captions::{Facts, Sectors};
@@ -30,6 +32,7 @@ use crate::watching::{self, Extent, Places, Sight, Watching};
 use crate::wheel::Wheel;
 use crate::worn::Worn;
 use crate::{complain, say};
+use coach::Folder;
 use audio::Volumes;
 use hud::{Banner, Force, Lights, Race, Rival, Sector};
 use input::{Control, Devices};
@@ -37,6 +40,7 @@ use laps::{Film, Laps, Opening};
 use menu::{Answer, Device};
 use moment::{Car as Seat, Moment};
 use pages::Wanted;
+use coach::State;
 use race::{Fate, Flag, Level, Phase as RacePhase, Ruling};
 use racecraft::Contest;
 use replay::{CarFile, Recording};
@@ -110,6 +114,8 @@ enum Coming {
     Lesson(Option<CarFile>),
     /// The present one with another start, at this speed.
     Start(f64),
+    /// The player's AI agent made it. `is_next` if it waits for the end of an attempt.
+    Agent { told: agent::Told, car: Option<CarFile>, is_next: bool },
 }
 
 /// Holds as long as somebody has it.
@@ -144,6 +150,8 @@ pub struct Kept {
     pub settings: Settings,
     pub servers: Servers,
     pub wheel: Wheel,
+    /// What the player's AI agent writes, also while a track is loading.
+    pub folder: Folder,
     /// The next game asks this server.
     pub joins: Option<Joins>,
 }
@@ -161,6 +169,7 @@ impl Kept {
     /// Waits until all files are written.
     pub fn finish(mut self) {
         let most = Duration::from_millis(LAST_SAVE_MS);
+        self.folder.close(&self.store);
         let is_saved = self.keeper.finish(&self.store, &mut self.settings, most);
         if !self.store.finish(most) || !is_saved {
             complain("the last changes of the settings or the car's setup weren't saved");
@@ -283,6 +292,7 @@ pub struct Game<'a> {
     /// How the exercise stood in the last reading, and its attempts.
     practice: PracticeNow,
     pub diary: Diary,
+    agent: agent::Agent,
     /// An exercise that is being looked for in a recording.
     search: Option<Search>,
     nearing: Option<Nearing>,
@@ -338,7 +348,7 @@ impl<'a> Game<'a> {
         kept: Kept,
         complaint: Option<String>,
     ) -> Game<'a> {
-        let Kept { store, keeper, settings, servers, mut wheel, joins } = kept;
+        let Kept { store, keeper, settings, servers, mut wheel, folder, joins } = kept;
         let has_wish = joins.is_some();
         let (wish, there, tried) = match joins {
             Some(Joins { wish, names, place }) => (Some(wish), names, Some(place)),
@@ -415,6 +425,7 @@ impl<'a> Game<'a> {
             standings: Standings::new(),
             practice: PracticeNow::Off,
             diary: Diary::new(),
+            agent: agent::Agent::new(folder),
             search: None,
             nearing: None,
             next_speed: None,
@@ -515,14 +526,15 @@ impl<'a> Game<'a> {
         self.notice.show(self.painter.hud(), message, LONG);
     }
 
-    /// Ends the session, and saves all that is to be saved.
-    pub fn leave(mut self) -> Left {
+    /// Ends the session, and saves all that is to be saved. The next game is on another track if `is_for_track`.
+    pub fn leave(mut self, is_for_track: bool) -> Left {
         // A page that is still open closes now. The next game gives the car what is chosen there.
         self.setups.close(&self.store);
         self.wheel.save(&self.store, true);
+        self.leave_agent(is_for_track);
         let joins = self.joins();
         let Game { session, mut notes, writer, mut old_writers, mut laps, timing, painter, car, base, .. } = self;
-        let Game { store, keeper, settings, servers, wheel, .. } = self;
+        let Game { store, keeper, settings, servers, wheel, agent, .. } = self;
         let timing = timing.and(session.stop(&mut notes));
         log_laps(&notes);
         // The last notes may end a lap, so the laps come before the store ends.
@@ -540,7 +552,7 @@ impl<'a> Game<'a> {
         // The session has dropped its tape, so the last recording is complete.
         old_writers.extend(writer);
         let paths = old_writers.into_iter().flat_map(|writer| writer.finish()).collect();
-        Left { kept: Kept { store, keeper, settings, servers, wheel, joins }, painter, car, base, timing, paths }
+        Left { kept: Kept { store, keeper, settings, servers, wheel, folder: agent.folder, joins }, painter, car, base, timing, paths }
     }
 
     /// How things are now, with all cars.
@@ -1477,6 +1489,7 @@ impl<'a> Game<'a> {
         log_laps(&self.notes);
         self.practice = reading.practice;
         self.notice_practice();
+        self.follow_agent(frame_time);
         self.laps.hear(&self.notes, &recording::now());
         self.laps.pass(&self.store);
         if let Some(notice) = self.laps.take_notice() {
@@ -1498,6 +1511,7 @@ impl<'a> Game<'a> {
     }
 
     fn notice_practice(&mut self) {
+        let mut dropped = Vec::new();
         for note in &self.notes {
             if let Note::Practice(note) = note {
                 self.diary.hear(note);
@@ -1507,13 +1521,25 @@ impl<'a> Game<'a> {
                 }
                 match note {
                     // The reading may still be the one before it.
-                    PracticeNote::Made(_, now) => {
-                        say(&format!("The start is at {:.1} m/s", now.speed));
+                    PracticeNote::Made(first, now) => {
+                        say(&format!("The start is at {:.1} m/s", now.start.speed));
                         let begun = self.coming.iter().position(|(number, _)| *number == now.lesson);
                         let begun = begun.map(|at| self.coming.remove(at).1);
                         // The numbers rise, and one that was given earlier doesn't come any more.
-                        self.coming.retain(|(number, _)| *number > now.lesson);
+                        while let Some(at) = self.coming.iter().position(|(number, _)| *number <= now.lesson) {
+                            self.agent.drop_coming(self.coming.remove(at).1, State::Replaced, "A newer one began.");
+                        }
+                        if now.lesson == 0 || begun.is_some() {
+                            self.agent.end("The player went on with another exercise.");
+                        }
                         match begun {
+                            Some(Coming::Agent { told, car, .. }) => {
+                                let text = told.text();
+                                self.notice.show(self.painter.hud(), text.clone(), agent::reading_time(&text));
+                                self.agent.begin(told, first, now);
+                                (self.exercise_car, self.first_start) = (car, None);
+                                (self.nearing, self.next_speed) = (None, None);
+                            }
                             Some(Coming::Lesson(car)) => (self.exercise_car, self.first_start) = (car, None),
                             Some(Coming::Start(speed)) => {
                                 if let Some(first) = &mut self.first_start {
@@ -1531,11 +1557,20 @@ impl<'a> Game<'a> {
                     PracticeNote::Ended | PracticeNote::Broke => {
                         (self.nearing, self.next_speed) = (None, None);
                         (self.exercise_car, self.first_start) = (None, None);
-                        self.coming.retain(|(_, coming)| matches!(coming, Coming::Lesson(_)));
+                        self.agent.end("The player ended it.");
+                        let is_over = |coming: &Coming| matches!(coming, Coming::Start(_) | Coming::Agent { is_next: true, .. });
+                        while let Some(at) = self.coming.iter().position(|(_, coming)| is_over(coming)) {
+                            self.agent.drop_coming(self.coming.remove(at).1, State::Missed, "The player ended the exercise before it began.");
+                        }
                     }
+                    PracticeNote::Attempt(outcome) => self.agent.hear(outcome),
+                    PracticeNote::Dropped(number) => dropped.push(*number),
                     _ => {}
                 }
             }
+        }
+        for number in dropped {
+            self.hear_dropped(number);
         }
         self.take_start();
     }
@@ -1608,7 +1643,13 @@ impl<'a> Game<'a> {
 
     /// Looks for an exercise in the recording of what a page shows. `take_lesson` says what came of it.
     pub fn look_for(&mut self, wanted: Wanted) {
-        let Some(track) = self.painter.track().clone() else { return };
+        if let Some(search) = self.search_for(wanted) {
+            self.search = Some(search);
+        }
+    }
+
+    fn search_for(&self, wanted: Wanted) -> Option<Search> {
+        let track = self.painter.track().clone()?;
         let path = match &wanted.lap {
             None => self.writer.as_ref().and_then(|writer| writer.path()),
             Some(name) => {
@@ -1626,7 +1667,7 @@ impl<'a> Game<'a> {
             let suits = |file: &CarFile| laps::number_of_car(file.text()) == car;
             Lesson::find(recording, hash, track, (&wanted.from, &wanted.to), suits, || is_wanted.load(Ordering::Relaxed))
         });
-        self.search = Some(Search { making, car, _wish: wish });
+        Some(Search { making, car, _wish: wish })
     }
 
     /// `None` while the game still looks for it, or if nobody wants one. The exercise begins once no page is open any more.

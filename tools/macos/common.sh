@@ -34,7 +34,7 @@ game_crates() { # FOLDER FLAG...
     done
     for entry in tb_backend:backend/tb_backend model:game/model moment:game/moment view:game/view scenery:game/scenery canvas:game/canvas hud:game/hud caption:game/caption \
         menu:game/menu input:game/input wheel_seat:game/wheel/seat wheel_file:game/wheel/file wheel_desk:game/wheel/desk audio:game/audio session:game/session \
-        store:game/store laps:game/laps settings:game/settings setups:game/setups \
+        store:game/store laps:game/laps settings:game/settings setups:game/setups coach:game/coach \
         content:game/content spectator:game/spectator telling:game/telling pages:game/pages; do
         crate=${entry%%:*} source=${entry#*:}
         root=$source/src/stock.rs
