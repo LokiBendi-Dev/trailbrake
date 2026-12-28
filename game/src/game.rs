@@ -1967,13 +1967,16 @@ impl<'a> Game<'a> {
     ) -> Option<f64> {
         // On a page, the one in the hand may not be the one that drives.
         let pad = devices.pad().or(if own.phase == Phase::Running { None } else { devices.pads().last().map(|pad| pad.0) });
+        // All cars stay as they were when the server was lost.
+        let is_lost = self.online.as_ref().is_some_and(|now| matches!(now.connection, Connection::Over(_)));
         // Nobody feels the car of somebody else, or one that is off the road.
-        let phase = if self.is_watching() || !own.has_car { Phase::Paused } else { own.phase };
+        let phase = if self.is_watching() || !own.has_car || is_lost { Phase::Paused } else { own.phase };
         self.rumble.feed(backend, pad, &own.latest, phase, frame_time);
         let others: &[OtherCar] = if self.has_guest { &[] } else { &self.others };
         // The car that stands in for all others isn't heard.
-        let is_nobody = self.sight.as_ref().is_some_and(|sight| sight.number == NOBODY) && !self.has_guest;
-        let heard = Reading { phase: if is_nobody { Phase::Paused } else { shown.phase }, ..*shown };
+        let is_nobody = self.sight.as_ref().is_some_and(|sight| sight.number == NOBODY);
+        let is_still = (is_nobody || is_lost) && !self.has_guest;
+        let heard = Reading { phase: if is_still { Phase::Paused } else { shown.phase }, ..*shown };
         self.sound.as_mut().and_then(|sound| sound.feed(backend, &heard, others, frame_time))
     }
 
