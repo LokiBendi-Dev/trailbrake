@@ -119,6 +119,10 @@ fn an_attempt_goes_against_the_first_drive_and_then_the_best_attempt() {
     assert!(near(way_of(&shown), 50.0, 0.01) && shown.gap.is_none() && shown.against == Some((Rival::Attempt(0), 5000)));
     let shown = one.look(Stage::LeadIn { left: 100 });
     assert!(shown.ghost.is_none() && shown.against == Some((Rival::Attempt(1), 2500)));
+    // The agent gets both, each from its start to its end, and only once.
+    let read = |(number, bytes): (u32, Vec<u8>)| (number, trace::file::read(&bytes).unwrap().1.end());
+    assert!(one.drive.laps.take_attempts().into_iter().map(read).eq([(0, 5000), (1, 2500)]));
+    assert!(one.drive.laps.take_attempts().is_empty());
     // Slower than that, and off the track. The ghost is through, rolls on and is gone.
     one.begin(2);
     one.go(20.0, 40.0);

@@ -160,6 +160,12 @@ impl Game<'_> {
         if let Some(message) = self.agent.folder.failed() {
             complain(&message);
         }
+        // Before the exercise may end below, and after the notes have begun a new one.
+        for (number, bytes) in self.laps.take_attempts() {
+            if let Some((told, _)) = &self.agent.running {
+                self.agent.folder.keep_path(&self.store, &told.plan, number, bytes);
+            }
+        }
         if !now.is_agent_on {
             self.agent.forget(State::Refused, OFF);
             self.agent.end(OFF);
@@ -324,11 +330,13 @@ impl Game<'_> {
         match made {
             Ok(lesson) if matches!(self.practice, PracticeNow::On(_)) => {
                 let car = lesson.file().cloned();
+                self.agent.say(&told.plan, State::Waiting, Some(String::from("It is ready, and begins after the present attempt.")));
                 let lesson = self.number(lesson, Coming::Agent { told, car, is_next: true });
                 self.session.practise_next(lesson);
             }
             Ok(lesson) => {
-                say(&format!("Agent: {} can begin", told.plan));
+                let how = "It is ready. The player begins it with a button, in the pause or on the start screen.";
+                self.agent.say(&told.plan, State::Waiting, Some(String::from(how)));
                 // In a race it waits until that is over, without a word.
                 if !self.has_no_exercises() {
                     let text = format!("Your agent has an exercise for you, in the pause and on the start screen: {}.", told.title);

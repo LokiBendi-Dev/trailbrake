@@ -199,6 +199,32 @@ fn old_plans_go_with_their_results() {
 
 #[test]
 #[unconfined]
+fn only_the_last_attempts_of_the_last_plans_keep_their_paths() {
+    let mut game = Game::new("paths");
+    game.play();
+    let plans = MOST_PLANS_WITH_PATHS + 2;
+    for plan in 0..plans {
+        let name = format!("2026-12-28-{plan:06}z-4711");
+        game.put(&name, PLAIN.as_bytes());
+        game.play();
+        for attempt in 0..MOST_PATHS + 3 {
+            game.folder.keep_path(&game.store, &name, attempt, vec![1]);
+            game.settle();
+        }
+    }
+    // Those of the first two plans go bit by bit.
+    for _ in 0..8 {
+        game.play();
+    }
+    let kept = |plan: usize| (0..MOST_PATHS + 3).filter(|attempt| game.has(&format!("2026-12-28-{plan:06}z-4711-{attempt}.attempt"))).collect::<Vec<u32>>();
+    assert!(kept(0).is_empty() && kept(1).is_empty());
+    let last: Vec<u32> = std::iter::once(0).chain(3..MOST_PATHS + 3).collect();
+    assert!((2..plans).all(|plan| kept(plan) == last), "{:?}", kept(2));
+    game.end();
+}
+
+#[test]
+#[unconfined]
 fn what_the_game_does_is_written_anew_as_time_passes() {
     let mut game = Game::new("now");
     let written = |game: &Game| Now::read(&fs::read_to_string(format!("{}/practice/game.txt", game.root)).unwrap());

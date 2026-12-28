@@ -282,6 +282,12 @@ impl Laps {
         self.tables.iter_mut().find_map(|table| table.take_notice())
     }
 
+    /// The attempts of an exercise that ended since the last call, each with its number and as a file. 0 is the drive that the
+    /// exercise was made of.
+    pub fn take_attempts(&mut self) -> Vec<(u32, Vec<u8>)> {
+        self.piece.take_ended().into_iter().filter_map(|(number, path)| Some((number, trace::file::write("", &path)?))).collect()
+    }
+
     /// What goes with this reading.
     pub fn follow(&mut self, reading: &Reading) -> Shown {
         if let PracticeNow::On(now) = &reading.practice {

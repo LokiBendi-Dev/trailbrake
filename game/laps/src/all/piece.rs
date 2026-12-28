@@ -33,7 +33,12 @@ pub(super) struct Piece {
     places: Vec<(f64, u64)>,
     best: Option<Arc<Best>>,
     present: Option<Present>,
+    /// Those that ended since somebody last took them, with their numbers.
+    ended: Vec<(u32, Path)>,
 }
+
+/// So many wait for whoever takes them.
+const MOST_ENDED: usize = 4;
 
 /// What a frame shows of it.
 pub(super) struct Compared {
@@ -45,7 +50,7 @@ pub(super) struct Compared {
 
 impl Piece {
     pub(super) fn new() -> Piece {
-        Piece { recorder: Recorder::new(), places: Vec::new(), best: None, present: None }
+        Piece { recorder: Recorder::new(), places: Vec::new(), best: None, present: None, ended: Vec::new() }
     }
 
     /// A sample of a drive through the piece, which begins at 0. After a break it is of no use any more, and mustn't be joined
@@ -67,6 +72,8 @@ impl Piece {
             PracticeNote::Made(outcome, _) => {
                 self.best = None;
                 self.present = None;
+                // Those are of the exercise before this one.
+                self.ended.clear();
                 self.end(outcome, length);
             }
             PracticeNote::Attempt(outcome) => self.end(outcome, length),
@@ -78,14 +85,22 @@ impl Piece {
     fn end(&mut self, outcome: &Outcome, length: f64) {
         let recorder = std::mem::replace(&mut self.recorder, Recorder::new());
         let places = std::mem::take(&mut self.places);
+        let whole = recorder.path().filter(|path| path.start() == 0);
+        if let Some(path) = whole.clone().filter(|_| self.ended.len() < MOST_ENDED) {
+            self.ended.push((outcome.number, path));
+        }
         if !outcome.is_best {
             return;
         }
         // A path without its beginning can't be driven against, and the best one before it isn't the best any more.
         let ticks = outcome.mark.ticks;
-        let path = recorder.path().filter(|path| path.start() == 0 && path.end() >= ticks);
+        let path = whole.filter(|path| path.end() >= ticks);
         let pace = Pace::of_piece(length, places);
         self.best = path.zip(pace).map(|(path, pace)| Arc::new(Best { number: outcome.number, ticks, path, pace }));
+    }
+
+    pub(super) fn take_ended(&mut self) -> Vec<(u32, Path)> {
+        std::mem::take(&mut self.ended)
     }
 
     pub(super) fn follow(&mut self, now: &ExerciseNow, share: f64) -> Compared {

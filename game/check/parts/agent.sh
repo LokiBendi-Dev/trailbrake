@@ -1,4 +1,4 @@
-# Exercises from an AI agent: files that come before the game, on the start screen, during an exercise, and for another car
+# Exercises from an AI agent: files that come before the game, on the start screen, during an exercise, for another car, and from the real program
 
 player=$out/players/agent
 box=$player/practice
@@ -26,17 +26,21 @@ becomes 2-first running
 await agent "^Exercise: attempt 1 "
 plan 4-other gt3 "For another car" 30
 becomes 4-other refused
-plan 5-second roadster "Second one" 25
-becomes 5-second running
+# The real program sets the next one, and it looks at what comes of it.
+mkdir -p "$out/agent-content/tracks" "$out/agent-content/cars"
+cp "$out/near.track" "$out/agent-content/tracks/near.track"
+cp content/cars/roadster.car "$out/agent-content/cars/"
+second=$(game/check/agent.py "$PWD/bazel-bin/agent/agent" "$out/agent-content" "$player") || late "$second"
+becomes "$second" running
 plan 6-late roadster "Too late" 30
 becomes 6-late waiting
 kill -TERM "$(pgrep -P "$running")"
 finish agent 5000
-for line in "2-first over" "4-other refused" "5-second over" "6-late missed"; do
+for line in "2-first over" "4-other refused" "$second over" "6-late missed"; do
     [ "$(state_of "${line% *}")" = "${line#* }" ] || late "at the end, ${line% *} is $(state_of "${line% *}")"
 done
 speed() { sed -n 's/^speed = //p' "$box/$1.result"; }
-expect "$(speed 2-first) > 29.5 && $(speed 2-first) < 30.5 && $(speed 5-second) > 24.5 && $(speed 5-second) < 25.5" "the starts"
+expect "$(speed 2-first) > 29.5 && $(speed 2-first) < 30.5 && $(speed "$second") > 24.5 && $(speed "$second") < 25.5" "the starts"
 # At least the first attempt, with its verdict.
 grep -q "^1, 0, " "$box/2-first.result" || late "the first attempt isn't in the result"
 [ ! -e "$box/game.txt" ] || fail "a game that is closed still says that it runs"
