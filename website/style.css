@@ -188,6 +188,23 @@ body{margin:0}
 .tb .drive button:focus-visible{outline:3px solid var(--signal);outline-offset:3px}
 .tb .drive .split{margin-top:44px}
 .tb .drive .small{margin-top:44px;font-size:15px;color:var(--soft)}
-.tb .quiet{margin-top:14px}
-.tb .cars .now{display:inline-block;margin-top:10px;font-weight:700}
-@media (hover:none) and (pointer:coarse){.tb .quiet,.tb .now{display:none!important}}
+.tb kbd{display:inline-block;min-width:28px;padding:2px 8px;border:1px solid var(--line);border-bottom-width:3px;border-radius:5px;background:#fff;color:var(--ink);font:700 14px/1.4 "Trailbrake Sans",system-ui,sans-serif;text-align:center}
+
+/* The ways to it from the start page */
+.tb .try{display:block;max-width:340px;margin-top:24px;border-radius:8px;overflow:hidden;background:var(--paint);color:var(--ink);text-decoration:none;box-shadow:0 10px 34px rgba(0,0,0,.45)}
+.tb .try .shot{display:block;overflow:hidden}
+.tb .try img{aspect-ratio:16/9;object-fit:cover;transition:transform .35s}
+.tb .try .say{display:block;padding:12px 16px 14px;font-size:15px;line-height:1.4;color:var(--soft)}
+.tb .try b{display:block;font:900 20px/1.25 "Trailbrake Sans",system-ui,sans-serif;letter-spacing:-.015em;color:var(--ink)}
+.tb .disc{position:absolute;inset:0;margin:auto;width:64px;height:64px;border-radius:50%;background:var(--signal);transition:background .2s}
+.tb .disc:before{content:"";position:absolute;left:25px;top:20px;border:solid transparent;border-width:12px 0 12px 19px;border-left-color:var(--ink)}
+.tb .try:hover .disc,.tb .try:focus-visible .disc{background:#fff}
+.tb .try:hover img,.tb .try:focus-visible img{transform:scale(1.04)}
+.tb .now{position:absolute;inset:0}
+.tb .now .play{position:absolute;left:14px;bottom:14px;padding:9px 14px;border-radius:5px;background:var(--signal);color:var(--ink);font-weight:700;font-size:15px}
+.tb .now .play:before{content:"";display:inline-block;margin-right:9px;border:solid transparent;border-width:6px 0 6px 10px;border-left-color:currentColor}
+.tb .now:hover .play,.tb .now:focus-visible .play{background:#fff}
+@container (min-width:940px){.tb .try{position:absolute;right:24px;bottom:275px;width:300px;margin:0}}
+@container (min-width:1190px){.tb .try{bottom:122px}}
+@media (prefers-reduced-motion:reduce){.tb .try img{transition:none}.tb .try:hover img,.tb .try:focus-visible img{transform:none}}
+@media (hover:none) and (pointer:coarse){.tb .try,.tb .now{display:none!important}}

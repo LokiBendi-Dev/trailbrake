@@ -217,8 +217,8 @@ Built like this for the owner to look at. They haven't agreed to it yet.
 
 | Place | What is there |
 |---|---|
-| Top of the start page | A quiet line below the two buttons: "Or drive a lap right here, in your browser". The download stays the main button. |
-| Tracks and cars | "Drive it now" on the picture of the Falkenbruchring |
+| Top of the start page | A card with a picture from the demo and a play mark: "Drive a lap right here". The owner found a line of text too plain (2026-12-28). |
+| Tracks and cars | A button "Drive it now" on the picture of the Falkenbruchring |
 | `drive.html`, a page of its own | The demo: picture, start button, keys, and the download after a lap |
 
 The start page stays small and keeps its strict rules, and posts can link to the demo itself. On phones both links are hidden.
