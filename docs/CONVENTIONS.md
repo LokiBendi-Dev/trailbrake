@@ -24,6 +24,7 @@ game                                             the program: window, threads, f
 pages  telling  spectator                        open pages; what one is told of a race; cameras for who watches
 content                                          what the program reads from files
 coach                                            what the game and the player's AI agent write for each other
+agent                                            the program that the player's AI agent starts, beside the game and not in it
 laps                                             which laps count, the ghost and the gap
 session                                          runs input and sim on a thread
 tb_backend | view  settings  audio  store  model | simlab
@@ -34,7 +35,7 @@ tb_backend | view  settings  audio  store  model | simlab
            |                                     | racecraft
            |                                     | race  driver  exercise (on timing)
            |                                     | sim  chassis  powertrain  tyre  aids  |  track  |  timing
-types   text                                     plain data; the parser of data files
+types   text                                     plain data; the parser of data files, and `text/json`
 math
 elementary
 ```
@@ -50,6 +51,8 @@ Each group knows only what is below it.
 - **What the game reads from files,** cars and tracks with their pictures, the setups that are worn and what a race needs, is `game/content`, on threads of its own. It never draws.
 - **A session** (`game/session`) holds a drive or a race and never changes from one to the other: the game stops the old session and starts a new one. A race gives no notes of laps, so nothing that a tow made quicker is ever kept. `Hands` is the one place where a `RawInput` becomes a `ControlInput`. The other cars come from `read_all`, as plain data that doesn't say who drives them.
 - **A drive on a server** has its rules in `net/host` and the player's side in `net/guest`. Both get bytes and the time, and know neither a socket nor a clock, so a test can play a whole evening between them on a made-up net. `net/wire` has the packets, `net/link` the sockets, and `server` the program. Whatever arrives is checked in `wire` before anything is calculated with it. A player's result is what the server says, and nothing of it is kept as a lap of their own. `game/online.py` and `server/check.sh` run all of it together.
+- **The player's AI agent** starts `agent`, which speaks MCP by `agent/mcp`. It meets the game only through files, by `game/coach`, `game/laps/head` and `sim/trace`. It has no simulation, and `tools/check_packages.py` refuses code in it that connects, starts or deletes anything. [PRACTICE-AGENT.md](PRACTICE-AGENT.md) has the plan.
+- **`content/tracks/NAME.corners`** has the corners for that agent. `tools/track/track.py` writes it with the track.
 - **`types` and `math` are below everything,** so each change to a signature there proves every crate again. Only the orchestrator changes `types`.
 - **The program `game` holds only what needs the backend or `Game`.** All else goes into a package below, such as `game/telling` or `game/pages`, and so does whatever has a test. A test in `game/src`, or anything else for tests alone, would make each build prove the whole program twice. `tools/check_packages.py` refuses it, and also more than 10,000 lines there. [SPLIT-GAME.md](SPLIT-GAME.md) says why.
 - **A new page** is a file in `game/src/screens/`, whose parent `screens.rs` says how to add it. Which pages are open, and whether the car waits for them, is `game/pages`. `menu` turns its plain data into rectangles and presses into answers.
