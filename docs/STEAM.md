@@ -16,16 +16,15 @@ Valve's rules were read on that day. They change, so whoever does a step reads i
 
 | Step | Work | Who | Done when |
 |---|---|---|---|
-| 1. Sign up | [Steamworks](https://partner.steamgames.com/doc/gettingstarted/onboarding): exact legal name, contracts, bank, tax and identity. The bank account needs the same name. | **Owner** | Valve has checked the tax details, which can take 30 days |
+| 1. Sign up and pay | [Steamworks](https://partner.steamgames.com/doc/gettingstarted/onboarding), in this order: exact legal name and contracts, the [$100](https://partner.steamgames.com/doc/gettingstarted/appfee), then bank, tax and identity. The bank account needs the same name. The release is possible 21 days after the payment at the earliest. | **Owner** | Valve has checked the tax details, which can take 30 days |
 | 2. Ready for strangers | The tests in section 5 | Agent, testers | Each is passed, or the owner accepts what is missing |
-| 3. Pay | [$100 for the app](https://partner.steamgames.com/doc/gettingstarted/appfee), once there is a rough date. The release is possible 21 days later at the earliest. | **Owner** | The app has a number |
-| 4. Set up the app | "This is a free product", Windows and Linux, one depot for each | Agent, **with the owner's go-ahead** | Both start from a private branch |
-| 5. Store page | Texts, pictures and trailer from sections 2 to 4, and the survey about the content | Agent makes them, **owner approves** | Valve has approved the page, typically in 3 to 5 working days. Hand it in at least 7 working days ahead. |
-| 6. Coming Soon | The page is public for [at least two weeks](https://partner.steamgames.com/doc/store/coming_soon). Longer is better, since people can put the game on their wishlist. | Agent, **with the owner's go-ahead** | |
-| 7. Build | The build goes to Valve's review, which takes 1 to 5 days | Agent | Valve has approved it |
-| 8. Release | The button in Steamworks. Nothing is released by itself. | **Owner** | A stranger has installed it and drives |
+| 3. Set up the app | "This is a free product", Windows and Linux, one depot for each | Agent, **with the owner's go-ahead** | Both start from a private branch |
+| 4. Store page | Texts, pictures and trailer from sections 2 to 4, and the survey about the content | Agent makes them, **owner approves** | Valve has approved the page, typically in 3 to 5 working days. Hand it in at least 7 working days ahead. |
+| 5. Coming Soon | The page is public for [at least two weeks](https://partner.steamgames.com/doc/store/coming_soon). Longer is better, since people can put the game on their wishlist. | Agent, **with the owner's go-ahead** | |
+| 6. Build | It goes live on the default branch, by hand in the browser, since [Valve reviews that one](https://partner.steamgames.com/doc/store/review_process). Players don't get it before the release. Then it is handed in, after the store page. The review takes 1 to 5 days. | Agent, **with the owner's go-ahead** | Valve has approved it |
+| 7. Release | The button in Steamworks. Nothing is released by itself. | **Owner** | A stranger has installed it and drives |
 
-Steps 1 and 2 can begin now, side by side. The 21 days and the two weeks can also overlap.
+Steps 1 and 2 can begin now, side by side. The sign-up contains the payment, so it can't be done first and paid later. The 21 days and the two weeks can overlap.
 
 **Who may do what:** accounts, contracts, payments and passwords are the owner's alone. Every change that strangers can see needs their go-ahead, as on [itch.io](ITCH.md).
 
@@ -61,7 +60,7 @@ Valve asks [six questions](https://partner.steamgames.com/doc/store/earlyaccess)
 > We want better opponents, proven support for steering wheels, and races with others that are no longer an experiment. Plans can change, so please judge the game by what is in it today.
 >
 > **What is the current state of the Early Access version?**
-> Three cars, from an open roadster to a GT3, and three tracks. You can drive against your own ghost, race up to 11 computer opponents, and change the car's setup. Steering wheels and driving with others are experiments. Known: the opponents brake too much around others, and make more mistakes on the street circuit.
+> Three cars, from an open roadster to a GT3, and three tracks. You can drive against your own ghost, race up to 11 computer opponents, and change the car's setup. Steering wheels, which nobody has tried with a real one yet, and driving with others are experiments. Known: the opponents brake too much around others, and make more mistakes on the street circuit.
 >
 > **Will this game be priced differently during and after Early Access?**
 > No. Trailbrake is free and open source, and there is nothing to buy in it.
@@ -92,9 +91,11 @@ What [WEBSITE.md](WEBSITE.md) says a page may claim holds here too: no "most rea
 >
 > **Free, for good.** No ads and nothing to buy. The source is open, under the MIT License.
 >
-> An Xbox controller is best. Keyboard and mouse work too. Steering wheels are an experiment: please read the warning first.
+> An Xbox controller is best. Keyboard and mouse work too. Steering wheels are an experiment that nobody has tried with a real wheel yet.
+>
+> **A strong wheel can hurt your hands.** Set its strength low in its own software, keep its switch within reach, and take your hands off for the test of the motor. If the game freezes, the wheel may go on pushing until you switch it off.
 
-"For good" is a promise, so the owner has to want it.
+"For good" is a promise, so the owner has to want it. Valve also [wants no prices and no links to other places](https://partner.steamgames.com/doc/store/review_process) in a description. If the review objects to "Free, for good", the rest of that paragraph stays. The page's field for a website leads to the server and to [WHEEL-TEST.md](WHEEL-TEST.md), by way of `trailbrake.gg` or GitHub.
 
 | Field | Value |
 |---|---|
@@ -121,7 +122,7 @@ Sizes from Valve's pages for the [store](https://partner.steamgames.com/doc/stor
 |---|---|---|
 | Header capsule | 920 x 430 | Car and name |
 | Small capsule | 462 x 174 | Mostly the name, since it is shown as small as 120 x 45 |
-| Main capsule | 1232 x 706. To check: the page also names 616 x 353. | Car and name |
+| Main capsule | 1232 x 706 | Car and name |
 | Vertical capsule | 748 x 896 | Car and name |
 | Screenshots, at least 5 | 1920 x 1080 or more, 16:9 | Only the game as it is played |
 | Library capsule | 600 x 900 | Car and name |
@@ -131,7 +132,7 @@ Sizes from Valve's pages for the [store](https://partner.steamgames.com/doc/stor
 | Shortcut icon | 256 x 256 or 512 x 512, PNG or ICO | The icon of the game |
 | App icon | 184 x 184, JPG | The same |
 
-**On the capsules** there is [only art, the name and an official subtitle](https://partner.steamgames.com/doc/store/assets/rules): no quotes, no "free", no "out now". Five screenshots are there already. Those whose cars were put in place, 3 and 4, should be replaced by moments from real races.
+**On the capsules** there is [only art, the name and an official subtitle](https://partner.steamgames.com/doc/store/assets/rules): no quotes and no other words, so also no "free" and no "out now". Five screenshots are there already. Those whose cars were put in place, 3 and 4, should be replaced by moments from real races.
 
 **The trailer** is [required](https://partner.steamgames.com/doc/store/trailer): up to 1920 x 1080 at 30 or 60 frames a second, H.264 with AAC sound in an MP4, with at least 5,000 kbit/s. Proposal: 45 to 60 seconds, with driving from the first second, all three tracks and cars, and a race. `game --film` writes the images, but no sound, so the sound has to be recorded apart. No music without a licence for it.
 
@@ -159,7 +160,7 @@ Sizes from Valve's pages for the [store](https://partner.steamgames.com/doc/stor
 
 **Later, and not needed for the release:** achievements, leaderboards, invitations to friends, and settings in Steam's cloud. Most of it needs the SDK. **The SDK never goes into this repository,** which is public, and neither does anything else that Valve shows only to partners. Read its terms before the first line of code.
 
-**The server** stays a download on itch.io for now, and the page links to it. Steam could carry it as a tool of its own.
+**The server** stays a download on itch.io for now, and the page's website field leads there. Steam could carry it as a tool of its own.
 
 ## 6. Uploading
 
