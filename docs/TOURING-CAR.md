@@ -371,22 +371,27 @@ As of 2026-12-27, on the Falkenbruchring.
 
 ### The 150 races
 
-**All nine limits hold,** with the drivers of step 2 of [RACECRAFT.md](RACECRAFT.md) as of `fad25fb`. Those will change once more, and then these races have to be driven again. These are the races of `tools/check_races` from the seeds 101, 201 and 501, with limits and seeds as for the other cars. With the drivers before that, those of the release `6b46037`, two limits were broken:
+**All nine limits hold on both tracks,** with the drivers of `racecraft-2` at `da2f1bd`, merged here as `37550ce`. They will change once more, and then these races have to be driven again. They are the races of `tools/check_races` from the seeds 101, 201 and 501, with limits and seeds as for the other cars. With the drivers of the release `6b46037`, two limits were broken on the Falkenbruchring:
 
-| | Allowed | Drivers before | Drivers now |
-|---|---|---|---|
-| Hardest contact after the first bend, by seed | 5 m/s | 3.35, **9.67** and **5.04 m/s** | 3.82, 4.40 and 2.74 m/s |
-| Longest time off the road, by seed | 1 s | **3.00**, **2.37** and **2.03 s** | 0.00 s with each |
-| Contacts a race after the first bend | 1 | 0.15 | 0.11 |
-| Stranger hit from behind | 0 | 0 | 0 |
-| Changes of mind, a minute and car | 4 | 1.26 | 1.16 |
-| Pairs side by side that hit each other | 0.04 | 0.01 | 0.01 |
-| Hits by the stranger above 2 m/s | no limit | 85 | 52 |
-| Those above 10 m/s | no limit | 9 | 1 |
+| | Allowed | Falkenbruchring, drivers of `6b46037` | Falkenbruchring, `da2f1bd` | Rabenkamm, `da2f1bd` |
+|---|---|---|---|---|
+| Contacts a race up to the end of the first bend | 2 | 0.00 | 0.00 | 0.03 |
+| Contacts a race after it | 1 | 0.15 | 0.06 | 0.05 |
+| Hardest contact after it, by seed | 5 m/s | 3.35, **9.67** and **5.04 m/s** | 3.32, 3.75 and 0.00 m/s | 2.12, 4.13 and 2.70 m/s |
+| Stranger hit from behind | 0 | 0 | 0 | 0 |
+| Changes of mind, a minute and car | 4 | 1.26 | 1.20 | 1.20 |
+| Longest time off the road, by seed | 1 s | **3.00**, **2.37** and **2.03 s** | 0.00 s with each | 0.00, 0.00 and **1.74 s** |
+| Cars out, and faults | 0.01, and 0 | None | None | None |
+| Pairs side by side that hit each other | 0.04 | 0.01 | 0.01 | 0.01 |
+| Hits by the stranger above 2 m/s | no limit | 85 | 63 | 61 |
+| Those above 10 m/s | no limit | 9 | 1 | 1 |
 
-**The cause is rarer now, but not gone.** One hit above 10 m/s is left, 11.7 m/s in race 220, at the same place at the first bend as those below. That car stayed on the road. No case in 150 races still allows for up to about 2 in 100. If one comes back after a change to the drivers, what follows says where it comes from.
+Of a greatest number, the middle one of the three seeds counts, and none may be over twice the limit. That is why the Rabenkamm's 1.74 s are allowed.
 
-**On the Rabenkamm all nine hold as well,** with the same drivers and seeds: the hardest contacts are 2.90, 2.68 and 2.64 m/s, and nobody leaves the road. The stranger hits others 55 times above 2 m/s, at up to 13.4 m/s. Nobody has driven these races on the Möwenkai yet.
+- **One driver left the road by itself.** In race 519 on the Rabenkamm, nobody touched it. In the first lap it came into the bend at 2650 m on an outer lane, with another car 10 m behind on the inside. Its front tyres were at their grip for 3 s, it ran wide by 6 m and was off the road for 1.74 s.
+- **The stranger can still ram somebody at the first bend of the Falkenbruchring.** One hit above 10 m/s is left there, 14.0 m/s in race 228, at the same place as those below. That car stayed on the road. No case in 150 races still allows for up to about 2 in 100. If one comes back after a change to the drivers, what follows says where it comes from.
+- **Also passed with these drivers:** `starts`, `rude`, `strangers` and `chase` on the Falkenbruchring, and 40 trials of each `rude` script on the Rabenkamm, where nobody was hit.
+- **Not driven with them:** the race over 20 laps, and `starts`, `strangers` and `chase` on the Rabenkamm. On the Möwenkai, nobody has driven the 150 races with this car.
 
 ### What broke the limits with the drivers before
 

@@ -7,9 +7,9 @@ use tb_types::{Aids, ControlInput, DT};
 
 use super::circuit::{Circuit, TARGETS};
 use super::field_of::{LEAST_SHARE, MOST_SHARE, SPREAD};
-use super::future::{Future, Rival};
+use super::future::{Future, Rival, CRAWLS};
 use super::sights::Sight;
-use super::ways::{Book, Desk, Situation, Way};
+use super::ways::{Book, Desk, Situation, Way, MOVE_TIMES};
 use super::Form;
 
 /// So many ticks lie between two decisions of a driver.
@@ -55,6 +55,7 @@ const COMES_UP: f64 = 1.5;
 /// back a little and round it.
 const STANDS: f64 = 0.5;
 /// Whoever goes backwards more slowly than this in m/s counts as standing too, or the one behind would close up to them.
+/// Whoever is quicker comes the wrong way.
 const REVERSES: f64 = 4.0;
 /// But not whoever moves across the road more quickly than this, in m/s.
 const CROSSES: f64 = 1.0;
@@ -194,12 +195,15 @@ impl View<'_> {
     /// Whether that car still races and is about a lap further, as for the blue flag, and whether it is about a lap behind.
     fn laps(&self, seat: usize) -> (bool, bool) {
         let Some(runners) = self.lapping else { return (false, false) };
-        let further = runners[seat].progress().metres() - self.runner.progress().metres();
-        let is_racing = |runner: &Runner| runner.fate() == Fate::Racing;
-        let race = is_racing(&runners[seat]) && is_racing(self.runner);
-        let lap = LAPS * self.circuit.track().info().length;
-        (race && further >= lap, race && further <= -lap)
+        let of = |runner: &Runner| (runner.fate() == Fate::Racing).then(|| runner.progress().metres());
+        laps(of(self.runner), of(&runners[seat]), self.circuit.track().info().length)
     }
+}
+
+/// Of two cars and how far they have come in m, if they still race: whether the other one laps this one, and is lapped by it.
+pub(super) fn laps(own: Option<f64>, its: Option<f64>, length: f64) -> (bool, bool) {
+    let (Some(own), Some(its)) = (own, its) else { return (false, false) };
+    (its - own >= LAPS * length, own - its >= LAPS * length)
 }
 
 impl Pilot {
@@ -229,6 +233,11 @@ impl Pilot {
     /// The person's hands are off the wheel now, and this was their last input.
     pub(super) fn take_over(&mut self, given: &ControlInput) {
         self.driver.take_over(given);
+        self.is_launching = false;
+    }
+
+    /// It begins somewhere on the lap, and not on the grid.
+    pub(super) fn get_under_way(&mut self) {
         self.is_launching = false;
     }
 
@@ -276,8 +285,8 @@ impl Pilot {
                 // Before it goes backwards, it looks further.
                 let is_far = laps || self.goes_back || self.behind > 0;
                 let behind = if is_far { FAR_BEHIND_BLUE } else { FAR_BEHIND };
-                if seat != view.seat && gap < FAR * view.circuit.form.vigour && gap > -behind {
-                    let is_still = sight.speed < STANDS && sight.speed > -REVERSES && sight.aside.abs() < CROSSES;
+                if seat != view.seat && gap < sees(&view.circuit.form, speed, sight.speed) && gap > -behind {
+                    let is_still = sight.speed < STANDS && !is_wrong_way(sight.speed) && sight.aside.abs() < CROSSES;
                     let stands = speed < SLOW_ROUND && is_still && view.time > STAYS;
                     let reaches = if stands { view.circuit.form.reaches(sight.turned) } else { 0.0 };
                     rivals[count] = Rival { laps, makes_way, stands, reaches, ..Rival::of(sight, gap, &view.futures[seat], view.tick) };
@@ -506,12 +515,25 @@ impl Look {
     }
 }
 
+/// Whether a car with this speed comes the wrong way. One that stands on its brakes also rolls back by a hair now and then.
+pub(super) fn is_wrong_way(speed: f64) -> bool {
+    speed < -REVERSES
+}
+
+/// How many m ahead a car with this speed sees another one. If that one hardly moves, it has to be able to stop for it, and to
+/// go round it with the slowest move across the road. From `FAR`, a roadster at 52 m/s could do neither. Whoever drives is
+/// further on by then, and it would only brake too early for them.
+pub(super) fn sees(form: &Form, speed: f64, its_speed: f64) -> f64 {
+    let far = FAR * form.vigour;
+    if its_speed < CRAWLS { far.max(form.last_room(speed, 0.0, 0.0)).max(MOVE_TIMES.1 * speed) } else { far }
+}
+
 /// Whether a car `gap` m ahead is so near that it counts where both are across the track. With one that comes the wrong way
 /// that is over once they have passed each other: as long as it wasn't, its line to the inside of the next bend counted as
-/// their place, so it braked on every way instead of going round them. The two get past each other quickly, so nothing between
-/// two steps may be missed.
+/// their place, so it braked on every way instead of going round them. The two get past each other quickly, so `look`
+/// misses nothing between its steps. The plan looks only every 0.6 s, and may miss them in one of its own steps.
 pub(super) fn is_near(length: f64, gap: f64, speed: f64, its_speed: f64) -> bool {
-    let is_past = its_speed < 0.0 && gap < -(length + 1.0) - TURNS_IN.1 * (speed - its_speed);
+    let is_past = is_wrong_way(its_speed) && gap < -(length + 1.0) - TURNS_IN.1 * (speed - its_speed);
     gap < length + 1.0 && !is_past
 }
 
@@ -566,7 +588,7 @@ pub(super) fn look(view: &View<'_>, rivals: &[Rival], speed: f64, offsets: &[f64
         let time = clamp(gap / speed.max(5.0), 0.0, 1.0);
         let there = offsets[view.circuit.station(place.distance + gap)];
         // Whoever comes the wrong way is somewhere else by then.
-        let mut least = if rival.speed < 0.0 { f64::MAX } else { (rival.offset + rival.drift(time) - there).abs() };
+        let mut least = if is_wrong_way(rival.speed) { f64::MAX } else { (rival.offset + rival.drift(time) - there).abs() };
         let (close, far) = if rival.future.is_guess {
             (close_guessed(length, speed, rival.speed), TURNS_IN_GUESSED)
         } else {
