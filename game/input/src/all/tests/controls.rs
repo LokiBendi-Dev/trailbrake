@@ -204,7 +204,7 @@ fn keys_have_the_names_of_the_layout() {
     // A French keyboard.
     assert!(key_name(W, Some("Z")) == "Z" && key_name(A, Some("Q")) == "Q" && key_name(30, Some("&")) == "1");
     assert!(key_name(38, Some("ç")) == "9" && key_name(39, Some("à")) == "0");
-    // Signs that the typeface lacks, and no name.
+    // Signs beyond ASCII, and no name.
     assert!(key_name(47, Some("Ü")) == "[" && key_name(51, Some("Ö")) == ";" && key_name(Z, None) == "Z");
     assert!(key_name(A, Some("")) == "A" && key_name(A, Some(" ")) == "A" && key_name(A, Some("\u{7f}")) == "A");
     assert!(key_name(225, Some("Left Shift")) == "Left Shift" && key_name(40, Some("Return")) == "Enter");

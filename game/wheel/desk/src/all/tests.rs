@@ -419,7 +419,7 @@ fn a_wheel_that_ran_away_waits_for_the_player() {
     assert!(player.desk.answer(&Answer::Chosen(unlock)) == Next::Unlock);
 }
 
-/// The typeface has no others.
+/// The typeface has these, and beyond them only umlauts.
 #[test]
 fn every_page_has_only_letters_that_can_be_drawn() {
     let is_plain = |text: &str| text.chars().all(|letter| (' '..='~').contains(&letter));

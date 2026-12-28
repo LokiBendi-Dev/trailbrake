@@ -5,7 +5,7 @@ use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
 use crate::captions::{Facts, Sectors};
 use crate::files::{self, making, stem, Built, LooksFrom, Making, NewCar};
-use crate::flags::{banner_of, outing_text, ruling_text};
+use crate::flags::{banner_of, ruling_text};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
 use crate::options::Options;
@@ -41,7 +41,7 @@ use session::{
     Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, RulesNow, Session, Timing, WheelNow,
     NOBODY,
 };
-use settings::{Keeper, Names, Setting, Settings, Values};
+use settings::{name_of_track, Keeper, Names, Setting, Settings, Values};
 use setups::{Dressed, Outcome, Setups};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -269,7 +269,6 @@ pub struct Game<'a> {
     /// The one that the driver is shown, and the number of the last ruling that they were told.
     flag: Option<Banner>,
     ruling: u32,
-    outing: Option<&'static str>,
     /// The wheel had run away in the last frame, and has no force.
     was_locked: bool,
     /// Of the graphics card, and the driver has been told.
@@ -329,7 +328,6 @@ impl<'a> Game<'a> {
             race: None,
             flag: None,
             ruling: 0,
-            outing: None,
             is_show: false,
             watching: Watching::new(),
             sight: None,
@@ -524,7 +522,7 @@ impl<'a> Game<'a> {
                 online: self.online.as_deref(),
                 moment,
                 names: &self.players,
-                track: &self.label.track_name,
+                track: name_of_track(&self.label.track_name),
                 length,
                 followed: sight.number,
                 rival: sight.rival,
@@ -836,7 +834,7 @@ impl<'a> Game<'a> {
         self.lost_recording = None;
         self.reloads = 0;
         self.race = None;
-        (self.flag, self.ruling, self.outing) = (None, 0, None);
+        (self.flag, self.ruling) = (None, 0);
         self.notice.forget_rules(self.painter.hud());
     }
 
@@ -866,7 +864,7 @@ impl<'a> Game<'a> {
 
     /// The names of the track and the car, and of its setup if it has one.
     pub fn title(&self) -> String {
-        let track = self.options.track.as_ref().map_or("Endless plane", |path| stem(path));
+        let track = self.options.track.as_ref().map_or("Endless plane", |path| name_of_track(stem(path)));
         let title = format!("{track}, {}", self.options.garage.name(self.car));
         if self.setups.has_changes() { format!("{title}, {}", self.setups.name()) } else { title }
     }
@@ -1527,13 +1525,6 @@ impl<'a> Game<'a> {
             if let Some(car) = player.filter(|car| car.penalty > 0) {
                 say(&format!("Penalties: {} s in all", car.penalty));
             }
-        }
-        let time = reading.race.map_or(0, |race| race.time);
-        let outing = outing_text(rules.outing, time, reading.has_rolled_over);
-        if outing != self.outing {
-            say(&format!("Off the road at tick {}: {}", reading.latest.tick, outing.unwrap_or("none")));
-            self.notice.stray(self.painter.hud(), outing);
-            self.outing = outing;
         }
     }
 
