@@ -129,7 +129,7 @@ impl Agent {
         }
     }
 
-    /// What is being made, and what waits for the player.
+    /// What is being made, and what waits for the player, the newest first.
     fn take_made(&mut self) -> Vec<Told> {
         let (job, ready) = (self.job.take().map(|(told, _)| told), self.ready.take().map(|(told, _)| told));
         job.into_iter().chain(ready).collect()
@@ -171,9 +171,10 @@ impl Game<'_> {
         }
         if !self.is_changing() {
             let made = self.agent.job.as_ref().map(|(told, _)| told).into_iter().chain(self.agents_exercise());
-            if made.into_iter().any(|told| told.made_for != self.made_for(&now, told.made_for.set.is_some())) {
+            // After a race the player may have what they had before it.
+            if !self.has_no_exercises() && made.into_iter().any(|told| told.made_for != self.made_for(&now, told.made_for.set.is_some())) {
                 // Once more, for what the player has now. If that can't be, it is refused with the reason.
-                for told in self.agent.take_made().into_iter().rev() {
+                for told in self.agent.take_made() {
                     self.agent.plans.insert(0, (told.plan, told.wanted));
                 }
             }
@@ -317,7 +318,6 @@ impl Game<'_> {
             self.agent.say(&older.plan, State::Replaced, Some(String::from(NEWER)));
         }
         match made {
-            Ok(_) if self.has_no_exercises() => self.agent.say(&told.plan, State::Refused, Some(String::from(RACES))),
             Ok(lesson) if matches!(self.practice, PracticeNow::On(_)) => {
                 let car = lesson.file().cloned();
                 let lesson = self.number(lesson, Coming::Agent { told, car, is_next: true });
@@ -325,8 +325,11 @@ impl Game<'_> {
             }
             Ok(lesson) => {
                 say(&format!("Agent: {} can begin", told.plan));
-                let text = format!("Your agent has an exercise for you: {}. Begin it in the pause or on the start screen.", told.title);
-                self.notice_long(told.message.as_ref().map_or(text.clone(), |message| format!("{message} {text}")));
+                // In a race it waits until that is over, without a word.
+                if !self.has_no_exercises() {
+                    let text = format!("Your agent has an exercise for you, in the pause and on the start screen: {}.", told.title);
+                    self.notice_long(told.message.as_ref().map_or(text.clone(), |message| format!("{text} {message}")));
+                }
                 self.agent.ready = Some((told, lesson));
             }
             Err(why) => self.agent.say(&told.plan, State::Refused, Some(why)),
@@ -343,9 +346,14 @@ impl Game<'_> {
         self.agent.running.as_ref().map(|(told, _)| told)
     }
 
-    /// The player's button. False if there is none any more.
+    /// The player's button. False if there is none now, and then a notice says so.
     pub fn begin_agents_exercise(&mut self) -> bool {
-        let Some((told, lesson)) = self.agent.ready.take() else { return false };
+        // One for the car of before would end as the new car comes.
+        let ready = if self.is_changing() { None } else { self.agent.ready.take() };
+        let Some((told, lesson)) = ready else {
+            self.notice.show(self.painter.hud(), String::from("The exercise isn't ready for this car yet. Try it again in a moment."), LONG);
+            return false;
+        };
         let car = lesson.file().cloned();
         let lesson = self.number(lesson, Coming::Agent { told, car, is_next: false });
         self.session.practise_lesson(lesson);
@@ -354,15 +362,21 @@ impl Game<'_> {
 
     /// One that waited for the end of an attempt, and that the session has dropped.
     pub(super) fn hear_dropped(&mut self, number: u32) {
-        let Some(at) = self.coming.iter().position(|(other, _)| *other == number) else { return };
-        let coming = self.coming.remove(at).1;
+        let is_gone = |(other, coming): &(u32, Coming)| {
+            *other <= number && matches!(coming, Coming::Start(_) | Coming::Agent { is_next: true, .. })
+        };
+        while let Some(at) = self.coming.iter().position(is_gone) {
+            let coming = self.coming.remove(at).1;
+            if self.coming.iter().any(|(other, _)| *other > number) {
+                self.agent.drop_coming(coming, State::Replaced, NEWER);
+            } else if self.settings.present().is_on(Setting::Agent) {
+                self.agent.drop_coming(coming, State::Missed, "The player ended the exercise before it began.");
+            } else {
+                self.agent.drop_coming(coming, State::Refused, OFF);
+            }
+        }
         if self.nearing.is_none() {
             self.next_speed = self.coming_speed();
-        }
-        if self.settings.present().is_on(Setting::Agent) {
-            self.agent.drop_coming(coming, State::Missed, "The player ended the exercise before it began.");
-        } else {
-            self.agent.drop_coming(coming, State::Refused, OFF);
         }
     }
 

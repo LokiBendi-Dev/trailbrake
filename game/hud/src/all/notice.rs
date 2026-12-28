@@ -9,7 +9,7 @@ const TEXT: f64 = 15.0;
 const LINE: f64 = 26.0;
 pub(super) const LINES: usize = 3;
 /// Without other cars. The longest text of an agent needs so many in the narrowest place.
-pub(super) const MOST_LINES: usize = 8;
+pub(super) const MOST_LINES: usize = 10;
 /// Below what is above it.
 const GAP: f64 = 8.0;
 /// The widest and the narrowest place for text.

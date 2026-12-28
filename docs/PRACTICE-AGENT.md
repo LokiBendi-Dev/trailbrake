@@ -216,11 +216,12 @@ By `simlab/wishes` on 2026-12-28, on the three tracks with the three cars, with 
 - **A setup** with values is the player's present one with those values, each at the car's nearest step. A value outside its range, or a car that would spin, is refused with what would be possible. A setup with only a name is one of the car's own, or one of the player's if their files were read since the game began.
 - **A wished gear** is kept or refused, and never changed without a word, as "Faster" may.
 - **Texts are short:** 60 characters for a title, and 240 for a note or a message. That is what the display has room for.
-- **A message** shows at once, and once more with the button for its exercise. During an exercise the note of the next one takes its place, so what matters for that one belongs into its note.
-- **A waiting exercise** has a button, "Your agent's exercise", on the start screen and in the pause of a drive. If the player changes the car's setup, the aids or the tyres, its start is worked out anew. It is refused if they change the car, and missed if they go to another track.
+- **A message** shows at once, and once more as its exercise gets ready for the player's button. During an exercise the note of the next one takes its place, so what matters for that one belongs into its note.
+- **A waiting exercise** has a button, "Your agent's exercise", on the start screen and in the pause of a drive. If the player changes the car's setup, the aids or the tyres, its start is worked out anew, after a race if there is one. It is refused if they change the car, and missed if they go to another track.
 - **A newer plan** takes the place of one that waits only once its own start is made. So a message, or a plan that is refused, takes nothing away. Only what is still being made goes at once.
 - **Switched off,** an exercise that waits never begins, and the result of one that runs gets its last word and no more attempts.
-- **A last word for each plan:** also after a crash, by the next game.
+- **In a race** nothing is taken up or said. An exercise that waits for its button, or is being made as the race begins, stays for afterwards.
+- **A last word for each plan:** also after a crash, for the last eight, by the next game that has the agent on.
 - **A file of more than 5000 lines is refused unread,** since the game reads it between two frames.
 - **"Faster" and "Slower"** in an agent's exercise make it one of the player's own: the result then says "over".
 - **`game.txt` is deleted as the game closes,** and isn't there before the switch is on. Once it is switched off, the file says so. So a missing file means that the game is closed, or that the agent wasn't on since it began.

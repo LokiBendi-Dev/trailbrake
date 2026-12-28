@@ -41,7 +41,8 @@ pub enum PracticeNote {
     Ended,
     /// It ends because the simulation fails in the lead-in, and would do so each time.
     Broke,
-    /// The exercise of this number waited for its turn and won't begin. One that waits as another ends goes without this.
+    /// The exercise of this number waited for its turn and won't begin, nor any that was to wait before it. One that waits
+    /// as another ends goes without this.
     Dropped(u32),
 }
 

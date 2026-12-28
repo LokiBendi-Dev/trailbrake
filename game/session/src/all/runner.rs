@@ -419,10 +419,9 @@ impl<C: Course, T: Tape> Engine for Runner<C, T> {
         }
         let lesson = orders.lesson.take();
         if let Some(next) = orders.next_lesson.take() {
-            if self.practice.is_on() {
-                self.next = Some(next);
-            } else {
-                self.notebook.fresh.push(Note::Practice(PracticeNote::Dropped(next.practice.number())));
+            let dropped = if self.practice.is_on() { self.next.replace(next) } else { Some(next) };
+            if let Some(dropped) = dropped {
+                self.notebook.fresh.push(Note::Practice(PracticeNote::Dropped(dropped.practice.number())));
             }
         }
         if let Some(number) = orders.unwanted {

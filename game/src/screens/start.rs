@@ -65,10 +65,10 @@ impl Start {
     }
 }
 
-/// The button for an exercise of the player's AI agent, if there is one.
-pub(super) fn agents(id: Id, game: &Game) -> Option<Item> {
-    let told = game.agents_exercise()?;
-    Some(Item::button(id, "Your agent's exercise").with_help(&told.text()))
+/// The button for an exercise of the player's AI agent, if there is one, and all that the agent says of it.
+pub(super) fn agents(id: Id, game: &Game) -> Vec<Item> {
+    let Some(told) = game.agents_exercise() else { return Vec::new() };
+    vec![Item::button(id, "Your agent's exercise"), Item::text(&told.text())]
 }
 
 fn has_opponents(game: &Game) -> bool {
