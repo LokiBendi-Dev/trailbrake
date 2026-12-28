@@ -37,10 +37,6 @@ Noted on 2026-12-27. The display shows live values, but nothing shows a whole la
 - **The kept laps have what the first page needs:** 50 times a second they hold what the display shows ([M2-TIME-TRIAL.md](M2-TIME-TRIAL.md)), and they survive changes of the physics. A recording gives every channel, since it drives again, but only with the same physics and track file.
 - **Live data for other programs,** such as SimHub, dashboards and motion rigs, would be a piece of its own.
 
-## House fronts with more on them
-
-Noted on 2026-12-27. From close by, many houses of the Möwenkai have large bare walls, at Zollhaus and Apotheke for example, and above all on their sides. Shutters, a sign, a drainpipe or a darker plinth would help more than new models. They belong into `game/scenery/src/all/town.rs`, have to stay within the time for a picture, and change the pictures in `game/looks`.
-
 ## The hour after sunset, with headlamps that light the road
 
 Tried on 2026-12-27 with throwaway shaders, and put off by the owner. [GT3-EXTRAS.md](GT3-EXTRAS.md), section 2, has the measurements. By day nobody would see the light of the lamps, so it needs another time of day.

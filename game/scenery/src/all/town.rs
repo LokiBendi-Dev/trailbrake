@@ -406,7 +406,7 @@ fn window(place: &impl Fn(f64, f64, f64) -> Vec3, half: f64, high: f64, details:
     sheet(0.035, 0.07, half - 0.07, high - 0.07, 0.05, PANE);
 }
 
-/// What a house has on all of its walls.
+/// What a house has on its front and its sides.
 struct Look {
     plinth: Finish,
     /// Up to where the plinth goes, in m.
@@ -421,6 +421,11 @@ struct Look {
 }
 
 impl Look {
+    /// How far a window goes to each side, with what is around it, in m.
+    fn reach(&self) -> f64 {
+        if self.shutter.is_some() { 0.95 } else if self.surround.is_some() { 0.7 } else { 0.55 }
+    }
+
     fn of(style: Style, coat: Finish, is_timbered: bool, dice: &impl Fn(u64) -> f64) -> Look {
         let is_town = style == Style::Town;
         // Of dark stone, or the wall's own colour, but darker.
@@ -466,6 +471,10 @@ fn flowers(on: &impl Fn(f64, f64, f64) -> Vec3, [across, sill]: [f64; 2], wide: 
     sheet(on, [left, sill + 0.03, right, sill + 0.13], 0.25, LEAVES, details);
     sheet(on, [left, sill + 0.13, right, sill + 0.25], 0.24, finish, details);
     details.face(&[on(left, sill + 0.25, 0.24), on(right, sill + 0.25, 0.24), on(right, sill + 0.05, 0.06), on(left, sill + 0.05, 0.06)], LEAVES);
+    let (low, top) = (sill - 0.16, sill + 0.05);
+    details.face(&[on(left, low, 0.0), on(left, low, 0.24), on(left, top, 0.24), on(left, top, 0.0)], WOOD);
+    details.face(&[on(right, low, 0.24), on(right, low, 0.0), on(right, top, 0.0), on(right, top, 0.24)], WOOD);
+    details.face(&[on(left, low, 0.0), on(right, low, 0.0), on(right, low, 0.24), on(left, low, 0.24)], WOOD);
 }
 
 /// Beams around the windows of one floor, `half` to both sides. `posts` are between the windows, and `foot` is the floor.
@@ -555,15 +564,18 @@ fn front(house: &House, style: Style, floors: usize, [is_gabled, is_stepped]: [b
     let middle = |i: usize| (2.0 * (i as f64 + 0.5) / count as f64 - 1.0) * (half - 0.3);
     let entry = if is_old { count / 2 } else { (dice(21) * count as f64) as usize % count };
     let has_shop = !is_old && dice(22) < 0.4;
+    let has_awning = has_shop && dice(26) < 0.7;
     let shutter = Finish::new(Material::Plain, pick(&DOORS, dice(24))).times(1.5);
     // Shades of the street's far side make the ground floor darker than the others.
     if has_shop {
         sheet(-half + 0.4, 0.55, half - 0.4, 2.55, 0.045, WOOD);
-        // Its board, as wide as the shop.
-        let board = Finish::new(Material::Plain, pick(&SIGNS_OF_SHOPS, dice(39)));
-        sheet(-half + 0.4, 2.6, half - 0.4, 3.06, 0.055, board);
-        sheet(-half + 0.55, 2.68, half - 0.55, 2.72, 0.06, FRAME);
-        sheet(-half + 0.55, 2.94, half - 0.55, 2.98, 0.06, FRAME);
+        if !has_awning {
+            // A board as wide as the shop.
+            let board = Finish::new(Material::Plain, pick(&SIGNS_OF_SHOPS, dice(39)));
+            sheet(-half + 0.4, 2.6, half - 0.4, 3.06, 0.055, board);
+            sheet(-half + 0.55, 2.68, half - 0.55, 2.72, 0.06, FRAME);
+            sheet(-half + 0.55, 2.94, half - 0.55, 2.98, 0.06, FRAME);
+        }
     }
     for i in 0..count {
         let across = middle(i);
@@ -588,7 +600,7 @@ fn front(house: &House, style: Style, floors: usize, [is_gabled, is_stepped]: [b
         let room = if floor < floors { half } else { half * (1.0 - (sill + 1.4 - house.high) / house.roof) - 0.15 };
         for i in 0..count {
             let across = middle(i);
-            if across.abs() + 0.55 > room || (floor == 0 && (i == entry || has_shop)) {
+            if across.abs() + look.reach() > room || (floor == 0 && (i == entry || has_shop)) {
                 continue;
             }
             if is_old && i == entry {
@@ -621,15 +633,19 @@ fn front(house: &House, style: Style, floors: usize, [is_gabled, is_stepped]: [b
     if let Some(finish) = look.band {
         for floor in 1..=floors {
             let up = 0.5 + floor as f64 * storey;
-            details.face(&[on(-half, up - 0.1, 0.02), on(half, up - 0.1, 0.02), on(half, up + 0.12, 0.02), on(-half, up + 0.12, 0.02)], finish);
+            // The highest one may be at the eaves, and above them a gable gets narrower.
+            let top = (up + 0.12).min(house.high);
+            details.face(&[on(-half, up - 0.1, 0.02), on(half, up - 0.1, 0.02), on(half, top, 0.02), on(-half, top, 0.02)], finish);
         }
     }
     if dice(40) < 0.75 {
-        // A drainpipe at one end, from the eaves to the ground, with a square bend at its top.
+        // A drainpipe at one end, from below the roof into the ground, with a square head.
         let across = (half - 0.16) * if dice(41) < 0.5 { -1.0 } else { 1.0 };
         let finish = if dice(42) < 0.6 { IRON } else { Finish::new(Material::Steel, [0.24, 0.25, 0.26]) };
-        details.bar(on(across, 0.15, 0.1), on(across, house.high - 0.1, 0.1), 0.05, finish);
-        details.bar(on(across, house.high - 0.15, 0.12), on(across, house.high + 0.05, 0.12), 0.11, finish);
+        // Without a gable, the roof comes down over it.
+        let top = if is_gabled { house.high } else { house.high - 0.4 * house.roof / (0.5 * house.depth) - 0.03 };
+        details.bar(on(across, -house.down, 0.1), on(across, top - 0.1, 0.1), 0.05, finish);
+        details.bar(on(across, top - 0.2, 0.12), on(across, top, 0.12), 0.11, finish);
     }
     if !is_old && (has_shop || dice(43) < 0.12) {
         // A sign that hangs over the pavement, to be read from along the street.
@@ -641,11 +657,11 @@ fn front(house: &House, style: Style, floors: usize, [is_gabled, is_stepped]: [b
                 let (one, two) = if side > 0.0 { (far, near) } else { (near, far) };
                 [on(across + side * thick, low, two), on(across + side * thick, low, one), on(across + side * thick, top, one), on(across + side * thick, top, two)]
             };
-            details.face(&board(3.25, 3.95, 0.25, 0.97, 0.03), FRAME);
-            details.face(&board(3.31, 3.89, 0.31, 0.91, 0.036), finish);
+            details.face(&board(3.32, 4.03, 0.25, 0.97, 0.03), FRAME);
+            details.face(&board(3.38, 3.96, 0.31, 0.91, 0.036), finish);
         }
     }
-    if has_shop && dice(26) < 0.7 {
+    if has_awning {
         // Cloth over the shop's windows, which one sees from both sides.
         let cloth = Finish::new(Material::Plain, pick(&AWNINGS, dice(27)));
         let (left, right) = (-half + 0.5, half - 0.5);
