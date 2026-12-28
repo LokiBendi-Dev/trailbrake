@@ -1,8 +1,10 @@
 #!/usr/bin/python3 -I
 """Drives the car with setups from all over what a player may choose, and checks that none is one to be afraid of.
 
-    check_setups [CAR_FILE]          ten cars and the page's sentences, for ci.sh: about a minute
-    check_setups --all [CAR_FILE]    150 more at random, 25 minutes
+    check_setups [OPTION]... [CAR_FILE]  ten cars and the page's sentences, for ci.sh: about a minute
+    check_setups --all [CAR_FILE]        150 more at random, 25 minutes
+    --no-build                           skip `tools/rbuild build` (when the caller just built `//...`)
+    --no-nice                            run at the caller's priority instead of `nice -n 19`
 
 Run the second one when the car, its ranges and limits, the tyres, the aids or the kerbs change. `simlab/setups` writes
 the cars, and the programs that check the car as it is drive them. A setup may miss some of their limits, which were
@@ -165,7 +167,7 @@ def numbers(text):
 
 
 class Check:
-    def __init__(self, folder, car, is_whole):
+    def __init__(self, folder, car, is_whole, is_niced=True):
         self.folder = folder
         name = Path(car).stem
         self.spins = SPINS_OF.get(name, SPINS)
@@ -175,13 +177,15 @@ class Check:
         self.kerb_misses = KERB_MISSES + KERB_MISSES_OF.get(name, [])
         self.with_keys = GRIP_WITH_KEYS.get(name, [])
         self.is_whole = is_whole
+        self.is_niced = is_niced
         self.is_front_driven = bool(re.search(r"^drive = front$", (TOP / car).read_text(), re.M))
         self.failed = 0
         self.missed = collections.Counter()
 
     def run(self, program, *words):
         path = TOP / "bazel-bin" / PROGRAMS[program] / program
-        done = subprocess.run(["nice", "-n", "19", str(path), *words], capture_output=True, text=True, cwd=TOP)
+        prefix = ["nice", "-n", "19"] if self.is_niced else []
+        done = subprocess.run([*prefix, str(path), *words], capture_output=True, text=True, cwd=TOP)
         if done.returncode not in (0, 1) or "panicked" in done.stderr:
             self.fail(f"{program} {' '.join(words)} exits with {done.returncode}: {done.stderr.strip()[-300:]}")
         faults = [line.strip() for line in done.stdout.splitlines() if line.startswith("  a fault ")]
@@ -202,10 +206,12 @@ class Check:
     # What a car does.
 
     def simlab(self, name):
-        for manoeuvre in MANOEUVRES:
-            for line in self.run("simlab", manoeuvre, self.path(name)).splitlines():
-                if line.startswith("  FAIL  ") and not self.is_known(manoeuvre, line):
-                    self.fail(f"{name}: simlab {manoeuvre}: {' '.join(line.split()[1:])}")
+        manoeuvre = ""
+        for line in self.run("simlab", ",".join(MANOEUVRES), self.path(name)).splitlines():
+            if line.startswith("== "):
+                manoeuvre = line[3:]
+            elif line.startswith("  FAIL  ") and not self.is_known(manoeuvre, line):
+                self.fail(f"{name}: simlab {manoeuvre}: {' '.join(line.split()[1:])}")
 
     def is_known(self, manoeuvre, line):
         value, limit = (numbers(part)[-1 if at == 0 else 0] if numbers(part) else None
@@ -286,8 +292,8 @@ class Check:
         """The numbers that SENTENCES speak of."""
         trail = spins(self.run("lab", "trail", self.path(name)).splitlines())
         plane = self.run("ride", "plane", self.path(name))
-        traction = self.run("simlab", "traction", self.path(name))
-        pad = self.run("simlab", "skidpad", self.path(name))
+        both = self.run("simlab", "traction,skidpad", self.path(name))
+        traction, _, pad = both.split("== traction\n", 1)[1].partition("\n== skidpad\n")
         wide = plane.split("circle of 150 m")[1]
         lifted = {}
         if self.is_front_driven:
@@ -353,14 +359,17 @@ def spins(lines, hand="stick"):
 
 
 def main():
-    words = [word for word in sys.argv[1:] if word != "--all"]
+    flags = {"--all", "--no-build", "--no-nice"}
+    words = [word for word in sys.argv[1:] if word not in flags]
     is_whole = "--all" in sys.argv[1:]
+    no_build = "--no-build" in sys.argv[1:]
+    is_niced = "--no-nice" not in sys.argv[1:]
     car = words[0] if words else "content/cars/roadster.car"
-    # Each by itself, since building them together would share no more.
-    for package in PROGRAMS.values():
-        subprocess.run([TOP / "tools/rbuild", "build", f"//{package}"], check=True, cwd=TOP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not no_build:
+        targets = [f"//{package}" for package in PROGRAMS.values()]
+        subprocess.run([TOP / "tools/rbuild", "build", *targets], check=True, cwd=TOP, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     with tempfile.TemporaryDirectory() as folder, ThreadPoolExecutor(max(2, (os.cpu_count() or 4) * 2 // 3)) as pool:
-        check = Check(Path(folder), car, is_whole)
+        check = Check(Path(folder), car, is_whole, is_niced=is_niced)
         listed = [line.split() for line in check.run("setups", car, folder, "150" if is_whole else "9").splitlines()]
         names = [line[0] for line in listed]
         outside = [name for name in names if name.startswith("outside")]

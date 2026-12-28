@@ -84,8 +84,8 @@ step() {
             ;;
         build) tools/rbuild ${CI_COLD:+--cold} build //... ;;
         verdict)
-            # A green build doesn't show that the simulator is proved, so this looks at where the program comes from.
-            for program in //simlab //simlab/lap //simlab/race:races //server; do tools/verdict.py "$program"; done
+            # A green build doesn't show that the simulator is proved, so this looks at where the programs come from.
+            tools/verdict.py //simlab //simlab/lap //simlab/race:races //server
             ;;
         tests) tools/rbuild test --test_tag_filters=-gpu //... ;;
         input) last input bazel-bin/game/input/lab/lab ;;
@@ -148,7 +148,7 @@ step() {
         judge) last judge bazel-bin/simlab/race/races judge --few ;;
         server) server/check.sh bazel-bin/server/server bazel-bin/server/crowd/crowd target/server ;;
         # Setups of the car.
-        setups) last setups tools/check_setups ;;
+        setups) last setups tools/check_setups --no-build --no-nice ;;
         stock) sim/stock.sh test ;;
         stock-speed) sim/target/simlab ;;
         # From here on: the same results from both compilers.

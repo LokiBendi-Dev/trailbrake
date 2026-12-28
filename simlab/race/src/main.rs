@@ -1,7 +1,8 @@
 //! Races without a picture. Run it at the top of the repository.
 //!
-//!     races car NAME ...                  any of the following with the car `content/cars/NAME.car`, for all, on the
-//!                                         Falkenbruchring. With `NAME@TRACK`, on another track that it has practised.
+//!     races [--threads N] [car NAME] ...  optional `--threads N` sets worker count (default: cores - 2);
+//!                                         `car NAME` uses `content/cars/NAME.car` on the Falkenbruchring, or
+//!                                         `NAME@TRACK` on another track that it has practised.
 //!                                         `hashes` and `rules` have cars and a track of their own
 //!     races [car NAME] with-rules ...     `limits`, `starts`, `chase` or `lapping` with the rules on. In
 //!                                         `rude`, others drive through most of those cars then
@@ -20,10 +21,11 @@
 //!     races rules check|write             whether opponents, rules and judge are as before; `write` puts what they are now
 //!                                         into `racecraft::RULES` and `JUDGE`, and older recordings of races can't be played
 //!                                         any more, or only those with the rules on
-//!     races limits RACES LAPS SEED... [trace]
+//!     races limits RACES LAPS SEED... [trace] [--fail-fast]
 //!                                         twelve cars against the limits of docs/M4-OPPONENTS.md. One is a stranger, who
 //!                                         drives otherwise and doesn't look to the side. With several seeds, so many races
-//!                                         from each are judged together. `trace` tells of each contact
+//!                                         from each are judged together. `trace` tells of each contact; `--fail-fast`
+//!                                         stops a sweep as soon as a single race or group guarantees a broken limit
 //!     races starts [COUNT]                whether opponents get away from the grid as a person at full throttle does, and
 //!                                         how many places they lose to an attacker by the third bend, over so many starts
 //!     races chase RACES                   whether a car whose own lap is 3% quicker gets past another one
@@ -68,14 +70,26 @@ fn main() -> std::process::ExitCode {
     let mut words: Vec<String> = std::env::args().skip(1).collect();
     let mut choice = whole::Choice { car: String::from("roadster"), has_rules: false };
     let mut has_car = false;
-    if words.first().is_some_and(|word| word == "car") && words.len() > 1 {
-        choice.car = words[1].clone();
-        words.drain(..2);
-        has_car = true;
-    }
-    if words.first().is_some_and(|word| word == "with-rules") {
-        words.remove(0);
-        choice.has_rules = true;
+    loop {
+        if words.first().is_some_and(|word| word == "--threads") && words.len() > 1 {
+            match words[1].parse::<u32>() {
+                Ok(n) if n > 0 => limits::set_threads(n),
+                _ => {
+                    eprintln!("races: --threads expects a positive integer");
+                    return std::process::ExitCode::FAILURE;
+                }
+            }
+            words.drain(..2);
+        } else if words.first().is_some_and(|word| word == "car") && words.len() > 1 {
+            choice.car = words[1].clone();
+            words.drain(..2);
+            has_car = true;
+        } else if words.first().is_some_and(|word| word == "with-rules") {
+            words.remove(0);
+            choice.has_rules = true;
+        } else {
+            break;
+        }
     }
     const WITH_RULES: [&str; 4] = ["limits", "starts", "chase", "lapping"];
     let is_with_rules = words.first().is_some_and(|word| WITH_RULES.contains(&word.as_str()));
