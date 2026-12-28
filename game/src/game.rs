@@ -4,7 +4,7 @@
 use crate::bodywork::{Models, Problem};
 use crate::cameras::{self, Fixed};
 use crate::captions::{Facts, Sectors};
-use crate::files::{self, stem, Built, LooksFrom, Making, NewCar};
+use crate::files::{self, making, stem, Built, LooksFrom, Making, NewCar};
 use crate::flags::{banner_of, outing_text, ruling_text};
 use crate::notice::{Notice, LONG, SHORT};
 use crate::online::{self, Wish};
@@ -32,15 +32,18 @@ use input::{Control, Devices};
 use laps::{Film, Laps, Opening};
 use menu::{Answer, Device};
 use moment::{Car as Seat, Moment};
+use pages::Wanted;
 use race::{Fate, Flag, Level, Phase as RacePhase, Ruling};
 use racecraft::Contest;
+use replay::{CarFile, Recording};
 use session::{
-    PracticeNow,
+    PracticeNow, Lesson, NoLesson,
     Connection, End, Invitation, Jump, NewTyres, Note, OnlineNow, OtherCar, RaceNow, Reading, RulesNow, Session, Timing, WheelNow,
     NOBODY,
 };
 use settings::{Keeper, Names, Setting, Settings, Values};
 use setups::{Dressed, Outcome, Setups};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::thread;
 use std::time::{Duration, Instant};
@@ -82,6 +85,21 @@ struct Which {
     /// The player has chosen it on the start screen, and it isn't only tried by F5. So it has setups of its own.
     is_chosen: bool,
 }
+
+/// On a thread of its own, which ends early if this is dropped.
+struct Search {
+    making: Option<Making<Result<Lesson, NoLesson>>>,
+    is_wanted: Arc<AtomicBool>,
+}
+
+impl Drop for Search {
+    fn drop(&mut self) {
+        self.is_wanted.store(false, Ordering::Relaxed);
+    }
+}
+
+/// A lap is looked for in so many recordings.
+const MOST_RECORDINGS: usize = 3;
 
 /// Why there can't be a race.
 pub const NOBODY_PRACTISED: &str = "the computer's drivers haven't practised on this track";
@@ -240,6 +258,8 @@ pub struct Game<'a> {
     /// How the exercise stood in the last reading, and its attempts.
     practice: PracticeNow,
     pub diary: Diary,
+    /// An exercise that is being looked for in a recording.
+    search: Option<Search>,
     /// The session's latest.
     notes: Vec<Note>,
     /// What the notices say as long as it holds.
@@ -358,6 +378,7 @@ impl<'a> Game<'a> {
             standings: Standings::new(),
             practice: PracticeNow::Off,
             diary: Diary::new(),
+            search: None,
             notes: Vec::new(),
             lasting: None,
             was_locked: false,
@@ -1371,6 +1392,71 @@ impl<'a> Game<'a> {
                 }
             }
         }
+    }
+
+    /// Looks for an exercise in the recording of what a page shows. `take_lesson` says what came of it.
+    pub fn look_for(&mut self, wanted: Wanted) {
+        let Some(track) = self.painter.track().clone() else { return };
+        let paths = match &wanted.lap {
+            None => self.writer.as_ref().and_then(|writer| writer.path()).into_iter().collect(),
+            Some(name) => {
+                let time = self.laps.list().lines.iter().find(|line| line.name == *name).map(|line| line.time);
+                match (&self.options.recordings, time) {
+                    (Some(folder), Some(time)) => recording::drives_before(folder, &self.label.track_name, time),
+                    _ => Vec::new(),
+                }
+            }
+        };
+        let (hash, car) = (self.label.track.hash, self.laps.last_car().number);
+        let is_wanted = Arc::new(AtomicBool::new(true));
+        let still = is_wanted.clone();
+        let making = making(move || {
+            let mut why = NoLesson::NotThere;
+            for path in paths.iter().take(MOST_RECORDINGS) {
+                let recording = std::fs::read(path).ok().and_then(|bytes| Recording::open(bytes).ok());
+                let Some(recording) = recording else { continue };
+                let suits = |file: &CarFile| laps::number_of_car(file.text()) == car;
+                let spots = (&wanted.from, &wanted.to);
+                match Lesson::find(recording, hash, track.clone(), spots, suits, || still.load(Ordering::Relaxed)) {
+                    Err(NoLesson::NotThere) => {}
+                    Err(NoLesson::OtherTrack) => why = NoLesson::OtherTrack,
+                    outcome => return outcome,
+                }
+            }
+            Err(why)
+        });
+        self.search = Some(Search { making: Some(making), is_wanted });
+    }
+
+    /// `None` while the game still looks for it, or if nobody wants one. The exercise begins once no page is open any more.
+    pub fn take_lesson(&mut self) -> Option<Result<(), String>> {
+        let search = self.search.as_mut()?;
+        if !search.making.as_ref()?.is_done() {
+            return None;
+        }
+        let made = search.making.take()?.take();
+        self.search = None;
+        Some(match made {
+            Ok(Ok(_)) if self.is_changing() => Err(String::from("The car or the track is still on its way. Choose the end once more.")),
+            Ok(Ok(lesson)) => {
+                self.session.practise_lesson(lesson);
+                let text = String::from("The car has the setup and the driving aids of that drive until the exercise is over");
+                self.notice.show(self.painter.hud(), text, LONG);
+                Ok(())
+            }
+            Ok(Err(reason)) => {
+                say(&format!("Exercise: {reason:?}"));
+                Err(String::from(practice::why_not(reason)))
+            }
+            Err(message) => {
+                complain(&message);
+                Err(String::from("This can't be practised, since its recording can't be read."))
+            }
+        })
+    }
+
+    pub fn forget_lesson(&mut self) {
+        self.search = None;
     }
 
     /// A car that waits for its first drive already has tyres, and gets others by beginning anew.

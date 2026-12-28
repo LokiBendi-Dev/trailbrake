@@ -16,7 +16,7 @@ fn steering(car: &Snapshot) -> f64 {
 }
 
 /// Round the ring to the left at about 12 m/s, with hands and feet that move all the time.
-fn by_stick(car: &Snapshot, tick: i64) -> RawInput {
+pub(super) fn by_stick(car: &Snapshot, tick: i64) -> RawInput {
     let wave = (tick as f64 * 0.004).sin();
     let is_fast = car.body.velocity.length() > 12.0;
     RawInput {
@@ -44,7 +44,7 @@ fn by_keys(car: &Snapshot, _: i64) -> RawInput {
 /// So long the driver goes before the start of the piece.
 const BEFORE: i64 = 4000;
 /// And through it.
-const THROUGH: i64 = 3000;
+pub(super) const THROUGH: i64 = 3000;
 
 struct Drive {
     stage: Stage<Ring, Twin>,
