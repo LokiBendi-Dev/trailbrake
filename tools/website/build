@@ -179,7 +179,7 @@ def page(name, body):
     title, about = TITLES[name]
     if name != "index":
         body = f"""<div class="top solid"><div class="wrap"><a href="./"><img src="logo.png" alt=""><b>Trailbrake</b></a>
- <nav><a href="./#features">The game</a><a href="news.html">News</a><a href="./#join">Download</a></nav></div></div>
+ <nav><a href="./#scratch">The game</a><a href="news.html">News</a><a href="./#join">Download</a></nav></div></div>
 <main id="content"><article class="wrap">
 {body}
 </article></main>"""

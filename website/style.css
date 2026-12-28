@@ -157,3 +157,12 @@ body{margin:0}
 .tb .ai .note{margin-top:20px;font-size:16px;max-width:none}
 .tb .more-cars{margin-top:44px}
 @container (min-width:940px){.tb .coach{grid-template-columns:7fr 5fr;gap:32px}}
+
+/* What is built from scratch, in words */
+.tb .own{list-style:none;margin:36px 0 0;padding:0;display:grid;gap:28px}
+.tb .own li{border-top:4px solid var(--signal);padding-top:14px}
+.tb .own b{display:block;font:900 24px/1.15 "Trailbrake Sans",system-ui,sans-serif;letter-spacing:-.015em}
+.tb .own span{display:block;margin-top:8px;color:var(--soft)}
+.tb #scratch h2{font-size:clamp(36px,7.4cqi,84px);max-width:none}
+@container (min-width:620px){.tb .own{grid-template-columns:1fr 1fr}}
+@container (min-width:940px){.tb .own{grid-template-columns:repeat(4,1fr)}}

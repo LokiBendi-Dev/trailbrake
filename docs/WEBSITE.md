@@ -65,13 +65,13 @@ English only, as the game is.
 ## 3. How it looks
 
 - **Large pictures of the game, few words, much room.** A film of 11 s at the top shows all three tracks. It has no sound, has a button to pause it, and stands still for somebody who asked their system for less motion.
-- **The order is the owner's, of 2026-12-28:** what is built from scratch, practising with an AI agent, broadcasting, and only then tracks and cars. The judges come back once they are what the owner wants.
-- **Each feature has a film of 5 to 13 s,** which loads only when somebody chooses it. A list of features stands beside one screen, and two pictures turn into their films. Without JavaScript, the links open the films.
+- **The order is the owner's, of 2026-12-28:** what is built from scratch, practising with an AI agent, broadcasting, more features, and only then tracks and cars. The judges come back once they are what the owner wants.
+- **Only a feature that one can use has a film,** of 7 to 13 s, which loads when somebody chooses it. What isn't one, such as the engine, gets a short description. A list of features stands beside one screen, and two pictures turn into their films. Without JavaScript, the links open the films.
 - **The colours are those of the game:** the dark ink and orange of the icon, white paint, and one red and white kerb below the film.
 - **Letters:** Noto Sans, from our own server. The build keeps only the letters of European languages, 20 kB for each weight, and `licences.txt` has the licence of the fonts.
 - **Not:** a wall of equal boxes, invented quotes or numbers of players, stock photos, real makes of cars, or "triple A".
 
-The start page is about 5 MB, and 3.4 MB of that are the film at the top. The features' films add 14 MB, which only those get who choose them.
+The start page is about 5 MB, and 3.4 MB of that are the film at the top. The features' films add 10 MB, which only those get who choose them.
 
 The films are made of races and scripted drives that the game filmed by itself with `--film`. The one at the top has the graphics switched off by `F1` to `F8`.
 
