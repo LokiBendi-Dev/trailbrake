@@ -95,7 +95,7 @@ The patches, the times and the pictures are in `~/.local/share/trailbrake-vr` on
 
 | Setting | Range | At first |
 |---|---|---|
-| View over bumps | Calm, with the car | Calm |
+| Movement of the view | Calm, with the car, level | Calm |
 | Seat, up and down | -15 to 15 cm | 0 |
 | Seat, forward and back | -20 to 20 cm | 0 |
 | Size of the display | 50 to 150% | 100 |
@@ -103,9 +103,10 @@ The patches, the times and the pictures are in `~/.local/share/trailbrake-vr` on
 | Height of the display | -30 to 30 cm | 0, just above the dashboard |
 
 - **"Calm" follows hills, banking and turns, but not the short jolts.** The seat turns with the car at once, and follows its nodding, rolling and heaving a little later. It is never more than 3° or 3 cm off, so the head can't get into the dashboard, and a rolling car takes the player along. After a reset, a recovery or a reload it begins anew. The car then moves a little around the player. [Meta's advice](https://developers.meta.com/vr/resources/locomotion-design-reduce-optic-flow/) names DiRT Rally as a good example of this.
+- **"Level" keeps the horizon level,** as other games' "lock to horizon" does. It leaves out the short jolts like "Calm", and the car's nodding and rolling altogether, so the car tilts around the player on hills and banking. The view turns about the driver's eyes, which so stay where they are in the car. The display stays level too, and moves against the dashboard. From a tilt of 25° on, the view goes back to the car, and at 90° it is the car's, so that nothing jumps when the car rolls over.
 - **"Resolution of the world"** counts for the eyes as for the window: a share of what the headset asks for.
 
-**Out:** hands and the headset's own controllers, names above cars, instruments in the car that move, hiding the car's steering wheel, a horizon that stays level, the camera behind the car in 3D, sound from a direction, headsets with four pictures or eye tracking, macOS, and a game that runs on the headset itself. Moving instruments would be the best next step, since the display could then shrink.
+**Out:** hands and the headset's own controllers, names above cars, instruments in the car that move, hiding the car's steering wheel, the camera behind the car in 3D, sound from a direction, headsets with four pictures or eye tracking, macOS, and a game that runs on the headset itself. Moving instruments would be the best next step, since the display could then shrink.
 
 ## 4. How it is built
 

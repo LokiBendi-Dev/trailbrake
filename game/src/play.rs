@@ -148,7 +148,7 @@ fn driven(
     let body = loop {
         let is_first = count == 0;
         // The driver begins when ready, on the start screen.
-        let waits = !is_first || options.script.is_none() && !options.go;
+        let waits = !is_first || options.script.is_none() && !options.go && !options.demo;
         // A race takes its place before the first tick.
         let is_paused = waits || round.track.is_some() && (options.race.is_some() || options.join.is_some());
         // Until somebody uses it, as every game expects. A pointer that stays is no reason not to drive.
@@ -243,6 +243,11 @@ fn begin(game: &mut Game, pages: &mut Pages, waits: bool) -> Result<(), String> 
         pages.open_start_screen();
     } else if options.watch && !game.prepare_show() {
         return Err(String::from("there can't be a race"));
+    } else if options.weekend {
+        if !game.begin_weekend() {
+            return Err(String::from("there can't be a race weekend"));
+        }
+        game.begin_qualifying();
     } else if options.race.is_some() && !options.watch && !game.prepare_race() {
         return Err(String::from("there can't be a race"));
     }
@@ -362,6 +367,9 @@ fn first_session<C: Course + Send + 'static>(
 ) -> Option<Session> {
     if options.is_fast {
         Session::start_in_steps(car, file, new_tyres, course, tape, line, is_paused)
+    } else if options.demo {
+        // A browser has no threads, and the demo is to be the same on a PC.
+        Session::start_drawn(car, file, new_tyres, course, tape, line, is_paused)
     } else {
         Session::start(car, file, new_tyres, course, tape, line, is_paused)
     }
@@ -466,6 +474,13 @@ impl Run<'_, '_> {
             let stats = backend.stats().map_err(graphics)?;
             self.statistics.read(&reading, frame_time);
             self.game.follow(backend, &reading, &stats, frame_time, self.pages.has_start_screen())?;
+            if self.game.has_qualified() {
+                if script.is_none() {
+                    self.pages.open_weekend(true, self.game);
+                } else if !self.game.prepare_race() {
+                    return Err(String::from("there can't be a race"));
+                }
+            }
             if script.is_none() {
                 self.pages.notice_fault(&reading);
                 self.pages.notice_results(reading.race.as_ref());

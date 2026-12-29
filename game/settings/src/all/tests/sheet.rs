@@ -47,6 +47,16 @@ fn cells(page: &Page, label: &str) -> Vec<String> {
     }
 }
 
+/// It would move through the page meanwhile, and the next key would change what is out of sight.
+#[test]
+fn a_wheel_does_nothing_while_the_page_waits_for_a_key() {
+    let mut settings = standard();
+    let mut sheet = choose(&mut settings, "Shift up", 0);
+    let press = Event::WheelButton { wheel: tb_types::WheelId(1), button: 128, down: true };
+    assert!(sheet.handle(&press, &mut settings) && sheet.is_waiting());
+    assert!(sheet.handle(&key(41), &mut settings) && !sheet.handle(&press, &mut settings));
+}
+
 #[test]
 fn every_setting_is_on_a_page_and_can_be_changed_there() {
     let mut settings = standard();
@@ -117,6 +127,24 @@ fn only_three_monitors_have_measures() {
     let kinds: Vec<Kind> = monitor_items(&settings).into_iter().map(|item| item.kind).collect();
     let unit = |unit: &str| kinds.iter().any(|kind| matches!(kind, Kind::Slider { unit: own, .. } if own == unit));
     assert!(kinds.len() == 5 && unit("cm") && unit("mm") && unit("%"));
+}
+
+#[test]
+fn the_demo_has_only_what_works_on_a_page() {
+    let settings = standard();
+    let (mut whole, mut demo) = (Sheet::new(), Sheet::of_demo());
+    let mut counts = Vec::new();
+    for tab in 0..page(&whole, &settings).tabs.len() {
+        for sheet in [&mut whole, &mut demo] {
+            sheet.answer(&Answer::Tab(tab), &mut standard(), false);
+        }
+        let own = page(&demo, &settings).items;
+        for word in ["Fullscreen", "AI agent", "Monitors", "VR headset", "Steering wheel", "Quit from a page", "Practise"] {
+            assert!(own.iter().all(|item| !item.label.starts_with(word)));
+        }
+        counts.push(page(&whole, &settings).items.len() - own.len());
+    }
+    assert!(counts == [1, 9, 0, 6]);
 }
 
 #[test]

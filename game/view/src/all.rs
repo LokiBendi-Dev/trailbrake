@@ -48,7 +48,7 @@ use screens::{Views, NOWHERE};
 use site::{Footing, Site};
 pub use car::{generated, lit, plain, usual, CarShapes, Livery, Part, Places, FRONT, REAR, ZONES};
 pub use dash::{Display, Sign};
-pub use headset::{screen_of, Fit, Head, PANE};
+pub use headset::{screen_of, Fit, Head, Sway, PANE};
 pub use others::Other;
 pub use screens::Monitors;
 pub use shot::{in_window, Shot};
@@ -423,11 +423,15 @@ impl Viewer {
             let seat = places.eye + vec3(self.fit.forward, 0.0, self.fit.up);
             let place = if self.angle == Angle::Bonnet { places.bonnet_camera } else { seat };
             // Without one before, the seat is where the car has it.
-            let before = if self.fit.is_calm { &self.calm } else { &None };
+            let before = if self.fit.sway == Sway::Car { &None } else { &self.calm };
             headset::advance(before, latest.epoch, place, &pose.body, seconds)
         });
         let eyes = match (worn, &self.calm) {
-            (Some(head), Some(calm)) => Some(Eyes::new(&head, calm.seat(&pose.body))),
+            (Some(head), Some(calm)) => {
+                let (place, turn) = calm.seat(&pose.body);
+                let turn = if self.fit.sway == Sway::Level { headset::levelled(turn) } else { turn };
+                Some(Eyes::new(&head, (place, turn)))
+            }
             _ => None,
         };
         let eye = match (&self.tripod, shot, self.angle) {

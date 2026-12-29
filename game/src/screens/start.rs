@@ -1,7 +1,7 @@
 //! The start screen, with the car on the track behind it.
 
 use super::sample::Sample;
-use super::{controls, laps, plain, setups, side, Screen, Step};
+use super::{laps, plain, setups, side, Screen, Step};
 use crate::game::Game;
 use menu::{Answer, Id, Item, Kind, Page};
 use settings::{Setting, Sheet, LIVERIES};
@@ -130,7 +130,7 @@ pub(super) fn page(game: &Game) -> Page {
     items.push(setups::entry(SETUP, game));
     items.push(Item::button(SETTINGS, "Settings"));
     items.push(Item::button(QUIT, "Quit"));
-    items.extend(controls::in_brief(game.device, &game.names));
+    items.extend(settings::controls_in_brief(game.device, &game.names, game.options.demo));
     Page {
         subtitle: game.title(),
         darkness: 0.0,

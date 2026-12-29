@@ -79,7 +79,7 @@ int32_t tb_shutdown(void);
 #define TB_EVENT_FULLSCREEN 13u    // a: 1 the window covers the monitor, 0 it no longer does
 #define TB_EVENT_WHEEL_ADDED 14u   // device; see "Wheels and pedals"
 #define TB_EVENT_WHEEL_REMOVED 15u // device
-#define TB_EVENT_WHEEL_BUTTON 16u  // device, a: button, below TB_WHEEL_BUTTONS, b: 1 down, 0 up
+#define TB_EVENT_WHEEL_BUTTON 16u  // device, a: button, below TB_WHEEL_BUTTONS, or of a hat, see there; b: 1 down, 0 up
 #define TB_EVENT_TYPED 17u         // a: a character that was typed or pasted, 0x20 to 0x7e; only while tb_typing is on
 
 // What the buttons of a pad are called.
@@ -163,6 +163,9 @@ int32_t tb_computer(TbComputer *out);
 #define TB_MAX_WHEELS 4u
 #define TB_WHEEL_AXES 8u      // of each device; the rest is ignored
 #define TB_WHEEL_BUTTONS 128u
+// A D-pad is a hat to SDL. Its directions come as buttons from here on, four for each hat: up, right, down and left.
+#define TB_WHEEL_HAT_BUTTONS TB_WHEEL_BUTTONS
+#define TB_WHEEL_HATS 4u
 #define TB_WHEEL_NAME_BYTES 64u
 
 typedef struct TbWheelAxes {

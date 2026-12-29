@@ -50,8 +50,8 @@ pub enum Setting {
     /// In cm.
     PaneDistance,
     PaneHeight,
-    /// 0 is calm, and 1 goes with the car.
-    CalmView,
+    /// How the view goes with the car: 0 is calm, 1 is fixed to the car, and 2 is calm and level.
+    Sway,
     Volume,
     EngineVolume,
     TyreVolume,
@@ -101,7 +101,7 @@ impl Setting {
         Setting::PaneSize,
         Setting::PaneDistance,
         Setting::PaneHeight,
-        Setting::CalmView,
+        Setting::Sway,
         Setting::Volume,
         Setting::EngineVolume,
         Setting::TyreVolume,
@@ -183,7 +183,7 @@ impl Setting {
                 tab: Tab::Driving,
                 name: "new_tyres",
                 label: "Tyres at the start",
-                help: "Counts from the next start or reset on. Cold tyres grip less until they are warm.",
+                help: "Counts from the next start or reset on, and in a race weekend from the next one on. Cold tyres grip less until they are warm.",
                 range: Range::Choice { names: &["warm", "cold"], labels: &["Warm", "Cold"] },
                 default: 0.0,
             },
@@ -397,12 +397,12 @@ impl Setting {
                 range: Range::Measure { least: -30.0, most: 30.0, step: 1.0, unit: "cm" },
                 default: 0.0,
             },
-            Setting::CalmView => Row {
+            Setting::Sway => Row {
                 tab: Tab::Headset,
                 name: "bumps",
-                label: "View over bumps",
-                help: "Calm leaves out short jolts, and still follows hills, banking and turns.",
-                range: Range::Choice { names: &["calm", "car"], labels: &["Calm", "With the car"] },
+                label: "Movement of the view",
+                help: "Calm leaves out short jolts. Level does too, and keeps the horizon level while the car tilts around you.",
+                range: Range::Choice { names: &["calm", "car", "level"], labels: &["Calm", "With the car", "Level"] },
                 default: 0.0,
             },
             Setting::Volume => Row {
@@ -473,7 +473,7 @@ impl Setting {
                 tab: Tab::Race,
                 name: "grid",
                 label: "Your place at the start",
-                help: "",
+                help: "Only for a single race. In a race weekend, qualifying decides it.",
                 range: Range::Choice { names: &["back", "middle", "front"], labels: &["At the back", "In the middle", "At the front"] },
                 default: 0.0,
             },

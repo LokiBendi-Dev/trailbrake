@@ -190,8 +190,10 @@ fn the_names_and_defaults_are_these() {
         [Setting::MonitorWidth, Setting::MonitorFrame, Setting::MonitorDistance, Setting::MonitorAngle, Setting::MonitorView];
     assert!(found.complaint.is_none() && measures.map(|setting| found.values.number(setting)) == [70.5, 0.0, 200.0, 90.0, 50.0]);
     let found = read_text("[vr]\nseat_height = -15\nseat_forward = 20\ndisplay_size = 50\ndisplay_distance = 200\ndisplay_height = -30\nbumps = car\n");
-    let seat = [Setting::SeatHeight, Setting::SeatForward, Setting::PaneSize, Setting::PaneDistance, Setting::PaneHeight, Setting::CalmView];
+    let seat = [Setting::SeatHeight, Setting::SeatForward, Setting::PaneSize, Setting::PaneDistance, Setting::PaneHeight, Setting::Sway];
     assert!(found.complaint.is_none() && seat.map(|setting| found.values.number(setting)) == [-15.0, 20.0, 50.0, 200.0, -30.0, 1.0]);
+    let found = read_text("[vr]\nbumps = level\n");
+    assert!(found.complaint.is_none() && found.values.choice(Setting::Sway) == 2);
     let found = read_text("[race]\nrules = warnings\n");
     assert!(found.complaint.is_none() && found.values.choice(Setting::Rules) == 1);
     let found = read_text("[driving]\ncar = gt3\n");

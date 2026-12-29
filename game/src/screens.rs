@@ -5,7 +5,6 @@
 //! `Step` where to go on. The car waits as long as any is open, or rolls on with nobody at the wheel on a server.
 
 mod attempts;
-mod controls;
 mod end_race;
 mod graphics;
 mod graphics_test;
@@ -23,6 +22,7 @@ mod settings;
 mod setups;
 mod start;
 mod stopped;
+mod weekend;
 mod wheel;
 
 use crate::game::Game;
@@ -67,7 +67,12 @@ pub enum Screen {
     Quit,
     /// What the next race is like.
     Race,
-    /// Whether to end a race, for this.
+    /// Between the parts of a race weekend.
+    Weekend {
+        /// Qualifying was over by itself, and nobody asked for the page.
+        is_sudden: bool,
+    },
+    /// Whether to end a race or a part of a weekend, for this.
     EndRace(end_race::Next),
     /// Of a race.
     Results,
@@ -97,7 +102,9 @@ pub enum Step {
     Do(Command),
     /// Stays there until the game has found this exercise.
     Practise(Wanted),
-    /// Ends the drive. The next one begins from the start screen.
+    /// Ends what is being driven of the weekend, and opens its page.
+    Weekend,
+    /// Ends the drive, and a weekend too. The next one begins from the start screen.
     StartScreen,
     Quit,
 }
@@ -128,6 +135,9 @@ impl Screen {
             Screen::Player(player) => {
                 if let Some(name) = player.put_off().map(String::from) {
                     player.ask_again(game.film(&name));
+                }
+                if player.is_looking() && game.weekend.is_some() {
+                    player.tell("Nothing can be practised during qualifying.");
                 }
                 if !player.is_looking() {
                     game.forget_lesson();
@@ -165,7 +175,8 @@ impl Screen {
             Screen::Stopped => stopped::page(game),
             Screen::Quit => quit::page(game),
             Screen::Race => race_page::page(game),
-            Screen::EndRace(next) => end_race::page(*next),
+            Screen::Weekend { is_sudden } => weekend::page(*is_sudden, game),
+            Screen::EndRace(next) => end_race::page(*next, game),
             Screen::Results => results::page(game),
             Screen::Laps => laps::page(game),
             Screen::Attempts => attempts::page(game),
@@ -189,9 +200,10 @@ impl Screen {
             Screen::Monitors => monitors::answer(answer, game),
             Screen::Headset => headset::answer(answer, game),
             Screen::Setups { .. } => setups::answer(answer, game),
-            Screen::Stopped => stopped::answer(answer),
+            Screen::Stopped => stopped::answer(answer, game),
             Screen::Quit => quit::answer(answer),
             Screen::Race => race_page::answer(answer, game),
+            Screen::Weekend { .. } => weekend::answer(answer, game),
             Screen::EndRace(next) => end_race::answer(*next, answer, game),
             Screen::Results => results::answer(answer, game),
             Screen::Laps => laps::answer(answer, game),
@@ -246,9 +258,9 @@ fn race_again(game: &mut Game) -> Step {
     if is_prepared { Step::Drive(None) } else { Step::Stay }
 }
 
-/// To the start screen, or first to the question whether the race is to end.
+/// To the start screen, or first to the question whether the race or the weekend is to end.
 fn to_start_screen(game: &Game) -> Step {
-    if game.is_race_on() { Step::Open(Screen::EndRace(end_race::Next::StartScreen)) } else { Step::StartScreen }
+    if game.is_race_on() || game.is_weekend_on() { Step::Open(Screen::EndRace(end_race::Next::StartScreen)) } else { Step::StartScreen }
 }
 
 /// The pages that are open, each above the one that it was opened from.
@@ -291,6 +303,14 @@ impl Pages {
         self.stack.clear();
         self.open(Screen::Start(start::Start::new()));
         self.stack.menu.open(Some(start::Start::FOCUS));
+    }
+
+    /// Ends what is being driven of the weekend.
+    pub fn open_weekend(&mut self, is_sudden: bool, game: &mut Game) {
+        game.end_part();
+        self.stack.clear();
+        self.open(Screen::Weekend { is_sudden });
+        self.stack.menu.open(weekend::focus(game));
     }
 
     /// For `--graphics-test`, above the start screen.
@@ -439,7 +459,7 @@ impl Pages {
         if let Some(screen) = self.stack.top() {
             let page = screen.page(game);
             let mut answers = Vec::new();
-            is_used = self.stack.menu.handle(event, &page, &mut answers);
+            is_used = game.wheel.desk.lead(event, &mut self.stack.menu, &page, &mut answers);
             goes_on = self.act(&answers, game, commands);
         } else {
             self.stack.menu.watch(event);
@@ -468,16 +488,26 @@ impl Pages {
     /// One of the player's own controls. False if the game is to end.
     fn obey(&mut self, command: Command, game: &mut Game, commands: &mut Vec<Command>) -> bool {
         match command {
+            // A page has no window of the game to close or to enlarge, and no file to read again.
+            Command::Quit | Command::Leave | Command::ToggleFullscreen | Command::ReloadCar | Command::Practise
+                if game.options.demo =>
+            {
+                true
+            }
             // Not by a key that was hit by mistake at 200 km/h.
             Command::Leave if !self.is_open() => true,
             // The second time is the answer to the question.
-            Command::Quit | Command::Leave if game.is_race_on() && !self.is_asking_to_quit() => {
+            Command::Quit | Command::Leave if (game.is_race_on() || game.is_weekend_on()) && !self.is_asking_to_quit() => {
                 self.open(Screen::Quit);
                 true
             }
             Command::Quit | Command::Leave => false,
             Command::Reset if !self.is_open() && game.is_race_on() && !game.is_online() => {
                 self.open(Screen::EndRace(end_race::Next::Race));
+                true
+            }
+            Command::Reset if !self.is_open() && game.is_on_a_lap() => {
+                self.open(Screen::EndRace(end_race::Next::Lap));
                 true
             }
             // Another car would come in the middle of the test.
@@ -513,6 +543,7 @@ impl Pages {
 
     /// Once per frame: what is held repeats, and what takes time goes on. False if the game is to end.
     pub fn pass(&mut self, game: &mut Game, frame_time: f64, commands: &mut Vec<Command>) -> bool {
+        self.stack.menu.set_wheel_hints(game.wheel.desk.hints());
         game.device = self.stack.menu.device();
         if !self.stack.top().is_some_and(|screen| matches!(screen, Screen::Player(_))) {
             game.forget_lesson();
@@ -570,19 +601,28 @@ impl Pages {
                     start.put_off_drive();
                 }
             }
+            // A page above that of a weekend has nothing to drive on with.
+            Step::Drive(_) if self.is_above_weekend() => self.stack.close_to_first(),
             Step::Drive(command) => {
                 self.stack.clear();
                 commands.extend(command);
             }
             Step::Do(command) => commands.push(command),
             Step::Practise(wanted) => game.look_for(wanted),
+            Step::Weekend => self.open_weekend(false, game),
             Step::StartScreen => {
+                game.end_weekend();
                 game.begin_drive();
                 self.open_start_screen();
             }
             Step::Quit => return false,
         }
         true
+    }
+
+    fn is_above_weekend(&self) -> bool {
+        let is_weekend = |screen: Option<&Screen>| screen.is_some_and(|screen| matches!(screen, Screen::Weekend { .. }));
+        is_weekend(self.stack.first()) && !is_weekend(self.stack.top())
     }
 
     /// Whether a page of settings above the start screen asks for a drive, while the car or the track is on its way.

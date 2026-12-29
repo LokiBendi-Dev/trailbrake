@@ -7,6 +7,7 @@ pub mod dates;
 pub mod drawn;
 pub mod files;
 pub mod places;
+pub mod qualifying;
 pub mod racing;
 pub mod starts;
 pub mod tracks;
