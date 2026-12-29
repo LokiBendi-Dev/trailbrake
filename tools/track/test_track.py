@@ -288,6 +288,10 @@ class Plans(unittest.TestCase):
         self.assertAlmostEqual(plan.origin[1], -90, 6)
         self.assertEqual(plan.first, 1)
 
+    def test_its_asphalt_has_bumps_all_around(self):
+        text = track.file_text(Circuit(Plan("Oval", 12, OVAL)))[0]
+        self.assertRegex(text, r"\[bumps\]\n#.*\npattern = 4\ncolumns = distance, strength\n0, 0\.3 .*\n\n")
+
     def test_it_drives_the_way_the_points_go(self):
         self.assertTrue(all(corner.side == LEFT for corner in Circuit(Plan("Oval", 12, OVAL)).corners))
         self.assertTrue(all(corner.side == RIGHT for corner in Circuit(Plan("Oval", 12, OVAL[::-1])).corners))

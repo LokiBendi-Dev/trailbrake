@@ -44,6 +44,8 @@ CAMBER_STEP = 0.5
 # Which edge of the road makes a corner's camber, while the other one stays as high as it was: the one inside the turn, the
 # one outside, or each of them half.
 INSIDE, BOTH, OUTSIDE = -1, 0, 1
+# How strong the asphalt's bumps are all around: 0 is as smooth as glass, and 1 a very good public road.
+BUMPS = 0.3
 # About how far apart the road's heights are where a camber lifts or lowers its middle.
 LIFT_STEP = 10.0
 
@@ -92,6 +94,8 @@ class Plan:
     HEADER = "Made by tools/track/maker.py. Units are m, s, kg and rad, x is east, y is north, and offsets are positive to the left."
     SECTORS = "The second and the third sector begin on straights, about a third of the lap apart."
     NOSES = []
+    # The game's own tracks have 1 to 3.
+    PATTERN = 4
 
     def __init__(self, name, width, points, hills=()):
         self.NAME, self.CORNER_COUNT = name, len(points)
@@ -270,6 +274,10 @@ class Plan:
         links = [0.5 * (a.end + b.start) for a, b in zip(corners, corners[1:])]
         first = min(links[:-1], key=lambda s: abs(s - length / 3))
         return [first, min((s for s in links if s > first), key=lambda s: abs(s - 2 * length / 3))]
+
+    def bumps(self, at):
+        """Those of a road that is quite new, everywhere: nothing says yet where they should be stronger."""
+        return [(0.0, BUMPS)]
 
     def ground(self, at):
         return []

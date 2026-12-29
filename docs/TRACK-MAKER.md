@@ -35,6 +35,7 @@ A changed track is another one, also with the same name: it has its own best lap
 ## What it can't do yet
 
 - There is only grass between the road and the walls. Gravel needs a layout by hand, as those in `tools/track/layouts/`.
+- The asphalt has the same mild bumps all around, as on a road that is quite new. The game's own tracks are smoother in some places and rougher in others.
 - The page shows houses about where they are. The game chooses how wide each house in a row is, and leaves out those without room.
 - The page opens drawings, but no `.track` file.
 - A bridge isn't possible: the road can't cross itself, however high it is there.
